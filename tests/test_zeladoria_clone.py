@@ -897,6 +897,43 @@ def test_o_financeiro_no_desenho_em_linha(html):
     assert "function zelZoomDe(" in html and "zelZoomDe(d)" in _funcao(html, "zelPosicionarMenu")
 
 
+# ── pagamento parcial com data própria, no "Já pago" do topo (22/12/2026) ──
+def test_pagamento_parcial_conta_no_mes_em_que_foi_pago(html, tmp_path):
+    """Pedido do HEAD da zeladoria: pagar 70 mil (de uma parcela de 90 mil) em dezembro conta em dezembro; pagar os 20
+    mil que faltam em janeiro conta em janeiro — nunca os 90 mil de uma vez, nem 70+90 duplicado. A Situação continua
+    só pela Data Prevista (não mexe aqui); "Em aberto" desconta o que já foi pago parcial."""
+    extras = ("somaPagamentosParciais", "pagamentosRealizadosDaParcela", "periodoFinanceiroAtivo", "mesAnoKey", "mesAnoLabel", "r2")
+    saida = _rodar_no_node(html, tmp_path, _var(html, "MESES_ABREV") + r"""
+var ui = { finPeriodoModo: 'mes', finMes: 'todos' };
+var semParcial = { valorParcela: 90000, dataRealizadoPagamento: null, pagamentosParciais: [] };
+var soParcial = { valorParcela: 90000, dataRealizadoPagamento: null, pagamentosParciais: [{data: '2026-12-15', valor: 70000}] };
+var fechada = { valorParcela: 90000, dataRealizadoPagamento: '2027-01-10', pagamentosParciais: [{data: '2026-12-15', valor: 70000}] };
+var simples = { valorParcela: 500, dataRealizadoPagamento: '2026-11-20', pagamentosParciais: [] };
+ui.finMes = '2026-12';
+var dez = periodoFinanceiroAtivo();
+ui.finMes = '2027-01';
+var jan = periodoFinanceiroAtivo();
+console.log(JSON.stringify({
+  somaVazia: somaPagamentosParciais(semParcial), somaParcial: somaPagamentosParciais(soParcial),
+  eventosSemParcial: pagamentosRealizadosDaParcela(semParcial), eventosParcial: pagamentosRealizadosDaParcela(soParcial),
+  eventosFechada: pagamentosRealizadosDaParcela(fechada), eventosSimples: pagamentosRealizadosDaParcela(simples),
+  dezCasaParcial: dez.matchesData('2026-12-15'), dezCasaRestante: dez.matchesData('2027-01-10'),
+  janCasaRestante: jan.matchesData('2027-01-10'), janCasaParcial: jan.matchesData('2026-12-15')
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["somaVazia"] == 0 and r["somaParcial"] == 70000
+    assert r["eventosSemParcial"] == []
+    assert r["eventosParcial"] == [{"data": "2026-12-15", "valor": 70000}]
+    # fechar com o restante (20 mil) na Data realizada: os 90 mil certos, não 70+90
+    assert r["eventosFechada"] == [{"data": "2026-12-15", "valor": 70000}, {"data": "2027-01-10", "valor": 20000}]
+    assert sum(e["valor"] for e in r["eventosFechada"]) == 90000
+    # parcela simples (sem nenhum pagamento parcial, só Data realizada) continua um evento só, no valor cheio
+    assert r["eventosSimples"] == [{"data": "2026-11-20", "valor": 500}]
+    # dezembro pega o que foi pago em dezembro; janeiro pega o que só foi pago em janeiro
+    assert r["dezCasaParcial"] is True and r["dezCasaRestante"] is False
+    assert r["janCasaRestante"] is True and r["janCasaParcial"] is False
+
+
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──
 _APP = r"""
 state = { usinas: [{id: 'u1', usina: 'Usina Um'}], fornecedores: [] };

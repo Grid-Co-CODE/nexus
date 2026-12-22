@@ -52,7 +52,11 @@ HISTORICO = ("log", "financeiro_historico", "fin_provisao_historico", "cronogram
 COLUNAS_NOVAS = {
     # 21/12/2026, pedido do HEAD da zeladoria: o pagamento parcial e a renegociação de prazo da parcela, sem mexer na
     # Situação (que segue só pela `data_previsto_pagamento`); número e data, em claro como o `valor_parcela`
-    "financeiro_parcelas": [("valor_pago_parcial", "numeric"), ("novo_prazo_financeiro", "date")],
+    # 22/12/2026: o valor pago parcial virou uma lista (`pagamentos_parciais`, cada item com data e valor), para o
+    # "Já pago" do topo contar cada pedaço no mês em que foi pago de verdade, e não tudo no mês da parcela. Lista vai
+    # cifrada por padrão (não é dado pessoal, mas não precisa mexer em `_CLARO` para isso).
+    "financeiro_parcelas": [("valor_pago_parcial", "numeric"), ("novo_prazo_financeiro", "date"),
+                            ("pagamentos_parciais", "jsonb")],
 }
 
 # as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O

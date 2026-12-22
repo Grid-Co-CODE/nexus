@@ -97,24 +97,31 @@ def test_pedido_torto_e_recusado(cliente, gravando):
 def test_as_colunas_novas_das_parcelas_gravam_e_voltam(logado, gravando, app):
     """21/12/2026, pedido do HEAD da zeladoria: o pagamento parcial e o novo prazo do financeiro em
     `financeiro_parcelas`, sem mexer na Situação. A cópia do banco não tem as duas colunas: elas entram nos tipos ao ler,
-    no fim, e a 1ª gravação as escreve na `atualizacao` do livro."""
+    no fim, e a 1ª gravação as escreve na `atualizacao` do livro. 22/12/2026: `pagamentos_parciais` virou uma lista
+    (data + valor de cada pagamento parcial), para o "Já pago" do topo contar cada pedaço no mês em que foi pago."""
     PARC = [{"op": "upsert", "view": "rf_financeiro_parcelas",
-             "linhas": [{"id": "P1", "valor_pago_parcial": "350.5", "novo_prazo_financeiro": "2027-01-15"}]}]
+             "linhas": [{"id": "P1", "valor_pago_parcial": "350.5", "novo_prazo_financeiro": "2027-01-15",
+                         "pagamentos_parciais": [{"data": "2026-12-15", "valor": 70000}]}]}]
     r = _salvar(logado, PARC)
     assert r.status_code == 200, r.get_json()
     gravacao.do_app(app.config).persistir()
     est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
-    assert list(est["tipos"]["financeiro_parcelas"])[-2:] == ["valor_pago_parcial", "novo_prazo_financeiro"]
+    assert list(est["tipos"]["financeiro_parcelas"])[-3:] == ["valor_pago_parcial", "novo_prazo_financeiro", "pagamentos_parciais"]
     assert est["tipos"]["financeiro_parcelas"]["valor_pago_parcial"] == "numeric"
     assert est["tipos"]["financeiro_parcelas"]["novo_prazo_financeiro"] == "date"
+    assert est["tipos"]["financeiro_parcelas"]["pagamentos_parciais"] == "jsonb"
     p1 = next(l for l in est["abas"]["financeiro_parcelas"] if l["id"] == "P1")
     assert (p1["valor_pago_parcial"], p1["novo_prazo_financeiro"]) == (350.5, "2027-01-15")
-    # número e data ficam em claro no livro, como o `valor_parcela` e a `data_previsto_pagamento`
+    assert p1["pagamentos_parciais"] == [{"data": "2026-12-15", "valor": 70000}]
+    # número e data ficam em claro no livro, como o `valor_parcela` e a `data_previsto_pagamento`; a lista vai cifrada
+    # por padrão, como todo texto/JSON (não é dado pessoal, mas não precisou mexer em `_CLARO` para isso)
     from nexus.zeladoria import tabelas as T
-    assert not any(T.coluna_cifrada("financeiro_parcelas", c, t) for c, t in T.COLUNAS_NOVAS["financeiro_parcelas"])
-    # o clone manda as duas em toda parcela, vazias como nulo (`radar.html`, bc9b3d0a): o nulo passa
+    assert not T.coluna_cifrada("financeiro_parcelas", "valor_pago_parcial", "numeric")
+    assert not T.coluna_cifrada("financeiro_parcelas", "novo_prazo_financeiro", "date")
+    assert T.coluna_cifrada("financeiro_parcelas", "pagamentos_parciais", "jsonb")
+    # o clone manda as três em toda parcela, vazias como nulo/lista vazia (`radar.html`): passa
     vazio = [{"op": "upsert", "view": "rf_financeiro_parcelas",
-              "linhas": [{"id": "P3", "valor_pago_parcial": None, "novo_prazo_financeiro": None}]}]
+              "linhas": [{"id": "P3", "valor_pago_parcial": None, "novo_prazo_financeiro": None, "pagamentos_parciais": []}]}]
     assert _salvar(logado, vazio, versao=1).status_code == 200
     # o tipo vale como no Postgres
     ruim = [{"op": "upsert", "view": "rf_financeiro_parcelas", "linhas": [{"id": "P2", "valor_pago_parcial": "abc"}]}]

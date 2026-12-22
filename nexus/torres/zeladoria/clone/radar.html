@@ -5451,20 +5451,24 @@ function financeiroPorServico(lista){
 function periodoFinanceiroAtivo(){
   if (ui.finPeriodoModo === 'intervalo' && ui.finPeriodoDe && ui.finPeriodoAte) {
     var de = ui.finPeriodoDe, ate = ui.finPeriodoAte;
+    var matchesDataInt = function(d){ return !!d && d >= de && d <= ate; };
     return {
       modo: 'intervalo', mesKey: null,
       label: fmtDate(de) + ' a ' + fmtDate(ate),
-      matches: function(f){ return f.dataPrevistoPagamento && f.dataPrevistoPagamento >= de && f.dataPrevistoPagamento <= ate; }
+      matchesData: matchesDataInt,
+      matches: function(f){ return matchesDataInt(f.dataPrevistoPagamento); }
     };
   }
   if (ui.finMes && ui.finMes !== 'todos') {
     var mesKey = ui.finMes;
+    var matchesDataMes = function(d){ return mesAnoKey(d) === mesKey; };
     return { modo: 'mes', mesKey: mesKey, label: mesAnoLabel(mesKey + '-01'), padrao: false,
-      matches: function(f){ return mesAnoKey(f.dataPrevistoPagamento) === mesKey; } };
+      matchesData: matchesDataMes, matches: function(f){ return matchesDataMes(f.dataPrevistoPagamento); } };
   }
   var mesAtualKey = mesAnoKey(hoje());
+  var matchesDataAtual = function(d){ return mesAnoKey(d) === mesAtualKey; };
   return { modo: 'mes', mesKey: mesAtualKey, label: mesAnoLabel(hoje()) + ' (mês atual)', padrao: true,
-    matches: function(f){ return mesAnoKey(f.dataPrevistoPagamento) === mesAtualKey; } };
+    matchesData: matchesDataAtual, matches: function(f){ return matchesDataAtual(f.dataPrevistoPagamento); } };
 }
 /* Projeção: só o que ainda não foi de fato pago (data_realizado_pagamento vazia), a partir
    do mês atual em diante, agrupado por Data Previsto Pagamento — é o que ainda vai pesar
@@ -5639,7 +5643,7 @@ function salvarCampoAcomp(el){
         if (irmao.id !== f.id && irmao.grupoOrcamentoId === f.grupoOrcamentoId) irmao.statusManual = f.statusManual;
       });
     }
-  } else if (campo === 'parcela' || campo === 'numeroParcelas' || campo === 'valorParcela' || campo === 'valorPrevistoTotal' || campo === 'valorPagoParcial') {
+  } else if (campo === 'parcela' || campo === 'numeroParcelas' || campo === 'valorParcela' || campo === 'valorPrevistoTotal') {
     var n = el.value === '' ? null : parseFloat(el.value);
     f[campo] = (n == null || isNaN(n)) ? null : n;
   } else if (campo === 'dataPrevistoPagamento' || campo === 'dataRealizadoPagamento' || campo === 'novoPrazoFinanceiro') {
@@ -5730,7 +5734,8 @@ function renderFinanceiroAcompanhamento(ativos, filtroLocalHtml){
     html += '<td>' + acompCelula(f, 'numeroParcelas', 'numero', '46px') + '</td>';
     html += '<td>' + acompCelula(f, 'valorParcela', 'moeda', '92px') + '</td>';
     html += '<td>' + acompCelula(f, 'valorPrevistoTotal', 'moeda', '92px') + '</td>';
-    html += '<td>' + acompCelula(f, 'valorPagoParcial', 'moeda', '92px') + '</td>';
+    html += '<td><button type="button" class="btn btn-ghost btn-sm mono" data-pagparc-abrir="' + esc(f.id) + '" title="Ver ou lançar pagamentos parciais, cada um com sua data">' + fmtMoney(somaPagamentosParciais(f)) +
+      ((f.pagamentosParciais || []).length ? ' <span class="cell-muted" style="font-size:10.5px;">(' + f.pagamentosParciais.length + ')</span>' : '') + '</button></td>';
     html += '<td>' + acompCelula(f, 'dataPrevistoPagamento', 'data', '128px') + '</td>';
     html += '<td>' + acompCelula(f, 'novoPrazoFinanceiro', 'data', '128px') + '</td>';
     html += '<td>' + acompCelula(f, 'dataRealizadoPagamento', 'data', '128px') + '</td>';
@@ -7552,12 +7557,20 @@ function renderFinanceiro(){
   var periodoExplicito = !!mesSelecionado || intervaloAtivo;
   var periodo = periodoFinanceiroAtivo();
   var metaPeriodo = periodo.mesKey ? metaDoMes(periodo.mesKey) : metaMensalZeladoria();
+  /* "Já pago" conta cada pagamento (parcial ou o que fecha a parcela) no mês em que ele de fato aconteceu — não no mês
+     da parcela. Por isso roda nas `ativosGrid` inteiras (não só nas do período), e cada evento é que precisa cair no
+     período. "Em aberto"/"Total" continuam pela Data Prevista, como sempre: a pendência daquele mês é dele até ser paga
+     de verdade, mesmo que o pagamento em si conte no mês em que sair do caixa (pedido do HEAD da zeladoria, 22/12/2026). */
   var totalPeriodo = 0, pagoPeriodo = 0, abertoPeriodo = 0;
   ativosGrid.forEach(function(f){
     if (!periodo.matches(f)) return;
     totalPeriodo += (f.valorParcela||0);
-    if (f.dataRealizadoPagamento) pagoPeriodo += (f.valorParcela||0); else abertoPeriodo += (f.valorParcela||0);
+    if (!f.dataRealizadoPagamento) abertoPeriodo += Math.max(0, r2((f.valorParcela||0) - somaPagamentosParciais(f)));
   });
+  ativosGrid.forEach(function(f){
+    pagamentosRealizadosDaParcela(f).forEach(function(p){ if (periodo.matchesData(p.data)) pagoPeriodo += p.valor; });
+  });
+  pagoPeriodo = r2(pagoPeriodo);
   var retiradas = []; ativos.forEach(function(f){ if ((f.valorParcela||0) < 0) retiradas.push(f); });
 
   html += '<div class="chiprow zel-fin-ver">';
@@ -7581,8 +7594,8 @@ function renderFinanceiro(){
   html += '<div class="zel-fin-kpis">';
   html += finNumHtml('A pagar · ' + periodo.label, fmtMoney(totalPeriodo), '', finTom(financeiroFarolClasse(totalPeriodo, metaPeriodo)), periodo.modo === 'intervalo' ? 'Parcelas com a data prevista de pagamento no intervalo' : 'Parcelas com a data prevista de pagamento no mês, contra o previsto dele');
   html += finNumHtml(periodo.modo === 'intervalo' ? 'Meta padrão' : 'Previsto do mês', fmtMoney(metaPeriodo), '', '', periodo.modo === 'intervalo' ? 'A meta padrão, no alto da tela' : 'Edita-se na linha do mês, em Meses');
-  html += finNumHtml('Já pago', fmtMoney(pagoPeriodo), '', 'ok', 'Parcelas com a data de pagamento realizado');
-  html += finNumHtml('Em aberto', fmtMoney(abertoPeriodo), '', abertoPeriodo ? 'alerta' : '', 'Parcelas ainda sem a data de pagamento realizado');
+  html += finNumHtml('Já pago', fmtMoney(pagoPeriodo), '', 'ok', 'O que de fato saiu do caixa neste período, pago nestas datas — pagamentos parciais contam no mês em que aconteceram, mesmo que a parcela seja de outro mês');
+  html += finNumHtml('Em aberto', fmtMoney(abertoPeriodo), '', abertoPeriodo ? 'alerta' : '', 'O que ainda falta das parcelas deste período (já descontado o que foi pago parcial)');
   if (retiradas.length) html += finNumHtml('Retiradas', String(retiradas.length), '', 'critico', 'Parcelas com valor negativo: anote o motivo em Retiradas');
   html += '</div>';
 
@@ -14896,7 +14909,7 @@ function modalDuplicarParcela(){
     '<div class="modal-head"><h3>⧉ Duplicar parcela</h3><button class="modal-close" id="btn-dup-parcela-fechar">&times;</button></div>' +
     '<div class="modal-body">' +
       '<div class="cell-muted" style="font-size:12.5px;margin:-4px 0 10px;">' + esc(f.fornecedor || '—') + ' · ' + esc(f.ufv || '') + ' · parcela ' + (f.parcela || '?') + '/' + (f.numeroParcelas || '?') + ' · ' + fmtMoney(f.valorParcela) + '</div>' +
-      '<p class="cell-muted" style="font-size:12px;margin:0 0 10px;">A nova parcela fica com os mesmos dados desta (cliente, usinas, fornecedor, serviço, via, situação, observação). Só muda a data e o valor. Nasce sem pagamento, sem NF, sem valor pago parcial e sem novo prazo.</p>' +
+      '<p class="cell-muted" style="font-size:12px;margin:0 0 10px;">A nova parcela fica com os mesmos dados desta (cliente, usinas, fornecedor, serviço, via, situação, observação). Só muda a data e o valor. Nasce sem pagamento, sem NF, sem pagamentos parciais e sem novo prazo.</p>' +
       '<div class="field-row"><div class="field"><label for="dup-parcela-data">Data prevista *</label><input type="date" id="dup-parcela-data" value="' + esc(sugestao) + '"></div>' +
       '<div class="field"><label for="dup-parcela-valor">Valor da parcela (R$) *</label><input type="number" step="0.01" id="dup-parcela-valor" value="' + esc(f.valorParcela == null ? '' : f.valorParcela) + '"></div></div>' +
       (grupo ? '<p class="cell-muted" style="font-size:12px;margin:2px 0 8px;">É do contrato: vira a <b>parcela ' + proxNum + ' de ' + proxNum + '</b>, e as outras ' + grupo.length + ' passam a mostrar "' + proxNum + '" em Nº parcelas.</p>' : '') +
@@ -14913,7 +14926,7 @@ function onSalvarDuplicarParcela(){
   var novoId = 'FIN-' + String((nums.length ? Math.max.apply(null, nums) : 0) + 1).padStart(4, '0');
   var copia = JSON.parse(JSON.stringify(f));
   Object.assign(copia, { id: novoId, criadoEm: null, dataPrevistoPagamento: data, valorParcela: valor, dataRealizadoPagamento: null, status: null, numeroNotaFiscal: null,
-    motivoRetirada: null, excluido: false, excluidoEm: null, excluidoPor: null, valorPagoParcial: null, novoPrazoFinanceiro: null,
+    motivoRetirada: null, excluido: false, excluidoEm: null, excluidoPor: null, valorPagoParcial: null, novoPrazoFinanceiro: null, pagamentosParciais: [],
     statusManual: f.dataRealizadoPagamento ? STATUS_MANUAL_PROVISIONAMENTO : (f.statusManual || null) });
   if (f.grupoOrcamentoId) {
     var grupo = parcelasDoMesmoContrato(f);
@@ -16380,6 +16393,7 @@ function renderShell(){
   html += modalSimulacaoGastoEquipe();
   html += modalDano();
   html += modalFinUsinas();
+  html += modalPagamentosParciais();
   html += modalContrato();
   html += modalEscopoContrato();
   html += modalOSContrato();
@@ -16871,6 +16885,74 @@ function historicoSimulacoesRepasseEquipeHtml(historico){
    sozinho (`onUsinaOrcamentoChange`), mas o campo continua um select normal, então dá pra trocar
    na mão se for um caso fora do padrão. Fornecedor vem de `fornecedoresAtivos()`, com opção
    "— Nenhum —" (continua opcional). O espaço que sobrou virou o campo Observação. */
+/* Pagamentos parciais (22/12/2026, pedido do HEAD da zeladoria): quando o pagamento de uma parcela vai entrando aos
+   poucos (ex.: 90 mil previstos, paga 70 em dezembro e 20 em janeiro), cada pedaço some aqui com a PRÓPRIA data — pra
+   contar no "Já pago" do mês em que de fato saiu do caixa, e não tudo de uma vez no mês da parcela. Quando a parcela
+   fecha (Data realizada preenchida), o que falta pra bater o valor total conta como um último "pagamento" na data
+   realizada — se já tinha pago os 70 e fecha com 20 a mais, o total sobe pros 90 certos, nunca pros 70+90. */
+var editingPagParcialId = null;
+function somaPagamentosParciais(f){ return r2((f.pagamentosParciais || []).reduce(function(s, p){ return s + (Number(p.valor) || 0); }, 0)); }
+/* Todo pagamento de fato recebido desta parcela, cada um com sua data — para somar por mês de verdade. */
+function pagamentosRealizadosDaParcela(f){
+  var lista = (f.pagamentosParciais || []).map(function(p){ return { data: p.data, valor: Number(p.valor) || 0 }; });
+  if (f.dataRealizadoPagamento) {
+    var resto = r2((f.valorParcela || 0) - somaPagamentosParciais(f));
+    if (resto) lista = lista.concat([{ data: f.dataRealizadoPagamento, valor: resto }]);
+  }
+  return lista;
+}
+function modalPagamentosParciais(){
+  var f = editingPagParcialId ? (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }) : null;
+  if (!f) return '';
+  var lista = (f.pagamentosParciais || []).map(function(p, i){ return Object.assign({ i: i }, p); })
+    .sort(function(a, b){ return (a.data || '').localeCompare(b.data || ''); });
+  var soma = somaPagamentosParciais(f), falta = r2((f.valorParcela || 0) - soma);
+  var linhas = lista.length ? lista.map(function(p){
+    return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);">' +
+      '<span class="mono" style="width:90px;">' + esc(fmtDate(p.data)) + '</span>' +
+      '<span class="mono" style="flex:1;">' + esc(fmtMoney(p.valor)) + '</span>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-pagparc-excluir="' + p.i + '" title="Excluir este pagamento">Excluir</button></div>';
+  }).join('') : '<p class="cell-muted" style="font-size:12px;">Nenhum pagamento parcial lançado ainda.</p>';
+  return '<div class="overlay" id="overlay-pagparcial"><div class="modal">' +
+    '<div class="modal-head"><h3>Pagamentos parciais</h3><button class="modal-close" data-close="overlay-pagparcial">&times;</button></div>' +
+    '<div class="modal-body">' +
+      '<p class="cell-muted" style="font-size:12px;margin:0 0 8px;">' + esc(f.fornecedor || '—') + ' · ' + esc(f.ufv || '') + ' · valor total da parcela ' + fmtMoney(f.valorParcela) + '</p>' +
+      linhas +
+      '<div class="field-row" style="margin-top:10px;align-items:flex-end;">' +
+        '<div class="field"><label for="pagparc-data">Data do pagamento</label><input type="date" id="pagparc-data"></div>' +
+        '<div class="field"><label for="pagparc-valor">Valor pago (R$)</label><input type="number" step="0.01" id="pagparc-valor"></div>' +
+        '<div class="field"><button type="button" class="btn btn-ghost btn-sm" id="btn-add-pagparc">+ Adicionar</button></div>' +
+      '</div>' +
+      '<p style="font-size:12.5px;margin:10px 0 0;">Pago até agora: <b>' + fmtMoney(soma) + '</b>' +
+        (falta > 0 ? ' · falta <b>' + fmtMoney(falta) + '</b> para o valor total' : (falta < 0 ? ' · <b>' + fmtMoney(-falta) + '</b> a mais que o valor total' : ' · cobre o valor total da parcela')) + '</p>' +
+      '<div class="modal-actions"><button class="btn btn-primary" data-close="overlay-pagparcial">Fechar</button></div>' +
+    '</div></div></div>';
+}
+function openPagamentosParciais(id){
+  editingPagParcialId = id; render();
+  var ov = document.getElementById('overlay-pagparcial'); if (ov) ov.classList.add('open');
+}
+function onAdicionarPagamentoParcial(){
+  var f = (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }); if (!f) return;
+  var data = document.getElementById('pagparc-data').value;
+  var valor = parseFloat(document.getElementById('pagparc-valor').value);
+  if (!data) { showToast('Informe a data do pagamento.'); return; }
+  if (isNaN(valor) || valor <= 0) { showToast('Informe o valor pago.'); return; }
+  f.pagamentosParciais = (f.pagamentosParciais || []).concat([{ data: data, valor: r2(valor) }]);
+  f.valorPagoParcial = somaPagamentosParciais(f);
+  state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial', alvo: f.id + ' + ' + fmtMoney(valor) + ' em ' + fmtDate(data) });
+  persist(); openPagamentosParciais(f.id);
+}
+function onExcluirPagamentoParcial(idx){
+  var f = (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }); if (!f) return;
+  var lista = (f.pagamentosParciais || []).slice();
+  var removido = lista.splice(idx, 1)[0];
+  if (!removido) return;
+  f.pagamentosParciais = lista;
+  f.valorPagoParcial = somaPagamentosParciais(f);
+  state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial-excluido', alvo: f.id + ' - ' + fmtMoney(removido.valor) + ' de ' + fmtDate(removido.data) });
+  persist(); openPagamentosParciais(f.id);
+}
 var editingFinUsinasId = null;
 function parcelasDoMesmoContrato(f){ return f.grupoOrcamentoId ? financeiroAtivos().filter(function(x){ return x.grupoOrcamentoId === f.grupoOrcamentoId; }) : [f]; }
 function modalFinUsinas(){
@@ -17499,7 +17581,8 @@ function linhaParaFinanceiro(r){
     motivoRetirada:r.motivo_retirada, excluido: !!r.excluido, excluidoEm:r.excluido_em, excluidoPor:r.excluido_por,
     via: r.via || 'Grid', statusManual: r.status_manual||null, observacao: r.observacao||null,
     grupoOrcamentoId: r.grupo_orcamento_id||null, usinas: Array.isArray(r.usinas) ? r.usinas : [],
-    valorPagoParcial: r.valor_pago_parcial==null?null:Number(r.valor_pago_parcial), novoPrazoFinanceiro: r.novo_prazo_financeiro||null };
+    valorPagoParcial: r.valor_pago_parcial==null?null:Number(r.valor_pago_parcial), novoPrazoFinanceiro: r.novo_prazo_financeiro||null,
+    pagamentosParciais: Array.isArray(r.pagamentos_parciais) ? r.pagamentos_parciais : [] };
 }
 function financeiroParaLinha(f){
   return { id:f.id, cliente:f.cliente||null, ufv:f.ufv||null, equipe_cluster:f.equipeCluster||null, mwp: f.mwp==null?null:f.mwp,
@@ -17511,7 +17594,8 @@ function financeiroParaLinha(f){
     motivo_retirada:f.motivoRetirada||null, excluido: !!f.excluido, excluido_em:f.excluidoEm||null, excluido_por:f.excluidoPor||null,
     via: f.via || 'Grid', status_manual: f.statusManual||null, observacao: f.observacao||null,
     grupo_orcamento_id: f.grupoOrcamentoId||null, usinas: f.usinas || [],
-    valor_pago_parcial: f.valorPagoParcial==null?null:f.valorPagoParcial, novo_prazo_financeiro: f.novoPrazoFinanceiro||null };
+    valor_pago_parcial: f.valorPagoParcial==null?null:f.valorPagoParcial, novo_prazo_financeiro: f.novoPrazoFinanceiro||null,
+    pagamentos_parciais: f.pagamentosParciais || [] };
 }
 function linhaParaCriticidade(r){
   return { id:r.id, usina:r.usina, regiao:r.regiao, sinais:r.sinais,
@@ -18559,6 +18643,9 @@ function bindEvents(){
   app.querySelectorAll('[data-excluir-rotaequipe]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-excluir-rotaequipe'); pedirConfirmacao('Excluir esta parada da rota? Ela vai para a lixeira e pode ser restaurada depois.', function(){ excluirItem('rotaequipe', id); }); }); });
   app.querySelectorAll('[data-fin-usinas-editar]').forEach(function(b){ b.addEventListener('click', function(){ openFinUsinas(b.getAttribute('data-fin-usinas-editar')); }); });
   var btnSalvarFinUsinas = document.getElementById('btn-salvar-fin-usinas'); if (btnSalvarFinUsinas) btnSalvarFinUsinas.addEventListener('click', onSalvarFinUsinas);
+  app.querySelectorAll('[data-pagparc-abrir]').forEach(function(b){ b.addEventListener('click', function(){ openPagamentosParciais(b.getAttribute('data-pagparc-abrir')); }); });
+  var btnAddPagParc = document.getElementById('btn-add-pagparc'); if (btnAddPagParc) btnAddPagParc.addEventListener('click', onAdicionarPagamentoParcial);
+  app.querySelectorAll('[data-pagparc-excluir]').forEach(function(b){ b.addEventListener('click', function(){ onExcluirPagamentoParcial(parseInt(b.getAttribute('data-pagparc-excluir'), 10)); }); });
   var btnNovoOrcamento = document.getElementById('btn-novo-orcamento'); if (btnNovoOrcamento) btnNovoOrcamento.addEventListener('click', openNovoOrcamento);
   var noForma = document.getElementById('no-forma'); if (noForma) noForma.addEventListener('change', onFormaOrcamentoChange);
   var btnAddParcelaOutra = document.getElementById('btn-add-parcela-outra'); if (btnAddParcelaOutra) btnAddParcelaOutra.addEventListener('click', onAddParcelaOutra);
