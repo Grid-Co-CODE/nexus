@@ -6,6 +6,7 @@ responsável O&M; o PCM e o administrador veem todas e escolhem um supervisor), 
 recortadas), o estado vazio, a leitura recusada (a frase, nunca número pela metade) e quem pode abrir. Dado de mentira:
 usinas, clientes e pessoas inventados, sem nome de gente."""
 from datetime import datetime, timezone
+import re
 
 import pytest
 from test_pcm_publicar import _no_setor, _pessoa
@@ -214,6 +215,10 @@ def test_a_aba_pecas_pelo_endereco(tela, monkeypatch):
     assert st == 200 and 'data-amx-painel="pecas">' in h and 'data-amx-painel="auditorias" hidden' in h
     assert "SP-2" in h and "SP-5" in h and "SP-4" not in h and "SP-6" not in h
     assert "quem muda é o PCM" in h
+    # os números que filtram a lista (22/12/2026): cada linha diz se está abaixo do mínimo e se é avariada com saldo
+    for so in ("abaixo", "avariada"):
+        n = int(re.search(rf'data-amx-so="{so}".*?<b class="kb-kpi-v[^"]*">(\d+)</b>', h, re.S).group(1))
+        assert len([x for x in re.findall(r'<tr data-amx-peca data-so="([^"]*)"', h) if so in x.split()]) == n
 
 
 def test_outro_setor_leva_403_com_a_regra(tela, monkeypatch):

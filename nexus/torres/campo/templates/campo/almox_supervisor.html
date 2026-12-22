@@ -19,7 +19,8 @@
   mínimo ou avariadas?</p>
 <p><b>De onde vem.</b> A auditoria é a mesma conta do Almoxarifado do PCM (o
   andamento do inventário): o que o técnico contou pelo App de Campo e o PCM gravou no Fracttal. As peças são o saldo do
-  Fracttal pela varredura diária do App, o mesmo da tela do PCM. As usinas são as do Registro mestre em que você é o
+  Fracttal pela varredura diária do App, o mesmo da tela do PCM; aqui é só leitura:
+  mínimo, máximo, cadastro e saldo quem muda é o PCM. As usinas são as do Registro mestre em que você é o
   Supervisor de Contrato ou o Supervisor de Campo; o PCM e os administradores veem todas e escolhem um supervisor.</p>
 <p><b>Como se conta.</b> Auditada: o inventário inteiro foi contado neste mês e gravado pelo PCM. Em andamento: o técnico
   contou e o PCM ainda revisa. A refazer: a última contagem é de outro mês. Nunca auditada: nenhuma contagem conhecida. A
@@ -138,23 +139,23 @@
   <section class="kb-kpis alm-kpis amx-kpis" aria-label="As peças das minhas usinas">
     <div class="kb-kpi"><span class="kb-kpi-rot">Peças com saldo</span>
       <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.com_saldo }}</b><span class="kb-kpi-nota">peça × almoxarifado</span></div></div>
-    <div class="kb-kpi"><span class="kb-kpi-rot">Abaixo do mínimo</span>
-      <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% endif %}">{{ k.abaixo }}</b><span class="kb-kpi-nota">a repor</span></div></div>
-    <div class="kb-kpi"><span class="kb-kpi-rot">Avariadas guardadas</span>
-      <div class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></div></div>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-so="abaixo" aria-pressed="false" title="Ver só as abaixo do mínimo"><span class="kb-kpi-rot">Abaixo do mínimo</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.abaixo %} kb-kpi-v--critico{% endif %}">{{ k.abaixo }}</b><span class="kb-kpi-nota">a repor</span></span></button>
+    <button type="button" class="kb-kpi alm-kpi-ir" data-amx-so="avariada" aria-pressed="false" title="Ver só as avariadas guardadas"><span class="kb-kpi-rot">Avariadas</span>
+      <span class="kb-kpi-linha"><b class="kb-kpi-v{% if k.avariadas %} kb-kpi-v--alerta{% endif %}">{{ k.avariadas }}</b><span class="kb-kpi-nota">com saldo</span></span></button>
     <div class="kb-kpi"><span class="kb-kpi-rot">Usinas</span>
       <div class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.usinas }}</b><span class="kb-kpi-nota">com peça no Fracttal</span></div></div>
   </section>
   {% if d.saldo_aviso %}<p class="aviso" role="status">{{ d.saldo_aviso }}</p>{% endif %}
-  <p class="mudo amx-so-leitura">{% if d.saldo_de %}Saldo do Fracttal de <b>{{ d.saldo_de }}</b>. {% endif %}Só leitura: mínimo, máximo, cadastro e saldo quem muda é o PCM.</p>
 
   <div class="inv-card">
+    <div class="inv-card-cab"><h3>Peças</h3><span class="inv-card-nota" data-amx-conta-pecas>{{ d.pecas|length }} linhas</span>
+      {% if d.saldo_de %}<span class="inv-card-nota">Saldo do Fracttal de <b>{{ d.saldo_de }}</b></span>{% endif %}</div>
     <div class="amx-filtros amx-filtros--pecas">
       <label class="gc-rotulo" for="amx-usina">Usina</label>
       <input class="gc-campo" id="amx-usina" data-lista="amx-usinas" data-amx-usina autocomplete="off" spellcheck="false" placeholder="Todas as usinas">
       <label class="gc-rotulo" for="amx-busca">Peça</label>
       <input class="gc-campo" id="amx-busca" type="search" data-amx-busca placeholder="código ou nome" enterkeyhint="search">
-      <span class="inv-card-nota" data-amx-conta-pecas>{{ d.pecas|length }} linhas</span>
     </div>
     <script type="application/json" id="amx-usinas">{{ d.usinas_pecas|tojson }}</script>
     {% if d.pecas %}
@@ -163,7 +164,7 @@
       <thead><tr><th>Usina</th><th>Peça</th><th class="num">Saldo</th><th class="num">Mín.</th><th>Situação</th></tr></thead>
       <tbody>
       {% for x in d.pecas %}
-      <tr data-amx-peca data-usina="{{ x.usina or 'Sem usina' }}" data-busca="{{ (x.codigo ~ ' ' ~ x.nome)|lower }}">
+      <tr data-amx-peca data-so="{{ 'abaixo' if x.situacao == 'abaixo' }}{{ ' avariada' if x.avariada and x.saldo }}" data-usina="{{ x.usina or 'Sem usina' }}" data-busca="{{ (x.codigo ~ ' ' ~ x.nome)|lower }}">
         <td data-r="Usina"><span class="alm-v">{{ x.usina or '–' }}<span class="alm-det">{{ x.almox }}</span></span></td>
         <td data-r="Peça"><span class="alm-v"><b>{{ x.codigo }}</b><span class="alm-det">{{ x.nome }}</span></span></td>
         <td data-r="Saldo" class="num"><span class="alm-v">{{ qtd(x.saldo) }} <span class="alm-un">{{ x.unidade }}</span></span></td>

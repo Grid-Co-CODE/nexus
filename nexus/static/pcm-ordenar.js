@@ -11,7 +11,7 @@
   "use strict";
   function valor(unidade, i) {
     var tr = unidade.tagName === "TBODY" ? unidade.rows[0] : unidade, c = tr.cells[i];
-    if (!c) return "";
+    if (!c || c.colSpan > 1) return "";              // o almoxarifado sem saldo ainda traz uma frase no lugar dos números
     var v = c.hasAttribute("data-ov") ? c.getAttribute("data-ov") : c.textContent.replace(/\s+/g, " ").trim();
     if (v === "" || v === "–" || v === "—") return "";
     return /^-?\d+([.,]\d+)?$/.test(v) ? parseFloat(v.replace(",", ".")) : v;

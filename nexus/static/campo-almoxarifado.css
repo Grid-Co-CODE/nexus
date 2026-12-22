@@ -23,7 +23,6 @@
 .amx-tecs li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--linha);font-size:13px}
 .amx-tecs li:last-child{border-bottom:0}
 .amx-tecs b{font-variant-numeric:tabular-nums;white-space:nowrap}
-.amx-so-leitura{margin:10px 0 0;font-size:12.5px}
 
 @media (max-width:900px){
   .amx-lado{grid-template-columns:minmax(0,1fr)}
