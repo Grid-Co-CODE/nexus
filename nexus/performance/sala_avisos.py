@@ -27,9 +27,16 @@ solta UM aviso por usina por dia, na 1ª vez que um inversor ou o módulo da est
 {"tipo": "temperatura", "usina", "temp": {"inv", "c", "n", "mod"}, "inv"}), e aqui ele vai ao sino E ao pop-up (foi pedido
 como notificação), em vermelho, abrindo a Sala no inversor citado (só o módulo: na aba ETM). Desde a tarde de 17/12 o
 alarme é SÓ DA ALVES LIMA ("Pode tirar de todas as outras usinas"): o recorte é da plataforma (`TEMP_AVISO_FONTES`).
+
+A LEITURA DO MOMENTO (22/12/2026). Levi: "como podemos melhorar a identificação de strings sem corrente e trackers parados
+sem gerar informações precipitadas?"; "faz tudo". A plataforma confere se o tracker ainda está parado antes de avisar e
+diz quando ele volta. O aviso pode trazer três campos a mais, e só vira frase o que vier: `volta` [a 1ª, a última hora em
+que voltaram a andar], `frota` [parados, trackers da frota] (metade ou mais parada no dia: um aviso só da usina) e `rec`
+{"n", "dias"} (quantos do aviso pararam em 5 ou mais dias do mês).
 """
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime
@@ -45,6 +52,7 @@ NO_POPUP = 20
 LISTA_CURTA = 5                 # nomes que cabem numa linha; o resto vira "e mais N"
 TIPOS = ("parou", "voltou", "fonte", "temperatura")   # "fonte" (15/12/2026): só no sino; "temperatura" (17/12/2026)
 NO_POPUP_TIPOS = ("parou", "temperatura")
+_RX_HORA = re.compile(r"\d{2}:\d{2}")
 
 _COPIA = {"t": 0.0, "seq": None, "avisos": [], "falhou": False}
 _EM_CURSO = [False]
@@ -81,6 +89,13 @@ def _limpo(a) -> dict | None:
         t = a.get("temp") if isinstance(a.get("temp"), dict) else {}
         limpo["temp"] = {"inv": str(t.get("inv") or "")[:80], "c": _graus(t.get("c")), "n": _inteiro(t.get("n")),
                          "mod": _graus(t.get("mod"))}
+    v, f, r = a.get("volta"), a.get("frota"), a.get("rec")          # 22/12/2026: só entra o que veio inteiro
+    if isinstance(v, list) and len(v) == 2 and all(_RX_HORA.fullmatch(str(h)) for h in v):
+        limpo["volta"] = [str(h) for h in v]
+    if isinstance(f, list) and len(f) == 2 and _inteiro(f[0]) and _inteiro(f[1]):
+        limpo["frota"] = [_inteiro(f[0]), _inteiro(f[1])]
+    if isinstance(r, dict) and _inteiro(r.get("n")) and _inteiro(r.get("dias")):
+        limpo["rec"] = {"n": _inteiro(r["n"]), "dias": _inteiro(r["dias"])}
     return limpo
 
 
@@ -255,12 +270,15 @@ def partes(a) -> tuple[list, str]:
     out, quais = [], []
     t = a["trackers"]
     if t:
-        n = len(t)
+        n, v, f = len(t), a.get("volta"), a.get("frota")
         if voltou:
-            out.append((f"{t[0]} voltou" if n == 1 else f"{n} trackers voltaram", "ok"))
+            hora = "" if not v else f" a andar às {v[1]}" if v[0] == v[1] else f" a andar entre {v[0]} e {v[1]}"
+            out.append(((f"{t[0]} voltou" if n == 1 else f"{n} trackers voltaram") + hora, "ok"))
+        elif f:
+            out.append((f"Frota parada: {f[0]} de {f[1]} trackers", "alerta"))
         else:
             out.append((f"{t[0]} parou" if n == 1 else f"{n} trackers pararam", "alerta"))
-        if n > 1:
+        if n > 1 and not f:
             quais.append(_curta(t))
     ss = a["strings"]
     ns = sum(len(x["strings"]) for x in ss)
@@ -279,10 +297,16 @@ def partes(a) -> tuple[list, str]:
             out.append(((f"{ns} strings voltaram" if voltou else f"{ns} strings sem corrente") + em, "ok" if voltou else "critico"))
             quais.append("; ".join(f"{x['inversor']}: {_curta(x['strings'], 3)}" for x in ss[:3])
                          + (f"; e mais {len(ss) - 3} inversores" if len(ss) > 3 else ""))
+    r = a.get("rec")
+    if r and not voltou:
+        quais.append(f"Recorrente: parou em {r['dias']} dias do mês" if r["n"] == len(t) + ns
+                     else f"{r['n']} recorrente{'s' if r['n'] > 1 else ''}, até {r['dias']} dias com parada no mês")
     return out, " · ".join(quais)
 
 
 def _hora(a, hoje) -> str:
+    if a["tipo"] == "voltou" and a.get("volta") and a["em"][:10] == hoje:
+        return a["volta"][1]                    # a hora em que voltou, não a em que parou
     ini = a["inicio"] or a["em"]
     return ini[11:16] if ini[:10] == hoje else (f"{ini[8:10]}/{ini[5:7]} {ini[11:16]}" if len(ini) >= 16 else ini)
 

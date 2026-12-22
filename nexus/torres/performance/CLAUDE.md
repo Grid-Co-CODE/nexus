@@ -60,6 +60,11 @@ publicação de 30 min). Aqui, `nexus/performance/sala_avisos.py`:
 - **A cópia** é uma só para o servidor (não por pessoa): lida por trás a cada 60 s pela ponte de leitura (confere o
   `X-Nexus-Leitura-Ok`), com o `?desde=` do último; o `seq` que volta para trás (o arquivo de lá recomeçou) troca a cópia
   inteira. Guarda 600. Falha: tenta de novo em 5 min; o sino nunca espera a plataforma.
+- **A leitura do momento (22/12/2026**, Levi: "melhorar a identificação [...] sem gerar informações precipitadas"; "faz tudo"):
+  a plataforma confere se o tracker ainda está parado antes de avisar e diz quando ele volta. O aviso pode trazer três
+  campos, e só vira frase o que vier inteiro: `volta` ("Tracker 12 voltou a andar às 10:35"; a hora da linha passa a ser a
+  da volta), `frota` ("Frota parada: 45 de 60 trackers", um aviso só por usina e dia) e `rec` ("Recorrente: parou em 8
+  dias do mês"). A plataforma sobe com a régua antiga valendo e a nova na sombra: até a troca lá, nada muda aqui.
 - **O visto de cada pessoa** é um número (até qual `seq` ela viu), em `<dados>/performance/sala_avisos_lidos.json`
   (arquivo, não o banco: sem versão de linha a cada clique; o Nexus é um processo só, a cópia em memória mais a gravação
   atômica bastam). A 1ª vez da pessoa começa no mais novo (subir não despeja o dia). Só anda para frente.

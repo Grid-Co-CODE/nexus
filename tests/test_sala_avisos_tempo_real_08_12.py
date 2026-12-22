@@ -134,6 +134,26 @@ def test_as_frases_dizem_qual_tracker_e_qual_string():
     assert p == [("Tracker 12 voltou", "ok"), ("String 4 voltou · Inversor 2.1", "ok")]
 
 
+def test_a_volta_diz_a_hora_a_frota_e_um_aviso_e_o_recorrente_leva_a_marca():
+    """22/12/2026, Levi: "sem gerar informações precipitadas" ("faz tudo"): os três campos novos da plataforma viram frase;
+    o que vier pela metade é ignorado, e o aviso sem eles sai como antes."""
+    def limpo(**k):
+        return sala_avisos._limpo({**_av(1, **{c: k.pop(c) for c in ("tipo", "trk", "strs") if c in k}), **k})
+    a = limpo(tipo="voltou", trk=["Tracker 12"], volta=["10:35", "10:35"])
+    assert sala_avisos.partes(a) == ([("Tracker 12 voltou a andar às 10:35", "ok")], "")
+    assert sala_avisos.item(a, hoje="2026-12-08")["hora"] == "10:35"              # a hora da volta, não a da parada (08:40)
+    a = limpo(tipo="voltou", trk=["TRK1", "TRK2"], volta=["09:50", "10:35"])
+    assert sala_avisos.partes(a) == ([("2 trackers voltaram a andar entre 09:50 e 10:35", "ok")], "TRK1 e TRK2")
+    a = limpo(trk=["TRK%d" % i for i in range(40)], frota=[45, 60])
+    assert sala_avisos.partes(a) == ([("Frota parada: 45 de 60 trackers", "alerta")], "")
+    a = limpo(trk=["TRK1"], rec={"n": 1, "dias": 8})
+    assert sala_avisos.partes(a) == ([("TRK1 parou", "alerta")], "Recorrente: parou em 8 dias do mês")
+    a = limpo(trk=["TRK1", "TRK2"], strs=[("Inversor 1.1", ["4"])], rec={"n": 2, "dias": 6})
+    assert sala_avisos.partes(a)[1] == "TRK1 e TRK2 · 2 recorrentes, até 6 dias com parada no mês"
+    for ruim in ({"volta": ["10:35"]}, {"volta": ["x", "10:35"]}, {"frota": [0, 60]}, {"frota": "x"}, {"rec": {"n": 1}}, {"rec": 5}):
+        assert not {"volta", "frota", "rec"} & set(limpo(trk=["TRK1"], **ruim))
+
+
 def test_o_aviso_abre_a_sala_na_usina_e_nos_equipamentos(monkeypatch):
     from urllib.parse import parse_qs, urlsplit
     i = sala_avisos.item(_av(7, usina="Usina Teste 2", trk=["Tracker 3"], strs=[("Inversor 1.2", ["5"])]), hoje="2026-12-08")
