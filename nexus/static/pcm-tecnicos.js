@@ -27,6 +27,29 @@
     if (f.dataset && f.dataset.confirmar && !window.confirm(f.dataset.confirmar)) ev.preventDefault();
   });
 
+  // a busca das duas janelas: o escolhido fica sempre à vista, o grupo sem ninguém some e a lista vazia diz que está vazia
+  function buscar(lista, itens, q) {
+    q = sem(q).trim();
+    var n = 0, aviso = lista.querySelector(".tu-ninguem");
+    lista.querySelectorAll(itens).forEach(function (l) {
+      l.hidden = !!q && l.dataset.nome.indexOf(q) < 0 && !l.querySelector("input:checked");
+      if (!l.hidden) n++;
+    });
+    lista.querySelectorAll(".tu-us-grupo").forEach(function (g) { g.hidden = !g.querySelector(itens + ":not([hidden])"); });
+    lista.querySelectorAll(".tu-grupo").forEach(function (g) {
+      var p = g.nextElementSibling;
+      while (p && p.matches(itens) && p.hidden) p = p.nextElementSibling;
+      g.hidden = !p || !p.matches(itens);
+    });
+    if (!aviso) {
+      aviso = document.createElement("p");
+      aviso.className = "tu-ninguem";
+      aviso.textContent = "Nada com esse nome.";
+      lista.appendChild(aviso);
+    }
+    aviso.hidden = n > 0;
+  }
+
   function grupo(titulo, pessoas, lista) {
     if (!pessoas.length) return;
     var h = document.createElement("div");
@@ -71,8 +94,7 @@
     var enviar = corpo.querySelector("[data-por-enviar]");
     lista.addEventListener("change", function () { enviar.disabled = !lista.querySelector("input:checked"); });
     corpo.querySelector("[data-por-busca]").addEventListener("input", function (ev) {
-      var q = sem(ev.target.value).trim();
-      lista.querySelectorAll(".tu-pessoa").forEach(function (l) { l.hidden = q && l.dataset.nome.indexOf(q) < 0; });
+      buscar(lista, ".tu-pessoa", ev.target.value);
     });
     abrir();
   }
@@ -89,7 +111,7 @@
       .then(function (html) { caixa.innerHTML = html; })
       .catch(function (e) {
         delete caixa.dataset.carregado;
-        caixa.textContent = "Não consegui abrir o histórico (" + e.message + ").";
+        caixa.textContent = "Não consegui abrir os logs (" + e.message + ").";
       });
   }
 
@@ -169,15 +191,7 @@
     lista.addEventListener("change", contar);
     contar();
     corpo.querySelector("[data-us-busca]").addEventListener("input", function (ev) {
-      var q = sem(ev.target.value).trim();
-      lista.querySelectorAll(".tu-us-grupo").forEach(function (g) {
-        var algum = false;
-        g.querySelectorAll(".tu-us-item").forEach(function (l) {
-          l.hidden = q && l.dataset.nome.indexOf(q) < 0;
-          algum = algum || !l.hidden;
-        });
-        g.hidden = !algum;
-      });
+      buscar(lista, ".tu-us-item", ev.target.value);
     });
     abrir();
   }
@@ -190,6 +204,10 @@
       if (ev.target === tr && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); escolherUsinas(tr); }
     });
   });
+
+  // no celular as abas não cabem e os Logs são a última: a aba aberta vem à vista
+  var nav = document.querySelector(".cn-abas"), ativa = nav && nav.querySelector('a[aria-current="page"]');
+  if (ativa) nav.scrollLeft = ativa.offsetLeft - nav.offsetLeft - (nav.clientWidth - ativa.offsetWidth) / 2;
 
   // as abas Por usina e Por técnico trocam na própria página (17/10/2026: o filtro não recarrega, a aba também não)
   var abaAgora = (new URL(location.href)).searchParams.get("ver") === "tecnico" ? "tecnico" : "usina";

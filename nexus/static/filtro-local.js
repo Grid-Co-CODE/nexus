@@ -179,7 +179,9 @@
       }
       var limpar = form.querySelector("[data-fl-limpar]");
       if (limpar) {
-        limpar.hidden = !Object.keys(estado).some(function (k) { return k !== "todas" && estado[k]; });
+        // o campo escondido (o que é só da outra aba) não conta: o Limpar ficava aceso sem filtro nenhum à vista
+        var fora = selects.filter(function (s) { return s.closest("[hidden]"); }).map(function (s) { return s.name; });
+        limpar.hidden = !Object.keys(estado).some(function (k) { return k !== "todas" && estado[k] && fora.indexOf(k) < 0; });
       }
       // o endereço acompanha (voltar, atualizar e mandar o link dão a mesma tela)
       var u = new URL(location.href);

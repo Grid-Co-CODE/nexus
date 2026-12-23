@@ -473,19 +473,25 @@ depois tiramos 100% do site de gestão". Desenho: `docs/superpowers/specs/2026-1
   linhas `responsavel` de hora em hora, e o novo põe o certo de volta (a briga de nomes: cerca de 10 linhas por hora
   num livro que só cresce, e o App trocando o nome da usina a cada volta).
 - **A tela** (PCM → Técnicos por usina), no estilo da tela de PT do Campo (Levi, 17/10: "quero que a tabela seja no
-  mesmo estilo de PT e APR"; usa o `campo.css`): as abas Por usina, Por técnico, Histórico e, com a foto do App,
-  Comparação com o App (as duas primeiras trocam na própria página só onde a seção delas está; Histórico e Comparação
-  são outra página e o link navega, 18/10/2026, o Levi clicava em Por usina ali e a tela não voltava;
-  `tests/test_pcm_tecnicos_js.py`), os chips das situações (com técnico, sem técnico, com aviso) e a linha que abre o
-  detalhe (o "Em campo (30 dias)", o "Pôr técnico" e o "Ver no Histórico"). **A revisão de 24/11/2026** (Levi; prova em
+  mesmo estilo de PT e APR"; usa o `campo.css`): as abas Por usina, Por técnico, com a foto do App a
+  Comparação com o App, e os Logs no fim (as duas primeiras trocam na própria página só onde a seção delas está; Comparação e
+  Logs são outra página e o link navega, 18/10/2026, o Levi clicava em Por usina ali e a tela não voltava;
+  `tests/test_pcm_tecnicos_js.py`), a barra de filtros e a linha que abre o
+  detalhe (o "Em campo (30 dias)", o "Pôr técnico" e o "Ver nos Logs"). **O desenho de 23/12/2026** (Levi: "tá tudo
+  desalinhado"): a pergunta ao lado do título; UMA barra de filtros (`.tu-barra`), com o rótulo em cima e os campos da mesma
+  altura, e a situação como um campo dela (era uma fila de chips embaixo); a tabela (`.tu-t`) com o Cliente e a Equipe em
+  coluna, o aviso ao lado da situação e tudo no centro, menos o nome da 1ª coluna, que só tem o cabeçalho no centro; os
+  técnicos seguem um embaixo do outro (17/10), e as usinas de um técnico correm numa linha; no celular a linha vira cartão
+  (`data-r`). O Histórico virou **Logs**, a última aba; o endereço segue `?ver=historico`. A busca do Por técnico acha também
+  pela usina que a pessoa vê. **A revisão de 24/11/2026** (Levi; prova em
   `tests/test_pcm_tecnicos_revisao_24_11.py`): os números grandes do topo saíram ("os KPIs podem sumir", repetiam os
-  chips); o "lido às" vai no "!"; a tabela com a usina e, embaixo, o cliente e a equipe, sem a coluna Cliente e sem a
+  chips); o "lido às" vai no "!"; a tabela sem a
   coluna Em campo ("Não precisa ficar aparecendo toda hora", ficou no detalhe); o X de tirar o técnico só aparece ao
   passar o mouse (ou no foco do teclado; no toque, meio apagado); **no Por técnico, o clique na linha abre a janela das
   usinas** (as em operação e as que ele já tem, com busca): o Salvar (`/usinas-do-tecnico`,
   `tecnicos_usina.pedidos_do_tecnico`) grava num `decidir_varias` só, dentro da trava, as novas como fixo e o tirar das
-  desmarcadas; a que continua marcada não muda (o apoio guarda as datas); usina fora do cadastro recusa tudo. **O
-  Histórico** (`?ver=historico`, `historico_geral`) é TODAS as decisões de todas as usinas, no modelo A do Histórico de
+  desmarcadas; a que continua marcada não muda (o apoio guarda as datas); usina fora do cadastro recusa tudo. **Os
+  Logs** (`?ver=historico`, `historico_geral`) é TODAS as decisões de todas as usinas, no modelo A do Histórico de
   OS (`filtros-os.js`: busca, De, Até, ação, cliente, usina, técnico, quem decidiu e origem, em seleção múltipla; os
   mesmos filtros pelo endereço, no servidor). **A Comparação com o App** vem por grupo (`GRUPOS_APP`: sem código, sem
   nome do Fracttal, usina que o App não reconhece, pessoa que o App não reconhece, só no App, só no Nexus), cada um com

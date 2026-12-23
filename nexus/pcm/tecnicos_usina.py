@@ -588,12 +588,13 @@ def montar(cfg, args, hoje: int | None = None) -> dict:
              "rondas": sum(e.get(pid, {}).get("rondas", 0) for e in ev.values()),
              "fechamentos": sum(e.get(pid, {}).get("fechamentos", 0) for e in ev.values())}
         t["clientes"] = sorted({cliente_de.get(u["usina_id"]) or SEM_CLIENTE for u in us}, key=norm)
-        t["_busca"] = norm(p["nome"])
+        # a busca da barra diz "Usina ou técnico": aqui também acha pela usina que a pessoa vê (23/12/2026)
+        t["_busca"] = norm(" ".join([p["nome"], *(u["nome"] for u in us)]))
         todos_v.append(t)
         # na visão por técnico, o cliente filtra quem tem usina dele
         if not ((pedido["equipe"] and eq != pedido["equipe"])
                 or (pedido["cliente"] and not any(cliente_de.get(u["usina_id"]) == pedido["cliente"] for u in us))
-                or (pedido["q"] and norm(pedido["q"]) not in norm(p["nome"]))):
+                or (pedido["q"] and norm(pedido["q"]) not in t["_busca"])):
             tecnicos_v.append(t)
     tecnicos_v.sort(key=lambda t: norm(t["nome"]))
 

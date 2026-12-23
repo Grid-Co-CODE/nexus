@@ -1184,15 +1184,53 @@ details.pgc-clu--sem{border-style:dashed}
 @media (max-width:640px){.fp-obs{max-width:none;min-width:140px}.fp-obs-form,.fp-form{min-width:0}.fp-tarefa{min-width:200px}}
 
 /* ── Técnicos por usina (17/10/2026; templates/pcm/tecnicos.html, no estilo da tela de PT do Campo: campo.css) ──── */
-.tu-tabela{min-width:1080px}
-.tu-tabela--estreita{min-width:0}
-.cn-tab td.tu-esq{text-align:left}
-.tu-nome{font-weight:600;color:var(--tinta)}
 .cn-tab td.tu-nw{white-space:nowrap}
-.cn-tab td.tu-usina{min-width:150px}
+/* a pergunta ao lado do título (23/12/2026, Levi: "para não ocupar espaço de uma linha a mais"); sem espaço, desce */
+.tu-pergunta{margin:0;font-size:13.5px;color:var(--mudo)}
+/* a barra de filtro, uma linha só: o rótulo em cima e todos os campos com a mesma altura (23/12/2026). Os `display` daqui vencem
+   o [hidden] do navegador, por isso a regra dele */
+.tu-barra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:16px}
+.tu-filtro{display:flex;flex-direction:column;gap:6px;flex:1 1 120px;max-width:240px;min-width:0}
+.tu-filtro--seg{flex:none}
+.tu-filtro--busca{flex:1.6 1 150px;max-width:420px}
+.tu-barra [hidden]{display:none}
+.tu-barra .gc-campo{width:100%;height:38px;box-sizing:border-box}
+.tu-barra .cn-seg{height:38px;box-sizing:border-box;flex-wrap:nowrap}
+.tu-barra .cn-seg a{display:flex;align-items:center;padding-block:0}
+.tu-barra .cn-filtro-ativo{display:flex;align-items:center;flex:none;height:38px;box-sizing:border-box;padding-block:0}
+/* as tabelas da tela: tudo no centro (o `.cn-tab`), menos o nome da 1ª coluna, e a linha baixa: o que ia embaixo vai ao lado */
+.tu-caixa{margin-top:14px}
+.tu-caixa .tu-t{min-width:0}
+.tu-caixa .tu-t th{padding:10px}
+.tu-caixa .tu-t td{padding:9px 10px}
+.tu-caixa .tu-t :is(th,td):first-child{padding-left:14px}
+.tu-caixa .tu-t tr.cn-detalhe>td{padding:16px 20px}
+.tu-caixa .tu-t td.tu-nome{text-align:left;font-weight:600}
+.tu-forte{font-weight:600}
+.tu-lado{font:400 12px/16px var(--font-sans);color:var(--mudo);white-space:nowrap}
+.tu-sit{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;gap:2px 8px}
+/* o nome da pessoa e o cargo não quebram (em 1366 px a linha dobrava de altura por causa deles); a equipe, que é longa, quebra */
+@media (min-width:1180px){.tu-t--usina :is(td:nth-child(2),td:nth-child(4)),.tu-t--tecnico td:nth-child(2),
+  .tu-t--logs :is(td:nth-child(6),td:nth-child(7)){white-space:nowrap}}
+.tu-t--usina th:first-child{width:24%}
+@media (min-width:641px){
+  /* o status da usina fora de operação ao lado do nome: sem lugar, corta com reticências (inteiro no title), não desce */
+  .tu-caixa .tu-t--usina td.tu-nome{max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* o × fora da conta da largura: invisível, ele tirava o nome do centro da coluna */
+  .tu-t--usina .tu-tec{position:relative}
+  .tu-t--usina .tu-tec form{position:absolute;left:100%;top:0;padding-left:3px}
+}
+.tu-t--tecnico th:first-child{width:17%}
+.tu-t--tecnico th:nth-child(4){width:38%}
+.tu-lapis{font-size:14px;color:var(--mudo)}
+tr:hover .tu-lapis,tr:focus-visible .tu-lapis{color:var(--verde-texto)}
 /* os técnicos um embaixo do outro, sem a borda (Levi, 17/10: "ao invés de ficar lado a lado fica um em cima do outro,
    não precisa dessa borda verde em volta") */
 .tu-tecs{display:flex;flex-direction:column;align-items:center;gap:3px}
+/* as usinas de um técnico, que podem ser dez, correm na mesma linha, com vírgula */
+.tu-tecs--linha{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 0}
+.tu-tecs--linha .tu-tec{gap:0;white-space:normal}
+.tu-tecs--linha .tu-tec:not(:last-child)::after{content:",";margin-right:5px}
 .tu-tec{display:inline-flex;align-items:center;gap:4px;font:500 13px/18px var(--font-sans);color:var(--tinta);white-space:nowrap}
 .tu-tec small{font-size:11.5px;color:var(--mudo)}
 .tu-tec--agendado{color:var(--tinta-2)}
@@ -1224,20 +1262,15 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-datas{display:flex;gap:10px;flex-wrap:wrap}
 .tu-datas .campo{display:flex;flex-direction:column;gap:5px;flex:1 1 140px}
 .tu-por-form textarea.gc-campo{width:100%;box-sizing:border-box;resize:vertical}
-.tu-por-pe{display:flex;justify-content:flex-end;margin-top:4px}
+.tu-por-pe{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .tu-hist{margin:0;padding:0;list-style:none}
 .tu-hist li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--linha);font-size:13px;color:var(--tinta-2)}
 .tu-hist li:first-child{border-top:0}
 .tu-hist-quando{font:600 11.5px/16px var(--font-sans);color:var(--mudo)}
-/* a revisão de 24/11/2026 (Levi): a tabela de cara nova (a usina com o cliente e a equipe embaixo, alinhada à esquerda, sem
-   largura mínima de 1080 px), a linha do técnico que abre a janela das usinas, o Histórico no modelo do Histórico de OS
+/* a revisão de 24/11/2026 (Levi): a linha do técnico que abre a janela das usinas, o Histórico no modelo do Histórico de OS
    (filtros-os.js) e a Comparação com o App por grupo */
-.tu-nova{min-width:0}
-.tu-nova th,.cn-tab .tu-nova td{text-align:left}
-.tu-nova .tu-tecs{align-items:flex-start}
 .tu-escolhe{cursor:pointer}
 .tu-escolhe:hover td{background:var(--superficie-2)}
-.tu-escolhe-dica{color:var(--verde)}
 .tu-us-form{display:flex;flex-direction:column;gap:8px}
 .tu-us-lista{max-height:48vh;overflow-y:auto;border:1px solid var(--linha);border-radius:var(--raio-md)}
 .tu-us-grupo{margin:0;padding:0 0 6px;border:0;border-top:1px solid var(--linha)}
@@ -1247,11 +1280,20 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-us-item{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:13px;color:var(--tinta);cursor:pointer}
 .tu-us-item:hover{background:var(--superficie-2)}
 .tu-hist-tudo{display:inline-block;margin-top:8px;font-size:12.5px}
-.tu-hist-filtros{margin:6px 0 10px}
+/* a barra dos Logs (filtros-os.js) no mesmo alinhamento da das outras abas (23/12/2026) */
+.tu-hist-filtros{margin-top:16px}
+.tu-hist-filtros.fo-barra{align-items:flex-end;gap:12px}
+.tu-hist-filtros :is(.fo-campo,.fo-btn){height:38px}
+.tu-hist-filtros .fo-busca{position:relative;margin-top:20px}
+.tu-hist-filtros .fo-busca::before{content:"Buscar";position:absolute;left:0;top:-21px;font:700 11px/14px var(--font-sans);letter-spacing:.05em;
+  text-transform:uppercase;color:var(--mudo)}
+.tu-ninguem{margin:0;padding:12px;font-size:13px;color:var(--mudo)}
+.tu-hf-data{display:flex;flex-direction:column;gap:6px}
+.tu-hf-data .gc-campo{height:38px;box-sizing:border-box}
 .tu-hf-busca .gc-campo{min-width:240px}
-.tu-hist-resumo{display:flex;gap:12px;align-items:baseline;margin:6px 0;font-size:13px}
-.tu-obs{display:block;margin-top:3px;font-size:12px;color:var(--tinta-2)}
-.tu-app-intro{margin:6px 0 12px;font-size:13px;color:var(--mudo)}
+.tu-hist-resumo{display:flex;gap:12px;align-items:baseline;margin:14px 0 0;font-size:13px}
+.tu-hist-resumo+.tu-caixa{margin-top:8px}
+.tu-app-intro{margin:14px 0;font-size:13px;color:var(--mudo)}
 .tu-app-grupos{display:flex;flex-direction:column;gap:10px}
 .tu-app-g{border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
 .tu-app-g summary{display:flex;align-items:center;gap:14px;padding:12px 14px;cursor:pointer;list-style:none}
@@ -1266,6 +1308,26 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-app-t{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--tinta-2)}
 .tu-app-t b{font-size:14px;color:var(--tinta)}
 .tu-app-g .cn-tab{margin:0 14px 12px}
+@media (max-width:640px){
+  .tu-filtro{flex:1 1 calc(50% - 6px);max-width:none}
+  .tu-filtro--seg,.tu-filtro--busca{flex-basis:100%}
+  .tu-barra .cn-seg a{flex:1;justify-content:center}
+  /* cada linha vira um cartão: o nome em cima e, embaixo, o rótulo (data-r) e o valor */
+  .tu-caixa{border:0;background:none;overflow:visible}
+  .tu-caixa .tu-t,.tu-caixa .tu-t tbody{display:block}
+  .tu-caixa .tu-t thead{display:none}
+  .tu-caixa .tu-t tr:not([hidden]){display:block;margin-bottom:10px;padding:10px 12px;border:1px solid var(--linha);
+    border-radius:var(--raio-md);background:var(--superficie)}
+  .tu-caixa .tu-t td,.tu-caixa .tu-t td:first-child{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}
+  .tu-caixa .tu-t tbody tr:is(.cn-linha,.cn-detalhe,.tu-escolhe,:hover)>td{background:none}
+  .tu-caixa .tu-t tr.cn-linha[aria-expanded="true"],.tu-caixa .tu-t tr.cn-detalhe:not([hidden]){background:var(--superficie-2)}
+  .tu-caixa .tu-t td[data-r]::before{flex:none;content:attr(data-r);font-size:12px;color:var(--mudo)}
+  .tu-caixa .tu-t td.tu-nome:first-child{justify-content:flex-start;padding-bottom:5px;font-size:14px}
+  .tu-caixa .tu-t tr.cn-detalhe:not([hidden]){margin-top:-8px}
+  .tu-caixa .tu-t tr.cn-detalhe>td:first-child{display:block;padding:4px 0;text-align:left}
+  .tu-caixa .tu-tecs{align-items:flex-end;min-width:0}
+  .tu-caixa .tu-tecs--linha,.tu-caixa .tu-sit{justify-content:flex-end}
+}
 
 /* ── Almoxarifado (25/10/2026, a prévia aprovada pelo Levi): o saldo de cada peça em cada almoxarifado do Fracttal. A
    faixa de números é a kb-kpis da casa (engenharia.css), com 6 números; a barra do saldo é a parte do mínimo que o
