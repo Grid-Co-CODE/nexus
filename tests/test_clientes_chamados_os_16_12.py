@@ -314,6 +314,8 @@ def test_os_chamados_abrem_com_o_comando_do_cliente_ate_alguem_decidir():
 def test_as_telas_do_cliente_carregam_a_janela_e_as_da_grid_nao(cliente_tela, modo_cliente, logado):
     html = modo_cliente.get("/t/campo/cliente").get_data(as_text=True)
     assert "cliente-os.js" in html and "os-card.css" in html
+    with logado.session_transaction() as s:
+        s.pop("modo_cliente")                                            # de volta ao Nexus da Grid
     assert "cliente-os.js" not in logado.get("/").get_data(as_text=True)
 
 

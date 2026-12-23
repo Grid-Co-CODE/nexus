@@ -558,6 +558,10 @@ LIVRES_CLIENTE = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.sau
 MODO_CLIENTE_ROTAS = frozenset({"casca.modo_cliente_entrar", "casca.modo_cliente_sair", "casca.modo_cliente_clientes"})
 
 
+# o Início do cliente e os números dele (23/12/2026)
+INICIO_DO_CLIENTE = frozenset({"casca.inicio", "torre_campo.cliente_inicio"})
+
+
 def em_modo_cliente() -> bool:
     """O administrador está vendo o Nexus como um cliente? Só administrador: quem perde o acesso sai do modo."""
     return bool(has_request_context() and session.get("admin") and isinstance(session.get("modo_cliente"), dict))
@@ -643,11 +647,15 @@ def _acesso_do_cliente() -> dict:
             "erro": erro}
 
 
+def tem_inicio_do_cliente() -> bool:
+    """O cliente da sessão tem o Início dele (23/12/2026, `campo/inicio_cliente.py`)? O mapa de lá é o status das usinas, que
+    é do Comando: vale com ele, e sem ele o Início leva à 1ª tela, como antes."""
+    return visao_de_cliente() and "campo/cliente" in acesso()["telas"]
+
+
 def primeira_do_cliente() -> str | None:
-    """O endereço da 1ª tela do cliente, na ordem do menu (o Início dele leva até ela)."""
+    """O endereço da 1ª tela do cliente que não tem o Comando, na ordem do menu (o `/` leva até ela)."""
     telas = acesso()["telas"]
-    if "campo/cliente" in telas:
-        return "/t/campo/cliente"            # o Comando do cliente (o mockup: "Abre sempre no Comando")
     for t in sorted(current_app.extensions.get("nexus_torres", []), key=lambda x: x.ordem):
         for s in t.telas:
             if chave(t.id, s.id) in telas:
@@ -656,13 +664,15 @@ def primeira_do_cliente() -> str | None:
 
 
 def portao_cliente():
-    """O portão do cliente: só a tela exata (nada do "resto da torre" que vale para os setores), e o Início leva à 1ª
-    tela dele. O resto, 403 (página) ou JSON (dados), sem dizer o que há atrás."""
+    """O portão do cliente: só a tela exata (nada do "resto da torre" que vale para os setores), e o Início dele (sem o
+    Comando, a 1ª tela). O resto, 403 (página) ou JSON (dados), sem dizer o que há atrás."""
     if request.endpoint in LIVRES_CLIENTE or (request.endpoint or "").endswith(".static"):
         return None
     if request.endpoint in MODO_CLIENTE_ROTAS and em_modo_cliente():
         return None
     a = acesso()
+    if tem_inicio_do_cliente() and request.method in ("GET", "HEAD") and request.endpoint in INICIO_DO_CLIENTE:
+        return None
     if request.endpoint == "casca.inicio" and request.method == "GET":
         from flask import redirect
         from ..prefixo import na_raiz

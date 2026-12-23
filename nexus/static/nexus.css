@@ -82,7 +82,7 @@
   /* o mapa das usinas no Comando do cliente (22/12/2026): a terra, os estados com usina dele, e a usina como um módulo */
   --cli-mapa-terra:#1d2a47; --cli-mapa-area:#17315f; --cli-mapa-celula:rgba(170,195,240,.20);
   --cli-mapa-divisa:rgba(180,200,235,.26); --cli-mapa-contorno:rgba(196,231,85,.75); --cli-mapa-halo:#0d1527;
-  --cli-disp-pronta:#758a32;
+  --cli-disp-pronta:#758a32; --cli-marca:#9fcc3a; --cli-cartao-sombra:rgba(0,0,0,.65);
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;
@@ -155,7 +155,7 @@ html[data-tema="claro"]{color-scheme:light}
   /* o mapa das usinas no Comando do cliente (22/12/2026) */
   --cli-mapa-terra:#d6dde8; --cli-mapa-area:#a9c1e6; --cli-mapa-celula:rgba(255,255,255,.55);
   --cli-mapa-divisa:rgba(40,60,100,.25); --cli-mapa-contorno:#5f7f00; --cli-mapa-halo:#eef2f8;
-  --cli-disp-pronta:#6d8a18;
+  --cli-disp-pronta:#6d8a18; --cli-marca:#8fbf2a; --cli-cartao-sombra:rgba(15,23,42,.28);
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;
@@ -1045,6 +1045,18 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .cli-menu-cab .modo-cliente-sair,.cli-menu-cab .modo-cliente-sair i{color:var(--mudo)}
 .cli-menu-cab .modo-cliente-sair:hover,.cli-menu-cab .modo-cliente-sair:hover i{color:var(--tinta);background:none}
 @media (min-width:821px){.menu-recolhido .cli-itens .cli-menu-item{padding:0}}
+
+/* o recado que segue o mouse no mapa do Início e no gráfico das Ocorrências do cliente */
+.cli-mapa-dica{position:absolute;z-index:6;pointer-events:none;padding:7px 11px;border-radius:var(--raio-controle);background:var(--superficie);
+  border:1px solid var(--linha-forte);font:500 12.5px/17px var(--font-sans);color:var(--tinta-2);white-space:nowrap;box-shadow:0 6px 18px var(--sombra)}
+.cli-mapa-dica b{display:block;color:var(--tinta);font-size:13px}
+.cli-mapa-dica[hidden]{display:none}
+/* a tela do cliente que carrega (23/12/2026, static/cliente-casca.js): o símbolo da Grid no lugar do conteúdo, com o menu no lugar */
+.cli-carrega{position:fixed;right:0;bottom:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:14px;background:var(--fundo);
+  color:var(--mudo);font:400 13px/1.4 var(--font-sans)}
+.cli-carrega[hidden]{display:none}
+.cli-carrega svg{width:52px;fill:var(--cli-marca)}
+.cli-carrega p{margin:0}
 
 /* o mês das telas do cliente, no topo (08/11/2026) */
 .cli-mes{display:flex;align-items:center;gap:8px;margin:0 10px 0 0}

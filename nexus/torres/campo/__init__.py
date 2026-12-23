@@ -1362,6 +1362,17 @@ def luvas_por_ronda() -> dict:
         return {}
 
 
+def rondas_do_cliente() -> tuple[dict, bool]:
+    """(as rondas das usinas do cliente da sessão no mês do topo, se a leitura falhou): a conta da versão do cliente
+    (08/11/2026; sem técnico nem filtro interno), que o Início do cliente usa para o número do cartão."""
+    from ...auth import setor_telas
+    from ...campo import versao_cliente as VCL
+    leitura = visao.rondas()
+    return VCL.rondas(leitura.dados or {}, setor_telas.usinas_do_cliente() or set(), setor_telas.mes_do_cliente(),
+                      respostas=ronda_checklist.respostas(), hoje=visao._agora().date(),
+                      luvas=luvas_por_ronda()), bool(leitura.erro)
+
+
 @bp.route("/rondas")
 def rondas():
     """Cobertura, duração e qualidade da ronda (Levi, 05/10: o estilo do painel de rondas, no tema do Nexus): sete
@@ -1370,17 +1381,12 @@ def rondas():
     duração e a pendência se escolhem no cabeçalho da coluna. "Buscar por usina" leva direto à página da usina.
     Exportar CSV dos registros."""
     dias = DIAS_RONDAS
-    leitura = visao.rondas()
     from ...auth import setor_telas
     if setor_telas.visao_de_cliente():
-        # a versão do cliente (08/11/2026): só as usinas dele, o mês do topo, sem técnico nem filtro interno
-        from ...campo import versao_cliente as VCL
-        mes = setor_telas.mes_do_cliente()
-        return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"),
-                               r=VCL.rondas(leitura.dados or {}, setor_telas.usinas_do_cliente() or set(), mes,
-                                            respostas=ronda_checklist.respostas(), hoje=visao._agora().date(),
-                                            luvas=luvas_por_ronda()),
-                               mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro))
+        r, erro = rondas_do_cliente()
+        return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"), r=r,
+                               mes_nome=setor_telas.nome_do_mes(setor_telas.mes_do_cliente()), erro=erro)
+    leitura = visao.rondas()
     d = leitura.dados
     regiao, regiao_campo, gestor = request.args.get("regiao", ""), _regiao_campo(), _gestor()
     # cliente pelo cadastro (Levi, 05/10: "filtro por cliente e a cobertura das rondas das UFVs do cliente. Essas usinas

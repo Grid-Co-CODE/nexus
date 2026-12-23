@@ -909,7 +909,8 @@ PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `
 O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/pcm/quadro` e `/t/pcm/pecas` na versão
 dele (`do_cliente=True` nas duas telas): `telas.quadro` e a tela do `almoxarifado.registrar` desviam para
 `_quadro_do_cliente` e `pcm/almoxarifado_cliente.html` quando `setor_telas.visao_de_cliente()` (desde 16/12/2026 a linha
-de cada usina do Almoxarifado é a grade alinhada dos Extintores: usina, peças, situação, saídas no mês). A conta é de
+de cada usina do Almoxarifado é a grade alinhada dos Extintores: usina, peças, situação, saídas no mês; desde 23/12/2026 a
+leitura mora em `quadro_do_cliente()` e `almoxarifado.do_cliente()`, que o cartão do Início do cliente também usa). A conta é de
 `nexus/campo/versao_cliente.py` (`quadro` e `almoxarifado`), com as regras na seção "O cliente olhando a tela" de
 `nexus/torres/campo/CLAUDE.md`: só as usinas do cliente, o mês do topo, só leitura, sem equipe, responsável, horas,
 reprogramação, motivos, custo, valor, criticidade, curva, avariadas, recusas nem o inventário. As sub-rotas das duas

@@ -426,23 +426,29 @@ def mesa_planilha():
     return Response(xlsx, mimetype=PLA.MIME, headers={"Content-Disposition": f'attachment; filename="{nome}.xlsx"'})
 
 
-def _extintores_do_cliente():
-    """Os Extintores na versão do cliente (10/11/2026, entrega 2): só as usinas dele, a situação de agora e o mês do topo
-    nas conferências e nas validades (`campo.versao_cliente.extintores`). Sem os filtros, os botões, as fotos, os
-    relatórios nem os não reconhecidos: é a gestão da Segurança."""
+def extintores_do_cliente() -> tuple[dict, bool]:
+    """(os extintores das usinas do cliente da sessão, se a leitura falhou): a conta da tela, que o Início do cliente usa
+    para o número do cartão (`campo/inicio_cliente.py`)."""
     from ...campo import versao_cliente as VCL
     leitura = EXT.extintores()
     d = leitura.dados or {}
     todas, _seguem, _excluidos = DEC.separar(d.get("extintores") or [], d.get("nao_reconhecidos") or [], _decisoes())
+    return VCL.extintores(todas, setor_telas.usinas_do_cliente() or set(), setor_telas.mes_do_cliente()), bool(leitura.erro)
+
+
+def _extintores_do_cliente():
+    """Os Extintores na versão do cliente (10/11/2026, entrega 2): só as usinas dele, a situação de agora e o mês do topo
+    nas conferências e nas validades (`campo.versao_cliente.extintores`). Sem os filtros, os botões, as fotos, os
+    relatórios nem os não reconhecidos: é a gestão da Segurança."""
     mes = setor_telas.mes_do_cliente()
-    r = VCL.extintores(todas, setor_telas.usinas_do_cliente() or set(), mes)
+    r, erro = extintores_do_cliente()
     if request.args.get("formato"):
         # o Excel e o PDF de uma usina (22/12/2026, Levi), no mesmo endereço da tela: o portão do cliente só abre o exato
         from ...campo import cliente_relatorio as CR
         u = next((x for x in r["linhas"] if str(x["uid"]) == request.args.get("usina")), None)
         return CR.resposta("extintores", u, request.args["formato"], mes_nome=setor_telas.nome_do_mes(mes))
     return render_template("hseq/extintores_cliente.html", r=r,
-                           mes_nome=setor_telas.nome_do_mes(mes), erro=bool(leitura.erro))
+                           mes_nome=setor_telas.nome_do_mes(mes), erro=erro)
 
 
 @bp.route("/extintores")

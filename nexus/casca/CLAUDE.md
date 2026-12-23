@@ -213,11 +213,12 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
   `cliente_modo` (a Visão do cliente passa o seu próprio `modo_cliente`, que venceria a do contexto).
 - **O que o cliente vê** (08/11/2026, o mockup da Visão do cliente que o Levi mandou: "a ideia é ter uma visão parecida
   com essa para o cliente"): menu lateral próprio (`casca._vista_cliente`): no alto, o cliente e "Acesso de cliente · só
-  leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); a Visão do cliente vira o item **Comando**, o
-  primeiro, e é onde o Início dele abre; **cada tela é um item, sem grupo por setor** (16/12/2026, Levi: "não quero que a
+  leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); **o primeiro item é o Início** (`/`, desde 23/12/2026:
+  o mapa na janela toda com as telas em cartões, ver "O Início do cliente" em `nexus/torres/campo/CLAUDE.md`) e a Visão do
+  cliente vira o item **Comando**; **cada tela é um item, sem grupo por setor** (16/12/2026, Levi: "não quero que a
   gente se apegue à divisão de setores [...] mostrar tudo como se fosse uma sessão só"; até lá a torre com mais de uma
-  tela virava grupo), com o ícone da tela em `_ICONE_DO_CLIENTE`; sem o Início. Na Visão do
-  cliente, o cabeçalho "Comando · Síntese das suas usinas", "Bom dia/Boa tarde/Boa noite, <cliente>", "N usinas no
+  tela virava grupo), com o ícone da tela em `_ICONE_DO_CLIENTE`. Quem não tem o Comando não tem o Início: o `/` leva à
+  primeira tela dele (`setor_telas.tem_inicio_do_cliente`). Na Visão do cliente, o cabeçalho "Comando · Síntese das suas usinas", "Bom dia/Boa tarde/Boa noite, <cliente>", "N usinas no
   contrato" e "Atualizado às" (a hora do tempo real).
 - **As versões do cliente** (08/11/2026, entrega 1): o **mês no topo** (`setor_telas.mes_do_cliente`, os últimos 12, na
   sessão, `POST /t/base/cliente-mes`) vale para todas as telas do cliente; cada tela recorta por

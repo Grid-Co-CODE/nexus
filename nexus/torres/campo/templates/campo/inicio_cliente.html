@@ -1,0 +1,67 @@
+{# O Início do cliente (23/12/2026). Levi: "eu quero que abra com a visão do mapa que tem comando [...] quando estiver
+   carregando, aparece o logo da grid. E aí vai carregar esse mapa. E sabe esses botões laterais? [...] Ele vai aparecer como
+   cartões suspensos. E aí vai ser uma tela onde ocupa a tela inteira. E assim que a pessoa clica [...] a barra lateral, ela se
+   forma". A página abre sem ler fonte nenhuma: os números vêm do /t/campo/cliente/inicio (campo/inicio_cliente.py), com o logo
+   cobrindo a espera, ou já escritos aqui quando há uma cópia recente. O movimento é do static/cliente-inicio.js. #}
+{% extends "base.html" %}
+{% block titulo %}Início{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='cliente-inicio.css') }}">{% endblock %}
+{% block primeira_abertura %}
+    // antes de pintar: a abertura só na 1ª vez de cada acesso; na volta de uma tela, o menu vira cartões (cliente-inicio.js)
+    (function () {
+      var r = document.documentElement, chave = "nexus.cli.abertura:{{ cid }}" + (noCelular ? ":cel" : ""), abre = false, de = null;
+      try {
+        abre = !sessionStorage.getItem(chave); sessionStorage.setItem(chave, "1");
+        de = sessionStorage.getItem("nexus.cli.de"); sessionStorage.removeItem("nexus.cli.de");
+      } catch (e) {}
+      if (abre) r.classList.add("ini-abrindo");
+      else if (de) { r.setAttribute("data-ini-de", de); if (innerWidth > 820) r.classList.add("ini-tela"); }
+      // o script que não chegou não deixa a página escondida
+      setTimeout(function () { if (!window.NexusInicioCliente) r.classList.remove("ini-abrindo", "ini-tela"); }, 9000);
+    })();
+{% endblock %}
+{% block topo_acoes %}
+  {% if vista_cliente.modo %}<div class="ini-modo" role="group" aria-label="Modo cliente"><b>Modo cliente</b>
+    {% if session.admin %}<button type="button" data-ver-celular title="Visualizar como celular"><i class="ph ph-device-mobile" aria-hidden="true"></i>Celular</button>{% endif %}
+    <form method="post" action="{{ raiz }}/t/base/modo-cliente/sair" data-sai-do-cliente><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" title="Sair do modo cliente"><i class="ph ph-sign-out" aria-hidden="true"></i>Sair</button></form>
+  </div>{% endif %}
+{% endblock %}
+{% block classe_conteudo %}conteudo--inicio{% endblock %}
+{% block conteudo %}
+{% set cartoes = [] %}{% for x in vista_cliente.itens if x.url != '/' %}{% if x.tipo == 'item' %}{% set _ = cartoes.append((x.url, x.icone, x.nome)) %}{% else %}{% for s in x.telas %}{% set _ = cartoes.append((s.url, x.icone, s.nome)) %}{% endfor %}{% endif %}{% endfor %}
+<div class="ini" id="ini" data-dados="{{ raiz }}/t/campo/cliente/inicio" data-comando="{{ raiz }}/t/campo/cliente" data-raiz="{{ raiz }}">
+  <div class="ini-cena">
+    <div class="cli-mapa" id="cli-mapa" data-geo="{{ url_for('static', filename='cos/mapa-brasil.json') }}"></div>
+    <div class="ini-veu" aria-hidden="true"></div>
+    <section class="ini-painel" aria-labelledby="ini-nome">
+      <p class="ini-oi">{{ saudacao }},</p>
+      <h1 id="ini-nome"{% if vista_cliente.nome|length > 16 %} class="ini-longo"{% endif %}>{{ vista_cliente.nome }}</h1>
+      <dl class="ini-fatos"></dl>
+      <h2 class="ini-agora" hidden>As usinas agora<small></small></h2>
+      <ul class="ini-leg"></ul>
+      <p class="ini-nota ini-nota--fora"></p>
+      <p class="ini-nota ini-nota--aviso" role="status"></p>
+    </section>
+  </div>
+  <nav class="ini-cartoes" aria-label="Telas do cliente" style="--n:{{ cartoes|length }}">
+    {% for url, icone, nome in cartoes %}
+    <a class="ini-it" href="{{ raiz }}{{ url }}"><span class="ini-f" aria-hidden="true"></span><i class="ph ph-{{ icone }}" aria-hidden="true"></i><b class="ini-n">{{ nome }}</b><span class="ini-v"></span><span class="ini-d"></span></a>
+    {% endfor %}
+  </nav>
+  <div class="ini-abre" role="status" aria-label="Carregando as suas usinas">
+    <svg viewBox="0 0 560 560" aria-hidden="true">
+      <defs>
+        <mask id="ini-m1" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="ini-traco" d="M36 205A244 244 0 0 1 524 205"/></mask>
+        <mask id="ini-m2" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="ini-traco" d="M70 236H300"/></mask>
+        <mask id="ini-m3" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="ini-traco" d="M268 322H518A240 240 0 0 1 40 268"/></mask>
+      </defs>
+      <g mask="url(#ini-m1)"><path d="M13.7 193.5A280 280 0 0 1 546.3 193.5H459.2A199 199 0 0 0 100.8 193.5Z"/></g>
+      <g mask="url(#ini-m2)"><path d="M100.8 193.5H219C231 193.5 238 199 243 208L280 280H81A199 199 0 0 1 100.8 193.5Z"/></g>
+      <g mask="url(#ini-m3)"><path d="M280 280H560A280 280 0 0 1 0 280H81A199 199 0 0 0 459.2 366.5H341C329 366.5 322 361 317 352Z"/></g>
+    </svg>
+  </div>
+</div>
+{% if dados %}<script type="application/json" id="ini-dados">{{ dados|tojson }}</script>{% endif %}
+<script src="{{ url_for('static', filename='cliente-mapa.js') }}" defer></script>
+<script src="{{ url_for('static', filename='cliente-inicio.js') }}" defer></script>
+{% endblock %}

@@ -95,8 +95,12 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert r.status_code == 302
     with c.session_transaction() as s:
         assert s["via"] == "cliente" and s["cliente_id"] == 1 and not s["admin"]
-    # o Início leva à tela dele; nela, o cliente da sessão, sem escolha, e o ?cliente= de outro é ignorado
-    assert c.get("/").headers["Location"].endswith("/t/campo/cliente")
+    # abre no Início dele (23/12/2026: o mapa e os cartões das telas), sem nada da Grid
+    ini = c.get("/")
+    assert ini.status_code == 200 and "Thopen</h1>" in ini.get_data(as_text=True) and "Modo cliente" not in ini.get_data(as_text=True)
+    d = c.get("/t/campo/cliente/inicio").get_json()
+    assert d["nome"] == "Thopen" and d["fatos"][0] == ["2", "usinas em operação"]
+    # no Comando, o cliente da sessão, sem escolha, e o ?cliente= de outro é ignorado
     html = c.get("/t/campo/cliente?cliente=2&usina=3").get_data(as_text=True)
     # o cabeçalho e o menu do próprio cliente (08/11/2026, o mockup): "Bom dia, Thopen", "Comando", só leitura
     assert re.search(r"(Bom dia|Boa tarde|Boa noite), Thopen</h1>", html) and "2 usinas no contrato" in html
@@ -173,13 +177,14 @@ def test_o_modo_cliente_do_administrador(app, dados, cliente_tela, logado):
     assert logado.post("/t/base/modo-cliente", data={"codigo": "errado", "cliente_id": "1"}).status_code == 403
     assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "999"}).status_code == 400
     assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "1"}).status_code == 303
-    # agora ele vê como o cliente: o Início leva à tela dele, o cliente é o do modo, o resto fecha, sem sino
-    assert logado.get("/").headers["Location"].endswith("/t/campo/cliente")
+    # agora ele vê como o cliente: o Início é o do cliente, com o Sair à mão; o resto fecha, sem sino
+    ini = logado.get("/").get_data(as_text=True)
+    assert ">Thopen</h1>" in ini and 'class="ini-modo"' in ini and "/t/base/modo-cliente/sair" in ini.split("</header>", 1)[0]
     pag = logado.get("/t/campo/cliente?cliente=2").get_data(as_text=True)
     assert ", Thopen</h1>" in pag and 'id="vc-cliente"' not in pag and 'class="sino-topo"' not in pag
     menu = pag.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert "<b>Thopen</b>Modo cliente · só leitura" in menu and "Sair do modo cliente" in menu
-    assert ">Comando</span>" in menu and ">Início</span>" not in menu        # o menu do cliente (o mockup)
+    assert re.findall(r'cli-menu-item" href="([^"]+)"', menu)[:2] == ["/", "/t/campo/cliente"]      # o Início dele e o Comando
     assert 'id="modo-cliente-card"' not in pag
     assert 'id="menu-busca"' not in pag and "menu-busca.js" not in pag      # a busca do menu (14/11) é da Grid
     assert logado.get("/t/menu/busca").status_code == 403

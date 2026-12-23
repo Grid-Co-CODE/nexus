@@ -666,18 +666,24 @@ def _cartoes(d: dict, r: dict | None) -> list[dict]:
     return out
 
 
+def do_cliente() -> tuple[dict, bool]:
+    """(o almoxarifado das usinas do cliente da sessão, se não deu para ler): a conta da versão do cliente (10/11/2026,
+    entrega 2; sem custo nem a gestão do PCM), que o Início do cliente usa para o número do cartão."""
+    from ..auth import setor_telas as ST
+    from ..campo import versao_cliente as VCL
+    g = montar()
+    d = g.dados or {}
+    ok = d.get("estado") == "ok"
+    return VCL.almoxarifado(d if ok else {}, ST.usinas_do_cliente() or set(), ST.mes_do_cliente()), bool(g.erro) or not ok
+
+
 def registrar(bp) -> None:
     @bp.route(f"/{TELA}", endpoint=TELA)
     def tela():
-        g = montar()
-        d = g.dados or {}
         from ..auth import setor_telas as ST
         if ST.visao_de_cliente():
-            # a versão do cliente (10/11/2026, entrega 2): o almoxarifado das usinas dele, sem custo nem a gestão do PCM
-            from ..campo import versao_cliente as VCL
             mes = ST.mes_do_cliente()
-            ok = d.get("estado") == "ok"
-            r = VCL.almoxarifado(d if ok else {}, ST.usinas_do_cliente() or set(), mes)
+            r, erro = do_cliente()
             if request.args.get("formato"):
                 # o Excel e o PDF de um almoxarifado (22/12/2026, Levi), no mesmo endereço da tela: o portão do cliente só
                 # abre o exato
@@ -686,7 +692,9 @@ def registrar(bp) -> None:
                 return CR.resposta("almoxarifado", a, request.args["formato"], mes_nome=ST.nome_do_mes(mes),
                                    saldo_de=r["saldo_de"])
             return render_template("pcm/almoxarifado_cliente.html", r=r,
-                                   mes_nome=ST.nome_do_mes(mes), erro=bool(g.erro) or not ok)
+                                   mes_nome=ST.nome_do_mes(mes), erro=erro)
+        g = montar()
+        d = g.dados or {}
         # quantas contagens do inventário esperam o PCM (o número da aba Inventário) e a última contagem gravada de cada
         # almoxarifado; fora da conta guardada de 5 min, porque o estado vem dos eventos e muda a cada revisão. UMA chamada ao
         # `revisao.resumo` por abertura: a falha de leitura não fica guardada, e duas chamadas leriam o livro duas vezes justo

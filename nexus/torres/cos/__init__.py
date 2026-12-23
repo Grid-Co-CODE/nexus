@@ -554,17 +554,39 @@ def _andamento_cos(cfg, agora, leitura=None):
     return itens, [x for _c, x in fotos] + ciclos + [panorama], erros
 
 
+def ocorrencias_do_cliente(cfg, agora, chave) -> dict | None:
+    """As ocorrências das usinas do cliente da sessão no mês `chave` (AAAA-MM), com as em andamento quando é o mês corrente: a
+    conta da tela, que o Início do cliente usa para o número do cartão (`campo/inicio_cliente.py`). None sem a leitura."""
+    from ...campo import chamados_do_cliente as CDC
+    from ...campo import versao_cliente as VCL
+    from ...campo import visao
+    leitura = NO.ler(cfg, agora)
+    andamento, falta = None, False
+    if chave == NO.meses(agora)[0][0]:
+        andamento, _l, erros = _andamento_cos(cfg, agora, leitura)
+        falta = bool(erros)
+    p = NO.painel(leitura, agora, chave, andamento=andamento)
+    if not p:
+        return None
+    b = visao._Base()
+    nomes = {uid: str(u.get("nome") or "") for uid, u in b.por_id.items()}
+    minhas = ST.usinas_do_cliente() or set()
+    usina_de, ligadas = VCL.usina_do_cos(b, CDC._catalogo())
+    return {"r": VCL.ocorrencias(p.itens, usina_de, minhas, nomes), "falta": falta, "carregando": p.carregando, "b": b,
+            "nomes": nomes, "minhas": minhas, "usina_de": usina_de, "leitura": leitura,
+            # a usina que o COS não tem como ligar não é "sem ocorrência": sai dita pelo nome
+            "sem_leitura": sorted(nomes.get(uid, "") for uid in minhas - ligadas)}
+
+
 def _ocorrencias_do_cliente():
     """As Ocorrências na versão do cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"): as usinas dele, no mês do
     topo, no mesmo formato de linha (`campo.versao_cliente.ocorrencias`), com o gráfico da disponibilidade que sai delas
     (`campo.disponibilidade_cliente`). Do endereço só valem os filtros desta tela, sempre dentro das usinas dele, e o
     `?formato=xlsx` com eles; o CSV da Grid, que leva os nomes, não. O aviso não diz qual fonte falhou, porque o texto dela
     traz o nome de outros clientes."""
-    from ...campo import chamados_do_cliente as CDC
     from ...campo import cliente_relatorio as CR
     from ...campo import disponibilidade_cliente as DC
     from ...campo import versao_cliente as VCL
-    from ...campo import visao
     cfg, agora, mes = current_app.config, AND.agora(), ST.mes_do_cliente()
     fonte, chave = AND.fonte(cfg), f"{mes:%Y-%m}"
     antes = chave not in {m[0] for m in NO.meses(agora)}
@@ -573,21 +595,10 @@ def _ocorrencias_do_cliente():
     cliente = str((session.get("modo_cliente") or session.get("usuario") or {}).get("nome") or "")
     if fonte.ligada and not antes:
         try:
-            leitura = NO.ler(cfg, agora)
-            andamento = None
-            if chave == NO.meses(agora)[0][0]:
-                andamento, _l, erros = _andamento_cos(cfg, agora, leitura)
-                falta = bool(erros)
-            p = NO.painel(leitura, agora, chave, andamento=andamento)
-            if p:
-                b = visao._Base()
-                nomes = {uid: str(u.get("nome") or "") for uid, u in b.por_id.items()}
-                minhas = ST.usinas_do_cliente() or set()
-                usina_de, ligadas = VCL.usina_do_cos(b, CDC._catalogo())
-                r = VCL.ocorrencias(p.itens, usina_de, minhas, nomes)
-                # a usina que o COS não tem como ligar não é "sem ocorrência": sai dita pelo nome
-                sem_leitura = sorted(nomes.get(uid, "") for uid in minhas - ligadas)
-                carregando = p.carregando
+            d = ocorrencias_do_cliente(cfg, agora, chave)
+            if d:
+                r, falta, carregando, sem_leitura = d["r"], d["falta"], d["carregando"], d["sem_leitura"]
+                b, nomes, minhas, usina_de, leitura = d["b"], d["nomes"], d["minhas"], d["usina_de"], d["leitura"]
         except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
             _log.warning("Ocorrências do cliente: não consegui montar (%s)", type(e).__name__)
             r = None

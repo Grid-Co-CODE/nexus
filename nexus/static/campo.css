@@ -3234,57 +3234,8 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv--seis .eqtv-barras{height:2.1em}
 .eqtv-mon-continua{margin:0 0 -.4vh;color:var(--tinta-2);font:700 .85em/1.2 var(--font-display)}
 
-/* ===== o mapa das usinas do cliente (22/12/2026, static/cliente-mapa.js), em cima da tabela do Comando ===== */
-.cli-mapa{position:relative;height:clamp(360px,56vh,580px);border-radius:0 0 var(--raio-md) var(--raio-md);overflow:hidden;cursor:grab;
-  touch-action:pan-y;user-select:none}      /* no celular, o dedo que sobe rola a página; os lados e os dois dedos são do mapa */
-.cli-mapa.cli-mapa--arrasta{cursor:grabbing}
-.cli-mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.cli-mapa .viz{fill:var(--cli-mapa-terra);opacity:.38}
-.cli-mapa .uf{fill:var(--cli-mapa-terra);stroke:var(--cli-mapa-divisa);stroke-width:1;vector-effect:non-scaling-stroke}
-.cli-mapa .uf-c{fill:var(--cli-mapa-area);stroke:var(--cli-mapa-contorno);stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.cli-mapa .cel{fill:url(#cli-celulas);pointer-events:none}
-.cli-mapa-uf{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 var(--font-sans);color:var(--mudo);opacity:.75;pointer-events:none;white-space:nowrap}
-.cli-mapa-uf--c{color:var(--tinta-2);opacity:.95;font-size:13px}
-/* cada usina é uma bolinha na cor do status, e a parada é o losango com o "!", como no mapa do COS (22/12/2026, Levi: "as
-   bolinhas, coloca ali que nem tá no mapa do COS"). `--r` é o raio, do cliente-mapa.js; a mesma marca vai na legenda */
-.cli-pts,.cli-nomes{position:absolute;inset:0;pointer-events:none}
-.cli-pt{--r:6px;--cor:var(--mudo);position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);
-  padding:0;border:0;border-radius:50%;background:radial-gradient(circle,var(--cli-mapa-halo) 0 33%,var(--cor) 38%);
-  box-shadow:0 0 0 1.5px var(--cli-mapa-halo),0 0 calc(var(--r)*1.7) color-mix(in srgb,var(--cor) 70%,transparent)}
-.cli-pt--ok{--cor:var(--ok-cheio)}
-.cli-pt--alerta{--cor:var(--alerta-cheio)}
-.cli-pt--alerta::after{content:"!";position:absolute;right:calc(var(--r)*-.55);top:calc(var(--r)*-.6);width:calc(var(--r)*1.25);height:calc(var(--r)*1.25);
-  border-radius:50%;background:var(--cor);box-shadow:0 0 0 1px var(--cli-mapa-halo);color:var(--sobre-cheio);
-  font:800 calc(var(--r)*1.05)/calc(var(--r)*1.25) var(--font-sans);text-align:center}
-.cli-pt--critico{--cor:var(--critico-cheio);background:none;box-shadow:none}
-.cli-pt--critico::before{content:"";position:absolute;inset:14%;border-radius:2px;background:var(--cor);transform:rotate(45deg);
-  box-shadow:0 0 0 1.5px var(--cli-mapa-halo),0 0 calc(var(--r)*1.7) var(--cor)}
-.cli-pt--critico::after{content:"!";position:absolute;inset:0;color:var(--sobre-cheio);
-  font:800 calc(var(--r)*1.25)/calc(var(--r)*2.04) var(--font-sans);text-align:center}
-.cli-pt.aceso,.cli-pt:focus-visible{outline:2px solid var(--tinta);outline-offset:3px;z-index:2}
-.cli-pt.sel{outline:2px solid var(--verde);outline-offset:3px;z-index:3}
-.cli-fio{fill:none;stroke:var(--tinta-2);stroke-opacity:.5;stroke-width:1}
-.cli-lugar{fill:none;stroke:var(--tinta);stroke-opacity:.8;stroke-width:4;stroke-linecap:round}
-.cli-nome{position:absolute;left:0;top:0;height:18px;padding:0 6px;border:1px solid var(--linha-forte);border-radius:5px;background:var(--superficie);
-  color:var(--tinta);font:600 11px/16px var(--font-sans);white-space:nowrap;box-sizing:border-box}
-.cli-nome[hidden]{display:none}
-.cli-nome--critico{border-color:color-mix(in srgb,var(--critico-cheio) 65%,transparent)}
-.cli-mapa-dica{position:absolute;z-index:6;pointer-events:none;padding:7px 11px;border-radius:var(--raio-controle);background:var(--superficie);
-  border:1px solid var(--linha-forte);font:500 12.5px/17px var(--font-sans);color:var(--tinta-2);white-space:nowrap;box-shadow:0 6px 18px var(--sombra)}
-.cli-mapa-dica b{display:block;color:var(--tinta);font-size:13px}
-.cli-mapa-dica[hidden]{display:none}
-.cli-mapa-zoom{position:absolute;right:12px;top:12px;z-index:5;display:grid;gap:5px}
-.cli-mapa-zoom button{width:32px;height:32px;border-radius:var(--raio-controle);border:1px solid var(--linha-forte);background:var(--superficie);
-  color:var(--tinta);cursor:pointer;display:grid;place-items:center;font-size:15px}
-.cli-mapa-zoom button:hover{border-color:var(--verde)}
-.cli-mapa-leg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0;font-size:12.5px;color:var(--mudo)}
-.cli-mapa-leg span{display:inline-flex;align-items:center;gap:7px}
-.cli-mapa-leg .cli-pt{--r:5.5px;position:relative;left:auto;top:auto;flex:none}
-.cli-mapa-leg .cli-pt--critico{--r:7px}
-.vc-corpo .cli-mapa-q{padding:0;overflow:hidden}
-.cli-mapa-q .vc-q-cab{padding:14px 18px 12px;margin:0}
+/* a coluna do Comando do cliente */
 .cli-col{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.cli-col>.vc-q{margin-top:0}
-.cli-mapa-fora{margin:0;padding:10px 18px;font-size:12.5px}
 /* as outras rondas da usina, na barra lateral do cliente (22/12/2026) */
 .rg-outras{display:flex;align-items:center;gap:6px;margin:12px 0 0}
 .rg-outras .gc-campo{min-width:0;flex:0 1 190px}
@@ -3393,8 +3344,6 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
   #vc-numeros .vc-num:nth-child(-n+2){grid-column:1 / -1;padding-left:0;border-left:0}
   .cli-rondas-num .vc-num-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
   .cli-rondas-num .vc-num:nth-child(3){grid-column:1 / -1}
-  .cli-mapa{height:min(62vh,420px)}
-  .cli-mapa-zoom{top:auto;bottom:12px}
   .cli-kb-filtro,.cli-ch-abas{width:100%}
   .cli-ch-aba{flex:1}
   /* o quadro da semana: um dia por vez, e o dedo passa ao seguinte */

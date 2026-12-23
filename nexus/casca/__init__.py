@@ -65,6 +65,10 @@ def inicio():
     (tests/test_rotas_no_caminho_do_nexus.py). A aba Sugestões (24/10/2026) é `/?aba=sugestoes` pelo mesmo motivo, e o
     envio dela era o único POST da raiz até a aba Usinas (14/12/2026, `/?aba=usinas`): o "Mostrar" da senha e o envio
     da planilha de acessos também são POST."""
+    if setor_telas.visao_de_cliente():
+        # o Início do cliente (23/12/2026): o mapa e os cartões; o portão já deixou passar só o GET de quem o tem
+        from ..torres.campo.cliente_tela import pagina_do_inicio       # adiado: casca -> torres seria circular no import
+        return pagina_do_inicio()
     aba = request.args.get("aba")
     if aba == "sugestoes":
         return _sugestoes()
@@ -649,8 +653,9 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
     """O menu lateral do cliente (e do administrador no Modo cliente), no desenho do mockup da Visão do cliente
     (08/11/2026, Levi: "a ideia é ter uma visão parecida com essa para o cliente"): no alto, o cliente e "acesso de
     cliente · só leitura"; a Visão do cliente vira o item **Comando**, o primeiro; torre com uma tela só vira um item com
-    o nome da tela (Rondas); com mais de uma, o grupo da torre (Segurança: Extintores, EPI e EPC). Sem o Início: o Início
-    do cliente já é o Comando. None para quem não é cliente.
+    o nome da tela (Rondas); com mais de uma, o grupo da torre (Segurança: Extintores, EPI e EPC). Desde 23/12/2026 o
+    primeiro é o Início dele (o mapa e os cartões, `campo/inicio_cliente.py`), com o Comando logo depois. None para quem
+    não é cliente.
     Sem a divisão por setor desde 16/12/2026 (Levi: "eu também não quero que a gente se apegue à divisão de setores [...]
     A gente vai mostrar tudo como se fosse uma sessão só, que como é para o cliente, a visão é mais simples e direta"):
     cada tela vira um item, na ordem das torres, com o ícone dela (`_ICONE_DO_CLIENTE`; sem ele, o da torre)."""
@@ -671,7 +676,8 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
                           "icone": _ICONE_DO_CLIENTE.get(f"/t/{t['id']}/{s['id']}", t["icone"])})
     itens.sort(key=lambda x: x["url"] not in _DEPOIS_DO_COMANDO)      # o resto segue a ordem das torres
     mes = setor_telas.mes_do_cliente()
-    return {"nome": nome or "Cliente", "modo": modo, "itens": ([comando] if comando else []) + itens,
+    inicio = [{"tipo": "item", "nome": "Início", "url": "/", "icone": "house", "filhas": ()}] if setor_telas.tem_inicio_do_cliente() else []
+    return {"nome": nome or "Cliente", "modo": modo, "itens": inicio + ([comando] if comando else []) + itens,
             "mes": f"{mes:%Y-%m}", "meses": setor_telas.meses_do_cliente()}
 
 

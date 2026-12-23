@@ -68,6 +68,8 @@ ESCURO_DE_SEMPRE = {
     "--cli-mapa-terra": "#1d2a47", "--cli-mapa-area": "#17315f", "--cli-mapa-celula": "rgba(170,195,240,.20)",
     "--cli-mapa-divisa": "rgba(180,200,235,.26)", "--cli-mapa-contorno": "rgba(196,231,85,.75)",
     "--cli-mapa-halo": "#0d1527", "--cli-disp-pronta": "#758a32",
+    # o Início do cliente: o símbolo da Grid e a sombra dos cartões suspensos (tokens novos, 23/12/2026)
+    "--cli-marca": "#9fcc3a", "--cli-cartao-sombra": "rgba(0,0,0,.65)",
     "--mapa-mar": "#0d1526",
     "--mapa-terra": "#1c2640", "--mapa-borda": "rgba(255,255,255,.22)", "--mapa-sigla": "rgba(233,238,246,.42)",
     "--clarao-a04": "rgba(255,255,255,.04)", "--clarao-a05": "rgba(255,255,255,.05)",

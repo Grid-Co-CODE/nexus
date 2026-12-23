@@ -2361,7 +2361,8 @@ visão na tela início e na parte de visão geral".
 **Só do cliente desde 09/11/2026** (Levi, pelo Scrum master: "O 'visão do cliente' pode tirar pois já temos no modo cliente
 do nosso menu"): `Tela.so_do_cliente` tira a tela do menu da Grid (`montar_menu(cliente=...)`) e da lista dos setores da
 Grid em Base → Acessos; a rota leva quem é da Grid fora do Modo cliente à Visão do responsável. Para o cliente e para o
-administrador no Modo cliente nada mudou: é o Comando deles (`casca._vista_cliente`, `setor_telas.primeira_do_cliente`).
+administrador no Modo cliente é o Comando deles (`casca._vista_cliente`); desde 23/12/2026 a porta de entrada é o Início do
+cliente, com o mapa (seção "O Início do cliente").
 A escolha do cliente (a fase 1, abaixo) não abre mais para a Grid; a conta (`campo/visao_cliente.py`) é a mesma.
 
 **O próprio cliente na tela (07/11/2026, o acesso dos clientes; regras em `nexus/casca/CLAUDE.md`, seção Acessos):** a
@@ -2607,7 +2608,7 @@ Levi, com a foto do menu da Apolo. O esboço aprovado é local (`docs/mockups/mo
     dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`).
   - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência.
 - **Comando:** todas as usinas numa tabela só, quem precisa de atenção primeiro; e o **mapa** (`static/cliente-mapa.js`,
-  `cliente_tela._mapa`), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
+  `inicio_cliente.mapa`; desde 23/12/2026 mora no Início do cliente), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
   a de outro estado (a Goytacazes 1, do RJ, tem no cadastro uma do Ceará: 1 de 175), fica fora do desenho e é dita embaixo.
   A leitura que falhou não diz mais "não há usina ligada ao seu acesso".
 - **Chamados:** o clique na linha abre os comentários, do mais antigo ao mais novo; o número da OS abre o card.
@@ -2655,6 +2656,8 @@ Prova: `tests/test_clientes_disponibilidade_22_12.py`.
 
 ### O Comando com o mapa de bolinhas, os chamados pelo banco e o celular (22/12/2026)
 
+(Desde 23/12/2026 o mapa está no Início do cliente, abaixo, e não no Comando.)
+
 Levi, na mesma tarde, com a foto do Comando da Thopen: "as bolinhas, coloca ali que nem tá no mapa do COS"; "esses KPIs
 também dá para reduzir [...] essa parte de concluída. Eu não vejo necessidade de aparecer"; "Chamados é muito importante";
 "tem que ser responsivo e quero um botão de 'visualizar como celular' para administradores".
@@ -2683,6 +2686,38 @@ também dá para reduzir [...] essa parte de concluída. Eu não vejo necessidad
 
 Prova: `tests/test_clientes_celular_mapa_22_12.py`; medido a 390, 768, 1440 e 1690 px nos dois temas: nenhuma tela do
 cliente passa da largura.
+
+### O Início do cliente (23/12/2026)
+
+Levi: "eu quero que abra com a visão do mapa que tem comando [...] quando estiver carregando, aparece o logo da grid. E aí vai
+carregar esse mapa. E sabe esses botões laterais? [...] Ele vai aparecer como cartões suspensos [...] assim que a pessoa clica
+[...] a barra lateral, ela se forma"; "o mapa da usina e as informações ali do cliente"; vendo o esboço: "tudo assim que tá
+contando ali tem que aparecer no mapa [...] só tem que aparecer as que estão em operação, claro. De acordo com o registro
+mestre"; "seria interessante ficar fixo ali, do lado esquerdo"; "gostei do jeito que ficou". O esboço é local
+(`docs/mockups/cliente-inicio-23-12/` do Projeto API PV; tem dado de verdade, nunca commitar).
+
+- **Onde mora:** o `/` do cliente (`casca.inicio` → `cliente_tela.pagina_do_inicio`, `campo/inicio_cliente.html`,
+  `static/cliente-inicio.css` e `.js`). A página abre na hora, sem número; os números vêm de `/t/campo/cliente/inicio`
+  (`campo/inicio_cliente.py`), guardados 1 min por cliente, mês e telas, e a volta ao Início já nasce com a cópia. Vale
+  enquanto o cliente tem o Comando (`setor_telas.tem_inicio_do_cliente`). **O mapa saiu do Comando.**
+- **Nenhuma conta nova:** o número do cartão sai da função que a tela dele usa (`ocorrencias_do_cliente`, `rondas_do_cliente`,
+  `quadro_do_cliente`, `almoxarifado.do_cliente`, `extintores_do_cliente`): o cartão e a tela nunca discordam. Tela nova do
+  cliente ganha a conta em `inicio_cliente.CARTOES`; sem ela o cartão aparece sem número.
+- **Toda usina contada está no mapa**, com um desenho por situação (parada, com perda, sem comunicação, gerando, sem leitura),
+  e o clique na situação mostra quais. A que não tem posição no cadastro é dita pelo nome. **O caso:** a Ibipeba, mobilizada
+  em 01/12/2026 e ainda sem monitoramento, fica "sem leitura", nunca parada; o Levi viu e deixou assim.
+- **O movimento é todo `element.animate`**: o Windows dele está sem animação, e o `nexus.css` zera `transition` e `animation`
+  nesse modo. A abertura inteira (símbolo, logo, mapa) só na 1ª vez de cada acesso (`sessionStorage`); tecla ou clique pula.
+- **O cartão vira o item do menu:** os cartões voam até os lugares medidos do menu de verdade, a página é pedida no meio do
+  voo e o "Carregando" (`cliente-casca.js`, no `base.html`) segura a tela até a próxima pintar. O caminho de volta desfaz.
+  - **Sem `speculationrules`:** o navegador espera só 1 s pela página adiantada e depois a pede outra vez (medido); a tela
+    lenta era montada duas vezes no servidor.
+- **O painel nunca encosta nos cartões** (`caber`): em tela baixa os nomes embaixo de cada situação abrem no clique e, se
+  ainda não couber, o painel aperta. O caso: a Athon, 10 usinas, a 1366 por 650.
+- **Tema claro:** o topo continua navy (regra da casa) e por isso fica opaco; no escuro ele é transparente sobre o mapa.
+
+Prova: `tests/test_clientes_inicio_23_12.py`; no navegador, com o Windows sem animação, a Apolo, a Athon e a Thopen de 390 a
+1905 px, nos dois temas: abertura, situações, ida, volta, o Voltar, leitura lenta, leitura que falha e menu recolhido.
 
 ## Mapa de equipe (08/11/2026)
 

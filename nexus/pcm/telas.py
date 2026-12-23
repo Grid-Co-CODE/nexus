@@ -456,11 +456,9 @@ def quadro():
     return render_template("pcm/quadro.html", **ctx)
 
 
-def _quadro_do_cliente():
-    """O Quadro da semana na versão do cliente (09/11/2026, entrega 2): a programação do mês do topo só nas usinas dele,
-    por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
-    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
-    Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
+def quadro_do_cliente(semana: str = "") -> dict:
+    """{"r", "kb", "erro", "mes"} do Quadro da semana nas usinas do cliente da sessão: a conta da tela, que o Início do
+    cliente usa para o número do cartão (`campo/inicio_cliente.py`)."""
     from ..campo import responsaveis as campo_resp
     from ..campo import versao_cliente as VCL
     from ..campo import visao
@@ -475,12 +473,20 @@ def _quadro_do_cliente():
         nomes, nome_de = None, {}
     semanas = [s for s in (leitura.dados or {}).get("semanas") or [] if isinstance(s, dict)]
     usina_de = (lambda n: nomes.usina(n, fracttal=n)[0]) if nomes else (lambda n: None)
-    r = VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de)
     # o Kanban da semana (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como Kanban"); a semana vem
     # do endereço (`semana`, a segunda), dentro do mês do topo
-    kb = VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, request.args.get("semana", ""))
-    return render_template("pcm/quadro_cliente.html", r=r, kb=kb, mes_nome=ST.nome_do_mes(mes),
-                           erro=leitura.dados is None or nomes is None)
+    return {"r": VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de),
+            "kb": VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, semana),
+            "erro": leitura.dados is None or nomes is None, "mes": mes}
+
+
+def _quadro_do_cliente():
+    """O Quadro da semana na versão do cliente (09/11/2026, entrega 2): a programação do mês do topo só nas usinas dele,
+    por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
+    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
+    Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
+    d = quadro_do_cliente(request.args.get("semana", ""))
+    return render_template("pcm/quadro_cliente.html", r=d["r"], kb=d["kb"], mes_nome=ST.nome_do_mes(d["mes"]), erro=d["erro"])
 
 
 def _volta_equipe(f) -> str:

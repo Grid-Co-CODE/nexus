@@ -25,6 +25,8 @@
   {# o card da OS do cliente abre numa janela por cima de qualquer tela dele (16/12/2026, static/cliente-os.js) #}
   {% if vista_cliente %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
   <script src="{{ url_for('static', filename='cliente-os.js') }}" defer></script>{% endif %}
+  {# o estilo que uma página só precisa antes de pintar (o Início do cliente, 23/12/2026) #}
+  {% block cabeca %}{% endblock %}
   {# o pop-up de login (24/11/2026, Levi: os supervisores "perdem tudo" quando o login aparece no meio da OS): a sessão que
      cai abre o pop-up por cima da tela, e a janela não vai mais ao Entrar. Sem defer: a conferência da sessão, no fim da
      página, já pode chamá-lo #}
@@ -393,6 +395,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='insights-supervisor.css') }}">
   <script>window.NEXUS_LEMBRETE = {{ lembrete_insights|tojson }};</script>
   <script src="{{ url_for('static', filename='insights-supervisor.js') }}" defer data-diag-js="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+  {% endif %}
+  {% if vista_cliente %}
+  {# o símbolo da Grid enquanto a próxima tela do cliente carrega (23/12/2026, static/cliente-casca.js) #}
+  <div class="cli-carrega" id="cli-carrega" role="status" hidden><svg viewBox="0 0 560 560" aria-hidden="true">{% include "_simbolo_grid.html" %}</svg><p>Carregando</p></div>
+  <script src="{{ url_for('static', filename='cliente-casca.js') }}" defer></script>
   {% endif %}
   {% if session.admin and cliente_modo %}<script src="{{ url_for('static', filename='ver-celular.js') }}" defer></script>{% endif %}
   {% if session.admin and not cliente_modo %}

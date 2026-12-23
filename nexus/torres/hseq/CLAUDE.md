@@ -552,7 +552,8 @@ ao Fracttal, a imagem no PDF, e a foto não anexada e o Fracttal recusando sem d
 ## A versão do cliente de Extintores (10/11/2026) e as luvas nas Rondas dele (22/12/2026)
 
 O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/hseq/extintores` na versão dele
-(`do_cliente=True`; `_extintores_do_cliente` no `__init__`, template `extintores_cliente.html`, com o Excel e o PDF de
+(`do_cliente=True`; `_extintores_do_cliente` no `__init__`, com a leitura em `extintores_do_cliente()`, a mesma do cartão do
+Início dele, template `extintores_cliente.html`, com o Excel e o PDF de
 cada usina por `?formato=xlsx|pdf&usina=<id>` desde 22/12/2026; desde 16/12/2026 a linha de cada usina dos Extintores é uma grade alinhada
 a um cabeçalho, usina, quantidade, situação e última conferência, `.cli-us-cab` no `campo.css`: Levi, "está tudo muito
 junto"). A tela EPI e EPC saiu do cliente em 22/12/2026: ele lê as luvas nas Rondas, pelo `por_ronda` de `epi.luvas`
