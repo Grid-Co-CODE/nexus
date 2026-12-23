@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block titulo %}{{ 'Minhas usinas' if modo_cliente else tela.nome }}{% endblock %}
 {% block conteudo %}
 {% from "_explica.html" import explica %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
@@ -14,9 +14,10 @@
 {% macro sem_leitura() %}<p class="vc-num-v vc-sem">sem leitura</p>{% endmacro %}
 <div class="campo-nativa">
   {% if modo_cliente %}
-  {# o cabeçalho do próprio cliente (08/11/2026, o mockup: "Comando · Síntese das suas usinas", "Bom dia, Cliente") #}
+  {# o cabeçalho do próprio cliente (08/11/2026, o mockup: "Bom dia, Cliente"); a tela se chama Minhas usinas desde
+     23/12/2026 (antes, "Comando · Síntese das suas usinas") #}
   <div class="cn-cab vc-cab-cliente">
-    <div><p class="gc-eyebrow">Comando · Síntese das suas usinas</p>
+    <div><p class="gc-eyebrow">Minhas usinas</p>
       <h1 class="cn-titulo">{{ saudacao }}, {{ nome or 'cliente' }}</h1>
       <p class="cn-pergunta">{% if sintese %}{{ sintese.total }} usina{{ 's' if sintese.total != 1 }} no contrato. {% endif %}Aparecem só as usinas deste contrato.</p></div>
     {% if lido_tr %}<p class="vc-lido"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i> Atualizado às {{ lido_tr[:5] }}</p>{% endif %}

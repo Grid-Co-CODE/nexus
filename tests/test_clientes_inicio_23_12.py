@@ -66,7 +66,7 @@ def test_o_cliente_abre_no_inicio_com_um_cartao_por_tela(cliente_tela, entrar, m
     monkeypatch.setattr(IC, "montar", lambda *a, **k: pytest.fail("a página não espera as fontes: o logo cobre a espera"))
     html = _html(entrar(), "/")
     menu = re.findall(r'cli-menu-item" href="([^"]+)".*?<span>([^<]+)</span>', _menu(html), re.S)
-    assert menu[0] == ("/", "Início") and menu[1] == ("/t/campo/cliente", "Comando") and len(menu) == 8
+    assert menu[0] == ("/", "Início") and menu[1] == ("/t/campo/cliente", "Minhas usinas") and len(menu) == 8
     assert re.search(r'href="/" aria-current="page" title="Início"', _menu(html))
     cartoes = re.findall(r'<a class="ini-it" href="([^"]+)".*?<b class="ini-n">([^<]+)</b>', html, re.S)
     assert cartoes == menu[1:]                                           # os mesmos, na mesma ordem da barra lateral

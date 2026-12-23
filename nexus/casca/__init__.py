@@ -652,9 +652,10 @@ _DEPOIS_DO_COMANDO = ("/t/cos/normalizacoes",)
 def _vista_cliente(menu: list[dict]) -> dict | None:
     """O menu lateral do cliente (e do administrador no Modo cliente), no desenho do mockup da Visão do cliente
     (08/11/2026, Levi: "a ideia é ter uma visão parecida com essa para o cliente"): no alto, o cliente e "acesso de
-    cliente · só leitura"; a Visão do cliente vira o item **Comando**, o primeiro; torre com uma tela só vira um item com
+    cliente · só leitura"; a Visão do cliente vira o item **Minhas usinas** ("Comando" até 23/12/2026, Levi: "Troca o
+    nome. Comando por minhas usinas"), o primeiro; torre com uma tela só vira um item com
     o nome da tela (Rondas); com mais de uma, o grupo da torre (Segurança: Extintores, EPI e EPC). Desde 23/12/2026 o
-    primeiro é o Início dele (o mapa e os cartões, `campo/inicio_cliente.py`), com o Comando logo depois. None para quem
+    primeiro é o Início dele (o mapa e os cartões, `campo/inicio_cliente.py`), com as Minhas usinas logo depois. None para quem
     não é cliente.
     Sem a divisão por setor desde 16/12/2026 (Levi: "eu também não quero que a gente se apegue à divisão de setores [...]
     A gente vai mostrar tudo como se fosse uma sessão só, que como é para o cliente, a visão é mais simples e direta"):
@@ -668,7 +669,8 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
         telas = []
         for s in t["telas"]:
             if f"/t/{t['id']}/{s['id']}" == "/t/campo/cliente":
-                comando = {"tipo": "item", "nome": "Comando", "url": s["url"], "icone": "gauge", "filhas": s["filhas"]}
+                comando = {"tipo": "item", "nome": "Minhas usinas", "url": s["url"], "icone": "gauge",
+                           "filhas": s["filhas"]}
             else:
                 telas.append(s)
         for s in telas:

@@ -102,10 +102,13 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert d["nome"] == "Thopen" and d["fatos"][0] == ["2", "usinas em operação"]
     # no Comando, o cliente da sessão, sem escolha, e o ?cliente= de outro é ignorado
     html = c.get("/t/campo/cliente?cliente=2&usina=3").get_data(as_text=True)
-    # o cabeçalho e o menu do próprio cliente (08/11/2026, o mockup): "Bom dia, Thopen", "Comando", só leitura
+    # o cabeçalho e o menu do próprio cliente (08/11/2026, o mockup): "Bom dia, Thopen", "Minhas usinas" ("Comando" até
+    # 23/12/2026), só leitura
     assert re.search(r"(Bom dia|Boa tarde|Boa noite), Thopen</h1>", html) and "2 usinas no contrato" in html
     menu_c = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
-    assert "Acesso de cliente · só leitura" in menu_c and ">Comando</span>" in menu_c and "Sair do modo" not in menu_c
+    assert "<title>Minhas usinas · Grid Co.</title>" in html
+    assert '<p class="gc-eyebrow">Minhas usinas</p>' in html and not re.search(r">\s*Comando\b", html)
+    assert "Acesso de cliente · só leitura" in menu_c and ">Minhas usinas</span>" in menu_c and "Sair do modo" not in menu_c
     assert '<h2 class="vc-nome">' not in html and 'id="vc-cliente"' not in html and 'id="vc-det-3"' not in html
     assert 'class="sino-topo"' not in html and "_nexus/sessao" not in html
     menu = re.findall(r'href="(/t/[^"]+)"', html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0])

@@ -2699,7 +2699,9 @@ mestre"; "seria interessante ficar fixo ali, do lado esquerdo"; "gostei do jeito
 - **Onde mora:** o `/` do cliente (`casca.inicio` → `cliente_tela.pagina_do_inicio`, `campo/inicio_cliente.html`,
   `static/cliente-inicio.css` e `.js`). A página abre na hora, sem número; os números vêm de `/t/campo/cliente/inicio`
   (`campo/inicio_cliente.py`), guardados 1 min por cliente, mês e telas, e a volta ao Início já nasce com a cópia. Vale
-  enquanto o cliente tem o Comando (`setor_telas.tem_inicio_do_cliente`). **O mapa saiu do Comando.**
+  enquanto o cliente tem o Comando (`setor_telas.tem_inicio_do_cliente`). **O mapa saiu do Comando**, que no
+  mesmo dia passou a se chamar **Minhas usinas** (Levi: "Troca o nome. Comando por minhas usinas"): o nome está em
+  `casca._vista_cliente` (o menu e o cartão do Início) e no alto de `campo/cliente.html`.
 - **Nenhuma conta nova:** o número do cartão sai da função que a tela dele usa (`ocorrencias_do_cliente`, `rondas_do_cliente`,
   `quadro_do_cliente`, `almoxarifado.do_cliente`, `extintores_do_cliente`): o cartão e a tela nunca discordam. Tela nova do
   cliente ganha a conta em `inicio_cliente.CARTOES`; sem ela o cartão aparece sem número.

@@ -62,7 +62,7 @@ def test_o_menu_do_cliente_traz_as_ocorrencias_depois_do_comando_e_nao_tem_epi(c
     assert '<div class="cli-itens">' in menu
     itens = re.findall(r'cli-menu-item" href="([^"]+)".*?<span>([^<]+)</span>', menu, re.S)
     # o Início dele, com o mapa, é o primeiro desde 23/12/2026
-    assert [n for _u, n in itens] == ["Início", "Comando", "Ocorrências", "Chamados", "Rondas", "Quadro da semana",
+    assert [n for _u, n in itens] == ["Início", "Minhas usinas", "Ocorrências", "Chamados", "Rondas", "Quadro da semana",
                                       "Almoxarifado", "Extintores"]
     assert itens[2][0] == "/t/cos/normalizacoes" and "ph-warning-diamond" in menu
 
@@ -308,6 +308,8 @@ def ocorrencias(ligada, monkeypatch):  # noqa: F811
     from nexus.cos import andamento as AND
     from nexus.torres import cos as COS
     from nexus.campo import visao
+    from nexus.cos import normalizacoes as NZ
+    NZ.limpar()          # a leitura fica guardada 1 min no processo: a de outro arquivo de teste valia aqui (23/12/2026)
     monkeypatch.setattr(AND, "agora", lambda: AGORA)
     monkeypatch.setattr(visao, "_agora", lambda: AGORA)          # o mês do topo é o do mesmo relógio
     _servir(monkeypatch, _resp(OCORRENCIAS))
@@ -321,7 +323,8 @@ def ocorrencias(ligada, monkeypatch):  # noqa: F811
               "fracttal": {"rotulo": "Nova", "tom": "neutro", "det": ""}, "impacto": ""}
     alheia = dict(aberta, registro="a2", os="17011", usina="Coração", usina_codigo="COR100")
     monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([aberta, alheia], [], ["Outro Cliente: caiu"]))
-    return ligada
+    yield ligada
+    NZ.limpar()
 
 
 def test_as_ocorrencias_do_cliente_no_formato_do_cos(cliente_tela, ocorrencias, entrar):  # noqa: F811
