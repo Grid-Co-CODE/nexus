@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='hseq.css') }}">
+{# DSS (Segurança · HSEQ, 14/12/2026; nexus/hseq/dss.py): a aderência ao Diálogo Semanal de Segurança pelo relatório de
+   presença do Teams, no desenho do mockup aprovado pela Segurança: os filtros (o período é o MÊS), a faixa de números,
+   Por equipe (a pior primeiro, com a Liderança), Temas e quem apresentou, Por pessoa (os quadrados de cada semana com
+   DSS) e a curva de 12 meses, que só vem quando a seção abre. As regras moram no "!" do título. #}
+{% from 'hseq/_legenda.html' import termo %}
+{% from '_explica.html' import explica %}
+{% macro tom(v) %}{% if v is none %}neutro{% elif v >= meta %}ok{% elif v >= meta - 20 %}alerta{% else %}critico{% endif %}{% endmacro %}
+{% macro pct(v) %}{% if v is none %}sem DSS{% else %}{{ v }}%{% endif %}{% endmacro %}
+<div class="campo-nativa dss">
+  <div class="cn-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
+    {% call explica('Regras', 'O relatório de presença vem do Teams e é carregado aqui pela Segurança. Nome e e-mail do Teams não vão ao banco: a pessoa vai pelo número dela no cadastro.', termos=True) %}
+    {{ termo('Presença') }}<dd>Ter entrado na reunião do DSS. Os minutos ficam guardados, mas não mudam a conta.</dd>
+    {{ termo('Meta') }}<dd>1 DSS por semana, de segunda a domingo, pelo dia do DSS em Brasília. Dois DSS na mesma semana valem como um: quem entrou em qualquer um deles participou da semana.</dd>
+    {{ termo('Base') }}<dd>A operação ativa do cadastro (a mesma da tela Colaboradores, sem os desligados). O cadastro guarda a data de admissão, mas não a de desligamento: a base de um mês passado é o cadastro de hoje, sem quem foi admitido depois do DSS.</dd>
+    {{ termo('Aderência no mês') }}<dd>Presenças ÷ (pessoas da base × semanas com DSS no mês). Exemplo: 4 semanas com DSS e 80 pessoas = 320 presenças possíveis; 250 presenças = 78%. Não é "ao menos um DSS no mês".</dd>
+    {{ termo('Faltaram a todos', 'critico') }}<dd>Pessoas ativas que não entraram em nenhum DSS do mês.</dd>
+    {{ termo('Equipe sem DSS', 'critico') }}<dd>Ninguém da equipe entrou em nenhum DSS do mês. Cada pessoa participa individualmente; a equipe mostra quantas das suas pessoas participaram.</dd>
+    {{ termo('Equipe') }}<dd>A equipe da ficha da pessoa, com a região de campo e o Supervisor de Campo dela. Supervisores, coordenadores e gestores de contrato ficam na linha Liderança; "Sem equipe" é a ficha da operação sem equipe no cadastro.</dd>
+    {{ termo('Quadrados', 'ok') }}<dd>Em Por pessoa, um por semana com DSS no mês: verde participou, vermelho faltou, cinza ainda não tinha sido admitido (fora da conta).</dd>
+    {{ termo('Sem DSS') }}<dd>O mês sem nenhum DSS fica sem número na curva (uma lacuna), nunca 0%.</dd>
+    {{ termo('Meta da curva') }}<dd>A linha tracejada do gráfico, {{ meta }}% (a definir pela Segurança).</dd>
+    {{ termo('Casamento') }}<dd>Cada nome do Teams casa com o cadastro pelo e-mail, pelo nome (sem o "(Não verificado)") ou pela associação gravada na conferência. Robôs de anotação ficam fora da conta.</dd>
+  {% endcall %}</div><p class="cn-pergunta">{{ tela.pergunta }}</p></div>
+    <div class="cn-frescor">relatório do Teams + cadastro do Nexus<br><b>lido às {{ lido }}</b></div>
+  </div>
+  {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>
+  {% elif sem_chave %}<div class="cn-erro" role="alert"><b>Sem a chave do cadastro, os nomes não aparecem e nada casa pelo nome.</b></div>{% endif %}
+  {% if livro_erro %}<div class="cn-erro" role="alert"><b>Não consegui ler o DSS no banco.</b> {{ livro_erro }}</div>{% endif %}
+  {% if ok %}<p class="hs-feito" role="status">{{ ok }}</p>{% endif %}
+  {% if erro %}<div class="cn-erro" role="alert"><b>{{ erro }}</b></div>{% endif %}
+
+  <form class="cn-filtros dss-filtros" method="get">
+    <label class="ext-filtro"><span class="gc-rotulo">Mês</span>
+    <select class="gc-campo" id="dss-mes" name="mes" onchange="this.form.submit()">
+      {% for mm in meses %}<option value="{{ mm }}"{% if mm == m %} selected{% endif %}>{{ rotulo_mes(mm, true) }}</option>{% endfor %}
+    </select></label>
+    {% for campo, rot in filtros %}
+    <label class="ext-filtro"><span class="gc-rotulo">{{ rot }}</span>
+    <select class="gc-campo" id="dss-{{ campo }}" name="{{ campo }}" onchange="this.form.submit()">
+      <option value="">{{ 'Todas' if campo in ('regiao', 'equipe') else 'Todos' }}</option>{% for v in opcoes[campo] %}<option value="{{ v }}"{% if v == fl[campo] %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      {% if fl[campo] and fl[campo] not in opcoes[campo] %}<option value="{{ fl[campo] }}" selected>{{ fl[campo] }}</option>{% endif %}
+    </select></label>
+    {% endfor %}
+    <span class="dss-acoes">
+      <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('.dss_relatorio_pdf', **args) }}">Relatório (PDF)</a>
+      <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('.dss_relatorio_xlsx', **args) }}">Relatório (Excel)</a>
+    </span>
+  </form>
+
+  {% if pode %}
+  <details class="hs-mudou dss-carregar"{% if not c.dss and not c.sessoes %} open{% endif %}>
+    <summary><span class="ext-seta hs-seta-secao" aria-hidden="true"></span><b>Carregar o relatório do Teams</b><span class="mudo"> · o relatório de presença (.csv) de um DSS</span></summary>
+    <form class="hs-mudou-corpo dss-carregar-form" method="post" action="{{ url_for('.dss_conferir') }}" enctype="multipart/form-data">
+      <input class="gc-campo" type="file" name="arquivo" accept=".csv,text/csv" required aria-label="Relatório de presença do Teams">
+      <button class="gc-btn gc-btn--ui" type="submit">Conferir</button>
+      <span class="mudo">Conferir não grava nada: mostra quem casou com o cadastro, quem não casou e o que entraria. O Gravar vem depois, na conferência, e grava só o que é novo.</span>
+    </form>
+  </details>
+  {% endif %}
+
+  {% set n_faltou = c.faltaram|length %}
+  <div class="cn-numeros dss-numeros">
+    <span><span class="gc-rotulo">Aderência no mês</span><span class="v cn-t-{{ tom(c.pct) }}">{{ pct(c.pct) }}</span><span class="d">{{ c.presencas }} de {{ c.possiveis }} presenças possíveis</span></span>
+    <span><span class="gc-rotulo">Faltaram a todos</span><span class="v{% if n_faltou %} cn-t-critico{% endif %}">{{ n_faltou if c.sessoes else '—' }}</span><span class="d">ativos sem nenhum DSS no mês</span></span>
+    <span><span class="gc-rotulo">Equipes sem DSS</span><span class="v{% if c.equipes_sem_dss %} cn-t-critico{% endif %}">{{ c.equipes_sem_dss|length if c.sessoes else '—' }}</span><span class="d">de {{ c.n_equipes }} equipes</span></span>
+    <span><span class="gc-rotulo">DSS no mês</span><span class="v">{{ c.dss|length }}</span><span class="d">{{ c.sessoes|length }} de {{ c.semanas }} semana{{ 's' if c.semanas != 1 }}{% if m == hoje.strftime('%Y-%m') %} até {{ hoje.strftime('%d/%m') }}{% endif %} · meta: 1 por semana</span></span>
+    <span><span class="gc-rotulo">Média de 6 meses</span><span class="v cn-t-{{ tom(c.media6) }}">{{ pct(c.media6) }}</span><span class="d">{{ c.meses6_com_dss }} mês(es) com DSS</span></span>
+  </div>
+
+  {% if not c.sessoes %}
+  <p class="dss-vazio mudo">Nenhum DSS em {{ rotulo_mes(m, true) }}{% if pode %}: carregue o relatório de presença do Teams acima{% endif %}.</p>
+  {% else %}
+  <div class="dss-grade">
+    <section class="dss-secao" aria-labelledby="dss-t-equipe">
+      <h2 class="gc-rotulo col-secao" id="dss-t-equipe">Por equipe <span class="mudo">· a pior primeiro</span></h2>
+      <div class="cn-tab cn-tab--compacta"><table class="dss-equipes">
+        <thead><tr><th>Equipe</th><th>Supervisor</th><th>Participação</th><th>Pessoas</th></tr></thead>
+        <tbody>
+        {% for e in c.equipes + ([c.lideranca] if c.lideranca else []) %}
+        <tr class="{% if e.lideranca %}dss-lideranca{% endif %}{% if e.sem_dss %} dss-sem{% endif %}">
+          <td><b>{{ e.grupo }}</b>{% if e.regiao %}<br><span class="mudo">{{ e.regiao }}</span>{% endif %}{% if e.sem_dss %}<br><span class="cn-t-critico">Equipe sem DSS</span>{% endif %}</td>
+          <td>{{ e.supervisor or '—' }}</td>
+          <td><span class="dss-barra" role="img" aria-label="{{ pct(e.pct) }}"><i class="dss-barra--{{ tom(e.pct) }}" style="width:{{ e.pct or 0 }}%"></i></span> <span class="cn-t-{{ tom(e.pct) }}">{{ pct(e.pct) }}</span></td>
+          <td>{{ e.participaram }} de {{ e.pessoas }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="dss-secao" aria-labelledby="dss-t-temas">
+      <h2 class="gc-rotulo col-secao" id="dss-t-temas">Temas e quem apresentou</h2>
+      <div class="cn-tab cn-tab--compacta"><table class="dss-temas">
+        <thead><tr><th>Dia</th><th>Tema</th><th>Quem apresentou</th><th>Duração</th><th>Da operação</th></tr></thead>
+        <tbody>
+        {% for d in c.dss|reverse %}
+        <tr><td>{{ d.dia.strftime('%d/%m/%Y') }}<br><span class="mudo">{{ d.inicio.strftime('%H:%M') }}</span></td><td>{{ d.tema or '—' }}</td>
+          <td>{{ d.apresentador or '—' }}{% if d.area %} <span class="dss-area">{{ d.area }}</span>{% endif %}</td>
+          <td>{% if d.duracao_min is not none %}{{ d.duracao_min|round|int }} min{% else %}—{% endif %}</td><td>{{ d.da_operacao }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section class="dss-secao" aria-labelledby="dss-t-pessoa">
+    <h2 class="gc-rotulo col-secao" id="dss-t-pessoa">Por pessoa <span class="mudo">· a pior primeiro, pela aderência de 6 meses</span></h2>
+    <div class="cn-tab cn-tab--compacta"><table class="dss-pessoas">
+      <thead><tr><th>Nome</th><th>Equipe</th><th>{{ rotulo_mes(m) }}</th><th>6 meses</th></tr></thead>
+      <tbody>
+      {% for g in c.pessoas %}
+      <tr><td>{{ g.nome }}</td><td>{{ g.grupo }}{% if g.supervisor %}<br><span class="mudo">{{ g.supervisor }}</span>{% endif %}</td>
+        <td class="dss-casas">{% for x in g.casas %}{% set s = c.sessoes[loop.index0] %}<i class="dss-casa dss-casa--{{ x }}" title="semana de {{ s.semana.strftime('%d/%m') }}: {{ {'sim': 'participou', 'nao': 'faltou', 'antes': 'ainda não tinha sido admitido'}[x] }}" aria-label="semana de {{ s.semana.strftime('%d/%m') }}: {{ {'sim': 'participou', 'nao': 'faltou', 'antes': 'antes da admissão'}[x] }}"></i>{% endfor %}</td>
+        <td class="cn-t-{{ tom(g.pct6) }}">{{ pct(g.pct6) if g.possiveis6 else '—' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
+
+  <details class="hs-mudou" id="dss-curva" data-busca="{{ url_for('.dss_curva', **args) }}">
+    <summary><span class="ext-seta hs-seta-secao" aria-hidden="true"></span><b>Aderência mês a mês</b><span class="mudo"> · os 12 meses até {{ rotulo_mes(m) }}, com os filtros da tela</span></summary>
+    <div class="hs-mudou-corpo" aria-live="polite"><span class="mudo">Carregando...</span></div>
+  </details>
+  <script>
+    // a curva só vem quando a seção abre (a página não faz a conta dos 12 meses); o "comparar equipes" refaz o pedaço
+    (function () {
+      var sec = document.getElementById('dss-curva');
+      if (!sec) return;
+      var corpo = sec.querySelector('.hs-mudou-corpo');
+      function busca(comparar) {
+        corpo.innerHTML = '<span class="mudo">Carregando...</span>';
+        var url = sec.dataset.busca + (comparar ? (sec.dataset.busca.indexOf('?') < 0 ? '?' : '&') + 'comparar=1' : '');
+        fetch(url, {credentials: 'same-origin'}).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+          .then(function (h) { corpo.innerHTML = h; sec.dataset.carregada = '1'; })
+          .catch(function () {
+            corpo.innerHTML = '<span class="cn-t-critico">Não consegui buscar a curva.</span> <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno dss-tentar">Tentar de novo</button>';
+          });
+      }
+      sec.addEventListener('toggle', function () { if (sec.open && !sec.dataset.carregada) busca(false); });
+      corpo.addEventListener('click', function (ev) { if (ev.target.closest('.dss-tentar')) busca(false); });
+      corpo.addEventListener('change', function (ev) {
+        if (ev.target.matches('.dss-comparar')) busca(ev.target.checked);
+      });
+    })();
+  </script>
+</div>
+{% endblock %}

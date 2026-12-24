@@ -1,8 +1,9 @@
 # CLAUDE.md — Segurança · HSEQ
 
 Torre do menu "Segurança · HSEQ". Telas vivas: a **Mesa da Segurança** (a primeira, 24/10/2026), **Extintores** (com o
-relatório de cada cliente e usina em PDF e Excel, a foto diária dos fora do em dia e as tratativas, desde 24/11/2026, e o que mudou nos atrasados, desde 25/11/2026), **EPI e EPC** (com o mesmo relatório, desde 23/11/2026), **APR e PT** (09/10/2026), **Colaboradores** (05/11/2026, as pessoas do cadastro e a documentação de segurança de cada uma) e **Incidentes** (24/11/2026, os relatos de segurança do App de Campo). Riscos da semana e DSS
-ainda são placeholder (a view com a mesma rota vence a genérica). As contas moram em `nexus/hseq/`; a view e o
+relatório de cada cliente e usina em PDF e Excel, a foto diária dos fora do em dia e as tratativas, desde 24/11/2026, e o que mudou nos atrasados, desde 25/11/2026), **EPI e EPC** (com o mesmo relatório, desde 23/11/2026), **APR e PT** (09/10/2026), **Colaboradores** (05/11/2026, as pessoas do cadastro e a documentação de segurança de cada uma) **Incidentes** (24/11/2026, os relatos de segurança do App de Campo) e **DSS** (14/12/2026, a aderência ao Diálogo Semanal
+de Segurança pelo relatório de presença do Teams). Riscos da semana
+ainda é placeholder (a view com a mesma rota vence a genérica). As contas moram em `nexus/hseq/`; a view e o
 template, aqui.
 
 **O desenho da Segurança (24/10/2026, escolhido pelo Levi numa amostra com dado real).** Os filtros em squircle; os
@@ -724,6 +725,52 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
 **Como provar.** `python -m pytest -q tests/test_hseq_apr_pt.py` (a tela no HSEQ com o título e as colunas, o detalhe
 com a assinatura e a decisão que volta, quem pode e quem não pode, o PDF da APR mais perto da PT, o vínculo COS) e os
 testes de PT do Campo (`test_campo_visao.py`, `test_campo_regiao_e_gestor.py`), que agora abrem `/t/hseq/apr-pt`.
+
+## DSS (14/12/2026)
+
+O pedido da Segurança, com o mockup: "Todas as equipes fizeram o DSS?", com a aderência no mês, por equipe e por pessoa,
+os temas e quem apresentou, a curva de 12 meses e o relatório. Rota `/t/hseq/dss` (do setor Segurança, `do_setor`),
+contas em `nexus/hseq/dss.py`, relatório em `nexus/hseq/relatorio_dss.py`, templates `dss.html`, `_dss_curva.html` e
+`dss_carregar.html`.
+- **De onde vem:** o relatório de presença do Teams (.csv), que a Segurança ou um administrador carrega na tela (login
+  de pessoa: `_pode` e `decisoes._quem`). UTF-16, tabulação, três seções; só a "2. Participantes" conta. Datas
+  americanas ("12/14/26, 7:34:18 AM", na hora de Brasília), duração em texto ("28m 52s", "36m", "1h 2m"). O arquivo é
+  lido na memória: a conferência guarda o relatório 30 min no processo (o token, só de quem carregou), nunca em disco.
+  No real de 14/12/2026: 65 linhas, 17 sem e-mail, 10 "(Não verificado)", 1 robô.
+- **Conferir e Gravar** (como a planilha da Colaboradores): Conferir mostra quem casou e como, quem não casou e os robôs,
+  sem gravar; o Gravar pede o tema (no DSS novo), quem apresentou (sugerido pelo papel "Apresentador" do Teams; quem é
+  de fora do cadastro vai pelo nome, cifrado) e a área (SSO, RH, Liderança), e grava só o que é novo.
+- **O casamento**, nesta ordem e sem chutar: o e-mail (ou o UPN) pelo código HMAC contra o e-mail da ficha; o nome sem
+  o "(Não verificado)", com a régua da Colaboradores (`documentacao.casar`, sobre o nome e o nome padrão); a associação
+  gravada. O que sobra fica em "Não casaram", com a escolha da pessoa (o Associar grava o nome só como HMAC). Robô = sem
+  e-mail e "notes", "bot" ou "read.ai" no nome: fora da conta.
+- **O livro `nexus_hseq_dss`** (no `catalogo.py`), só acrescenta: `fato_dss` (1 DSS, chave `dss_id` = sha256 do início e
+  do título: o mesmo relatório duas vezes não duplica; o tema, o título e os nomes cifrados), `fato_presenca_dss` (1
+  pessoa do cadastro × 1 DSS, com os minutos e a função) e `fato_apelido_teams` (o HMAC do nome → `pessoa_id`; vale a
+  última). Carregar de novo grava só as presenças que faltam (quem foi associado depois entra). Nos testes, o arquivo de
+  `NEXUS_HSEQ_DSS_ARQUIVO`.
+- **As contas:** a base é a operação ativa do cadastro (sem os desligados). O cadastro guarda a data de admissão mas
+  NÃO a de desligamento: a base de um mês passado é o cadastro de hoje, sem quem foi admitido depois do DSS (quadrado
+  cinza, fora da conta); a curva diz "base: cadastro de hoje". A meta é 1 DSS por semana (segunda a domingo, pelo dia do
+  DSS); dois DSS na mesma semana valem como uma sessão. **Aderência do mês = presenças ÷ (pessoas × sessões)**, nunca "ao
+  menos um no mês". Mês sem DSS é lacuna ("sem DSS"), nunca 0%. Equipe = a da ficha, com a região de campo e o
+  Supervisor de Campo dela; vínculo de supervisor, coordenador ou gestor de contrato vai na linha **Liderança**; "Sem
+  equipe" é só a ficha da operação sem equipe. "Equipe sem DSS" = ninguém da equipe entrou em nenhum DSS do mês.
+- **A meta da linha do gráfico** é `dss.META_ADERENCIA` (90, "a definir" pela Segurança): mudou, muda lá.
+- **A tela:** os filtros Mês (o período), Região, Equipe e Supervisor; a faixa (aderência, faltaram a todos, equipes sem
+  DSS, DSS no mês contra as semanas, média de 6 meses); Por equipe (a pior primeiro, com a Liderança no fim); Temas e quem
+  apresentou; Por pessoa (um quadrado por semana com DSS, a pior pela aderência de 6 meses primeiro); a curva de 12 meses
+  em SVG feito no servidor, só quando a seção abre (`/t/hseq/dss/curva`, com o "Comparar equipes": até 6, as piores).
+  As regras no "!" do título.
+- **O relatório** (Relatório (PDF) e (Excel), com os filtros e o mês): PDF com os números, a curva com a meta, Por equipe
+  com a Liderança, os temas e quem faltou na última semana com DSS; Excel com Meses, Por equipe, Por pessoa (Sim, Não ou
+  vazio antes da admissão) e DSS. Sem e-mail em nenhum dos dois.
+- **Quem vê:** o setor Segurança e o administrador. Supervisão, coordenação e heads veem pela marca da tela DSS em Base →
+  Acessos para o setor deles (é do administrador); carregar e associar seguem só da Segurança.
+Prova: `tests/test_hseq_dss.py` (a leitura do .csv, os conversores, o casamento pelos três caminhos sem chutar, o robô,
+gravar duas vezes sem duplicar, nada em claro no livro, a conta de 4 DSS, a semana com dois DSS e a admissão, a lacuna,
+a base com a Liderança, a tela do carregar ao gravar, quem não é da Segurança, a curva, o PDF e o Excel com o filtro e o
+mês vazio, o catálogo).
 
 ## Incidentes (24/11/2026)
 
