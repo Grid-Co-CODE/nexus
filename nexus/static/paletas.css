@@ -1,0 +1,104 @@
+/* As paletas da Personalização (23/12/2026, casca/personaliza.py; Levi: "talvez mudar a paleta de cores também, consegue
+   incluir paleta assim, fria, quente, paleta grid, sei lá, paleta dark, cyberpunk, indie"). Só carrega para quem escolheu uma.
+   Cada paleta troca SÓ os tokens de fundo, texto e destaque, nos dois temas. O semáforo (ok, alerta, severo, crítico, info,
+   sem comunicação) e as séries dos gráficos NÃO mudam: "Agir agora" é o mesmo vermelho para todo mundo. Nenhum destaque é
+   âmbar, laranja vivo nem vermelho, para não virar severidade, e nenhum fundo é lilás. O bloco vale também dentro da página:
+   é assim que cada cartão da Personalização se mostra com as cores dele. tests/test_personalizacao_23_12.py cobra o
+   contraste de 4,5:1, os mesmos tokens em todas e que nenhuma toca no semáforo. */
+/* a de sempre: só para o cartão dela, quando a página está noutra paleta (os valores do nexus.css) */
+[data-paleta="grid"]{
+  --fundo:#090d18; --superficie:#161d30; --superficie-2:#1c2640; --superficie-3:#243154; --barra:#0d1526;
+  --tinta:#e9eef6; --tinta-2:#c3cad7; --mudo:#96a0b4; --fraco:#767d92; --verde:#a3d900;
+  --verde-hover:#8bbf00; --verde-suave:rgba(163,217,0,.12); --verde-texto:#c4e755; --sobre-verde:#191528; --foco:#a3d900;
+  --verde-a16:rgba(163,217,0,.16); --verde-a35:rgba(163,217,0,.35); --verde-a40:rgba(163,217,0,.4); --verde-a42:rgba(163,217,0,.42); --verde-a45:rgba(163,217,0,.45);
+  --verde-a60:rgba(163,217,0,.6); --faixa-verde:#24302b; --rolagem:#243154; --rolagem-hover:#34426b; --mapa-mar:#0d1526;
+  --mapa-terra:#1c2640; --linha:rgba(255,255,255,.09); --linha-forte:rgba(255,255,255,.16);
+}
+:root[data-tema="claro"] [data-paleta="grid"]{
+  --fundo:#ffffff; --superficie:#e9ecf1; --superficie-2:#e3e7ed; --superficie-3:#dde2e9; --barra:#eef2f7;
+  --tinta:#1f2937; --tinta-2:#475569; --mudo:#525c6b; --fraco:#545e6e; --verde:#a9db21;
+  --verde-hover:#9bcb1a; --verde-suave:rgba(169,219,33,.18); --verde-texto:#566610; --sobre-verde:#0d1526; --foco:#566610;
+  --verde-a16:rgba(169,219,33,.24); --verde-a35:rgba(107,138,0,.45); --verde-a40:rgba(107,138,0,.5); --verde-a42:rgba(107,138,0,.5); --verde-a45:rgba(107,138,0,.5);
+  --verde-a60:rgba(107,138,0,.7); --faixa-verde:#f6fbe9; --rolagem:#c3c9d3; --rolagem-hover:#a3abb8; --mapa-mar:#e4ebf3;
+  --mapa-terra:#ffffff; --linha:rgba(15,23,42,.10); --linha-forte:rgba(15,23,42,.18);
+}
+[data-paleta="fria"],:root[data-tema="claro"][data-paleta="fria"] .topo{
+  --fundo:#071318; --superficie:#10222b; --superficie-2:#16303c; --superficie-3:#1d3e4d; --barra:#0b1a21;
+  --tinta:#e6f1f5; --tinta-2:#bfd2da; --mudo:#8fa8b3; --fraco:#738b96; --verde:#7fd6ee;
+  --verde-hover:#5dbfdb; --verde-suave:rgba(127,214,238,.12); --verde-texto:#a4e2f3; --sobre-verde:#06202a; --foco:#7fd6ee;
+  --verde-a16:rgba(127,214,238,.16); --verde-a35:rgba(127,214,238,.35); --verde-a40:rgba(127,214,238,.40); --verde-a42:rgba(127,214,238,.42); --verde-a45:rgba(127,214,238,.45);
+  --verde-a60:rgba(127,214,238,.60); --faixa-verde:#1b343e; --rolagem:#1d3e4d; --rolagem-hover:#395765; --mapa-mar:#0b1a21;
+  --mapa-terra:#16303c; --linha:rgba(255,255,255,.09); --linha-forte:rgba(255,255,255,.16);
+}
+:root[data-tema="claro"][data-paleta="fria"],:root[data-tema="claro"] [data-paleta="fria"]{
+  --fundo:#fbfdfe; --superficie:#e5eef3; --superficie-2:#dee9ef; --superficie-3:#d7e3ea; --barra:#eef5f8;
+  --tinta:#16282f; --tinta-2:#3c525c; --mudo:#465a64; --fraco:#485c66; --verde:#5fc4de;
+  --verde-hover:#45b3cf; --verde-suave:rgba(95,196,222,.22); --verde-texto:#0b566b; --sobre-verde:#06202a; --foco:#0b566b;
+  --verde-a16:rgba(95,196,222,.28); --verde-a35:rgba(11,86,107,.45); --verde-a40:rgba(11,86,107,.50); --verde-a42:rgba(11,86,107,.52); --verde-a45:rgba(11,86,107,.55);
+  --verde-a60:rgba(11,86,107,.70); --faixa-verde:#ebf7fb; --rolagem:#c0cdd4; --rolagem-hover:#a1afb6; --mapa-mar:#e5eef3;
+  --mapa-terra:#ffffff; --linha:rgba(15,23,42,.10); --linha-forte:rgba(15,23,42,.18);
+}
+[data-paleta="quente"],:root[data-tema="claro"][data-paleta="quente"] .topo{
+  --fundo:#15100c; --superficie:#241b15; --superficie-2:#30251d; --superficie-3:#3d3026; --barra:#1b1510;
+  --tinta:#f5ede4; --tinta-2:#d8c9ba; --mudo:#ab9a89; --fraco:#8c7c6c; --verde:#a3d900;
+  --verde-hover:#8bbf00; --verde-suave:rgba(163,217,0,.12); --verde-texto:#cbe46a; --sobre-verde:#191528; --foco:#a3d900;
+  --verde-a16:rgba(163,217,0,.16); --verde-a35:rgba(163,217,0,.35); --verde-a40:rgba(163,217,0,.40); --verde-a42:rgba(163,217,0,.42); --verde-a45:rgba(163,217,0,.45);
+  --verde-a60:rgba(163,217,0,.60); --faixa-verde:#312e13; --rolagem:#3d3026; --rolagem-hover:#574a41; --mapa-mar:#1b1510;
+  --mapa-terra:#30251d; --linha:rgba(255,255,255,.09); --linha-forte:rgba(255,255,255,.16);
+}
+:root[data-tema="claro"][data-paleta="quente"],:root[data-tema="claro"] [data-paleta="quente"]{
+  --fundo:#fffdfa; --superficie:#f3ebe1; --superficie-2:#eee5d9; --superficie-3:#e8decf; --barra:#f8f3ec;
+  --tinta:#2e241b; --tinta-2:#5a4a3b; --mudo:#5f4f3e; --fraco:#5f5040; --verde:#a9db21;
+  --verde-hover:#9bcb1a; --verde-suave:rgba(169,219,33,.22); --verde-texto:#4f5e0c; --sobre-verde:#0d1526; --foco:#4f5e0c;
+  --verde-a16:rgba(169,219,33,.28); --verde-a35:rgba(79,94,12,.45); --verde-a40:rgba(79,94,12,.50); --verde-a42:rgba(79,94,12,.52); --verde-a45:rgba(79,94,12,.55);
+  --verde-a60:rgba(79,94,12,.70); --faixa-verde:#f6fae4; --rolagem:#d2c8b9; --rolagem-hover:#b4aa9d; --mapa-mar:#f3ebe1;
+  --mapa-terra:#ffffff; --linha:rgba(15,23,42,.10); --linha-forte:rgba(15,23,42,.18);
+}
+[data-paleta="dark"],:root[data-tema="claro"][data-paleta="dark"] .topo{
+  --fundo:#0a0a0a; --superficie:#171717; --superficie-2:#212121; --superficie-3:#2c2c2c; --barra:#111111;
+  --tinta:#f2f2f2; --tinta-2:#c9c9c9; --mudo:#9b9b9b; --fraco:#7f7f7f; --verde:#a3d900;
+  --verde-hover:#8bbf00; --verde-suave:rgba(163,217,0,.12); --verde-texto:#c4e755; --sobre-verde:#191528; --foco:#a3d900;
+  --verde-a16:rgba(163,217,0,.16); --verde-a35:rgba(163,217,0,.35); --verde-a40:rgba(163,217,0,.40); --verde-a42:rgba(163,217,0,.42); --verde-a45:rgba(163,217,0,.45);
+  --verde-a60:rgba(163,217,0,.60); --faixa-verde:#252a15; --rolagem:#2c2c2c; --rolagem-hover:#484848; --mapa-mar:#111111;
+  --mapa-terra:#212121; --linha:rgba(255,255,255,.09); --linha-forte:rgba(255,255,255,.16);
+}
+:root[data-tema="claro"][data-paleta="dark"],:root[data-tema="claro"] [data-paleta="dark"]{
+  --fundo:#ffffff; --superficie:#ececec; --superficie-2:#e6e6e6; --superficie-3:#e0e0e0; --barra:#f2f2f2;
+  --tinta:#1c1c1c; --tinta-2:#474747; --mudo:#575757; --fraco:#595959; --verde:#a9db21;
+  --verde-hover:#9bcb1a; --verde-suave:rgba(169,219,33,.22); --verde-texto:#566610; --sobre-verde:#0d1526; --foco:#566610;
+  --verde-a16:rgba(169,219,33,.28); --verde-a35:rgba(86,102,16,.45); --verde-a40:rgba(86,102,16,.50); --verde-a42:rgba(86,102,16,.52); --verde-a45:rgba(86,102,16,.55);
+  --verde-a60:rgba(86,102,16,.70); --faixa-verde:#f6fbe9; --rolagem:#c8c8c8; --rolagem-hover:#a9a9a9; --mapa-mar:#ececec;
+  --mapa-terra:#ffffff; --linha:rgba(15,23,42,.10); --linha-forte:rgba(15,23,42,.18);
+}
+[data-paleta="cyberpunk"],:root[data-tema="claro"][data-paleta="cyberpunk"] .topo{
+  --fundo:#05060d; --superficie:#0e1322; --superficie-2:#151c33; --superficie-3:#1d2747; --barra:#080b16;
+  --tinta:#eafcff; --tinta-2:#b9d3e6; --mudo:#8aa3bd; --fraco:#6f879f; --verde:#00e5ff;
+  --verde-hover:#00bcd4; --verde-suave:rgba(0,229,255,.12); --verde-texto:#6ef3ff; --sobre-verde:#03141a; --foco:#ff4fd8;
+  --verde-a16:rgba(0,229,255,.16); --verde-a35:rgba(0,229,255,.35); --verde-a40:rgba(0,229,255,.40); --verde-a42:rgba(0,229,255,.42); --verde-a45:rgba(0,229,255,.45);
+  --verde-a60:rgba(0,229,255,.60); --faixa-verde:#0d2838; --rolagem:#1d2747; --rolagem-hover:#3a4561; --mapa-mar:#080b16;
+  --mapa-terra:#151c33; --linha:rgba(0,229,255,.16); --linha-forte:rgba(0,229,255,.32);
+}
+:root[data-tema="claro"][data-paleta="cyberpunk"],:root[data-tema="claro"] [data-paleta="cyberpunk"]{
+  --fundo:#fbfdff; --superficie:#e6eef5; --superficie-2:#dfe8f1; --superficie-3:#d8e2ed; --barra:#eef4fa;
+  --tinta:#101b2b; --tinta-2:#36495d; --mudo:#45566a; --fraco:#46586c; --verde:#19d3ee;
+  --verde-hover:#0bbcd6; --verde-suave:rgba(25,211,238,.22); --verde-texto:#00566a; --sobre-verde:#03141a; --foco:#a8127f;
+  --verde-a16:rgba(25,211,238,.28); --verde-a35:rgba(0,86,106,.45); --verde-a40:rgba(0,86,106,.50); --verde-a42:rgba(0,86,106,.52); --verde-a45:rgba(0,86,106,.55);
+  --verde-a60:rgba(0,86,106,.70); --faixa-verde:#e4f9fd; --rolagem:#c0cad6; --rolagem-hover:#a0aab7; --mapa-mar:#e6eef5;
+  --mapa-terra:#ffffff; --linha:rgba(0,86,106,.16); --linha-forte:rgba(0,86,106,.32);
+}
+[data-paleta="indie"],:root[data-tema="claro"][data-paleta="indie"] .topo{
+  --fundo:#0e1a18; --superficie:#182825; --superficie-2:#1e302c; --superficie-3:#274038; --barra:#12201d;
+  --tinta:#f3ece0; --tinta-2:#d3cbbb; --mudo:#b0b2a2; --fraco:#8d9284; --verde:#f2c4ab;
+  --verde-hover:#e0ab8e; --verde-suave:rgba(242,196,171,.12); --verde-texto:#f5cfb9; --sobre-verde:#2b1a12; --foco:#f2c4ab;
+  --verde-a16:rgba(242,196,171,.16); --verde-a35:rgba(242,196,171,.35); --verde-a40:rgba(242,196,171,.40); --verde-a42:rgba(242,196,171,.42); --verde-a45:rgba(242,196,171,.45);
+  --verde-a60:rgba(242,196,171,.60); --faixa-verde:#2e3832; --rolagem:#274038; --rolagem-hover:#445850; --mapa-mar:#12201d;
+  --mapa-terra:#1e302c; --linha:rgba(255,255,255,.09); --linha-forte:rgba(255,255,255,.16);
+}
+:root[data-tema="claro"][data-paleta="indie"],:root[data-tema="claro"] [data-paleta="indie"]{
+  --fundo:#fffcf6; --superficie:#f1ebde; --superficie-2:#ebe4d5; --superficie-3:#e4dccb; --barra:#f7f2e8;
+  --tinta:#26332f; --tinta-2:#47574f; --mudo:#4b5a52; --fraco:#4d5b53; --verde:#e8a98a;
+  --verde-hover:#dc9774; --verde-suave:rgba(232,169,138,.22); --verde-texto:#1f5a4e; --sobre-verde:#2b1a12; --foco:#1f5a4e;
+  --verde-a16:rgba(232,169,138,.28); --verde-a35:rgba(31,90,78,.45); --verde-a40:rgba(31,90,78,.50); --verde-a42:rgba(31,90,78,.52); --verde-a45:rgba(31,90,78,.55);
+  --verde-a60:rgba(31,90,78,.70); --faixa-verde:#fdf4eb; --rolagem:#cdc8b8; --rolagem-hover:#afad9f; --mapa-mar:#f1ebde;
+  --mapa-terra:#ffffff; --linha:rgba(15,23,42,.10); --linha-forte:rgba(15,23,42,.18);
+}

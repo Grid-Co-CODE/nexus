@@ -15,7 +15,7 @@ from ..auth import destino_seguro, setor_telas
 from ..prefixo import na_raiz, raiz
 from ..torres import montar_menu, tela_no_inicio, telas_com_conteudo
 # no topo, e não dentro do Início: o "no ar desde" do cartão da versão é a hora do import, a do boot (13/10/2026)
-from . import versao
+from . import personaliza, versao
 from ..auth.sessao import email_da_sessao as _email_da_sessao
 
 bp = Blueprint("casca", __name__)
@@ -628,6 +628,26 @@ def tema():
     return resp
 
 
+@bp.route("/t/base/personalizacao", methods=["GET", "POST"])
+def personalizacao():
+    """A Personalização (23/12/2026, `casca/personaliza.py`): a barra lateral e a paleta de cores de cada pessoa. De todo
+    setor (`setor_telas.LIVRES`), menos o cliente. Sem JavaScript: o clique num cartão é um formulário, grava o cookie e volta
+    para a página já com a escolha aplicada."""
+    if not personaliza.tem():
+        abort(403)
+    if request.method == "GET":
+        return render_template("personalizacao.html", barras=personaliza.BARRAS, paletas=personaliza.PALETAS)
+    for campo, cookie, opcoes in (("barra", personaliza.COOKIE_BARRA, personaliza.BARRAS),
+                                  ("paleta", personaliza.COOKIE_PALETA, personaliza.PALETAS)):
+        escolha = request.form.get(campo, "")
+        if any(escolha == o[0] for o in opcoes):
+            resp = redirect(na_raiz("/t/base/personalizacao"))
+            resp.set_cookie(cookie, escolha, max_age=UM_ANO_S, path="/", samesite="Lax", httponly=True,
+                            secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
+            return resp
+    abort(400)
+
+
 @bp.route("/t/base/paleta")
 def paleta():
     """A Paleta Nexus (04/11/2026): o escuro ao lado do claro, token a token. Só administradores (Levi: "ao clicar no
@@ -1143,8 +1163,20 @@ def instalar_contexto(app) -> None:
         menu = montar_menu(app.extensions["nexus_torres"], torre_atual, _telas_prontas(app),
                            None if a["tudo"] else a["telas"],
                            cliente=session.get("via") == "cliente" or setor_telas.em_modo_cliente())
+        # a 1ª tela da área, para onde leva o clique no símbolo: a mesma nas duas barras (personaliza.agrupar muda a ordem)
+        for t in menu:
+            t["primeira"] = t["telas"][0]["url"]
+        barra = personaliza.barra()
+        if barra == "icones":
+            personaliza.agrupar(menu)
+        sino, sino_dem = _sino(), _sino_demandas()
+        personaliza.contar(menu, sino, sino_dem)          # o número vermelho do menu, a mesma conta do sino (23/12/2026)
         return {
             "menu": menu,
+            # a Personalização da pessoa (23/12/2026, casca/personaliza.py): a barra lateral e a paleta de cores
+            # (com "minha" no nome: há telas com uma macro `barra` e uma variável `paleta` delas)
+            "minha_barra": barra,
+            "minha_paleta": personaliza.paleta(),
             "inicio_aceso": inicio_aceso,
             # o setor da pessoa, no topo (Base → Acessos → Pessoas e setores); o administrador sem setor não mostra nada
             "setor": a["setor"],
@@ -1156,9 +1188,9 @@ def instalar_contexto(app) -> None:
             # começa por ele, e o JavaScript o recebe em window.NEXUS_RAIZ (_raiz_js.html). Ver nexus/prefixo.py
             "raiz": raiz(),
             # o sino dos insights (03/11/2026), só das cópias: ver `_sino`
-            "sino": _sino(),
+            "sino": sino,
             # o sininho das demandas entre setores (12/11/2026), ao lado: ver `_sino_demandas`
-            "sino_dem": _sino_demandas(),
+            "sino_dem": sino_dem,
             # o aviso do Fora da programação ao setor citado (16/11/2026), ao lado do OS Creator: ver `_sino_fora`
             "sino_fora": _sino_fora(),
             # o aviso só do administrador (01/12/2026): as tarefas da semana sem usina do cadastro; ver `_sino_admin`

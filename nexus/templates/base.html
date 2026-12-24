@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-nexus data-tema="{{ tema }}">
+<html lang="pt-BR" data-nexus data-tema="{{ tema }}"{% if minha_barra == 'icones' %} data-barra="icones"{% endif %}{% if minha_paleta and minha_paleta != 'grid' %} data-paleta="{{ minha_paleta }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <script>
@@ -22,6 +22,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  {# a Personalização da pessoa (23/12/2026, casca/personaliza.py): só quem escolheu carrega a folha #}
+  {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">{% endif %}
+  {% if minha_barra == 'icones' %}<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='barra-icones.css') }}">{% endif %}
   {# o card da OS do cliente abre numa janela por cima de qualquer tela dele (16/12/2026, static/cliente-os.js) #}
   {% if vista_cliente %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
   <script src="{{ url_for('static', filename='cliente-os.js') }}" defer></script>{% endif %}
@@ -47,7 +51,11 @@
   <script>
     // Aplica o menu recolhido antes de pintar, para a página não piscar aberta e depois fechar.
     // localStorage pode faltar (janela privada, dado bloqueado): aí o menu só abre expandido.
-    try { if (localStorage.getItem("nexus.menu") === "recolhido") document.documentElement.classList.add("menu-recolhido"); } catch (e) {}
+    // A barra de ícones (23/12/2026) guarda a escolha dela à parte e nasce recolhida: é o jeito dela, só os símbolos.
+    window.NexusMenu = document.documentElement.dataset.barra === "icones" ? {chave: "nexus.menu.icones", nasce: "recolhido"} : {chave: "nexus.menu", nasce: "expandido"};
+    var menuGuardado = null;
+    try { menuGuardado = localStorage.getItem(NexusMenu.chave); } catch (e) {}
+    if ((menuGuardado || NexusMenu.nasce) === "recolhido") document.documentElement.classList.add("menu-recolhido");
     {% include "_tema_cabeca.html" %}
     {% include "_raiz_js.html" %}
     {% include "_pedir_js.html" %}
@@ -301,6 +309,8 @@
       </form>
       {# a Paleta Nexus (04/11/2026): o escuro ao lado do claro, só para administradores #}
       {% if session.admin %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/paleta"><i class="ph ph-palette" aria-hidden="true"></i><span>Paleta Nexus</span></a>{% endif %}
+      {# a Personalização (23/12/2026): a barra lateral e a paleta de cores de cada pessoa; o cliente não tem #}
+      {% if not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span>Personalização</span></a>{% endif %}
       {# o Modo cliente (07/11/2026): o administrador vê o Nexus como o cliente escolhido no card #}
       {% if session.admin and not cliente_modo %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-cliente><i class="ph ph-eye" aria-hidden="true"></i><span>Modo cliente</span></button>
       {% elif cliente_modo %}<form method="post" action="{{ raiz }}/t/base/modo-cliente/sair" class="conta-modo-form"><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente"><i class="ph ph-eye-slash" aria-hidden="true"></i><span>Sair do modo cliente</span></button></form>{% endif %}
@@ -356,18 +366,21 @@
       <p class="menu-busca-conta" id="menu-busca-conta" aria-live="polite" hidden></p>
     </div>
     <a class="item-inicio" href="{{ raiz }}/" {% if caminho == '/' or inicio_aceso %}aria-current="page"{% endif %} title="Início">
-      <i class="ph ph-house"></i><span>Início</span>
+      <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-house"></i><span>Início</span>
     </a>
+    {% macro conta_menu(n) %}<b class="menu-conta" title="{{ n }} esperando você">{{ n if n < 100 else '99+' }}<span class="sr-only"> esperando você</span></b>{% endmacro %}
     {% for t in menu %}
     {# Verde = a torre já tem tela com conteúdo (progresso, Levi 04/10/2026). #}
     <details class="torre{% if t.prontas %} com-conteudo{% endif %}" data-torre="{{ t.id }}" {% if t.aberta %}open{% endif %}>
-      <summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.telas[0].url }}">
-        <i class="ph ph-{{ t.icone }}"></i>
-        <span>{{ t.nome }}</span>
+      {# o número vermelho do que espera a pessoa (23/12/2026, casca/personaliza.contar): na área fechada, a soma; aberta, ele
+         desce para a tela, no lugar em que ficaria o ícone dela #}
+      <summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.primeira }}">
+        <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-{{ t.icone }}"></i>
+        <span>{{ t.nome }}</span>{% if t.conta %}{{ conta_menu(t.conta) }}{% endif %}
       </summary>
-      <ul>
+      <ul{% if minha_barra == 'icones' %} data-nome="{{ t.nome }}"{% endif %}>
         {% for s in t.telas %}
-        <li><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a></li>
+        <li{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>
@@ -416,7 +429,7 @@
   var raiz = document.documentElement;
   function alternar() {
     var recolhido = raiz.classList.toggle("menu-recolhido");
-    try { localStorage.setItem("nexus.menu", recolhido ? "recolhido" : "expandido"); } catch (e) {}
+    try { localStorage.setItem(NexusMenu.chave, recolhido ? "recolhido" : "expandido"); } catch (e) {}
   }
   document.getElementById("recolhe-menu").addEventListener("click", alternar);
   // Tecla [ alterna, fora de campos de texto (mesmo atalho da spec R08b).
@@ -505,7 +518,9 @@
   // No trilho recolhido não há espaço para as sub-telas: o ícone leva direto à primeira tela.
   document.querySelectorAll(".torre summary").forEach(function (s) {
     s.addEventListener("click", function (ev) {
-      if (raiz.classList.contains("menu-recolhido") && window.innerWidth > 820) {
+      // na barra de ícones, sempre: o clique troca de área, e as telas dela aparecem no painel ao lado
+      var procurando = s.closest(".menu").classList.contains("menu-buscando");
+      if ((raiz.classList.contains("menu-recolhido") || (raiz.dataset.barra === "icones" && !procurando)) && window.innerWidth > 820) {
         ev.preventDefault();
         location.href = s.dataset.primeira;
       }
@@ -533,7 +548,16 @@
     t.className = "menu-voo-t" + (torre.classList.contains("com-conteudo") ? " com-conteudo" : "");
     t.textContent = nome ? nome.textContent : "";
     voo.replaceChildren(t);
-    if (lista) voo.appendChild(lista.cloneNode(true));
+    var copia = lista ? voo.appendChild(lista.cloneNode(true)) : null;
+    // mais de 12 telas (o COS e a Zeladoria) em duas colunas na barra de ícones, para a caixa não rolar: a 2ª começa no
+    // grupo que cai mais perto do meio, e nenhum grupo se parte
+    var itens = copia ? [].slice.call(copia.children) : [], duas = raiz.dataset.barra === "icones" && itens.length > 12;
+    voo.classList.toggle("menu-voo--duas", duas);
+    if (duas) {
+      var meio = itens.length / 2, corte = itens.filter(function (li, i) { return i && li.dataset.grupo; })
+        .sort(function (a, b) { return Math.abs(itens.indexOf(a) - meio) - Math.abs(itens.indexOf(b) - meio); })[0];
+      if (corte) corte.classList.add("menu-voo-corte");
+    }
     var ic = torre.querySelector("summary").getBoundingClientRect();
     voo.style.left = (document.querySelector(".menu").getBoundingClientRect().right + 6) + "px";
     voo.style.top = "0px";

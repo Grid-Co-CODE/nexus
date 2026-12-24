@@ -270,7 +270,8 @@ def test_css_do_nexus_sem_cor_fixa_fora_dos_tokens():
     erros = []
     for arq in _css_do_nexus():
         for seletor, corpo in _regras(arq.read_text(encoding="utf-8")):
-            bloco_de_tema = arq.name == "nexus.css" and seletor in (SELETOR_ESCURO, SELETOR_CLARO)
+            # e as paletas da Personalização (23/12/2026), que são blocos de token: tests/test_personalizacao_23_12.py
+            bloco_de_tema = (arq.name == "nexus.css" and seletor in (SELETOR_ESCURO, SELETOR_CLARO)) or arq.name == "paletas.css"
             for prop, valor in _declaracoes(corpo):
                 if bloco_de_tema and prop.startswith("--"):
                     continue

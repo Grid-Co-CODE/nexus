@@ -1259,6 +1259,29 @@ com o Tipo de tarefa e a Etiqueta de marcar) e as Rondas (23/12/2026). É a regr
 de 10/11 (`campo-filtros.js`, `rd-*`, a Usinas 360°) ou nas `<select>` soltas: entram neste padrão trocando o `data-fs`
 por `data-fo`, tela a tela. Prova: `tests/test_filtros_os.py`.
 
+## Personalização e os números do menu (`casca/personaliza.py`, 23/12/2026)
+
+Levi, vendo o esboço da barra de ícones: "Eu gostei, só que eu acho que nem é todo mundo que vai entender [...] Coloca isso
+como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
+- **Onde:** menu da conta → Personalização (`/t/base/personalizacao`), de todo setor (`setor_telas.LIVRES`); o cliente e o
+  Modo cliente não têm (`personaliza.tem`) e ficam com o de sempre. Cada cartão é um botão de formulário: sem JavaScript.
+- **Onde se guarda:** nos cookies `nexus_barra` e `nexus_paleta` (1 ano, como o tema), e não no banco: é gosto, por navegador.
+  Quem não escolheu nada não recebe nenhum CSS a mais. No template, `minha_barra` e `minha_paleta` (há telas com uma macro
+  `barra` e uma variável `paleta` delas).
+- **Barra de ícones** (`static/barra-icones.css`): é o MESMO menu com outra aparência, as mesmas telas e o mesmo destino no
+  clique (`t.primeira`). O servidor só reordena em grupos (`personaliza.GRUPOS`, `data-grupo` no 1º `<li>` de cada um);
+  **tela nova de torre com grupos entra num deles**, senão cai em "Outras" e o teste acusa. Nasce recolhida e guarda o `[`
+  à parte (`nexus.menu.icones`). Durante a busca e no celular ela é a lista.
+- **Paletas** (`static/paletas.css`): Grid, Fria, Quente, Dark, Cyberpunk e Indie, cada uma no escuro e no claro. Trocam só
+  fundo, texto e destaque; **o semáforo e as séries não mudam**, e nenhum destaque é âmbar, laranja vivo ou vermelho.
+  Token novo de fundo ou de destaque no `nexus.css` entra também nos blocos daqui. O OS Creator e a Zeladoria (molduras com
+  folha própria) seguem nas cores da Grid.
+- **O número vermelho do menu, para todos:** na área fechada, a soma; aberta, ao lado da tela, na coluna do ícone; no
+  trilho, no canto do símbolo. É a conta do sino (`_sino` e `_sino_demandas`), para os dois nunca discordarem: a Caixa de
+  entrada soma as demandas, os pedidos ao setor e as menções; as Contestações, as sem resposta do setor. Os insights não
+  contam, como no sino. Outra tela com número: uma linha no `contas` do `personaliza.contar`, sempre de uma cópia.
+- Prova: `tests/test_personalizacao_23_12.py`.
+
 ## A busca do menu lateral (`static/menu-busca.js`, 14/11/2026)
 
 Levi: "Em Nexus, na barra lateral, onde tem todas as janelas, seria interessante um campo de busca para a pessoa digitar

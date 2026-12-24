@@ -1,0 +1,122 @@
+"""A Personalização do Nexus e os números do menu lateral (23/12/2026).
+
+Levi, vendo o esboço da barra de ícones: "Eu gostei, só que eu acho que nem é todo mundo que vai entender [...] Coloca isso
+como opção [...] quando a pessoa clica no usuário [...] Embaixo do paleta Nexus pode ter assim, personalização. A pessoa
+consegue personalizar a barra lateral, talvez mudar a paleta de cores também". A escolha é de cada pessoa e mora no cookie
+do navegador, como o tema: é gosto, não é dado de negócio, e a página já nasce certa, sem piscar. Quem não escolheu nada vê
+o Nexus de sempre. O cliente (e o Modo cliente) não tem: o que ele vê é a identidade da Grid.
+
+Para todos, sem escolher nada: o número vermelho do que espera a pessoa ("na caixa de entrada tem alguma coisa, então em
+comando já vai aparecer o número. Aí quando a pessoa expande o comando, aí o número vai ficar ali do lado da caixa de
+entrada"). É a MESMA conta do sino (`casca._sino` e `casca._sino_demandas`), para os dois nunca discordarem, e só das
+cópias: nenhuma página espera o banco por causa dele.
+"""
+from flask import request, session
+
+from ..auth import setor_telas
+
+COOKIE_BARRA = "nexus_barra"
+COOKIE_PALETA = "nexus_paleta"
+
+BARRAS = (
+    ("lista", "Lista", "As áreas numa lista que abre para baixo. É a barra de sempre."),
+    ("icones", "Ícones", "As áreas numa coluna de símbolos; as telas abrem ao lado, em grupos."),
+)
+# as cores de cada uma: static/paletas.css (só fundo, texto e destaque; o semáforo é o mesmo em todas)
+PALETAS = (
+    ("grid", "Grid", "O navy e o verde da Grid. É a de sempre."),
+    ("fria", "Fria", "Tons de azul-petróleo e gelo."),
+    ("quente", "Quente", "Tons de café e areia, com o verde da Grid."),
+    ("dark", "Dark", "Cinza neutro no lugar do navy, com o verde da Grid."),
+    ("cyberpunk", "Cyberpunk", "Ciano neon nas linhas e nos botões."),
+    ("indie", "Indie", "Tons de pinho e pêssego."),
+)
+
+
+def tem() -> bool:
+    """Quem personaliza: quem entrou e é da Grid. O cliente e o administrador no Modo cliente ficam com o de sempre."""
+    return bool(session.get("logado")) and session.get("via") != "cliente" and not setor_telas.em_modo_cliente()
+
+
+def _do_cookie(nome: str, opcoes: tuple) -> str:
+    v = request.cookies.get(nome, "")
+    return v if any(v == o[0] for o in opcoes) else opcoes[0][0]
+
+
+def barra() -> str:
+    return _do_cookie(COOKIE_BARRA, BARRAS) if tem() else BARRAS[0][0]
+
+
+def paleta() -> str:
+    return _do_cookie(COOKIE_PALETA, PALETAS) if tem() else PALETAS[0][0]
+
+
+# ── a barra de ícones: as telas de cada área em grupos ──
+# A torre que não está aqui é uma lista só. A tela nova que ninguém pôs num grupo vai para o fim, em "Outras": não some.
+GRUPOS = {
+    "campo": [("Visões", ("usinas", "responsaveis", "gestor")),
+              ("Rotina", ("aprovacao", "almoxarifado", "equipe", "rondas")),
+              ("Consulta", ("ranking", "clima", "guia-app"))],
+    "cos": [("Agora", ("console", "monitoramento", "mesa", "eventos")),
+            ("Turno", ("turno", "ronda", "religamentos", "acionamentos")),
+            ("Conferir", ("normalizacoes", "conferencia-os", "validacao")),
+            ("Resultado", ("acompanhamento", "desempenho", "ocorrencias"))],
+    "pcm": [("Semana", ("quadro", "fora-da-programacao", "tecnicos-por-usina", "gerar")),
+            ("Acompanhar", ("insights", "tarefas", "acompanhamento", "os-fora-do-app", "gestao", "52-semanas",
+                            "torre-de-controle")),
+            ("Material", ("pecas",))],
+    "performance": [("Agora", ("sala-de-controle",)),
+                    ("Analisar", ("analise-das-usinas", "analise-de-inversores", "gerencial")),
+                    ("Conferir", ("validacao", "limitacoes", "monitor-ronda", "comentarios")),
+                    ("Equipe", ("equipe",))],
+    "zeladoria": [("Acompanhar", ("visao-geral", "usinas", "criticidade", "prioridades", "farol-contratual")),
+                  ("Serviço", ("cotacoes", "servicos", "planejamento", "seguranca-os", "danos")),
+                  ("Fornecedores", ("fornecedores", "contratos", "documentacao", "financeiro")),
+                  ("Ajustes", ("usuarios", "lixeira"))],
+    "hseq": [("Agora", ("mesa", "apr-pt", "incidentes")),
+             ("Em dia", ("extintores", "epi", "colaboradores", "riscos", "dss"))],
+    "base": [("Cadastro", ("registro-mestre", "clientes", "equipes", "equipamentos")),
+             ("Dados", ("governanca", "qualidade", "chaves-fontes")),
+             ("Acesso e avisos", ("acessos", "emails-automaticos", "notificacoes", "como-usar"))],
+    "os": [("Consultar", ("inicio", "historico", "ativos")),
+           ("Abrir OS", ("performance", "cos", "pcm", "chamados", "engenharia", "tradicional", "solicitacao", "clonagem"))],
+}
+
+
+def agrupar(menu: list[dict]) -> None:
+    """Põe as telas de cada área na ordem dos grupos, com o nome do grupo na primeira de cada um. As mesmas telas, nenhuma a
+    mais nem a menos: só a ordem muda, e o clique no símbolo segue levando à primeira da lista de sempre (`primeira`)."""
+    for t in menu:
+        grupos = GRUPOS.get(t["id"])
+        if not grupos:
+            continue
+        por_id = {s["id"]: s for s in t["telas"]}
+        telas = []
+        for nome, ids in grupos:
+            deste = [por_id.pop(i) for i in ids if i in por_id]
+            if deste:
+                deste[0]["grupo"] = nome
+                telas += deste
+        if por_id:
+            resto = list(por_id.values())
+            resto[0]["grupo"] = "Outras"
+            telas += resto
+        t["telas"] = telas
+
+
+# ── os números do menu ──
+def contar(menu: list[dict], sino: dict | None, demandas: dict | None) -> None:
+    """O que espera a pessoa, ao lado da tela (`conta`) e somado na área (`conta`). A Caixa de entrada soma o que o sino
+    manda para ela: as demandas, os pedidos ao setor e as menções. Os insights não entram, como não entram no sino (eram
+    mais de mil e escondiam o resto)."""
+    sino, demandas = sino or {}, demandas or {}
+    contas = {
+        "comando/caixa-de-entrada": (demandas.get("n_demandas") or 0) + (sino.get("n_pedidos") or 0)
+                                    + (sino.get("n_mencoes") or 0),
+        "comando/contestacoes": demandas.get("n_contestacoes") or 0,
+    }
+    for t in menu:
+        t["conta"] = 0
+        for s in t["telas"]:
+            s["conta"] = contas.get(f"{t['id']}/{s['id']}", 0)
+            t["conta"] += s["conta"]

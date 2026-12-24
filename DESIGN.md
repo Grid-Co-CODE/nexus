@@ -93,6 +93,10 @@ Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As
 - Topo: `--topo` 60px.
 - **Menu recolhido (trilho de ícones):** passar o mouse num ícone abre ao lado a caixa com o nome da área e as telas
   dela (`.menu-voo`, o verde da tela pronta e a tela aberta, como no menu aberto); o clique no ícone leva à 1ª tela.
+- **Número no menu (23/12/2026):** `.menu-conta`, vermelho, só para o que espera a pessoa. Na área fechada, à direita do
+  nome; aberta, ao lado da tela, na coluna do ícone; no trilho, no canto do símbolo. A regra em `nexus/casca/CLAUDE.md`.
+- **Barra de ícones e paletas (23/12/2026):** opções de cada pessoa na Personalização. A tela nova não precisa saber delas:
+  usando só `var(--token)`, ela já sai certa nas seis paletas. O semáforo é o mesmo em todas.
 - **Busca do menu (14/11/2026):** o campo no alto do menu, na altura de um item (`.menu-busca`); o achado em destaque
   é o texto mais forte com o sublinhado verde, sem fundo (`mark.menu-achado`); a pergunta que trouxe a tela vai embaixo
   do nome em letra menor (`.menu-pergunta`). No trilho sobra a lupa. Regra em `nexus/casca/CLAUDE.md`.

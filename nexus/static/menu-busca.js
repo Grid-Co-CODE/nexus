@@ -141,12 +141,15 @@
   var doTrilho = false;    // a busca abriu o trilho recolhido: volta a recolher quando acabar
 
   function abrirDoTrilho() {
+    // na barra de ícones (23/12/2026) a busca mostra o menu como a lista de sempre, enquanto se busca (barra-icones.css)
+    if (raiz.dataset.barra === "icones") menu.classList.add("menu-procura");
     if (raiz.classList.contains("menu-recolhido") && window.innerWidth > 820) {
       raiz.classList.remove("menu-recolhido");
       doTrilho = true;
     }
   }
   function voltarAoTrilho() {
+    if (!campo.value.trim()) menu.classList.remove("menu-procura");
     if (doTrilho && !campo.value.trim()) { raiz.classList.add("menu-recolhido"); doTrilho = false; }
   }
 

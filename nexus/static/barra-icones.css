@@ -1,0 +1,73 @@
+/* A barra de ícones (23/12/2026, casca/personaliza.py): a opção da Personalização, no lugar da lista que abre para baixo.
+   É o MESMO menu do base.html com outra aparência: as áreas numa coluna de símbolos com o nome embaixo e, com a barra
+   aberta ( [ ), as telas da área num painel ao lado, em grupos. Recolhida (como ela nasce), o mouse abre a caixa
+   `.menu-voo` de sempre, do tamanho da lista (Levi: "aparece só o necessário. Que eu acho muito importante").
+   Só carrega para quem escolheu, e só vale acima de 820 px: no celular o menu é a lista. Durante a busca (`.menu-procura`,
+   `.menu-buscando`) ela também volta a ser a lista, que é onde a busca filtra. */
+.menu-voo li[data-grupo]::before,html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li[data-grupo]::before{
+  content:attr(data-grupo);display:block;padding:0 10px;margin:12px 0 2px;font:600 12px/18px var(--font-sans);color:var(--mudo)}
+.menu-voo li[data-grupo]:first-child::before,.menu-voo li.menu-voo-corte::before{margin-top:2px}
+.menu-voo .menu-voo-t,.menu-voo .menu-voo-t.com-conteudo{margin:4px 10px 6px;font:600 14px/20px var(--font-sans);letter-spacing:0;
+  text-transform:none;color:var(--tinta)}
+.menu-voo li a,.menu-voo li a.com-conteudo{color:var(--tinta-2)}
+.menu-voo li a[aria-current="page"]{color:var(--tinta);font-weight:600}
+.menu-voo.menu-voo--duas{width:452px;max-width:none}
+.menu-voo--duas ul{columns:2;column-gap:8px}
+.menu-voo--duas li{break-inside:avoid}
+.menu-voo--duas li.menu-voo-corte{break-before:column}
+.menu-voo--duas li a{white-space:normal}
+
+@media (min-width:821px){
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura){display:flex;flex-direction:column;width:84px;min-width:0;max-width:none;
+    padding:8px 6px;background:var(--barra);scrollbar-width:none}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura)::-webkit-scrollbar{display:none}
+  /* aberta: o trilho e o painel da área, lado a lado */
+  html[data-barra]:not(.menu-recolhido) .menu:not(.menu-buscando,.menu-procura):has(.torre[open]){width:308px;padding-right:230px}
+
+  /* cada área: o símbolo num bloco, o nome embaixo; o destaque é o próprio bloco, no eixo do nome (sem barra na borda) */
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){position:relative;display:flex;
+    flex-direction:column;align-items:center;justify-content:center;gap:2px;margin:0;padding:3px 0;background:none;
+    font:500 11px/13px var(--font-sans);text-align:center;color:var(--mudo)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>span:not(.sr-only){display:block}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>i{display:block;width:48px;height:30px;
+    border-radius:10px;font-size:21px;line-height:30px;text-align:center;color:var(--verde-texto)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio:hover,.torre summary:hover,.torre:hover>summary){color:var(--tinta)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary):hover>i{background:var(--verde-a16)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio[aria-current="page"],.torre[open]>summary){color:var(--tinta);font-weight:600}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio[aria-current="page"],.torre[open]>summary)>i{
+    background:var(--verde);color:var(--sobre-verde)}
+  /* o número no canto do símbolo; com o painel aberto, só ao lado da tela */
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre>summary .menu-conta{position:absolute;top:0;left:calc(50% + 6px);right:auto;margin:0;
+    box-shadow:0 0 0 2px var(--barra)}
+  /* a Base no pé: é a área de quem administra */
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre[data-torre="base"]{margin-top:auto;order:1}
+
+  /* a busca: o símbolo da lupa, como uma área */
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca{margin:0 0 4px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-campo{justify-content:center;width:48px;height:30px;margin:0 auto;padding:0;border:0;border-radius:10px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-campo:hover{background:var(--superficie-2);color:var(--tinta)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-campo>i{font-size:20px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-campo input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-tecla{display:none}
+
+  /* o painel da área aberta */
+  html[data-barra]:not(.menu-recolhido) .menu:not(.menu-buscando,.menu-procura) .torre[open]>ul{position:fixed;top:var(--topo);bottom:0;left:84px;
+    width:223px;margin:0;padding:14px 8px 24px;overflow:auto;background:var(--fundo);border-left:1px solid var(--linha);scrollbar-width:thin}
+  html[data-barra]:not(.menu-recolhido) .menu:not(.menu-buscando,.menu-procura) .torre[open]>ul:has(.menu-conta){padding-left:32px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre>ul::before{content:attr(data-nome);display:block;padding:0 10px 6px;
+    font:600 14px/20px var(--font-sans);color:var(--tinta)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li[data-grupo]:first-child::before{margin-top:0}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li a{padding:6px 10px;color:var(--tinta-2)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li a:hover{color:var(--tinta)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li a[aria-current="page"]{color:var(--tinta);font-weight:600}
+}
+/* tela baixa: tudo cabe sem rolar; na mais baixa, só o símbolo (o nome vem na caixa do mouse e no painel) */
+@media (min-width:821px) and (max-height:860px){
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){gap:0;padding:1px 0}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>i{height:26px;font-size:19px;line-height:26px}
+}
+@media (min-width:821px) and (max-height:720px){
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>span:not(.sr-only){position:absolute;width:1px;height:1px;
+    overflow:hidden;clip-path:inset(50%)}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){padding:2px 0}
+}

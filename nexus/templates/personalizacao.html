@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}Personalização{% endblock %}
+{# A Personalização (23/12/2026, casca/personaliza.py): cada cartão é um botão de formulário e mostra a miniatura da escolha;
+   a da paleta sai com as cores dela (o `data-paleta` no próprio cartão, static/paletas.css). Sem JavaScript. #}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
+<style>
+  .ps-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;max-width:860px;margin:12px 0 32px}
+  .ps-op{display:flex;flex-direction:column;gap:0;width:100%;padding:0;overflow:hidden;text-align:left;cursor:pointer;color:var(--tinta);
+    background:var(--superficie);border:1px solid var(--linha-forte);border-radius:var(--raio-md);font:400 13px/18px var(--font-sans)}
+  .ps-op:hover{border-color:var(--mudo)}
+  .ps-op:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+  .ps-op[aria-pressed="true"]{border-color:var(--verde);box-shadow:0 0 0 1px var(--verde)}
+  .ps-txt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:12px 14px 14px}
+  .ps-txt b{font-size:14px;font-weight:600}
+  .ps-txt .ps-uso{font-size:12px;font-weight:600;color:var(--verde-texto)}
+  .ps-txt .ps-sub{grid-column:1/-1;color:var(--tinta-2)}
+  .ps-mini{display:flex;height:112px;background:var(--fundo);border-bottom:1px solid var(--linha)}
+  .ps-mini i{display:block;border-radius:3px;background:var(--mudo);opacity:.55}
+  .ps-lat{flex:none;display:flex;flex-direction:column;gap:7px;padding:12px 9px;background:var(--barra);border-right:1px solid var(--linha)}
+  .ps-corpo{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:8px;padding:12px}
+  .ps-corpo .ps-tit{grid-column:1/-1;width:55%;height:7px;background:var(--tinta);opacity:1}
+  .ps-cx{display:flex;flex-direction:column;justify-content:space-between;padding:8px;border:1px solid var(--linha);border-radius:6px;background:var(--superficie)}
+  .ps-cx i{width:70%;height:5px;background:var(--tinta-2);opacity:1}
+  .ps-cx .ps-bt{width:34px;height:10px;border-radius:4px;background:var(--verde)}
+  .ps-lista{width:64px}.ps-lista i{height:5px;width:90%}.ps-lista i.f{width:62%;margin-left:12px}.ps-lista i.on,.ps-ic i.on{background:var(--verde);opacity:1}
+  .ps-ic{width:34px;align-items:center}.ps-ic i{width:16px;height:11px;border-radius:4px;background:var(--verde-texto);opacity:.8}
+  .ps-pn{flex:none;display:flex;flex-direction:column;gap:7px;width:52px;padding:12px 8px;border-right:1px solid var(--linha)}.ps-pn i{height:5px}
+  @media (max-width:640px){.ps-grade{grid-template-columns:1fr}}
+</style>{% endblock %}
+{% block conteudo %}
+<p class="gc-eyebrow">Sua conta</p>
+<h1 class="titulo-pagina">Personalização</h1>
+<p class="lead">Clique para escolher. Vale só para você, neste navegador.</p>
+<form method="post" action="{{ raiz }}/t/base/personalizacao">
+  <h2 class="ui-kicker" id="ps-barra">Barra lateral</h2>
+  <div class="ps-grade" role="group" aria-labelledby="ps-barra">
+    {% for id, nome, sub in barras %}
+    <button class="ps-op" name="barra" value="{{ id }}" aria-pressed="{{ 'true' if id == minha_barra else 'false' }}">
+      <span class="ps-mini" aria-hidden="true">
+        {% if id == 'icones' %}<span class="ps-lat ps-ic"><i></i><i class="on"></i><i></i><i></i><i></i></span><span class="ps-pn"><i></i><i></i><i></i></span>
+        {% else %}<span class="ps-lat ps-lista"><i></i><i class="on"></i><i class="f"></i><i class="f"></i><i></i><i></i></span>{% endif %}
+        <span class="ps-corpo"><i class="ps-tit"></i><span class="ps-cx"><i></i></span><span class="ps-cx"><i></i></span></span>
+      </span>
+      <span class="ps-txt"><b>{{ nome }}</b>{% if id == minha_barra %}<span class="ps-uso">Em uso</span>{% endif %}<span class="ps-sub">{{ sub }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+  <h2 class="ui-kicker" id="ps-paleta">Paleta de cores</h2>
+  <div class="ps-grade" role="group" aria-labelledby="ps-paleta">
+    {% for id, nome, sub in paletas %}
+    <button class="ps-op" name="paleta" value="{{ id }}" aria-pressed="{{ 'true' if id == minha_paleta else 'false' }}">
+      <span class="ps-mini" data-paleta="{{ id }}" aria-hidden="true">
+        <span class="ps-lat ps-ic"><i></i><i class="on"></i><i></i><i></i></span>
+        <span class="ps-corpo"><i class="ps-tit"></i><span class="ps-cx"><i></i><i class="ps-bt"></i></span><span class="ps-cx"><i></i><i class="ps-bt"></i></span></span>
+      </span>
+      <span class="ps-txt"><b>{{ nome }}</b>{% if id == minha_paleta %}<span class="ps-uso">Em uso</span>{% endif %}<span class="ps-sub">{{ sub }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+  <p class="mudo">Cada paleta tem a versão escura e a clara, pelo botão Tema da sua conta. As cores de alerta não mudam. O OS Creator e a Zeladoria seguem nas cores da Grid.</p>
+</form>
+{% endblock %}

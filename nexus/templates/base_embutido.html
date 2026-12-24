@@ -9,7 +9,7 @@
    - numa moldura de outra origem (ler o endereço de cima dá exceção), foge para a janela de cima como toda página do
      Nexus. O cabeçalho já não deixa o navegador desenhar ali; o script é a segunda trava.
    O `data-nexus` fica: o OS Creator aberto por cima da página (o card da OS) sobe as molduras até ele, como na casca. #}
-<html lang="pt-BR" data-nexus data-embutido data-tema="{{ tema }}">
+<html lang="pt-BR" data-nexus data-embutido data-tema="{{ tema }}"{% if minha_paleta and minha_paleta != 'grid' %} data-paleta="{{ minha_paleta }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <script>
@@ -38,6 +38,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">{% endif %}
   <script>
     {# o tema é o da sessão (o cookie nexus_tema, o mesmo da página de cima). O botão do tema da página de cima troca este
        junto, na hora: o `temaNasMolduras` do base.html também passa pela moldura com `data-embutido` (até a revisão de

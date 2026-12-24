@@ -64,7 +64,7 @@ _CACHE: dict = {}
 # `casca.janela_entrou` (19/11/2026): onde termina o login que a Sala de controle abre numa janela à parte; não é tela de
 # torre, e o `pode` a barraria para quem tem setor (a página só avisa a Sala e fecha)
 LIVRES = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.saude", "static", "sso.voltar", "casca.menu_busca",
-                    "casca.janela_entrou"})
+                    "casca.janela_entrou", "casca.personalizacao"})
 # Telas que mudaram de endereço: a decisão gravada com o nome antigo vale para o novo (a mais nova de cada setor × tela
 # ganha, pela hora, como sempre). 13/10/2026: o Criador de relatório e o Relatório semanal saíram da Performance para
 # Relatórios → Central de emissão (Levi: "Sai da parte de Performance!"); quem já os via continua vendo.

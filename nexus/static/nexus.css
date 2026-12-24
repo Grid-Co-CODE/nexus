@@ -590,6 +590,21 @@ html{scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
 .menu-voo li a[aria-current="page"]{color:var(--tinta);background:var(--verde-suave)}
 .menu-recolhido .item-inicio,
 .menu-recolhido .torre summary{justify-content:center;padding:10px 0}
+/* o número vermelho do que espera a pessoa (23/12/2026, casca/personaliza.contar; Levi: "em comando já vai aparecer o
+   número. Aí quando a pessoa expande o comando, aí o número vai ficar ali do lado da caixa de entrada [...] no lugar do
+   ícone"): na área fechada, à direita do nome; aberta, na coluna dos ícones, ao lado da tela. No trilho, no canto do ícone */
+.menu-conta{flex:none;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--critico-cheio);
+  color:var(--sobre-cheio);font:700 11px/18px var(--font-sans);text-align:center;font-variant-numeric:tabular-nums}
+.torre summary .menu-conta{margin-left:auto}
+.torre[open]>summary .menu-conta{display:none}
+.torre li,.menu-voo li{position:relative}
+.torre li .menu-conta,.menu-voo li .menu-conta{position:absolute;right:100%;bottom:6px;margin-right:1px}
+/* o recuo cabe o maior deles, o 99+ */
+.menu-voo ul:has(.menu-conta){padding-left:28px}
+@media (min-width:821px){
+  .menu-recolhido .torre summary{position:relative}
+  .menu-recolhido .torre>summary .menu-conta{display:block;position:absolute;top:0;right:2px;margin:0}
+}
 
 /* A busca do menu (14/11/2026, o JS em static/menu-busca.js): o campo no alto, na altura de um item do menu; o input
    não alarga o menu (width 0 + flex), quem dá a largura continuam sendo os nomes. No trilho recolhido sobra a lupa, e
@@ -620,9 +635,12 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .menu-pergunta mark.menu-achado{color:var(--tinta-2);font-weight:600}
 /* a tela que abre por dentro de outra, achada na busca: um passo para dentro, com o fio da de fora */
 .torre li.menu-dentro{margin-left:10px;padding-left:4px;border-left:1px solid var(--linha-forte)}
-.menu-recolhido .menu-busca-campo{justify-content:center;padding:0}
-.menu-recolhido .menu-busca-campo input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
-.menu-recolhido .menu-busca-tecla{display:none}
+/* só no trilho: no celular o menu recolhido é a lista inteira, e o campo sumia deixando só a lupa (23/12/2026) */
+@media (min-width:821px){
+  .menu-recolhido .menu-busca-campo{justify-content:center;padding:0}
+  .menu-recolhido .menu-busca-campo input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+  .menu-recolhido .menu-busca-tecla{display:none}
+}
 
 /* Início: grade de torres */
 .grade-torres{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
