@@ -20,7 +20,8 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 
 PAGINA = 100
-MAX_PAGINAS = 12                    # o teto de uma volta da função do Radar pelo agendamento
+MAX_PAGINAS = 12                    # passou disto, a volta para no fim do trecho e a próxima continua dali
+TETO_DO_TRECHO = 200                # um trecho com mais páginas que isto não é movimento, é defeito: para e diz
 A_CADA = timedelta(hours=2)         # o "recente" do Radar: a cada 2 h (o botão força na hora)
 DIA = timedelta(days=1)
 _BRT = timezone(timedelta(hours=-3))
@@ -32,6 +33,10 @@ _UMA_VEZ = threading.Lock()
 
 class LimiteFracttal(RuntimeError):
     """O Fracttal recusou pela cota da empresa: a volta para e continua na próxima."""
+
+
+class TrechoSemFim(RuntimeError):
+    """O trecho passou do `TETO_DO_TRECHO`: o Fracttal não está paginando."""
 
 
 def chave_usina(s) -> str:
@@ -147,16 +152,18 @@ def _quando(v) -> datetime | None:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def ler_paginas(desde: datetime, ate: datetime, ler, max_paginas: int = MAX_PAGINAS) -> tuple[list, int, bool]:
-    """(as OS de ronda, páginas lidas, completo) das OS CRIADAS entre `desde` e `ate`, como a função do Radar."""
+def ler_trecho(desde: datetime, ate: datetime, ler, rondas: list) -> int:
+    """Lê o trecho INTEIRO (as OS CRIADAS entre `desde` e `ate`), junta as de ronda em `rondas` e devolve as páginas lidas.
+    O Fracttal devolve da mais nova para a mais antiga, uma linha por TAREFA: parar no meio deixaria as antigas de fora."""
     from ..campo import fracttal
     ler = ler or fracttal.ler
     fmt = "%Y-%m-%dT%H:%M:%S-00"
-    rondas, paginas, ini = [], 0, 0
-    while paginas < max_paginas:
+    paginas, achadas = 0, []
+    while paginas < TETO_DO_TRECHO:
         try:
             r = ler(f"work_orders?since={desde.astimezone(timezone.utc).strftime(fmt)}"
-                    f"&until={ate.astimezone(timezone.utc).strftime(fmt)}&type_date=creation_date&limit={PAGINA}&start={ini}")
+                    f"&until={ate.astimezone(timezone.utc).strftime(fmt)}&type_date=creation_date&limit={PAGINA}"
+                    f"&start={paginas * PAGINA}")
         except fracttal.Recusado as e:
             # 429/406 é a cota da empresa; sem credencial é outra coisa, e diz o que é
             if "excesso de pedidos" in str(e):
@@ -164,11 +171,43 @@ def ler_paginas(desde: datetime, ate: datetime, ler, max_paginas: int = MAX_PAGI
             raise
         paginas += 1
         dados = (r.get("data") if isinstance(r, dict) else r) or []
-        rondas += [o for o in dados if eh_ronda(o)]
+        achadas += [o for o in dados if eh_ronda(o)]
         if len(dados) < PAGINA:
-            return rondas, paginas, True
-        ini += PAGINA
-    return rondas, paginas, False
+            rondas += achadas
+            return paginas
+    raise TrechoSemFim(f"{paginas} páginas")
+
+
+def ler_desde(corte: datetime, agora: datetime, ler) -> dict:
+    """As rondas das OS criadas de `corte` − 1 dia até amanhã, em trechos lidos do mais antigo ao mais novo:
+    {"rondas", "paginas", "corte" (até onde leu inteiro), "completo", "erro"}.
+
+    Por que em trechos (23/12/2026): a volta lia o período todo com teto de 12 páginas e, sem acabar, não guardava nada.
+    Em 21/12 entraram 1.461 linhas num dia (a publicação da semana é uma linha por tarefa): o corte parou às 14h, o período
+    só crescia e a releitura rodava a cada 10 min, no lugar de 2 h. Cada trecho lido inteiro anda o corte, e o 1º já passa
+    dele (o dia de folga e mais um), então toda volta avança."""
+    out = {"rondas": [], "paginas": 0, "corte": corte, "completo": False, "erro": None}
+    ini, fim = corte - DIA, corte + DIA
+    try:
+        while True:
+            ultimo = fim >= agora
+            out["paginas"] += ler_trecho(ini, agora + DIA if ultimo else fim, ler, out["rondas"])
+            out["corte"] = agora if ultimo else fim
+            if ultimo:
+                out["completo"] = True
+                break
+            if out["paginas"] >= MAX_PAGINAS:
+                break
+            ini, fim = fim, fim + DIA
+    except LimiteFracttal:
+        out["erro"] = ("Limite de consultas do Fracttal atingido (200/min para a empresa toda); continua sozinho na próxima "
+                       "volta.")
+    except TrechoSemFim as e:
+        out["paginas"] += TETO_DO_TRECHO
+        out["erro"] = f"A leitura do Fracttal não chegou ao fim ({e}); a próxima volta tenta de novo."
+    except Exception as e:  # noqa: BLE001 — Fracttal fora, sem credencial: a volta registra e a próxima tenta
+        out["erro"] = f"O Fracttal não respondeu agora ({type(e).__name__}); a próxima volta tenta de novo."
+    return out
 
 
 def sincronizar(g, ler=None, agora: datetime | None = None, forcar: bool = False) -> dict:
@@ -184,15 +223,10 @@ def sincronizar(g, ler=None, agora: datetime | None = None, forcar: bool = False
         if not forcar and ultima and agora - ultima < A_CADA:
             return {"ok": True, "gravadas": 0, "paginas": 0, "erro": None, "pulou": True}
         corte = _quando(st.get("recente_ate")) or agora
-        erro, os_lidas, paginas, completo = None, [], 0, False
-        try:
-            os_lidas, paginas, completo = ler_paginas(corte - DIA, agora + DIA, ler)
-        except LimiteFracttal:
-            erro = "Limite de consultas do Fracttal atingido (200/min para a empresa toda); continua sozinho na próxima volta."
-        except Exception as e:  # noqa: BLE001 — Fracttal fora, sem credencial: a volta registra e a próxima tenta
-            erro = f"O Fracttal não respondeu agora ({type(e).__name__}); a próxima volta tenta de novo."
+        lido = ler_desde(corte, agora, ler)
+        erro, paginas = lido["erro"], lido["paginas"]
         novas = {}
-        for o in os_lidas:
+        for o in lido["rondas"]:
             linha = para_linha(o, agora_iso)
             if linha:
                 novas[linha["folio"]] = linha
@@ -208,7 +242,9 @@ def sincronizar(g, ler=None, agora: datetime | None = None, forcar: bool = False
         st.update(ultima_execucao=agora_iso, ultimo_erro=erro, em_execucao_desde=None,
                   paginas_lidas=(_int(st.get("paginas_lidas")) or 0) + paginas,
                   rondas_gravadas=(_int(st.get("rondas_gravadas")) or 0) + len(mudaram))
-        if completo:
+        if lido["corte"] > corte:
+            st["recente_ate"] = _iso(lido["corte"])             # até onde leu inteiro, mesmo com a volta pela metade
+        if lido["completo"]:
             st.update(recente_ate=agora_iso, ultima_sync_recente=agora_iso)
         ops = []
         if mudaram:

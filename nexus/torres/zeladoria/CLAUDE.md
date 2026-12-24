@@ -184,7 +184,7 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
 O Radar tinha duas funções no Supabase que não são do app: a `fracttal-sync` (lê as rondas no Fracttal a cada 2 h) e a
 `cronograma-api` (o link do cronograma para o app central). As duas passam para o Nexus.
 - **As rondas** (`nexus/zeladoria/rondas_fracttal.py`): a mesma regra da `fracttal-sync`. A cada 2 h relê as OS criadas
-  desde o último corte menos 1 dia até amanhã (`work_orders`, 100 por página, até 12 páginas), fica com as que são ronda
+  desde o último corte menos 1 dia até amanhã (`work_orders`, 100 por página), fica com as que são ronda
   (`eh_ronda`: "ronda" na descrição, ou "inspeção" com a tarefa de zeladoria), grava só as rondas que mudaram e refaz a
   última de cada usina (a view `rf_fracttal_ultimas`: a última não cancelada, a nota da última com nível e o total). A
   linha `fracttal_sync` guarda o corte, a última volta e o último erro. Grava pelo gravador (`interno`, quem é o
@@ -192,8 +192,14 @@ O Radar tinha duas funções no Supabase que não são do app: a `fracttal-sync`
   - **Só com a gravação ligada.** O laço sobe com o gravador (olha a cada 10 min, `fundo:nexus-zeladoria-rondas` no
     porteiro do Fracttal, porque a cota de 200 pedidos por minuto é da empresa). Até a troca, as rondas são as da cópia
     do Radar, e o botão do app diz isso no aviso dele.
-  - **Limite do Fracttal** ("excesso de pedidos"): a volta para, o erro fica na linha `fracttal_sync`, e o corte não
-    anda (nada se perde; a próxima volta relê). Outro erro: "O Fracttal não respondeu agora".
+  - **Em trechos, do mais antigo ao mais novo** (`ler_desde`, 23/12/2026): o corte anda a cada trecho lido inteiro (o 1º
+    vai até 1 dia depois do corte, os outros são de 1 dia), e depois de 12 páginas a volta para no fim do trecho e a
+    próxima, 10 min depois, continua dali. Antes ela lia o período todo com teto de 12 páginas e, sem acabar, não guardava
+    nada: em 21/12 entraram 1.461 linhas num dia (uma por tarefa), o corte parou às 14h, e a releitura rodou a cada 10 min
+    até 23/12, sem erro na tela. Nenhuma ronda se perdeu (69 de 69 conferidas com o Fracttal). Trecho com mais de 200
+    páginas para com erro.
+  - **Limite do Fracttal** ("excesso de pedidos"): a volta para, o erro fica na linha `fracttal_sync`, e o corte fica no
+    fim do último trecho lido inteiro (nada se perde; a próxima volta relê). Outro erro: "O Fracttal não respondeu agora".
   - **Prova com o dado real (06/11/2026):** a regra da última de cada usina deu as 120 linhas da view do Radar, coluna a
     coluna; a chave da usina, 1.416 de 1.416; uma leitura de verdade no Fracttal trouxe 41 rondas, e as 28 que a cópia
     também tinha saíram iguais.
