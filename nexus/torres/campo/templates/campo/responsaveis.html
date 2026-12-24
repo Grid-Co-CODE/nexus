@@ -16,6 +16,9 @@
 {% macro reguas_do_titulo() %}
   {% call explica('De onde vem cada número e a régua de cada alerta') %}
     <p><b>Lido às {{ lido }}</b>, pelo banco do Nexus: Gerencial, Confiabilidade, chamados, extintores, rondas e PT.</p>
+    {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
+    {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
+    {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}
     <p><b>De onde vem cada número, e a régua de cada alerta.</b> Nada é recalculado com régua nova: cada número é o da tela
     dona dele, e o alerta usa a régua de lá. Cada linha abre ao clicar.</p>
     {% for b, nome, _txt, _bl in blocos_geral %}
@@ -637,12 +640,11 @@
   {% endif %}
 
   {# As réguas ("De onde vem cada número, e a régua de cada alerta") foram para o "!" do título (05/11/2026, o padrão do
-     Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). O que muda com o dado fica aqui. #}
-  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
+     Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). Até que dia vai a disponibilidade e o que ficou fora do de-para foram
+     para lá em 23/12/2026 (Levi: "esse disclaimer aí pode tirar, disclaimer de baixo, não faz sentido"); aqui só fica o
+     aviso de leitura que falhou, e só quando falha. #}
+  {% if (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
   <div class="cn-nota">
-    {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
-    {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
-    {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}
     {% if info.get('extintores') and not info.extintores.publicado %}<p>O livro de extintores do App ainda não chegou ao banco: a coluna Extintores fica vazia.</p>{% endif %}
     {% if info.get('ativos') and not info.ativos.completa %}<p>A leitura das OS de falha do Fracttal ainda não terminou: os ativos podem estar incompletos.</p>{% endif %}
   </div>

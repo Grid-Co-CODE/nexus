@@ -431,8 +431,9 @@ de Campo muda no repositório dele; aqui, o Nexus.
   - **A linha abre a barra lateral da ronda** (03/11/2026: "Tira esse
     botão 'Fotos' ao clicar na linha já abre uma barra lateral mostrando tudo da ronda, a barra pode representar 1/3 do
     tamanho da tela. Ficará do lado direito! Não irá mais abrir abaixo da linha"): `_ronda_gaveta.html`, 1/3 da tela à
-    direita (a tela inteira abaixo de 900 px), sem véu (a tabela segue clicável; a linha aberta fica marcada), Esc ou ×
-    fecha. Ela busca o pedaço `_ronda_detalhe.html` (rota `rondas_detalhe`, `/rondas/usina/<id>/ronda?os=&data=&ini=`: a
+    direita (a tela inteira abaixo de 900 px), sem véu (a tabela segue clicável; a linha aberta fica marcada). Fecha no Esc, no × e, desde 23/12/2026, no clique fora
+    dela (Levi: "se eu clicar fora ela não some, seria interessante se eu clicasse fora ela sumisse"): outra ronda troca o
+    que está nela, e a foto ampliada, a OS por cima e um texto selecionado de dentro para fora não a fecham. Ela busca o pedaço `_ronda_detalhe.html` (rota `rondas_detalhe`, `/rondas/usina/<id>/ronda?os=&data=&ini=`: a
     ronda pela OS e, sem OS, pelo dia e pela hora do início, no `historico_usina`): quem fez, quando (início e fim em
     Brasília, duração), nota, veredito, OS, trackers, o checklist, as pendências e as fotos, que vêm depois pela rota das
     fotos da OS (o 429 do Fracttal tenta sozinho em 1 minuto). **Enxuta no mesmo dia** ("Checklist pode ficar mais
@@ -450,7 +451,11 @@ de Campo muda no repositório dele; aqui, o Nexus.
     ronda que não rodou no servidor do App (OS 18407, 03/11/2026: a OS nasceu da fila e a leitura seguinte foi adiada
     pela reserva da cota da v317; as fotos ficaram no servidor do App). A
     coluna Fotos e a linha que abria embaixo saíram dos Registros e do histórico da usina; a caixa que amplia a foto
-    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores.
+    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores. **A foto tem zoom desde
+    23/12/2026** (`static/foto-zoom.js`, em todas essas telas; Levi: "que nem eu dou quando eu abro o anexo lá do OS
+    Creator Web"): clique aproxima no ponto e volta, arrastar anda, roda do mouse, pinça, − 100% + e as teclas. A conta é
+    cópia da do visor de lá (`os_acoes.js`) e o `test_ronda_foto_zoom_2312.py` compara as duas: mudou uma, muda a outra. A
+    foto fica acima da barra lateral (até ali a barra cobria o lado direito dela).
   - Prova: `test_campo_rondas_padrao_2312.py`, `test_paginas_lista_js.py` e as fotos (1440x900, 1366x640, 1920x1000, 800 e
     390 px, escuro e claro), com os números iguais aos da tela de antes no mesmo minuto (423, 86%, 96%, 63 min, 17).
   - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; o mouse no número
@@ -906,8 +911,9 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   dias ou mais, mais dias primeiro; longa pendente; em dia, a mais antiga primeiro; sem dado). As réguas de cada alerta
   ficam no "!" amarelo ao lado do título (o `explica` de `_explica.html`, desde 05/11/2026; de 18/10 a 05/11 ficavam
   atrás de um "!" abaixo da tabela), fechado ao abrir a tela, com a hora da leitura (a caixa "Gerencial, Confiabilidade
-  (...) lido às" do canto do cabeçalho saiu no mesmo dia; Levi: "pode ficar nos disclaimers"); o que muda com o dado
-  (usinas sem de-para, livro que não chegou) segue numa nota no pé.
+  (...) lido às" do canto do cabeçalho saiu no mesmo dia; Levi: "pode ficar nos disclaimers"); até que
+  dia vai a disponibilidade e o que ficou fora do de-para foram para lá em 23/12/2026 (Levi: "esse disclaimer aí pode
+  tirar, disclaimer de baixo, não faz sentido"). No pé só aparece o livro que não chegou, e só quando não chega.
 - **Nenhum indicador refeito com régua nova.** Cada número vem da tela dona, pela MESMA fonte que o Nexus já usa, e cada
   alerta usa a régua de lá (`REGUAS`, mostradas na nota da tela, por bloco).
   - Meta do mês: `nexus_performance · fato_meta_usina_mes`, o `_gerencial_payload` da plataforma publicado pelo worker

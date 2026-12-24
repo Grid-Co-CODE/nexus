@@ -4,7 +4,8 @@
    `data-detalhe` abre a barra no clique (ou no Enter) e busca o pedaço `_ronda_detalhe.html`; as fotos vêm depois, da
    rota das fotos da OS (1 pedido ao Fracttal por OS, guardado 20 min). Se o Fracttal recusou (excesso de pedidos), o
    pedaço das fotos vem com data-erro: a barra tenta sozinha em 1 minuto e o "Tentar de novo" busca na hora. A
-   miniatura abre ampliada na caixa do `_ronda_fotos_caixa.html`. #}
+   miniatura abre ampliada na caixa do `_ronda_fotos_caixa.html`. Clicar fora fecha a barra (Levi, 23/12/2026: "se eu
+   clicar fora ela não some, seria interessante se eu clicasse fora ela sumisse"); clicar em outra ronda só troca. #}
 <aside class="rd-gaveta" id="rd-gaveta" role="dialog" aria-modal="false" aria-labelledby="rg-titulo" hidden>
   {# o × no canto, sem a faixa de cima (03/11/2026: "aproveite mais o espaço para ter mais espaço vertical") #}
   <button type="button" class="rd-fechar rd-gaveta-fechar" data-rg-fechar aria-label="Fechar a ronda" title="Fechar (Esc)">&times;</button>
@@ -45,14 +46,23 @@
         if (lugar) fotos(lugar);
       }).catch(function () { if (meu === pedido) corpo.innerHTML = '<p class="cn-t-alerta">Não consegui abrir a ronda agora. Tente de novo.</p>'; });
     }
-    function fecha() {
+    // clicando fora, o foco fica onde a pessoa clicou (a busca, um filtro); no × e no Esc, volta para a linha
+    function fecha(fora) {
       clearInterval(espera); gaveta.hidden = true; document.body.classList.remove('rd-com-gaveta');
-      if (ativa) { ativa.classList.remove('rd-linha--ativa'); ativa.focus(); ativa = null; }
+      if (ativa) { ativa.classList.remove('rd-linha--ativa'); if (fora !== true) ativa.focus(); ativa = null; }
     }
     // as outras rondas da mesma usina, sem fechar a barra (a versão do cliente, 22/12/2026)
     corpo.addEventListener('change', function (ev) { if (ev.target.matches('select[data-rg-ir]')) carrega(ev.target.value); });
+    // o que é da barra: ela, a foto ampliada e a OS aberta por cima. Vale onde o clique COMEÇOU: selecionar um texto da
+    // barra e soltar o mouse fora dela não é clicar fora
+    var DA_BARRA = '.rd-gaveta, .cn-caixa-foto, .nexus-card-os, .os-modal', comecou = null;
+    document.addEventListener('pointerdown', function (ev) { comecou = ev.target; }, true);
+    function foraDaBarra(ev) {
+      var alvos = [ev.target, comecou || ev.target]; comecou = null;
+      return !gaveta.hidden && alvos.every(function (a) { return a.closest && document.contains(a) && !a.closest(DA_BARRA); });
+    }
     document.addEventListener('click', function (ev) {
-      var ir = ev.target.closest && ev.target.closest('.rd-gaveta button[data-rg-ir]');
+      var fora = foraDaBarra(ev), ir = ev.target.closest && ev.target.closest('.rd-gaveta button[data-rg-ir]');
       if (ir) { carrega(ir.getAttribute('data-rg-ir')); return; }
       var t = ev.target.closest && ev.target.closest('.rd-gaveta .cn-bt-tentar');
       if (t) { var l = corpo.querySelector('[data-fotos-url]'); if (l) fotos(l); return; }
@@ -61,7 +71,7 @@
       if (os) { if (window.NexusOsCard) NexusOsCard.abrirFolio(os.getAttribute('data-rg-os'), {status: ''}); return; }
       var tr = ev.target.closest && ev.target.closest('tr[data-detalhe]');
       // o link da usina, o menu do cabeçalho e o que mais for clicável na linha seguem o caminho deles
-      if (!tr || ev.target.closest('a, button, summary, details')) return;
+      if (!tr || ev.target.closest('a, button, summary, details')) { if (fora) fecha(true); return; }
       abre(tr);
     });
     document.addEventListener('keydown', function (ev) {

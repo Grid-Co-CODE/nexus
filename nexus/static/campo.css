@@ -412,13 +412,20 @@ tr.cn-fotos-linha td{background:var(--superficie-2);text-align:left;padding:12px
 .cn-foto-resp{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:5px;font:700 11px var(--font-sans);
   color:var(--foto-tinta);background:var(--foto-etiqueta)}
 .cn-fotos-msg{margin:0}
-.cn-caixa-foto{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;
-  background:var(--foto-veu);padding:24px}
+/* a foto usa a tela inteira, acima da barra lateral da ronda (z 60; até 23/12/2026 a barra cobria o lado direito dela),
+   e o zoom é o do anexo do OS Creator (foto-zoom.js) */
+.cn-caixa-foto{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:10px;background:var(--foto-veu);padding:16px}
 .cn-caixa-foto[hidden]{display:none}
-.cn-caixa-foto figure{margin:0;display:grid;gap:8px;justify-items:center;max-width:min(1100px,88vw)}
-.cn-caixa-foto img{max-width:100%;max-height:80vh;border-radius:8px;object-fit:contain}
-.cn-caixa-foto figcaption{color:var(--foto-legenda);font:13px var(--font-sans);text-align:center}
-.cn-caixa-foto button{background:transparent;border:1px solid var(--foto-borda);color:var(--foto-tinta);border-radius:8px;
+.cn-caixa-palco{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.cn-caixa-foto img{max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;cursor:zoom-in;user-select:none}
+.cn-caixa-palco.perto img{cursor:zoom-out;border-radius:0}.cn-caixa-palco.arrastando img{cursor:grabbing}
+.cn-caixa-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
+.cn-caixa-leg{margin:0;color:var(--foto-legenda);font:13px var(--font-sans);text-align:center}
+.cn-caixa-zoom{display:inline-flex;gap:6px}
+.cn-caixa-foto .cn-caixa-zoom button{height:38px}.cn-caixa-foto .cn-caixa-zoom [data-z="ajustar"]{width:68px;font-size:13px;font-variant-numeric:tabular-nums}
+.cn-caixa-foto button:disabled{opacity:.4;cursor:default}
+.cn-caixa-ant,.cn-caixa-prox{position:absolute;top:calc(50% - 46px)}.cn-caixa-ant{left:16px}.cn-caixa-prox{right:16px}
+.cn-caixa-foto button{background:var(--foto-etiqueta);border:1px solid var(--foto-borda);color:var(--foto-tinta);border-radius:8px;
   font:600 22px/1 var(--font-sans);width:44px;height:44px;cursor:pointer}
 .cn-caixa-foto button:hover{border-color:var(--foto-borda-hover)}
 .cn-caixa-fechar{position:absolute;top:16px;right:16px}
