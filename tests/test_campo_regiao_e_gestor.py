@@ -15,8 +15,8 @@ from nexus.campo import visao
 
 
 def _tabela(html):
-    """A parte das abas (a tabela): a página leva também a lista do "Buscar por usina", com todas as usinas (03/11/2026)."""
-    return html.split('<section class="cn-painel">', 1)[1]
+    """A lista: a página leva também o nome de todas as usinas, para a busca (03/11/2026)."""
+    return html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]
 
 
 def test_linha_sem_regiao_e_sem_gestor_acha_as_linhas_em_rondas(banco, logado):
@@ -48,11 +48,11 @@ def test_estrutura_nao_publicada_avisa_e_nao_quebra(banco, logado):
 
 def test_rondas_filtram_por_regiao_de_campo_e_por_gestor_e_o_csv_leva_os_dois(banco, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
-    # desde 03/11/2026 no painel escondido dos Filtros
+    # no botão Filtros
     assert 'name="regiao_campo"' in html and 'name="gestor"' in html and 'name="supervisor"' not in html
     assert '<option value="Sudeste 03">Sudeste 03 · Supervisora Campo</option>' in html
     assert "Coração 1" in logado.get("/t/campo/rondas?aba=sem&cob=nunca&regiao_campo=Sul+01").get_data(as_text=True)
-    assert "Nenhuma ronda com esses filtros" in logado.get("/t/campo/rondas?regiao_campo=Sul+01").get_data(as_text=True)
+    assert "data-rd-vazio><b>Nenhuma ronda encontrada" in logado.get("/t/campo/rondas?regiao_campo=Sul+01").get_data(as_text=True)
     so_b = logado.get("/t/campo/rondas?gestor=Beltrano+Supervisor").get_data(as_text=True)
     assert "Altair" in so_b and '<option value="Beltrano Supervisor" selected>' in so_b
     assert "Coração 1" not in _tabela(logado.get("/t/campo/rondas?aba=sem&cob=nunca&gestor=Beltrano+Supervisor").get_data(as_text=True))

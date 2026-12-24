@@ -399,33 +399,36 @@ de Campo muda no repositório dele; aqui, o Nexus.
   None)` é a 1ª aba do livro. A mesma listagem enche o `_ciclo` das abas de cada livro (`_abas_dos_fatos`). Conferido
   no banco real: 20 abas, 48 mil linhas, iguais linha a linha à leitura de sempre. Prova:
   `tests/test_campo_pre_leitura_19_10.py`.
-- **Rondas** (05/10, no estilo do painel de rondas que o Levi mostrou; refeita em 08/10; **enxuta em 03/11/2026**: Levi,
-  "tem filtro em cima e filtro na tabela, tá uma bagunça", "Menos é mais!"): sete indicadores dos últimos 30 dias, juntos
-  numa faixa (`cn-numeros`, "no padrão de tudo junto"), e duas abas, **Registros** e **Trackers**. **O período é fixo em
-  30 dias** (`DIAS_RONDAS`; "Tire os filtros de dias, até pq carrega só de 300 em 300"; o `dias=` de link antigo não muda
-  nada) e a tabela vem **de 300 em 300** (`pag=`, `LIMITE_LINHAS`). Saíram o Painel, a Sujidade e vegetação e o Quem
-  ronda; o endereço de cada aba que saiu cai nos Registros (`aba=sem` e `aba=cobertura` caem no filtro Sem ronda). As
-  contas deles seguem no `visao` (`comparativos`, `sujidade_vegetacao`, `_por_cluster`), que outras telas usam.
-  - **A barra de uma linha, no modelo do Histórico do OS Creator Web** ("deixe escondido no padrão OS Creator Web >
-    Histórico"): o **Buscar por usina** (a lista `rd-usinas` com TODAS as usinas da tela, sem os filtros, no estilo do
-    Nexus e não a do navegador, que veio "mal formatada": o nome e, embaixo, o cliente e a UF; abre no foco, filtra
-    enquanto se digita sem acento nem caixa, setas e Enter escolhem, Esc fecha; escolher leva à página da usina; sem o
-    script, `/rondas/buscar-usina?nome=` acha pelo nome igual, sem acento nem caixa, ou pelo único que contém, senão
-    volta com `q=`), a busca da tabela (`q`), o botão **Filtros** com a contagem e, na ponta, Exportar
-    CSV e + Ronda avulsa. O painel dos Filtros (Mostrar, Região do Brasil, Cliente, Usina, Responsável O&M, Equipe,
-    Região de campo, Gestor de contrato; `FILTROS_DO_PAINEL`) só vale no Aplicar; fechar (×, Esc, clique fora) descarta;
-    Limpar volta cada lista ao "todos"; o endereço leva só o escolhido; no celular o painel sobe de baixo. Cada filtro
-    aplicado vira uma **etiqueta com o ×** (`rd-etiqueta`), que tira só aquele, na hora; a região de campo e o gestor que
-    vêm do login saem com o `*`. A duração, a pendência, o indicador e a busca também viram etiqueta.
-  - **O "como ler" e de onde vem o dado** moram na exclamação amarela ao lado do título (o `aviso` de
-    `hseq/_legenda.html`, o mesmo dos Extintores; a página carrega o `hseq.css`).
-  - **Os testes de página olham a tabela** (`<section class="cn-painel">`): a lista do Buscar por usina leva o nome de
-    todas as usinas, e "a usina X não aparece" na página inteira sempre falharia.
-  - **Registros** (a tabela "Rondas diárias"; 08/10: "tira as colunas região, início e fim", "bote a coluna duração ao
-    lado de data"): Data, Duração, Técnico, Usina, Equipe, Tipo, Qualidade, Veredito, Pendências, Trackers, OS, Fotos.
-    O mouse (ou o foco do teclado) na duração mostra "Iniciou às 07:00 · terminou às 08:00 (Brasília)" numa dica fixa
-    na tela (a rolagem da tabela cortaria uma dica presa à célula). O CSV continua com início, fim, estado e região.
-    De 300 em 300; Exportar CSV com BOM para o Excel. **A linha abre a barra lateral da ronda** (03/11/2026: "Tira esse
+- **Rondas** (05/10; **no padrão de tela do Nexus desde 23/12/2026**, DESIGN.md, seção 5). Levi, sobre a de antes: "esses
+  KPIs [...] ocupam muito espaço"; "você tem que dar um scroll gigante para ir para a próxima página. E tem escrito assim,
+  próximas 1, 2, 3. Não dá para entender"; "Aqui o sistema ele não é para itens, não. São para as pessoas de campo que
+  querem facilidade". Vendo o esboço: "achei muito melhor essa versão". A 1440x900 a página tinha 20.517 px, com 6 rondas
+  à vista; agora cabe na tela, com 13. De cima para baixo:
+  - **Cinco números que filtram a lista** (`_kpis.html`): Rondas feitas (`dia=hoje`), Cobertura (`cob=sem`), Qualidade média
+    (`nota=baixa`), Duração média (`dur=longa`) e Rápidas demais (`dur=curta`, a única em cor). O clique de novo tira. O
+    `ind=` e o `aba=sem` de link antigo viram o filtro que eram. O pendente não é número daqui (12/11/2026: "Rondas fica só
+    com o que foi feito"): quantas nunca tiveram ronda está no "!", com o link da Visão do responsável.
+  - **Uma busca só** (`q`: usina, técnico, equipe, OS, cliente ou cidade; cada palavra, sem acento), que filtra enquanto se
+    digita. Sem ronda com o nome, ela oferece a página da usina (o "Buscar por usina" de 03/11 virou isto; o
+    `/rondas/buscar-usina?nome=` segue valendo para link antigo).
+  - **O botão Filtros do Histórico de OS** (`filtros-os.js`): Mostrar (as rondas ou as usinas sem ronda), Dia, Usina,
+    Cliente, Equipe, Responsável O&M, Duração, Qualidade, Pendência, Região do Brasil, Região de campo e Gestor. Os três que
+    vêm do login têm o "sem filtro" em `*`.
+  - **Rondas | Trackers.** Os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com quantos ele
+    respondeu. Levi: "são separados mesmo [...] Eu achei bom".
+  - **A lista em páginas do tamanho da tela** (`paginas-lista.js`), uma linha por ronda (38 px), sem avatar nem barra, cor
+    só no que pede ação, ordem no cabeçalho. As linhas vêm TODAS no HTML (423 em 23/12: 528 KB, 0,2 s com a conta quente);
+    passando de ~1.500, a página tem de vir do servidor. No celular cada ronda é um cartão (as células `c1` a `c5`).
+  - **A troca é no lugar** (`campo-rondas.js`): o que se clica é um endereço de verdade; o script o busca e troca só o
+    `[data-rd-vivo]`; se a busca falhar, o navegador vai ao endereço. A conta é sempre a do servidor.
+  - **Baixar planilha** = a lista que está na tela, com os filtros e a busca; com as usinas sem ronda à vista, são elas.
+    As colunas das rondas não mudaram (início, fim, estado e região inclusive).
+  - **O período é fixo em 30 dias** (`DIAS_RONDAS`, 03/11/2026: "Tire os filtros de dias"). O Painel, a Sujidade e vegetação
+    e o Quem ronda saíram em 03/11; o endereço de cada um cai nas Rondas, e as contas seguem no `visao` (`comparativos`,
+    `sujidade_vegetacao`, `_por_cluster`), que outras telas usam. O aviso das usinas sem data de mobilização saiu em
+    23/12 (Levi, na Visão: "é um problema de outro setor"); a regra não mudou: sem a data, fora da cobertura.
+  - O mouse na duração mostra "Iniciou às 07:00 · terminou às 08:00 (Brasília)" numa dica fixa na tela.
+  - **A linha abre a barra lateral da ronda** (03/11/2026: "Tira esse
     botão 'Fotos' ao clicar na linha já abre uma barra lateral mostrando tudo da ronda, a barra pode representar 1/3 do
     tamanho da tela. Ficará do lado direito! Não irá mais abrir abaixo da linha"): `_ronda_gaveta.html`, 1/3 da tela à
     direita (a tela inteira abaixo de 900 px), sem véu (a tabela segue clicável; a linha aberta fica marcada), Esc ou ×
@@ -447,39 +450,30 @@ de Campo muda no repositório dele; aqui, o Nexus.
     ronda que não rodou no servidor do App (OS 18407, 03/11/2026: a OS nasceu da fila e a leitura seguinte foi adiada
     pela reserva da cota da v317; as fotos ficaram no servidor do App). A
     coluna Fotos e a linha que abria embaixo saíram dos Registros e do histórico da usina; a caixa que amplia a foto
-    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores. **A duração e a pendência se escolhem no cabeçalho** (03/11/2026:
-    "ao clicar em 'Duração' no cabeçalho, aí vai ter essas opções ou 'ordenar'"): o menu da Duração ordena (mais longa
-    ou mais curta primeiro, pelo `th._ordenar` do `_ordenar.html`, o `<th data-ordem-menu>`) e filtra (toda, abaixo de
-    10 min, acima de 2 h); o da Pendências filtra (toda ronda, sem OS no Fracttal, evidência incompleta, com a conta). A
-    caixa do menu fica presa à tela (a rolagem da tabela a cortaria).
-  - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; a seta compara
-    com o período anterior de mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
+    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores.
+  - Prova: `test_campo_rondas_padrao_2312.py`, `test_paginas_lista_js.py` e as fotos (1440x900, 1366x640, 1920x1000, 800 e
+    390 px, escuro e claro), com os números iguais aos da tela de antes no mesmo minuto (423, 86%, 96%, 63 min, 17).
+  - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; o mouse no número
+    diz de quantas e compara com o período anterior de mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
     traz a pausa). **Veredito = o `_veredito_ronda` do App, na mesma ordem, com os limites dele** (`LIMIARES_PADRAO`:
     60/85/95 e 10 min); o GPS só aparece como a falha "sem GPS". "Ronda longa pendente" é pendência para o App
     (vira Atenção). Medido em 08/10, 30 dias: 527 rondas, cobertura 83% (106 de 128), qualidade 96%, duração média
     47 min; 7 dias: 149 rondas, 66% (84 de 128).
-  - **Os cinco indicadores filtram a tabela** (Levi, 05/10): Rondas finalizadas = as de hoje (`ind=hoje`); Cobertura =
-    o filtro Sem ronda (`cob=sem`); Qualidade = abaixo do limite (`ind=qualidade`); Duração = da mais longa para a mais
-    curta (`ind=duracao`); Abaixo de 10 min = `dur=curta`. O cartão ativo fica marcado; clicar de novo, ou no × do
-    filtro, tira. **Eram sete até 12/11/2026** (a revisão de desenho; Levi: "ok" para "Rondas fica só com o que foi
-    feito"): o "Nunca tiveram ronda" e a "Usina mais atrasada" são pendência, e a pendência mora na Visão do responsável;
-    aqui ficou uma linha com o total das que nunca tiveram ronda, que leva até lá (`rd-pend`). As listas `cob=nunca` e
-    `cob=atrasadas` seguem no "Mostrar" dos Filtros.
   - **Nunca tiveram ronda** (08/10: "em KPIs coloque mais um, quantas usinas nunca tiveram ronda";
     `visao._registro_da_cobertura`): usina mobilizada sem nenhuma ronda em TODO o registro do Nexus, não só no período:
-    o livro de rondas do App, as avulsas e a carga `nexus_rondas_checklist`. O `title` do número (na linha `rd-pend`, desde 12/11/2026) diz desde quando vai o
+    o livro de rondas do App, as avulsas e a carga `nexus_rondas_checklist`. O "!" diz quantas são e desde quando vai o
     registro (a data mais antiga das três). Medido em 08/10: registro desde 11/08/2026; 19 de 128 mobilizadas nunca
     tiveram ronda (igual à conta antiga "999 dias": a carga só tem rondas que o livro também tem).
   - **Sem ronda** (08/10: "troque por uma tabela chamada 'Sem ronda' que mostrará usina, equipe, técnicos, supervisor e
-    última OS feita na usina (para conseguir rastrear a última vez que o técnico foi lá)"; **desde 03/11/2026 um filtro
-    dos Registros**, o "Mostrar" do painel, `cob=`: "Sem ronda some e vira um filtro de registros"): as mobilizadas sem ronda no
+    última OS feita na usina (para conseguir rastrear a última vez que o técnico foi lá)"; **desde 03/11/2026 um filtro**,
+    o "Mostrar", `cob=`: "Sem ronda some e vira um filtro de registros"): as mobilizadas sem ronda no
     período (padrão), há 7 dias ou mais (`cob=atrasadas`) ou nunca (`cob=nunca`), a mais esquecida primeiro (mais dias
-    sem ronda; no empate, a última OS mais antiga). Colunas: Usina (link ao histórico), Equipe, Técnicos (colaboradores
+    sem ronda; no empate, a última OS mais antiga). Colunas: Usina (link ao histórico), Cidade, Equipe, Técnicos (colaboradores
     de campo não desligados da equipe, nome curto decifrado; sem a chave do cadastro, só quantos são), Região de campo
-    (com o Supervisor de Campo embaixo, ou a vaga), Gestor de contrato, **Última OS na usina** e Última ronda (há quantos dias, o dia e quem fez). A última OS é a última de QUALQUER tipo
+    (o Supervisor de Campo no mouse), Gestor de contrato, **Última OS na usina** e Última ronda (há quantos dias, o dia e quem fez). A última OS é a última de QUALQUER tipo
     fechada pelo App na usina, do livro `fechamentos_app_campo` ligado pelo `Ligador` (`visao._ultima_os_por_usina`):
     número, dia, tipo e quem fez. **Limite:** só o que passou pelo App, e o livro guarda 90 dias; OS fechada direto no
-    Fracttal não aparece ("nenhuma pelo App"). Medido em 08/10: 113 de 128 mobilizadas têm a última OS; sem ronda em
+    Fracttal não aparece ("sem OS pelo App"). Medido em 08/10: 113 de 128 mobilizadas têm a última OS; sem ronda em
     30 dias, 22 (18 com a última OS); em 7 dias, 44 (36); das 19 que nunca tiveram ronda, há usina com OS do App de 2
     dias antes (o técnico foi lá e não fez ronda). 6 usinas em equipe sem técnico no cadastro. Ler o livro de
     fechamentos deixou a conta fria da tela ~3,6 s mais longa (2.907 linhas, medido do PC); ela é feita em segundo
@@ -1512,8 +1506,7 @@ usinas mobilizadas, para quem abre a Visão (sem o filtro de responsável, de cl
   só as linhas da usina), os chamados finalizados no mês (`responsaveis.chamados_finalizados`, o fato do quadro
   Acompanhamento de chamados pelo dia do fim) e as PT esperando o De acordo na lista do Painel
   (`painel_responsavel.pts([u])`).
-- **A busca** é a das Rondas, num pedaço só (`_busca_usina.html`, a lista do Nexus com nome e cliente · UF; a rota e o
-  endereço de cada usina vêm de quem inclui). Sem o script, o `nome` acha a usina pela regra das Rondas (`CU.achar`: o
+- **A busca** saiu com a Central da usina (o `_busca_usina.html` foi apagado em 23/12/2026, sem tela que o usasse). No endereço antigo, o `nome` acha a usina pela regra das Rondas (`CU.achar`: o
   nome igual sem acento nem caixa, ou o único que contém).
 - **A fonte que não abre fica de fora com o aviso** ("Não consegui ler ..."); o resto da página vale. Os links para
   Ocorrências, Mesa da Segurança e Rondas só aparecem para quem abre essas telas (`setor_telas.liberadas_do_menu`).
@@ -3465,7 +3458,7 @@ Levi: "Quero que o visual dos filtros de todas as seções do usinas 360° tenha
 referência os filtros de histórico de OS, um filtro suspenso e simples". É o modelo A do Histórico do OS Creator Web
 (a barra com a visão, a busca e o botão **Filtros** com quantos estão aplicados; as listas num **painel suspenso que só
 vale no Aplicar**, fechar sem aplicar descarta; **uma etiqueta por filtro aplicado**, e o × tira só aquele), que as
-Rondas já tinham no próprio template desde 03/11 (as classes `rd-*`). **As outras telas ganham o mesmo pelo
+Rondas tinham no próprio template de 03/11 a 23/12/2026 (as classes `rd-*`; hoje elas usam o `filtros-os.js`). **As outras telas ganham o mesmo pelo
 `static/campo-filtros.js`**: o formulário leva `data-fs` (Central de atenção, Ocorrências, Mapa de equipe, Visão do
 responsável, Aprovação de OS e Ranking de pontos) e o script, posto logo depois dele, monta o botão, o painel e as
 etiquetas com as `<select>` que já estão no formulário (o rótulo é o da tela; o `onchange` de cada uma sai). O HTML do

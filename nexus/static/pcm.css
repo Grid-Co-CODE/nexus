@@ -1330,7 +1330,7 @@ tr:hover .tu-lapis,tr:focus-visible .tu-lapis{color:var(--verde-texto)}
 }
 
 /* ── Almoxarifado (25/10/2026, a prévia aprovada pelo Levi): o saldo de cada peça em cada almoxarifado do Fracttal. A
-   faixa de números é a kb-kpis da casa (engenharia.css), com 6 números; a barra do saldo é a parte do mínimo que o
+   faixa de números é a kb-kpis da casa (nexus.css), com 6 números; a barra do saldo é a parte do mínimo que o
    saldo cobre; abaixo de 640 px as tabelas viram cartões, com o data-r como rótulo de cada valor. */
 /* os números do Almoxarifado no molde de Chamados → Garantias (22/12/2026, Levi: "compacto e direto"): quatro, numa faixa baixa, o
    número e a nota curta na mesma linha (a nota que não cabe corta com reticências, como lá). O recuo é o mesmo dos dois lados */

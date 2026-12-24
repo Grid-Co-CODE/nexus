@@ -1,10 +1,10 @@
 """Rondas, pedido do Levi de 08/10/2026 (Nexus > Campo App > Rondas): a tabela de registros sem Região, Início e Fim,
 com a Duração ao lado da Data e o início e o fim no mouse; o botão Fotos na tabela; o indicador "Nunca tiveram ronda";
-a "Sem ronda" no lugar da Cobertura; a Sujidade pela criticidade, com Status e Tipo; o Quem ronda com as pendentes de
+as usinas sem ronda no lugar da Cobertura; a Sujidade pela criticidade, com Status e Tipo; o Quem ronda com as pendentes de
 cada técnico; e o Painel por região, equipe, cliente e supervisor (com a estrutura de O&M de 10/2026, o supervisor virou
 a região de campo e o gestor de contrato). Desde 03/11/2026 (Rondas enxuta) o Painel, a Sujidade e o Quem ronda saíram
-da tela e a Sem ronda é um filtro dos Registros: as contas deles seguem provadas aqui pelo visao. Banco falso
-(pg_falso)."""
+da tela e a Sem ronda é um filtro: as contas deles seguem provadas aqui pelo visao. O desenho é o do padrão de tela de
+23/12/2026 (test_campo_rondas_padrao_2312.py). Banco falso (pg_falso)."""
 import json
 import pathlib
 import re
@@ -19,8 +19,6 @@ def _cabecalho(html, marca):
     """Os títulos das colunas da 1ª tabela depois de `marca`, como a pessoa lê: sem o hífen invisível (&shy;) que deixa
     "Sombreamento" quebrar linha para a tabela da Sujidade caber a 1366 px."""
     trecho = html.split(marca, 1)[1].split("</thead>", 1)[0]
-    # o menu do cabeçalho (Duração, Pendências, 03/11/2026) não é o título da coluna
-    trecho = re.sub(r'<div class="rd-menu-caixa".*?</div>', "", trecho, flags=re.S)
     return [re.sub(r"<[^>]+>", "", t).replace("&shy;", "").strip() for t in re.findall(r"<th[^>]*>(.*?)</th>", trecho, re.S)]
 
 
@@ -46,10 +44,10 @@ def _sem_fracttal(monkeypatch, respostas=None):
 def test_registros_sem_regiao_inicio_fim_e_a_duracao_ao_lado_da_data(banco, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
     # a coluna Fotos saiu (03/11/2026): a linha abre a barra lateral com tudo da ronda, fotos inclusive
-    assert _cabecalho(html, "cn-tab--rondas") == ["Data", "Duração", "Técnico", "Usina", "Equipe", "Tipo", "Qualidade",
-                                                  "Veredito", "Pendências", "Trackers", "OS"]
-    # 10:00Z às 11:00Z = 07:00 às 08:00 em Brasília; a dica vale no mouse e no foco do teclado (tabindex)
-    assert 'class="cn-dur" tabindex="0" data-dica="Iniciou às 07:00 · terminou às 08:00 (Brasília)"' in html
+    assert _cabecalho(html, "rd-t--rondas") == ["Data", "Duração", "Usina", "Técnico", "Equipe", "Tipo", "Qualidade",
+                                                "Veredito", "Pendências", "Trackers", "OS"]
+    # 10:00Z às 11:00Z = 07:00 às 08:00 em Brasília; a dica é do mouse, e o leitor de tela a tem no texto
+    assert 'class="cn-dur " data-dica="Iniciou às 07:00 · terminou às 08:00 (Brasília)"' in html
     assert '<span class="cn-oculto">. Iniciou às 07:00 · terminou às 08:00 (Brasília)</span>' in html   # leitor de tela
     assert 'id="cn-dica-flut" hidden' in html
     # o CSV continua com tudo (início e fim inclusive): é a exportação, não a tela
@@ -83,10 +81,10 @@ def test_indicador_nunca_tiveram_ronda_conta_todo_o_registro(banco, logado):
     assert k["nunca"] == 1                                     # Coração 1
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
     desde = _dia(3)
-    # desde 12/11/2026 (a revisão de desenho) o número não é mais um indicador da faixa: fica numa linha que leva à
-    # Central de atenção (a tela dona do pendente), e a lista segue no "Mostrar" dos Filtros
-    assert "<b>1</b> usina nunca teve ronda" in html and 'value="nunca"' in html
-    assert f"desde {desde[8:10]}/{desde[5:7]}/{desde[:4]}, rondas avulsas" in html          # o title diz desde quando
+    # não é um número da faixa (12/11/2026, a revisão de desenho): o "!" conta quantas e desde quando, e a lista é o
+    # "Mostrar" dos Filtros
+    assert "<dd>1 hoje. Usinas" in html and 'value="nunca"' in html
+    assert f"{desde[8:10]}/{desde[5:7]}/{desde[:4]}" in html.split("Nunca tiveram ronda", 1)[1][:600]
     # uma ronda de 40 dias atrás: fora dos 30 dias, mas no registro; Coração 1 deixa de ser "nunca" e segue sem ronda
     _rondas_do_banco(banco, _ronda(_dia(40), usina="Coração Fracttal", ativo="THPN-COR100"))
     d = visao.rondas().dados
@@ -94,7 +92,7 @@ def test_indicador_nunca_tiveram_ronda_conta_todo_o_registro(banco, logado):
     assert visao.painel_rondas(d["todas"], d["cobertura"], 30, d["hoje"])["kpi"]["nunca"] == 0
     sem = logado.get("/t/campo/rondas?aba=sem").get_data(as_text=True)
     assert "Coração 1" in sem and ">40 d<" in sem
-    assert "Nenhuma usina mobilizada sem ronda" in logado.get("/t/campo/rondas?aba=sem&cob=nunca").get_data(as_text=True)
+    assert "<b>Nenhuma usina sem ronda</b>" in logado.get("/t/campo/rondas?aba=sem&cob=nunca").get_data(as_text=True)
 
 
 # ── 6: a aba "Sem ronda" no lugar da Cobertura ─────────────────────────────────────────────────────────────────────
@@ -125,19 +123,17 @@ def test_aba_sem_ronda_com_tecnicos_regiao_gestor_e_ultima_os(banco, logado):
     assert cob["Altair"]["tecnicos"] == ["Ciclano Rocha", "Fulana Lima"]          # o desligado fica fora
     assert cob["Altair"]["ultima_os"]["tecnico"] == "Técnico Silva" and cob["Brodowski 1"]["ultima_os"] is None
     html = logado.get("/t/campo/rondas?aba=sem").get_data(as_text=True)
-    assert _cabecalho(html, "<h2>Sem ronda</h2>") == ["Usina", "Equipe", "Técnicos", "Região de campo",
-                                                      "Gestor de contrato", "Última OS na usina", "Última ronda"]
-    tabela = html.split("<h2>Sem ronda</h2>", 1)[1].split("</table>", 1)[0]
+    assert _cabecalho(html, "rd-t--sem") == ["Usina", "Cidade", "Equipe", "Técnicos", "Região de campo",
+                                             "Gestor de contrato", "Última OS na usina", "Última ronda"]
+    tabela = html.split("rd-t--sem", 1)[1].split("</table>", 1)[0]
     assert "Coração 1" in tabela and "Beltrana Dias" in tabela and "Ciclano Chefe" in tabela      # o gestor da usina
-    assert 'Sul 01<span class="det">Supervisor de Campo: <span class="cn-vaga">vaga</span></span>' in tabela
-    assert "15001" in tabela and "Corretiva · Técnico Silva" in tabela and ">nunca<" in tabela
+    assert ">Sul 01<" in tabela and ">OS 15001, " in tabela and "Corretiva · Técnico Silva" in tabela and ">nunca<" in tabela
     assert "Altair" not in tabela and "Brodowski 1" not in tabela                     # tiveram ronda nos 30 dias
     assert "Cobertura</a>" not in html                                                # a aba Cobertura saiu
-    # o endereço antigo (aba=cobertura) cai na aba nova; há 7 dias ou mais e nunca são filtros dela
-    assert "<h2>Sem ronda</h2>" in logado.get("/t/campo/rondas?aba=cobertura").get_data(as_text=True)
-    # desde 03/11/2026 a Sem ronda é um filtro: a etiqueta diz qual, e o indicador fica marcado
+    # o endereço antigo (aba=cobertura) cai nela; há 7 dias ou mais e nunca são opções do mesmo filtro
+    assert "rd-t--sem" in logado.get("/t/campo/rondas?aba=cobertura").get_data(as_text=True)
     nunca = logado.get("/t/campo/rondas?aba=sem&cob=nunca").get_data(as_text=True)
-    assert "Mostrar: <b>Nunca tiveram ronda</b>" in nunca and "<h2>Sem ronda</h2>" in nunca
+    assert '<option value="nunca" selected>Usinas que nunca tiveram ronda' in nunca and "rd-t--sem" in nunca
 
 
 # ── 7, 7.1 e 7.2: Sujidade e vegetação pela criticidade, com Status e Tipo, sem fundo e sem botões de filtro ───────
@@ -172,7 +168,7 @@ def test_sujidade_do_mais_critico_com_status_tipo_e_so_a_cor_da_fonte(banco, log
     # a aba saiu da tela (Levi, 03/11/2026: "Esse 'sujidade e vegetação' também é redundante pois os registros já
     # mostram"): o endereço dela cai nos Registros
     html = logado.get("/t/campo/rondas?aba=sujidade").get_data(as_text=True)
-    assert "<h2>Rondas diárias</h2>" in html and "Sujidade e vegetação</a>" not in html
+    assert "rd-t--rondas" in html and "Sujidade e vegetação</a>" not in html
 
 
 # ── 8 e 8.1: Quem ronda com as pendentes de cada técnico, em blocos ───────────────────────────────────────────────
@@ -189,7 +185,7 @@ def test_quem_ronda_mostra_quais_sao_as_pendentes_e_abre_em_blocos(banco, logado
     assert [p["usina"] for p in sp["pendentes_usinas"]] == ["Altair"]          # só as do cluster
     # a aba saiu (Levi, 03/11/2026: "Pode tirar quem ronda também! Menos é mais!"): o endereço cai nos Registros
     html = logado.get("/t/campo/rondas?aba=quem&cluster=SP+Norte").get_data(as_text=True)
-    assert "<h2>Rondas diárias</h2>" in html and "Quem ronda" not in html and 'class="cn-equipe ' not in html
+    assert "rd-t--rondas" in html and "Quem ronda" not in html and 'class="cn-equipe ' not in html
 
 
 # ── 9: o Painel, quem está melhor por região, equipe, cliente, região de campo e gestor de contrato ────────────────
@@ -211,19 +207,19 @@ def test_painel_compara_regiao_equipe_cliente_regiao_de_campo_e_gestor(banco, lo
     assert eq[0]["base_pequena"] and [a["nome"] for a in c["regiao_br"]] == ["Sudeste", "Sul"]
     # a aba saiu (Levi, 03/11/2026: "Tire o painel, ele não serve"): o endereço cai nos Registros
     html = logado.get("/t/campo/rondas?aba=painel").get_data(as_text=True)
-    assert "<h2>Rondas diárias</h2>" in html and "Por região do Brasil" not in html
+    assert "rd-t--rondas" in html and "Por região do Brasil" not in html
     # a equipe é um filtro da tela (desde 13/10/2026; desde 03/11/2026 no painel dos Filtros)
     sem = logado.get("/t/campo/rondas?aba=sem&equipe=SC+Oeste+01").get_data(as_text=True)
     assert '<option value="SC Oeste 01" selected>SC Oeste 01</option>' in sem and "Coração 1" in sem
-    assert "Nenhuma usina mobilizada sem ronda" in logado.get("/t/campo/rondas?aba=sem&equipe=SP+Norte+01").get_data(as_text=True)
+    assert "<b>Nenhuma usina sem ronda</b>" in logado.get("/t/campo/rondas?aba=sem&equipe=SP+Norte+01").get_data(as_text=True)
 
 
 def test_indicadores_levam_a_aba_sem_ronda(banco, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
     assert 'href="?cob=sem"' in html and 'value="atrasadas"' in html      # a atrasada: só no "Mostrar" (12/11/2026)
     # duas abas (03/11/2026): a Sem ronda virou o "Mostrar" dos Filtros
-    abas = re.findall(r'<nav class="cn-abas" id="abas".*?</nav>', html, re.S)[0]
-    assert re.findall(r">(Registros|Trackers)<", abas) == ["Registros", "Trackers"] and "Sem ronda" not in abas
+    abas = re.findall(r'<nav class="rd-seg" id="abas".*?</nav>', html, re.S)[0]
+    assert re.findall(r">(\w+) <b>(\d+)</b></a>", abas) == [("Rondas", "3"), ("Trackers", "0")]
 
 
 # ── Revisão (08/10): a seta mostra a ordem do servidor, a pessoa ordena pelo nome e o veredito pela gravidade ───────
@@ -231,12 +227,8 @@ def test_ordem_inicial_marcada_pessoa_pelo_nome_veredito_pela_gravidade(banco, l
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
     # a mais recente primeiro já vem do servidor: o 1º clique em Data tem de inverter, não repetir
     assert '<th data-primeiro="desc" aria-sort="descending">Data</th>' in html
-    assert '<th class="rd-th" data-ordem-menu data-primeiro="desc"><details class="rd-menu"><summary>Duração' in html
-    # a célula do técnico tem o avatar com as iniciais; ordenar pelo texto juntaria "FS" ao nome
-    assert '<td class="cn-pessoa" data-ordem="Fulano Souza"><span class="cn-avatar">FS</span>' in html
-    assert re.search(r'<td data-ordem="[0-3]"><span class="cn-selo cn-selo--', html)
-    dur = logado.get("/t/campo/rondas?ind=duracao").get_data(as_text=True)
-    assert '<th data-primeiro="desc">Data</th>' in dur
-    assert '<th class="rd-th" data-ordem-menu data-primeiro="desc" aria-sort="descending"><details class="rd-menu">' in dur
+    # o técnico é só o nome (sem avatar, 23/12/2026), e o veredito ordena pela gravidade
+    assert '<td class="c3" title="Fulano Souza">Fulano Souza</td>' in html
+    assert re.search(r'<td class="c4" data-ordem="[0-3]"', html)
     trk = logado.get("/t/campo/rondas?aba=trackers").get_data(as_text=True)
-    assert '<th data-primeiro="desc" aria-sort="descending">Data</th><th>Técnico</th>' in trk
+    assert '<th data-primeiro="desc" aria-sort="descending">Data</th><th>Usina</th>' in trk

@@ -1312,19 +1312,18 @@ def pt_assinar(numero):
 # Rondas enxuta (Levi, 03/11/2026: "tem filtro em cima e filtro na tabela, tá uma bagunça"; "Menos é mais!"): saíram
 # o Painel, a Sujidade e vegetação e o Quem ronda, e a Sem ronda virou filtro dos Registros ("Sem ronda some e vira um
 # filtro de registros"). O endereço antigo de cada aba cai nos Registros (o da Sem ronda, no filtro)
-ABAS_RONDAS = (("registros", "Registros"), ("trackers", "Trackers"))
+ABAS_RONDAS = (("registros", "Rondas"), ("trackers", "Trackers"))
 # o que os Registros mostram além das rondas feitas: as usinas sem ronda no período (o padrão do filtro), há 7 dias ou
 # mais, ou nunca em todo o registro (a tabela da antiga aba Sem ronda)
 FILTROS_SEM_RONDA = ("sem", "atrasadas", "nunca")
-# o período é fixo: o filtro de dias saiu (Levi, 03/11/2026: "Tire os filtros de dias, até pq carrega só de 300 em
-# 300"); fica o padrão de antes, 30 dias, e a tabela vem de 300 em 300
+# o que a busca olha, na tela (campo-rondas.js) e na planilha
+CAMPOS_DA_BUSCA = ("usina", "tecnico", "equipe", "os", "cliente", "cidade")
+# o período é fixo, 30 dias: o filtro de dias saiu (Levi, 03/11/2026). As linhas vêm todas, e a página mostra as que
+# cabem na tela (static/paginas-lista.js): o "de 300 em 300" saiu em 23/12/2026 (Levi: "Você tem que dar um scroll
+# gigante para ir para a próxima página")
 DIAS_RONDAS = 30
-LIMITE_LINHAS = 300
-# os filtros que moram no painel escondido (o modelo do Histórico do OS Creator Web, Levi, 03/11/2026: "Os filtros como
-# clientes, usinas etc deixe escondido"), na ordem do painel e das etiquetas
-FILTROS_DO_PAINEL = (("cob", "Mostrar"), ("regiao", "Região do Brasil"), ("cliente", "Cliente"), ("usina", "Usina"),
-                     ("responsavel", "Responsável O&M"), ("equipe", "Equipe"), ("regiao_campo", "Região de campo"),
-                     ("gestor", "Gestor de contrato"))
+# o dia da ronda: hoje, ontem ou a última semana, dentro dos 30 dias (o esboço que ele aprovou, 23/12/2026)
+DIAS_DA_RONDA = (("hoje", "Hoje"), ("ontem", "Ontem"), ("7", "Últimos 7 dias"))
 
 
 def _duracao(m) -> str:
@@ -1373,11 +1372,11 @@ def rondas_do_cliente() -> tuple[dict, bool]:
 
 @bp.route("/rondas")
 def rondas():
-    """Cobertura, duração e qualidade da ronda (Levi, 05/10: o estilo do painel de rondas, no tema do Nexus): sete
-    indicadores dos últimos 30 dias, juntos numa faixa, e duas abas (Registros e Trackers). Os filtros moram num painel
-    escondido, no modelo do Histórico do OS Creator Web (Levi, 03/11/2026), com uma etiqueta por filtro aplicado; a
-    duração e a pendência se escolhem no cabeçalho da coluna. "Buscar por usina" leva direto à página da usina.
-    Exportar CSV dos registros."""
+    """Cobertura, duração e qualidade da ronda dos últimos 30 dias, no padrão de tela de 23/12/2026 (Levi: "O padrão de
+    KPI é o mesmo que está em chamados e garantias. O padrão de filtros é o mesmo que está no OS Creator histórico de
+    OS"): cinco números numa faixa baixa, que filtram a lista; uma busca e o botão Filtros; as Rondas ou os Trackers; e
+    a lista em páginas do tamanho da tela. A troca é no lugar (static/campo-rondas.js), com a conta sempre daqui.
+    `csv=1` baixa a lista de agora, com os mesmos filtros e a busca."""
     dias = DIAS_RONDAS
     from ...auth import setor_telas
     if setor_telas.visao_de_cliente():
@@ -1401,8 +1400,12 @@ def rondas():
         cob = "sem"                         # o endereço da antiga aba Sem ronda (e da Cobertura de antes dela)
     dur, q = request.args.get("dur", ""), request.args.get("q", "").strip().lower()
     pend = request.args.get("pend", "") if request.args.get("pend") in visao.FEITA else ""
-    # os indicadores filtram a tabela (Levi, 05/10: "quero que esses botões sejam clicáveis e filtre a tabela")
-    ind = request.args.get("ind", "") if request.args.get("ind") in ("hoje", "qualidade", "duracao") else ""
+    # os números filtram a tabela (Levi, 05/10: "quero que esses botões sejam clicáveis e filtre a tabela"); o `ind` dos
+    # endereços de antes de 23/12/2026 vira o filtro que ele era
+    ind = request.args.get("ind", "")
+    dia = request.args.get("dia", "") if request.args.get("dia") in dict(DIAS_DA_RONDA) else ("hoje" if ind == "hoje" else "")
+    nota = "baixa" if request.args.get("nota") == "baixa" or ind == "qualidade" else ""
+    dur = dur if dur in ("curta", "longa") else ""
 
     def filtra(lista, sem_usina=False):
         return [x for x in lista if (not regiao or x.get("regiao_br") == regiao)
@@ -1415,16 +1418,24 @@ def rondas():
     cobertura = filtra(d.get("cobertura") or [])
     mobilizadas = d.get("mobilizadas") or []
     painel = visao.painel_rondas(filtra(d.get("todas") or []), cobertura, dias, d.get("hoje") or visao._agora().date().isoformat())
-    lim = painel["kpi"]["dur_min"]
-    registros = [r for r in painel["periodo"]
-                 if (dur != "curta" or (r["dur_min"] is not None and r["dur_min"] < lim))
-                 and (dur != "longa" or (r["dur_min"] or 0) > 120)
-                 and (not pend or r["pendencia"] == pend)
-                 and (ind != "hoje" or r["data"] == painel["hoje"])
-                 and (ind != "qualidade" or (r["nota"] is not None and r["nota"] < painel["kpi"]["limite"]))
-                 and (not q or q in " ".join(str(r.get(c) or "") for c in ("tecnico", "usina", "equipe", "os")).lower())]
-    if ind == "duracao":
-        registros.sort(key=lambda r: -(r["dur_min"] if r["dur_min"] is not None else -1))
+    k = painel["kpi"]
+    lim, dia_de_hoje = k["dur_min"], date.fromisoformat(painel["hoje"])
+    desde = {"hoje": (0, 0), "ontem": (1, 1), "7": (0, 6)}.get(dia)
+    palavras = visao._norm_nome(q).split()
+
+    def achou(x, *campos):
+        """A busca, como a da tela: cada palavra em qualquer um dos campos, sem acento e sem caixa."""
+        texto = visao._norm_nome(" ".join(str(x.get(c) or "") for c in campos))
+        return all(p in texto for p in palavras)
+
+    def da_lista(r):
+        return ((dur != "curta" or (r["dur_min"] is not None and r["dur_min"] < lim))
+                and (dur != "longa" or (r["dur_min"] or 0) > 120)
+                and (not pend or r["pendencia"] == pend)
+                and (not desde or desde[0] <= (dia_de_hoje - date.fromisoformat(r["data"])).days <= desde[1])
+                and (not nota or (r["nota"] is not None and r["nota"] < k["limite"])))
+    registros = [r for r in painel["periodo"] if da_lista(r)]
+    trackers = [r for r in painel["trackers"] if da_lista(r)]
     # as usinas sem ronda (Levi, 08/10: "uma tabela chamada 'Sem ronda' que mostrará usina, equipe, técnicos, supervisor
     # e última OS feita na usina"): sem ronda no período, há 7 dias ou mais, ou nunca
     na_aba_sem = {"atrasadas": lambda c: c["dias"] >= visao.DIAS_SEM_RONDA_ALERTA,
@@ -1435,12 +1446,24 @@ def rondas():
         import io
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
+        # a planilha é a lista que está na tela: com as usinas sem ronda à vista, são elas (23/12/2026)
+        if cob and aba == "registros":
+            w.writerow(["Usina", "Cidade", "Estado", "Equipe", "Técnicos", "Região de campo", "Supervisor de campo",
+                        "Gestor de contrato", "Última OS", "Data da última OS", "Última ronda", "Dias sem ronda"])
+            for c in (c for c in sem_ronda if achou(c, *CAMPOS_DA_BUSCA)):
+                o = c.get("ultima_os") or {}
+                w.writerow([c["usina"], c.get("cidade") or "", c.get("uf") or "", c.get("equipe") or "",
+                            ", ".join(c.get("tecnicos") or []), c.get("regiao_campo") or "", c.get("supervisor_campo") or "",
+                            c.get("gestor") or "", o.get("os") or "", o.get("data") or "", c.get("ultima") or "nunca",
+                            "" if c["dias"] >= 999 else c["dias"]])
+            return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                            headers={"Content-Disposition": f'attachment; filename="usinas-sem-ronda-{cob}.csv"'})
         w.writerow(["Data", "Técnico", "Usina", "Equipe", "Estado", "Região", "Tipo", "Início", "Fim", "Duração (min)",
                     "Qualidade (%)", "Veredito", "Trackers apontados", "Trackers respondidos", "OS", "Pendências",
                     "Região de campo", "Supervisor de campo", "Gestor de contrato"])
         # (a coluna Pendências do CSV leva tudo o que o App anotou, inclusive a ronda longa pendente; as colunas da
         # estrutura de O&M de 10/2026 entraram no fim, para não mudar a posição das de antes)
-        for r in registros:
+        for r in (r for r in (trackers if aba == "trackers" else registros) if achou(r, *CAMPOS_DA_BUSCA)):
             w.writerow([r["data"], r["tecnico"], r["usina"], r["equipe"], r["uf"], r["regiao_br"], r["tipo"], r["ini_hm"],
                         r["fim_hm"], r["dur_min"] if r["dur_min"] is not None else "", r["nota"] if r["nota"] is not None else "",
                         r["veredito"][1], r["trk_apontados"], r["trk_respondidos"], r["os"] or "", r["falhas"],
@@ -1461,53 +1484,26 @@ def rondas():
     equipes = sorted({x.get("equipe") for x in mobilizadas + (d.get("todas") or []) if x.get("equipe")}
                      | ({equipe} if equipe else set()), key=_ordem_do_nome)
     papeis = _papeis(d, mobilizadas, regiao_campo, gestor)
-    # de 300 em 300: a página das rondas, ou das usinas sem ronda com o filtro
-    lista = sem_ronda if cob else registros
-    n_pag = max(1, -(-len(lista) // LIMITE_LINHAS))
-    pag = min(_pagina(), n_pag)
-    de = (pag - 1) * LIMITE_LINHAS
-    # as etiquetas dos filtros aplicados (o × tira só aquele, na hora); a região de campo e o gestor que vêm do login
-    # saem com o "*" (todas), como a opção "todas" da lista
-    rotulos = {"cob": {"sem": f"Sem ronda nos últimos {dias} dias", "atrasadas": "Sem ronda há 7 dias ou mais",
-                       "nunca": "Nunca tiveram ronda"}.get(cob, ""),
-               "regiao": regiao, "cliente": cliente, "usina": nomes_usina.get(usina, "") if usina else "",
-               "responsavel": responsavel, "equipe": equipe,
-               "regiao_campo": dict(papeis["opcoes_regiao"]).get(regiao_campo, regiao_campo) if regiao_campo else "",
-               "gestor": gestor}
-    etiquetas = [{"rotulo": rot, "valor": rotulos[k], "tirar": {"pag": None, k: TODOS if k in ("regiao_campo", "gestor") else None}}
-                 for k, rot in FILTROS_DO_PAINEL if rotulos[k]]
-    n_filtros = len(etiquetas)
-    extras = {"dur": ("Duração", {"curta": f"abaixo de {lim} min", "longa": "acima de 2 h"}.get(dur, "")),
-              "pend": ("Pendência", visao.FEITA[pend][0] if pend else ""),
-              "ind": ("Indicador", {"hoje": "só as de hoje", "qualidade": f"qualidade abaixo de {painel['kpi']['limite']}%",
-                                    "duracao": "da mais longa para a mais curta"}.get(ind, "")),
-              "q": ("Busca", request.args.get("q", "").strip())}
-    etiquetas += [{"rotulo": rot, "valor": val, "tirar": {"pag": None, k: None}} for k, (rot, val) in extras.items() if val]
-    # "Buscar por usina" (Levi, 03/11/2026: "a pessoa pesquisa o nome da UFV, assim que pesquisar já leva para a página
-    # só da usina"): todas as usinas da tela, sem os filtros (buscar é ir à usina, não filtrar)
-    # (a lista no estilo do Nexus, com o cliente e a UF embaixo do nome: 03/11/2026, "essa lista está mal formatada")
+    # a busca que não acha ronda oferece a página da usina de nome parecido (Levi, 03/11/2026: "a pessoa pesquisa o nome
+    # da UFV [...] já leva para a página só da usina"): todas as usinas da tela, sem os filtros
     busca = {}
     for x in mobilizadas + (d.get("todas") or []):
         if x.get("usina_id") and x.get("usina"):
-            busca.setdefault(x["usina_id"], (x["usina"], " · ".join(v for v in (x.get("cliente"), x.get("uf")) if v)))
-    # a lista é a da busca compartilhada com a Central da usina (`_busca_usina.html`, 04/11/2026): o endereço vai junto
-    usinas_busca = sorted(((uid, nome, sub, url_for("torre_campo.rondas_usina", usina_id=uid))
-                           for uid, (nome, sub) in busca.items()), key=lambda u: _ordem_do_nome(u[1]))
+            busca.setdefault(x["usina_id"], x["usina"])
+    usinas_busca = [[nome, url_for("torre_campo.rondas_usina", usina_id=uid)]
+                    for uid, nome in sorted(busca.items(), key=lambda u: _ordem_do_nome(u[1]))]
     return render_template("campo/rondas.html", **_comum(
-        "rondas", leitura, dias=dias, regiao=regiao, aba=aba, abas=ABAS_RONDAS, dur=dur,
-        pend=pend, pendencias={k: v for k, v in visao.FEITA.items() if k != "ok"}, ind=ind, cob=cob,
-        n_pend={k: sum(1 for r in painel["periodo"] if r["pendencia"] == k) for k in ("sem_os", "incompleta")},
-        q=request.args.get("q", ""), k=painel["kpi"], registros=registros[de:de + LIMITE_LINHAS],
-        n_registros=len(registros), sem_ronda=sem_ronda[de:de + LIMITE_LINHAS], n_sem_ronda=len(sem_ronda),
-        pag=pag, n_pag=n_pag, limite=LIMITE_LINHAS, cobertura=cobertura, registro_desde=d.get("registro_desde") or "",
-        trackers=painel["trackers"], regioes=visao.REGIOES, **papeis, duracao=_duracao, iniciais=_iniciais,
+        "rondas", leitura, dias=dias, regiao=regiao, aba=aba, abas=ABAS_RONDAS, dur=dur, dia=dia, dias_da_ronda=DIAS_DA_RONDA,
+        nota=nota, pend=pend, pendencias=[(c, rot) for c, (rot, _cor) in visao.FEITA.items() if c != "ok"], cob=cob,
+        q=request.args.get("q", ""), k=k, registros=registros, sem_ronda=sem_ronda, trackers=trackers,
+        n_aba={"registros": len(painel["periodo"]), "trackers": len(painel["trackers"])},
+        longas=sum(1 for r in painel["periodo"] if (r["dur_min"] or 0) > 120),
+        registro_desde=d.get("registro_desde") or "", campos_da_busca=CAMPOS_DA_BUSCA, pares=lambda vs: [(v, v) for v in vs],
+        regioes=visao.REGIOES, **papeis, duracao=_duracao,
         equipe=equipe, cliente=cliente, clientes=clientes, responsavel=responsavel,
         opcoes_responsavel=_opcoes_responsavel(mobilizadas, responsavel), usina=usina,
-        opcoes_usina=opcoes_usina, equipes=equipes, etiquetas=etiquetas, n_filtros=n_filtros,
-        limpar_tudo=dict(regiao_campo=TODOS, gestor=TODOS, **{c: None for c in (
-            "cob", "regiao", "cliente", "usina", "responsavel", "equipe", "dur", "pend", "ind", "q", "pag", "aba")}),
-        usinas_busca=usinas_busca, explicacao_avulsa=ronda_avulsa.EXPLICACAO,
-        explicacao_validada=visao.VALIDADA_EXPLICACAO, clientes_sem_ronda=visao.CLIENTES_SEM_COBRANCA_RONDA,
+        opcoes_usina=opcoes_usina, equipes=equipes,
+        usinas_busca=usinas_busca, explicacao_avulsa=ronda_avulsa.EXPLICACAO, clientes_sem_ronda=visao.CLIENTES_SEM_COBRANCA_RONDA,
         cliente_sem_ronda=bool(cliente) and not visao.cobra_ronda(cliente)))
 
 

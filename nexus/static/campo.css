@@ -1675,20 +1675,71 @@ button.pn-it:hover{background:var(--superficie-2)}
   .pa-dados dd{margin-bottom:10px}
   .pa-botoes .gc-btn{flex-basis:100%}
 }
-/* Rondas enxuta (03/11/2026, Levi: "tem filtro em cima e filtro na tabela, tá uma bagunça"): a barra de uma linha no
-   modelo do Histórico do OS Creator Web (Buscar por usina, a busca da tabela, Filtros num painel escondido), uma
-   etiqueta por filtro aplicado com o ×, e o menu do cabeçalho (Duração, Pendências). No celular o painel sobe de baixo. */
+/* Rondas (23/12/2026, o padrão de tela do Nexus; antes, "enxuta", de 03/11/2026): os números, a busca com os Filtros, e a
+   lista de uma linha por ronda, em páginas do tamanho da tela. As cores: vermelho e amarelo só no que pede ação. */
+.conteudo:has(.rd-tela){padding-top:20px;padding-bottom:16px}
+.rd-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.rd-cab .gc-eyebrow{margin:0 0 2px}
+.rd-cab .cn-titulo{margin:0;font-size:26px;line-height:32px}
+.rd-periodo{font-size:13px;color:var(--mudo)}
+.rd-acoes{display:flex;gap:8px}
+.rd-acoes .fo-btn{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;font:600 13px/1 var(--font-sans);text-decoration:none}
+.rd-tela .kb-kpis{margin-top:14px}
+/* a nota da Cobertura é a mais longa: a coluna dela leva a folga, e a faixa fica numa linha só a 1.366 px */
+.rd-tela .kb-kpi-linha{gap:8px}.rd-tela .kb-kpi-nota{white-space:nowrap}
+.rd-tela .kb-kpis--5{grid-template-columns:.95fr 1.16fr 1fr 1.04fr .95fr}
+.rd-tela [aria-busy="true"] .rd-lista{opacity:.55}
+.rd-barra{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:14px}
+.rd-filtros{flex:1;min-width:0}
+.rd-barra > .fo-etiquetas{order:9;flex:0 0 100%;margin:0}
+.rd-seg{display:inline-flex;flex:none;gap:2px;height:36px;padding:3px;box-sizing:border-box;border:1px solid var(--linha-forte);border-radius:10px;background:var(--barra)}
+.rd-seg a{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border-radius:7px;color:var(--mudo);font:600 13px/1 var(--font-sans);text-decoration:none}
+.rd-seg b{font-weight:600;font-variant-numeric:tabular-nums}
+.rd-seg a:hover{color:var(--tinta)}
+.rd-seg a[aria-current="page"]{background:var(--superficie-3);color:var(--tinta)}
+.rd-seg a:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rd-aviso{margin:10px 2px 0;font-size:13px;color:var(--mudo)}.rd-aviso b{color:var(--tinta)}
+.rd-lista{margin-top:12px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie);overflow:hidden}
+.rd-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.rd-t th{height:36px;padding:0 6px;background:var(--superficie-2);color:var(--tinta-2);font:600 11px/1.2 var(--font-sans);text-align:center;white-space:nowrap}
+.rd-t th .cn-ordem{font:inherit;letter-spacing:0;text-transform:none}
+.rd-t td{height:38px;padding:0 8px;border-top:1px solid var(--linha);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rd-t .rd-us{font-weight:600;color:var(--tinta)}
+.rd-us a{color:inherit;text-decoration:none}.rd-us a:hover{color:var(--verde-texto);text-decoration:underline}
+.rd-t .rd-s,.rd-t .rd-nada{color:var(--mudo)}
+.rd-r{color:var(--critico);font-weight:600}.rd-a{color:var(--alerta);font-weight:600}
+.rd-vazio{margin:0;padding:44px 16px;text-align:center;font-size:13.5px;color:var(--mudo)}
+.rd-vazio[hidden]{display:none}.rd-vazio b{display:block;margin-bottom:6px;color:var(--tinta);font-size:14.5px}
+.rd-t--rondas th:nth-child(1){width:5.2%}.rd-t--rondas th:nth-child(2){width:6.4%}.rd-t--rondas th:nth-child(3){width:16.2%}.rd-t--rondas th:nth-child(4){width:11%}
+.rd-t--rondas th:nth-child(5){width:9.6%}.rd-t--rondas th:nth-child(6){width:5.6%}.rd-t--rondas th:nth-child(7){width:7.6%}.rd-t--rondas th:nth-child(8){width:9%}
+.rd-t--rondas th:nth-child(9){width:17%}.rd-t--rondas th:nth-child(10){width:6.6%}
+.rd-t--trackers th:nth-child(2){width:22%}.rd-t--trackers th:nth-child(3){width:17%}.rd-t--trackers th:nth-child(4){width:14%}
+.rd-t--sem th:nth-child(1){width:13.5%}.rd-t--sem th:nth-child(2){width:13%}.rd-t--sem th:nth-child(3){width:12%}.rd-t--sem th:nth-child(4){width:15%}
+.rd-t--sem th:nth-child(5){width:11.5%}.rd-t--sem th:nth-child(6){width:12.5%}.rd-t--sem th:nth-child(8){width:9.5%}
+/* no celular cada linha é um cartão: a usina e o dia em cima, o técnico e o veredito embaixo */
+@media (max-width:900px){
+  .rd-periodo{display:none}
+  .rd-acoes .fo-btn{width:44px;height:44px;padding:0;justify-content:center;font-size:19px}.rd-acoes .fo-btn span{display:none}
+  .rd-tela .kb-kpis{padding:10px 14px;row-gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.rd-tela .kb-kpi-linha{flex-wrap:wrap;gap:0 7px}.rd-tela .kb-kpi-nota{font-size:11.5px}
+  .rd-tela .kb-kpi-v{font-size:20px}.rd-tela .kb-kpi:last-child{grid-column:1/-1}
+  .rd-barra{flex-direction:column;align-items:stretch}.rd-filtros{flex:none}
+  .rd-filtros .fo-campo,.rd-filtros > .fo-btn{height:44px}.rd-filtros .fo-campo{flex:1 1 0;min-width:0}
+  .rd-seg{height:44px}.rd-seg a{flex:1}
+  .rd-lista{overflow:visible;border:0;background:transparent;scroll-margin-top:124px}
+  .rd-t,.rd-t tbody{display:block}.rd-t thead{display:none}
+  .rd-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-bottom:8px;padding:12px 14px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie)}
+  .rd-t tr[hidden]{display:none}
+  .rd-t td{display:none;height:auto;padding:0;border:0;text-align:left}
+  .rd-t :is(td.c1,td.c2,td.c3,td.c4,td.c5){display:block}
+  .rd-t td.c1{grid-area:1/1;font-size:15.5px}.rd-t td.c2{grid-area:1/2;text-align:right;color:var(--mudo)}
+  .rd-t td.c3{grid-area:2/1;color:var(--tinta-2)}.rd-t td.c4{grid-area:2/2;text-align:right}
+  .rd-t td.c5{grid-area:3/1/auto/3;white-space:normal}.rd-t td.c5.rd-nada{display:none}
+  .rd-t tr.rd-linha:hover td{background:none}
+}
 .rd-numeros{margin-top:16px}
-/* o pendente mora na Visão do responsável (na Central de atenção até 22/12/2026): uma linha com o total daqui, que leva até lá */
-.rd-pend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:10px 2px 0;font-size:13px;color:var(--mudo)}
-.rd-pend > .ph{align-self:center;font-size:15px}
-.rd-pend b{color:var(--tinta);font-weight:600}
-.rd-pend a{color:var(--verde-texto);font-weight:600}
 .rd-numeros .v small{font-size:15px;font-weight:600;margin-left:2px;color:var(--mudo)}
 /* o painel se ancora na barra inteira (no começo dela, como no Histórico): ancorado no botão, passava da tela à
    direita a 1.000 px */
-.rd-barra{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
-.rd-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rd-campo{display:flex;align-items:center;gap:8px;min-height:38px;margin:0;padding:0 12px;border:1px solid var(--linha-forte);
   border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta)}
 .rd-campo i{color:var(--mudo)}
@@ -1700,7 +1751,6 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rd-btn:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .rd-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--verde);color:var(--sobre-verde);
   font:700 11px/18px var(--font-sans);text-align:center}
-.rd-dir{display:flex;align-items:center;gap:14px;margin-left:auto}
 .rd-painel{position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:min(620px,calc(100vw - 32px));
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 24px 60px var(--sombra)}
 .rd-painel-topo{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0}
@@ -1733,48 +1783,16 @@ button.rd-etiqueta{background:transparent;font-family:inherit;cursor:pointer}
   color:var(--mudo);font-size:14px}
 .rd-etiqueta:hover{border-color:var(--verde)}
 .rd-etiqueta:hover .rd-x{background:var(--superficie-2);color:var(--tinta)}
-.rd-limpar-tudo{margin-left:4px;font-size:12.5px}
-.rd-paginas{margin-left:auto;font-size:12.5px;color:var(--mudo)}
-.rd-pe-paginas{display:flex;justify-content:flex-end;margin:10px 0 0}
-/* o menu do cabeçalho: o rótulo da coluna abre a caixa presa à tela */
-.rd-th{white-space:nowrap}
-.rd-menu summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;list-style:none;font:inherit;color:inherit}
-.rd-menu summary::-webkit-details-marker{display:none}
-.rd-menu summary:hover,.rd-menu[open] summary,.rd-menu summary.rd-menu-ativo{color:var(--verde-texto)}
-.rd-menu summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:3px}
-.rd-menu-caixa{position:fixed;z-index:45;display:flex;flex-direction:column;min-width:200px;padding:6px;border:1px solid var(--linha-forte);
-  border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 16px 40px var(--sombra);text-align:left;
-  text-transform:none;letter-spacing:0;font:400 13px/1.3 var(--font-sans);color:var(--tinta)}
-.rd-menu-t{padding:8px 10px 4px;font:600 11px/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo)}
-.rd-menu-caixa button,.rd-menu-caixa a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;
-  border:0;border-radius:6px;background:transparent;color:var(--tinta);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.rd-menu-caixa button:hover,.rd-menu-caixa a:hover{background:var(--superficie-2)}
-.rd-menu-caixa a[aria-current="true"]{color:var(--verde-texto);font-weight:600}
-.rd-menu-caixa b{color:var(--mudo);font-weight:600}
 /* a página da usina: a evolução sem leitura nos 30 dias */
 .rd-sem-leitura{margin:10px 0 4px}
 @media (max-width:640px){
-  .rd-usina,.rd-filtros,.rd-busca{flex:1 1 100%}
+  .rd-busca{flex:1 1 100%}
   .rd-campo input{width:100%}
-  .rd-dir{margin-left:0}
   .rd-veu:not([hidden]){display:block;position:fixed;inset:0;z-index:39;background:var(--veu)}
   .rd-painel{position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;max-height:85vh;overflow:auto;border-radius:14px 14px 0 0}
   .rd-grade{grid-template-columns:minmax(0,1fr)}
   .rd-rodape{position:sticky;bottom:0;background:var(--superficie)}
 }
-/* Rondas, 2ª rodada (03/11/2026). O Buscar por usina com a lista do Nexus, não a do navegador ("essa lista está mal
-   formatada, quero estilo nexus"): o nome e, embaixo, o cliente e a UF; a marcada pelas setas ou pelo mouse. */
-.rd-usina{position:relative}
-.rd-usinas{position:absolute;z-index:42;top:calc(100% + 6px);left:-1px;width:max(calc(100% + 2px),320px);max-height:340px;
-  overflow:auto;margin:0;padding:6px;list-style:none;border:1px solid var(--linha-forte);border-radius:var(--raio-md);
-  background:var(--superficie);box-shadow:0 16px 40px var(--sombra)}
-.rd-usinas li[role="option"]{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:6px;cursor:pointer}
-.rd-usinas li[role="option"] b{font:600 13.5px/18px var(--font-sans);color:var(--tinta)}
-.rd-usinas li[role="option"] span{font-size:12px;color:var(--mudo)}
-.rd-usinas li[role="option"]:hover,.rd-usinas li[aria-selected="true"]{background:var(--superficie-2)}
-.rd-usinas li[aria-selected="true"] b{color:var(--verde-texto)}
-.rd-usinas li[hidden]{display:none}
-.rd-usinas-nada{padding:10px;font-size:13px;color:var(--mudo)}
 /* a linha da ronda abre a barra lateral (03/11/2026: "ao clicar na linha já abre uma barra lateral mostrando tudo da
    ronda, a barra pode representar 1/3 do tamanho da tela. Ficará do lado direito!"); a aberta fica marcada */
 tr.rd-linha{cursor:pointer}

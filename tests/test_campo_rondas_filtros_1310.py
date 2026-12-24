@@ -19,14 +19,13 @@ def _select(html, nome):
 
 
 def _usinas_na_tabela(html):
-    """Os ids das usinas com link ao histórico na tabela que a aba mostra (a lista do "Buscar por usina", que leva todas
-    as usinas, fica de fora: 03/11/2026)."""
-    return re.findall(r'href="/t/campo/rondas/usina/(\d+)"', html.split('<section class="cn-painel">', 1)[1])
+    """Os ids das usinas com link ao histórico na tabela que a tela mostra."""
+    return re.findall(r'href="/t/campo/rondas/usina/(\d+)"', html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0])
 
 
 def test_a_barra_tem_cliente_usina_responsavel_e_equipe(com_responsavel, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
-    # desde 03/11/2026 no painel escondido dos Filtros, cada lista com o seu rótulo ("Todos", "Todas")
+    # no botão Filtros (o do Histórico de OS), cada lista com o seu rótulo ("Todos", "Todas")
     for nome, todos in (("cliente", "Todos"), ("usina", "Todas"), ("responsavel", "Todos"), ("equipe", "Todas")):
         ops, escolhido = _select(html, nome)
         assert ops[0][1] == todos and escolhido in ("", "*"), nome
@@ -35,7 +34,7 @@ def test_a_barra_tem_cliente_usina_responsavel_e_equipe(com_responsavel, logado)
     assert [r for _v, r in _select(html, "equipe")[0][1:]] == ["SC Oeste 01", "SP Norte 01"]
     # a busca da tabela mora no mesmo formulário dos Filtros: buscar leva os filtros junto
     h = logado.get("/t/campo/rondas?usina=1&responsavel=Ciclano+Chefe").get_data(as_text=True)
-    form = h.split("data-rd-form>", 1)[1].split("</form>", 1)[0]
+    form = h.split("data-rd-form data-fo>", 1)[1].split("</form>", 1)[0]
     assert 'name="q"' in form and '<option value="1" selected>Altair</option>' in form
     assert '<option value="Ciclano Chefe" selected>Ciclano Chefe</option>' in form
 
@@ -55,7 +54,7 @@ def test_a_usina_filtra_a_tabela_e_o_csv(com_responsavel, logado):
 def test_o_responsavel_filtra_as_rondas_e_a_cobertura(com_responsavel, logado):
     ciclano = logado.get("/t/campo/rondas?responsavel=Ciclano+Chefe").get_data(as_text=True)
     assert _select(ciclano, "responsavel")[1] == "Ciclano Chefe" and sorted(set(_usinas_na_tabela(ciclano))) == ["1", "2"]
-    assert "Nenhuma usina mobilizada sem ronda" in logado.get("/t/campo/rondas?responsavel=Ciclano+Chefe&aba=sem").get_data(as_text=True)
+    assert "<b>Nenhuma usina sem ronda</b>" in logado.get("/t/campo/rondas?responsavel=Ciclano+Chefe&aba=sem").get_data(as_text=True)
     beltrano = logado.get("/t/campo/rondas?responsavel=Beltrano+Supervisor").get_data(as_text=True)
     assert _usinas_na_tabela(beltrano) == []                      # a usina dele nunca teve ronda
     assert _usinas_na_tabela(logado.get("/t/campo/rondas?responsavel=Beltrano+Supervisor&aba=sem").get_data(as_text=True)) == ["3"]

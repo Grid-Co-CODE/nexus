@@ -1,309 +1,159 @@
 {% extends "base.html" %}
 {% from 'hseq/_legenda.html' import aviso, termo %}
+{% from '_kpis.html' import faixa, kpi %}
 {% block titulo %}{{ tela.nome }}{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='hseq.css') }}">
-{# Rondas, visão do Nexus (05/10/2026), enxuta em 03/11/2026 (Levi: "tem filtro em cima e filtro na tabela, tá uma
-   bagunça"; "Menos é mais!"): os sete indicadores juntos numa faixa, a barra de uma linha no modelo do Histórico do OS
-   Creator Web (o Buscar por usina, a busca da tabela e os Filtros num painel escondido, com uma etiqueta por filtro
-   aplicado), a duração e a pendência no cabeçalho da coluna, e duas abas: Registros (com o filtro "Sem ronda") e
-   Trackers. Saíram o filtro de dias, o Painel, a Sujidade e vegetação e o Quem ronda. O "como ler" e de onde vem o dado
-   moram na exclamação amarela ao lado do título, como nos Extintores. As contas: nexus/campo/visao.py (rondas,
-   painel_rondas). #}
+{# Rondas, no padrão de tela do Nexus (23/12/2026, o esboço que o Levi aprovou: "achei muito melhor essa versão"). Ele
+   sobre a de antes: "esses KPIs [...] ocupam muito espaço", "você tem que dar um scroll gigante para ir para a próxima
+   página", "não é para itens, não. São para as pessoas de campo que querem facilidade". De cima para baixo: os cinco
+   números, que filtram (`_kpis.html`, o de Chamados > Garantias); uma busca e o botão Filtros (`data-fo`, o do Histórico
+   de OS); Rondas ou Trackers; e a lista em páginas do tamanho da tela (`data-paginas`). A linha é uma só por ronda, com
+   cor só no que pede ação. O miolo ([data-rd-vivo]) troca sem recarregar (static/campo-rondas.js); o "como ler" mora na
+   exclamação. As contas: nexus/campo/visao.py (rondas, painel_rondas). #}
 {% macro ha(dias) %}{{ 'nunca' if dias >= 999 else ('hoje' if dias == 0 else dias ~ ' d') }}{% endmacro %}
 {% macro dmy(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endmacro %}
-{# a página de 300 em 300 (Levi, 03/11/2026: "carrega só de 300 em 300") #}
-{% macro paginas(total) %}{% if n_pag > 1 %}<span class="rd-paginas">página {{ pag }} de {{ n_pag }}{% if pag > 1 %} · <a class="cn-link" href="{{ url(pag=pag - 1 if pag > 2 else None) }}">{{ limite }} anteriores</a>{% endif %}{% if pag < n_pag %} · <a class="cn-link" href="{{ url(pag=pag + 1) }}">próximas {{ [limite, total - pag * limite]|min }}</a>{% endif %}</span>{% endif %}{% endmacro %}
-<div class="campo-nativa">
-  <div class="cn-cab">
+{% macro dm(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}{% endmacro %}
+{% macro alvo(x) %}{% for c in campos_da_busca %}{{ x.get(c) or '' }} {% endfor %}{% endmacro %}
+{% macro da_usina(x) %}{% if x.usina_id %}<a href="{{ url_for('torre_campo.rondas_usina', usina_id=x.usina_id) }}" title="{{ x.usina }}: a página da usina">{{ x.usina }}</a>{% else %}{{ x.usina }}{% endif %}{% endmacro %}
+{# uma lista do painel dos Filtros; `todos` é o rótulo do "sem filtro", e `padrao`, o valor dele ("*" vence o filtro que
+   já vem marcado no login) #}
+{% macro lista(nome, rotulo, todos, opcoes, valor, padrao='') %}<label class="rd-cel"><span class="gc-rotulo">{{ rotulo }}</span>
+        <select class="gc-campo" name="{{ nome }}" data-padrao="{{ padrao }}"><option value="{{ padrao }}"{% if not valor %} selected{% endif %}>{{ todos }}</option>{% for v, rot in opcoes %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ rot }}</option>{% endfor %}</select></label>{% endmacro %}
+<div class="campo-nativa rd-tela">
+<div data-rd-vivo>
+  <div class="rd-cab">
     <div><p class="gc-eyebrow">{{ torre.nome }}</p>
-      <div class="hs-titulo"><h1 class="cn-titulo">Rondas</h1>
+      <div class="gc-titulo-explica"><h1 class="cn-titulo">Rondas</h1>
       {% call aviso('Como ler as Rondas') %}
         {{ termo('A ronda do App') }}<dd>O técnico caminhando pela usina em etapas (chegada, entrada e base, perímetro, campo,
           trackers, fechar), com fotos; no fechamento vira OS de ronda no Fracttal. Diferente da ronda do COS, que é remota.</dd>
-        {{ termo('Período') }}<dd>Os números e a tabela são dos últimos {{ dias }} dias; a tabela vem de {{ limite }} em {{ limite }}.</dd>
+        {{ termo('Período') }}<dd>Os números e a tabela são dos últimos {{ dias }} dias.</dd>
         {{ termo('Cobertura') }}<dd>Usinas mobilizadas (OPERAÇÃO no cadastro e já mobilizadas) com a ronda cobrada e com pelo
-          menos uma ronda no período, sobre o total delas; a seta compara com o período anterior do mesmo tamanho.</dd>
+          menos uma ronda no período, sobre o total delas; o mouse no número compara com o período anterior do mesmo tamanho.</dd>
         {{ termo('Ronda não cobrada') }}<dd>As usinas de cliente sem cobrança de ronda ({{ clientes_sem_ronda|join(', ') }})
           ficam fora da cobertura, do sem ronda e do nunca teve. A ronda feita nelas segue nos registros.</dd>
-        {{ termo('Nunca tiveram ronda') }}<dd>Usinas de ronda cobrada sem nenhuma ronda em todo o registro do Nexus{% if registro_desde %} (desde {{ dmy(registro_desde) }}){% endif %},
-          não só no período.</dd>
+        {{ termo('Nunca tiveram ronda') }}<dd>{{ k.nunca }} hoje. Usinas de ronda cobrada sem nenhuma ronda em todo o registro do Nexus{% if registro_desde %} (desde {{ dmy(registro_desde) }}){% endif %},
+          não só no período. O que está pendente fica na <a class="cn-link" href="{{ url_for('torre_campo.responsaveis') }}">Visão do responsável</a>.</dd>
         {{ termo('Sem ronda') }}<dd>Em Filtros, "Mostrar" troca as rondas pelas usinas sem ronda (no período, há 7 dias ou
           mais, ou nunca), com a equipe, os técnicos e a última OS feita na usina.</dd>
         {{ termo('Qualidade') }}<dd>A nota da ronda que o App calcula; abaixo do limite é abaixo de {{ k.limite }}%.</dd>
         {{ termo('Duração') }}<dd>Do início ao fim carimbados pelo aparelho (tempo de tela aberta, não cronômetro de campo); o
           mouse na duração mostra a hora em que começou e terminou, em Brasília. Abaixo de {{ k.dur_min }} min, o
-          checklist não foi percorrido. Clique em Duração, no cabeçalho, para ordenar ou escolher a faixa.</dd>
+          checklist não foi percorrido. Clicar no nome de uma coluna ordena por ela.</dd>
         {{ termo('Veredito') }}<dd>A régua do painel do App: sem GPS ou ronda curta sem devolutiva dos trackers = Não está
           bom; trackers apontados sem resposta = Sem devolutiva; nota 95% sem pendência = Muito bom; abaixo de 85% ou com
           pendência = Atenção.</dd>
-        {{ termo('Validada por foto') }}<dd>Níveis de sujidade e vegetação revisados pelas fotos das rondas, em nome de quem
-          validou. Não é ronda: não conta em rondas, cobertura nem duração.</dd>
         {{ termo('De onde vem') }}<dd>O livro de rondas do App, lido às {{ lido }}; as rondas avulsas; e a carga do checklist
           das rondas sem OS. {% include 'campo/_aviso_fato.html' %}</dd>
-      {% endcall %}</div>
-      <p class="cn-pergunta">Cobertura, duração e qualidade da ronda do App nos últimos {{ dias }} dias.</p></div>
+      {% endcall %}<span class="rd-periodo">últimos {{ dias }} dias</span></div></div>
+    <div class="rd-acoes">
+      <a class="fo-btn" href="{{ url(csv='1') }}" data-rd-csv aria-label="Baixar planilha" title="Baixar a lista de agora em planilha"><i class="ph ph-download-simple" aria-hidden="true"></i><span>Baixar planilha</span></a>
+      <a class="fo-btn" href="{{ url_for('torre_campo.ronda_avulsa_lancar') }}" aria-label="Ronda avulsa" title="{{ explicacao_avulsa }}"><i class="ph ph-plus" aria-hidden="true"></i><span>Ronda avulsa</span></a>
+    </div>
   </div>
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% include 'campo/_aviso_estrutura.html' %}
   {% if d.get('aviso_tecnico') %}<div class="cn-erro cn-aviso" role="status">{{ d.aviso_tecnico }}</div>{% endif %}
 
-  {% set atr = k.atrasada %}
-  {# cada indicador filtra a tabela (Levi, 05/10); juntos numa faixa só (03/11/2026: "Ajuste o estilo dos cards KPI para
-     ficar no padrão de tudo junto"); o ativo fica marcado e o clique de novo tira o filtro #}
-  {% set limpo = dict(aba=None, dur=None, pend=None, ind=None, cob=None, q=None, pag=None) %}
-  {% macro card(ativo, destino, dica='') %}<a href="{{ url(**dict(limpo, **({} if ativo else destino))) }}"{% if ativo %} aria-current="page"{% endif %}{% if dica %} title="{{ dica }}"{% endif %}>{% endmacro %}
-  <div class="cn-numeros cn-numeros--filtro rd-numeros">
-    {{ card(ind == 'hoje', dict(ind='hoje')) }}<span class="gc-rotulo">Rondas finalizadas</span><span class="v">{{ k.rondas }}</span><span class="d">{{ k.hoje }} hoje</span></a>
-    {{ card(cob == 'sem', dict(cob='sem')) }}<span class="gc-rotulo">Cobertura de usinas</span>
-      <span class="v">{{ '—' if k.cobertura_pct is none else k.cobertura_pct }}<small>%</small></span>
-      <span class="d">{{ k.cobertas }} de {{ k.usinas }}{% if k.cobertura_ant_pct is not none and k.cobertura_pct is not none %}{% set dl = k.cobertura_pct - k.cobertura_ant_pct %} · <span class="cn-t-{{ 'ok' if dl >= 0 else 'critico' }}">{{ '▲' if dl >= 0 else '▼' }} {{ dl|abs }}%</span>{% endif %}</span></a>
-    {{ card(ind == 'qualidade', dict(ind='qualidade')) }}<span class="gc-rotulo">Qualidade média</span>
-      <span class="v">{{ '—' if k.qualidade is none else k.qualidade }}<small>%</small></span><span class="d">{{ k.abaixo_limite }} abaixo de {{ k.limite }}%</span></a>
-    {{ card(ind == 'duracao', dict(ind='duracao')) }}<span class="gc-rotulo">Duração média</span>
-      <span class="v">{{ '—' if k.dur_media is none else k.dur_media }}<small>min</small></span><span class="d">mediana {{ '—' if k.dur_mediana is none else k.dur_mediana ~ ' min' }}</span></a>
-    {{ card(dur == 'curta', dict(dur='curta')) }}<span class="gc-rotulo">Abaixo de {{ k.dur_min }} min</span>
-      <span class="v{% if k.curtas %} cn-t-critico{% endif %}">{{ k.curtas }}</span><span class="d">checklist não percorrido</span></a>
-  </div>
-  {# o que está PENDENTE tem a tela dona dele (12/11/2026, a revisão de desenho; Levi: "ok" para "Central fica com o que
-     está pendente; Rondas fica só com o que foi feito"): a Visão do responsável desde 22/12/2026, quando a Central de
-     atenção saiu do menu. Saíram da faixa o "Nunca tiveram ronda"
-     (pedido dele de 08/10/2026) e a "Usina mais atrasada"; fica uma linha com o total daqui, que leva até lá. A lista
-     continua no "Mostrar" dos Filtros #}
-  <p class="rd-pend"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i>{% if k.nunca %}<span title="{{ 'Usinas de ronda cobrada sem nenhuma ronda em todo o registro do Nexus, não só no período: livro de rondas do App' ~ (' desde ' ~ dmy(registro_desde) if registro_desde else '') ~ ', rondas avulsas e a carga do checklist das rondas sem OS.' }}"><b>{{ k.nunca }}</b> usina{{ 's nunca tiveram' if k.nunca != 1 else ' nunca teve' }} ronda.</span> {% endif %}<span>O que está pendente fica na <a href="{{ url_for('torre_campo.responsaveis') }}">Visão do responsável</a>.</span></p>
+  {# cada número filtra a lista, e o clique de novo tira o filtro (Levi, 05/10/2026). A cobertura leva às usinas sem ronda;
+     o título do número diz de quantas e a comparação com os 30 dias de antes #}
+  {% set limpo = dict(aba=None, dia=None, dur=None, nota=None, pend=None, ind=None, cob=None, q=None) %}
+  {% macro ir(ativo, destino) %}{{ url(**dict(limpo, **({} if ativo else destino))) }}{% endmacro %}
+  {% set sem_n = k.usinas - k.cobertas %}{% set na_lista = aba == 'registros' %}
+  {% set dica_cob = k.cobertas ~ ' de ' ~ k.usinas ~ ' usinas com ronda' %}
+  {% if k.cobertura_pct is not none and k.cobertura_ant_pct is not none %}{% set dl = k.cobertura_pct - k.cobertura_ant_pct %}{% set dica_cob = dica_cob ~ ('; igual aos ' if dl == 0 else '; ' ~ dl|abs ~ (' pontos acima dos ' if dl > 0 else ' pontos abaixo dos ')) ~ dias ~ ' dias anteriores' %}{% endif %}
+  {% call faixa('As rondas dos últimos ' ~ dias ~ ' dias') %}
+    {{ kpi('Rondas feitas', k.rondas, k.hoje ~ ' hoje', href=ir(na_lista and dia == 'hoje', dict(dia='hoje')), ativo=na_lista and dia == 'hoje', dica='Ver as de hoje') }}
+    {{ kpi('Cobertura', k.cobertura_pct, sem_n ~ (' usina' if sem_n == 1 else ' usinas') ~ ' sem ronda', unidade='%', href=ir(na_lista and cob == 'sem', dict(cob='sem')), ativo=na_lista and cob == 'sem', dica=dica_cob ~ '. Ver as que ficaram sem') }}
+    {{ kpi('Qualidade média', k.qualidade, k.abaixo_limite ~ ' abaixo de ' ~ k.limite ~ '%', unidade='%', href=ir(na_lista and nota == 'baixa', dict(nota='baixa')), ativo=na_lista and nota == 'baixa', dica='Ver as abaixo de ' ~ k.limite ~ '%') }}
+    {{ kpi('Duração média', k.dur_media, longas ~ ' acima de 2 h', unidade='min', href=ir(na_lista and dur == 'longa', dict(dur='longa')), ativo=na_lista and dur == 'longa', dica='Mediana de ' ~ ('—' if k.dur_mediana is none else k.dur_mediana) ~ ' min. Ver as acima de 2 h') }}
+    {{ kpi('Rápidas demais', k.curtas, 'abaixo de ' ~ k.dur_min ~ ' min', tom='critico', href=ir(na_lista and dur == 'curta', dict(dur='curta')), ativo=na_lista and dur == 'curta', dica='O checklist não foi percorrido. Ver as abaixo de ' ~ k.dur_min ~ ' min') }}
+  {% endcall %}
 
-  {# a barra de uma linha (o modelo do Histórico do OS Creator Web, Levi, 03/11/2026): o Buscar por usina vai à página
-     da usina; a busca filtra a tabela; os Filtros abrem o painel (só valem no Aplicar; fechar sem aplicar descarta; no
-     celular, o painel sobe de baixo) #}
   <div class="rd-barra">
-    {# "Buscar por usina" (Levi, 03/11/2026: "a pessoa pesquisa o nome da UFV, assim que pesquisar já leva para a página
-       só da usina"): a lista leva na hora; sem o script, a rota acha a usina pelo nome #}
-    {# a lista no estilo do Nexus (03/11/2026: "essa lista está mal formatada, quero estilo nexus"), não a do navegador:
-       a mesma busca da Central da usina da Visão do responsável (`_busca_usina.html`, 04/11/2026) #}
-    {% with busca_usinas=usinas_busca, busca_rota='torre_campo.rondas_buscar_usina', busca_rotulo='Buscar por usina' %}{% include 'campo/_busca_usina.html' %}{% endwith %}
-    <form class="rd-filtros" method="get" action="{{ url_for('torre_campo.rondas') }}" data-rd-form>
-      {% for x in ('aba', 'dur', 'pend', 'ind') %}{% if request.args.get(x) %}<input type="hidden" name="{{ x }}" value="{{ request.args.get(x) }}">{% endif %}{% endfor %}
-      <label class="rd-campo rd-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
-        <input type="search" name="q" value="{{ q }}" placeholder="Filtrar por técnico, equipe ou OS" aria-label="Filtrar a tabela por técnico, usina, equipe ou OS"></label>
-      <button type="button" class="rd-btn" data-rd-abrir aria-haspopup="dialog" aria-expanded="false" aria-controls="rd-painel"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i>Filtros{% if n_filtros %}<span class="rd-badge">{{ n_filtros }}</span>{% endif %}</button>
-      <div class="rd-veu" data-rd-veu hidden></div>
-      <div class="rd-painel" id="rd-painel" role="dialog" aria-label="Filtros" hidden>
-        <div class="rd-painel-topo"><h2>Filtros</h2><button type="button" class="rd-fechar" data-rd-fechar aria-label="Fechar sem aplicar" title="Fechar sem aplicar">&times;</button></div>
-        <div class="rd-grade">
-          {# a antiga aba Sem ronda (Levi, 03/11/2026: "Sem ronda some e vira um filtro de registros") #}
-          <label class="rd-cel"><span class="gc-rotulo">Mostrar</span>
-            <select class="gc-campo" name="cob" data-padrao="">
-              <option value="">Rondas feitas</option>
-              <option value="sem"{% if cob == 'sem' %} selected{% endif %}>Usinas sem ronda nos últimos {{ dias }} dias</option>
-              <option value="atrasadas"{% if cob == 'atrasadas' %} selected{% endif %}>Usinas sem ronda há 7 dias ou mais</option>
-              <option value="nunca"{% if cob == 'nunca' %} selected{% endif %}>Usinas que nunca tiveram ronda</option>
-            </select></label>
-          <label class="rd-cel"><span class="gc-rotulo">Região do Brasil</span>
-            <select class="gc-campo" name="regiao" data-padrao=""><option value="">Todas</option>{% for r in regioes %}<option value="{{ r }}"{% if r == regiao %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
-          <label class="rd-cel"><span class="gc-rotulo">Cliente</span>
-            <select class="gc-campo" name="cliente" data-padrao=""><option value="">Todos</option>{% for c in clientes %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-          {# a lista de usinas encolhe com os outros filtros (Levi, 13/10/2026); o responsável é o da ficha da usina #}
-          <label class="rd-cel"><span class="gc-rotulo">Usina</span>
-            <select class="gc-campo" name="usina" data-padrao=""><option value="">Todas</option>{% for v, nome in opcoes_usina %}<option value="{{ v }}"{% if v == usina %} selected{% endif %}>{{ nome }}</option>{% endfor %}</select></label>
-          <label class="rd-cel"><span class="gc-rotulo">Responsável O&amp;M</span>
-            <select class="gc-campo" name="responsavel" data-padrao="*"><option value="*"{% if not responsavel %} selected{% endif %}>Todos</option>{% for r in opcoes_responsavel %}<option value="{{ r }}"{% if r == responsavel %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label>
-          <label class="rd-cel"><span class="gc-rotulo">Equipe</span>
-            <select class="gc-campo" name="equipe" data-padrao=""><option value="">Todas</option>{% for e in equipes %}<option value="{{ e }}"{% if e == equipe %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
-          {# a estrutura de O&M de 10/2026: "Todas" vai como "*" (vence o filtro que já vem marcado no login) #}
-          <label class="rd-cel"><span class="gc-rotulo">Região de campo</span>
-            <select class="gc-campo" name="regiao_campo" data-padrao="*"><option value="*"{% if not regiao_campo %} selected{% endif %}>Todas</option>{% for v, rot in opcoes_regiao %}<option value="{{ v }}"{% if v == regiao_campo %} selected{% endif %}>{{ rot }}</option>{% endfor %}</select></label>
-          <label class="rd-cel"><span class="gc-rotulo">Gestor de contrato</span>
-            <select class="gc-campo" name="gestor" data-padrao="*"><option value="*"{% if not gestor %} selected{% endif %}>Todos</option>{% for g in opcoes_gestor %}<option value="{{ g }}"{% if g == gestor %} selected{% endif %}>{{ g }}</option>{% endfor %}</select></label>
-        </div>
-        <div class="rd-rodape"><button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-rd-limpar>Limpar</button>
-          <button type="submit" class="gc-btn gc-btn--primario">Aplicar</button></div>
-      </div>
+    <form class="rd-filtros" method="get" action="{{ url_for('torre_campo.rondas') }}" data-rd-form data-fo>
+      {% if aba != 'registros' %}<input type="hidden" name="aba" value="{{ aba }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar usina, técnico, equipe ou OS" aria-label="Buscar usina, técnico, equipe ou OS" autocomplete="off">
+      {% if na_lista %}{{ lista('cob', 'Mostrar', 'Rondas feitas', [('sem', 'Usinas sem ronda em ' ~ dias ~ ' dias'), ('atrasadas', 'Usinas sem ronda há 7 dias ou mais'), ('nunca', 'Usinas que nunca tiveram ronda')], cob) }}{% endif %}
+      {{ lista('dia', 'Dia', 'Todos', dias_da_ronda, dia) }}
+      {# a lista de usinas encolhe com os outros filtros (Levi, 13/10/2026); o responsável é o da ficha da usina #}
+      {{ lista('usina', 'Usina', 'Todas', opcoes_usina, usina) }}
+      {{ lista('cliente', 'Cliente', 'Todos', pares(clientes), cliente) }}
+      {{ lista('equipe', 'Equipe', 'Todas', pares(equipes), equipe) }}
+      {{ lista('responsavel', 'Responsável O&M', 'Todos', pares(opcoes_responsavel), responsavel, '*') }}
+      {{ lista('dur', 'Duração', 'Toda duração', [('curta', 'Abaixo de ' ~ k.dur_min ~ ' min'), ('longa', 'Acima de 2 h')], dur) }}
+      {{ lista('nota', 'Qualidade', 'Toda qualidade', [('baixa', 'Abaixo de ' ~ k.limite ~ '%')], nota) }}
+      {{ lista('pend', 'Pendência', 'Toda ronda', pendencias, pend) }}
+      {{ lista('regiao', 'Região do Brasil', 'Todas', pares(regioes), regiao) }}
+      {{ lista('regiao_campo', 'Região de campo', 'Todas', opcoes_regiao, regiao_campo, '*') }}
+      {{ lista('gestor', 'Gestor de contrato', 'Todos', pares(opcoes_gestor), gestor, '*') }}
+      <button type="submit" class="gc-btn gc-btn--primario" data-fo-some>Filtrar</button>
     </form>
-    <div class="rd-dir">
-      <a class="cn-link" href="{{ url(csv='1') }}">Exportar CSV</a>
-      <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('torre_campo.ronda_avulsa_lancar') }}" title="{{ explicacao_avulsa }}">+ Ronda avulsa</a>
-    </div>
+    {# os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com o que ele respondeu #}
+    <nav class="rd-seg" id="abas" aria-label="O que mostrar">{% for a, nome in abas %}<a href="{{ url(aba=None if a == 'registros' else a, cob=None) }}" data-troca{% if a == aba %} aria-current="page"{% endif %}{% if a == 'trackers' %} title="As rondas em que a Performance apontou trackers para o técnico olhar"{% endif %}>{{ nome }} <b>{{ n_aba[a] }}</b></a>{% endfor %}</nav>
   </div>
-  {# uma etiqueta por filtro aplicado; o × tira só aquele, na hora #}
-  {% if etiquetas %}<div class="rd-etiquetas" role="group" aria-label="Filtros aplicados">
-    {% for e in etiquetas %}<a class="rd-etiqueta" href="{{ url(**e.tirar) }}" title="Tirar este filtro">{{ e.rotulo }}: <b>{{ e.valor }}</b><span class="rd-x" aria-hidden="true">&times;</span></a>{% endfor %}
-    <a class="cn-link rd-limpar-tudo" href="{{ url(**limpar_tudo) }}">Limpar tudo</a></div>{% endif %}
+  {% if cliente and cliente_sem_ronda %}<p class="rd-aviso"><b>{{ cliente }}</b> não tem cobrança de ronda: as feitas aparecem na lista, sem cobertura.</p>{% endif %}
 
-  <section class="cn-painel">
-    <nav class="cn-abas" id="abas" aria-label="Abas">
-      {% for a, nome in abas %}<a href="{{ url(aba=None if a == 'registros' else a, pag=None) }}"{% if a == aba %} aria-current="page"{% endif %}>{{ nome }}{% if a == 'trackers' %}<i>{{ trackers|length }}</i>{% endif %}</a>{% endfor %}
-    </nav>
-
-    {% if cliente and cliente_sem_ronda %}<div class="cn-faixa-equipe"><b>{{ cliente }}</b><span>sem cobrança de ronda: as rondas feitas aparecem nos registros, sem cobertura</span></div>
-    {% elif cliente %}<div class="cn-faixa-equipe"><b>{{ cliente }}</b><span>cobertura das rondas: <b class="cn-t-{{ 'ok' if (k.cobertura_pct or 0) >= 80 else ('alerta' if (k.cobertura_pct or 0) >= 50 else 'critico') }}">{{ k.cobertura_pct }}%</b></span>
-      <span>{{ k.cobertas }} de {{ k.usinas }} usinas mobilizadas do cliente no cadastro, de ronda cobrada, com ronda nos últimos {{ dias }} dias</span>
-      {% if cob != 'sem' %}<a class="cn-link" href="{{ url(cob='sem', pag=None) }}">ver as {{ k.usinas - k.cobertas }} sem ronda</a>{% endif %}</div>{% endif %}
-
-    {% if aba == 'registros' and cob %}
-    {# as usinas sem ronda (Levi, 08/10: "usina, equipe, técnicos, supervisor e última OS feita na usina (para conseguir
-       rastrear a última vez que o técnico foi lá)"); desde 03/11/2026 um filtro dos Registros, não uma aba #}
-    <div class="cn-lista-cab"><h2>Sem ronda</h2><span class="mudo">{{ n_sem_ronda }} de {{ k.usinas }} usinas de ronda cobrada{% if cob == 'nunca' %} sem nenhuma ronda no registro{% if registro_desde %} (desde {{ dia_curto(registro_desde) }}){% endif %}{% elif cob == 'atrasadas' %} sem ronda há 7 dias ou mais{% else %} sem ronda nos últimos {{ dias }} dias{% endif %} · a mais esquecida primeiro</span>{{ paginas(n_sem_ronda) }}</div>
-    <div class="cn-tab cn-tab--rondas"><table class="cn-ordenavel">
-      <thead><tr><th>Usina</th><th>Equipe</th><th>Técnicos</th><th>Região de campo</th><th>Gestor de contrato</th><th data-primeiro="desc">Última OS na usina</th><th data-primeiro="desc" aria-sort="descending">Última ronda</th></tr></thead>
+  <section class="rd-lista" data-paginas-caixa aria-label="{{ 'Usinas sem ronda' if na_lista and cob else ('Rondas com trackers apontados' if not na_lista else 'Rondas feitas') }}">
+    <div class="rd-rola">
+    {% if na_lista and cob %}
+    {# as usinas sem ronda (Levi, 08/10/2026: "usina, equipe, técnicos, supervisor e última OS feita na usina (para
+       conseguir rastrear a última vez que o técnico foi lá)"); a mais esquecida primeiro #}
+    <table class="rd-t rd-t--sem cn-ordenavel" data-paginas>
+      <thead><tr><th>Usina</th><th>Cidade</th><th>Equipe</th><th>Técnicos</th><th>Região de campo</th><th>Gestor de contrato</th><th data-primeiro="desc" title="A última OS de qualquer tipo fechada pelo App na usina, nos 90 dias do livro">Última OS na usina</th><th data-primeiro="desc" aria-sort="descending">Última ronda</th></tr></thead>
       <tbody>
       {% for c in sem_ronda %}{% set o = c.ultima_os %}
-        <tr><td><a class="cn-link" href="{{ url_for('torre_campo.rondas_usina', usina_id=c.usina_id) }}">{{ c.usina }}</a><span class="det">{{ c.cidade }}{% if c.uf %} - {{ c.uf }}{% endif %}</span></td>
-          <td class="cn-menor">{{ c.equipe or '—' }}</td>
-          <td class="cn-tecnicos">{% if c.tecnicos %}{{ c.tecnicos|join(', ') }}{% elif c.n_tecnicos %}<span class="mudo">{{ c.n_tecnicos }} técnico{{ 's' if c.n_tecnicos != 1 }}</span>{% else %}<span class="mudo" title="Nenhum colaborador de campo desta equipe no cadastro">sem técnico no cadastro</span>{% endif %}</td>
-          <td class="cn-menor">{{ c.regiao_campo or '—' }}{% if c.supervisor_campo %}<span class="det">Supervisor de Campo: {% if c.supervisor_campo == vaga %}<span class="cn-vaga">vaga</span>{% else %}{{ c.supervisor_campo }}{% endif %}</span>{% endif %}</td>
-          <td class="cn-menor">{{ c.gestor or '—' }}</td>
-          <td data-ordem="{{ o.data if o else '' }}">{% if o %}<b class="m">{{ o.os or '—' }}</b><span class="det">{{ dia_curto(o.data) }}{% if o.tipo %} · {{ o.tipo }}{% endif %}{% if o.tecnico %} · {{ o.tecnico }}{% endif %}</span>{% else %}<span class="mudo" title="Nenhuma OS fechada pelo App nesta usina nos 90 dias do livro">nenhuma pelo App</span>{% endif %}</td>
-          <td data-ordem="{{ c.dias }}"><span class="cn-st cn-t-{{ 'critico' if c.dias >= 14 else ('alerta' if c.dias >= 7 else 'ok') }}">{{ ha(c.dias) }}</span>{% if c.ultima %}<span class="det">{{ dia_curto(c.ultima) }}{% if c.tecnico %} · {{ c.tecnico }}{% endif %}</span>{% endif %}</td></tr>
-      {% else %}<tr><td colspan="7" class="mudo">Nenhuma usina mobilizada sem ronda com esses filtros.</td></tr>{% endfor %}
-      </tbody></table></div>
-    <p class="mudo cn-rodape">Última OS na usina = a última OS de qualquer tipo fechada pelo App naquela usina (livro de fechamentos do App, 90 dias), com o dia, o tipo e quem fez. OS fechada direto no Fracttal, sem o App, não aparece. Técnicos = colaboradores de campo da equipe da usina no cadastro.</p>
-
-    {% elif aba == 'registros' %}
-    <div class="cn-lista-cab"><h2>Rondas diárias</h2><span class="mudo">{{ n_registros }} ronda{{ 's' if n_registros != 1 }} nos últimos {{ dias }} dias · a mais recente primeiro</span>{{ paginas(n_registros) }}</div>
-    {# Levi, 08/10: "tira as colunas região, início e fim"; "bote a coluna duração ao lado de data"; "ao passar o mouse em
-       duração mostrará que horas iniciou e que horas terminou"; e o botão Fotos "que nem no histórico da usina". 03/11/2026:
-       a faixa de duração e a ordem saem do cabeçalho "Duração" ("ao clicar em 'Duração' no cabeçalho, aí vai ter essas
-       opções ou 'ordenar'"), e a pendência, do cabeçalho "Pendências" #}
-    <div class="cn-tab cn-tab--rondas"><table class="cn-ordenavel">
-      {# a seta já mostra a ordem que vem do servidor (a mais recente primeiro; com ind=duracao, a mais longa), para o
-         1º clique inverter de verdade #}
-      <thead><tr><th data-primeiro="desc"{% if ind != 'duracao' %} aria-sort="descending"{% endif %}>Data</th>
-        <th class="rd-th" data-ordem-menu data-primeiro="desc"{% if ind == 'duracao' %} aria-sort="descending"{% endif %}><details class="rd-menu"><summary{% if dur %} class="rd-menu-ativo"{% endif %}>Duração<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-          <div class="rd-menu-caixa" role="menu">
-            <span class="rd-menu-t">Ordenar</span>
-            <button type="button" role="menuitem" data-ordenar="desc">Mais longa primeiro</button>
-            <button type="button" role="menuitem" data-ordenar="asc">Mais curta primeiro</button>
-            <span class="rd-menu-t">Mostrar</span>
-            <a role="menuitem" href="{{ url(dur=None, pag=None) }}"{% if not dur %} aria-current="true"{% endif %}>Toda duração</a>
-            <a role="menuitem" href="{{ url(dur='curta', pag=None) }}"{% if dur == 'curta' %} aria-current="true"{% endif %}>Abaixo de {{ k.dur_min }} min</a>
-            <a role="menuitem" href="{{ url(dur='longa', pag=None) }}"{% if dur == 'longa' %} aria-current="true"{% endif %}>Acima de 2 h</a>
-          </div></details></th>
-        <th>Técnico</th><th>Usina</th><th>Equipe</th><th>Tipo</th><th data-primeiro="desc">Qualidade</th><th>Veredito</th>
-        <th class="rd-th" data-sem-ordem><details class="rd-menu"><summary{% if pend %} class="rd-menu-ativo"{% endif %}>Pendências<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-          <div class="rd-menu-caixa" role="menu">
-            <span class="rd-menu-t">Mostrar</span>
-            <a role="menuitem" href="{{ url(pend=None, pag=None) }}"{% if not pend %} aria-current="true"{% endif %}>Toda ronda</a>
-            {% for p_, (rot, cor) in pendencias.items() %}<a role="menuitem" href="{{ url(pend=p_, pag=None) }}"{% if p_ == pend %} aria-current="true"{% endif %}>{{ rot }} <b>{{ n_pend[p_] }}</b></a>{% endfor %}
-          </div></details></th>
-        <th data-primeiro="desc">Trackers</th><th>OS</th></tr></thead>
+        <tr data-busca="{{ alvo(c) }}{{ (c.tecnicos or [])|join(' ') }}"><td class="rd-us c1">{{ da_usina(c) }}</td>
+          <td class="rd-s" title="{{ c.cidade }}">{{ c.cidade }}{% if c.uf %} - {{ c.uf }}{% endif %}</td>
+          <td title="{{ c.equipe or '' }}">{{ c.equipe or '—' }}</td>
+          <td class="c3"{% if c.tecnicos %} title="{{ c.tecnicos|join(', ') }}"{% endif %}>{% if c.tecnicos %}{{ c.tecnicos|join(', ') }}{% elif c.n_tecnicos %}{{ c.n_tecnicos }} técnico{{ 's' if c.n_tecnicos != 1 }}{% else %}<span class="rd-s" title="Sem técnico no cadastro da equipe">sem técnico</span>{% endif %}</td>
+          <td class="rd-s" title="{{ c.regiao_campo or 'Sem região de campo' }}{% if c.supervisor_campo %}, Supervisor de Campo: {{ c.supervisor_campo }}{% endif %}">{{ '—' if (c.regiao_campo or 'Sem')[:3] == 'Sem' else c.regiao_campo }}</td>
+          <td class="rd-s" title="{{ c.gestor or '' }}">{{ c.gestor or '—' }}</td>
+          <td class="rd-s c5" data-ordem="{{ o.data if o else '' }}"{% if o %} title="OS {{ o.os or '—' }}, {{ dm(o.data) }}{% if o.tipo %} · {{ o.tipo }}{% endif %}{% if o.tecnico %} · {{ o.tecnico }}{% endif %}">OS {{ o.os or '—' }}, {{ dm(o.data) }}{% if o.tipo %} · {{ o.tipo }}{% endif %}{% else %}>sem OS pelo App{% endif %}</td>
+          <td class="c2" data-ordem="{{ c.dias }}"{% if c.ultima %} title="{{ dmy(c.ultima) }}{% if c.tecnico %} · {{ c.tecnico }}{% endif %}"{% endif %}><span class="{{ 'rd-r' if c.dias >= 14 else ('rd-a' if c.dias >= 7) }}">{{ ha(c.dias) }}</span></td></tr>
+      {% endfor %}
+      </tbody></table>
+    {% elif na_lista %}
+    <table class="rd-t rd-t--rondas cn-ordenavel" data-paginas>
+      <thead><tr><th data-primeiro="desc" aria-sort="descending">Data</th><th data-primeiro="desc">Duração</th><th>Usina</th><th>Técnico</th><th>Equipe</th><th>Tipo</th><th data-primeiro="desc">Qualidade</th><th>Veredito</th><th>Pendências</th><th data-primeiro="desc">Trackers</th><th data-primeiro="desc">OS</th></tr></thead>
       <tbody>
-      {# a linha abre a barra lateral com tudo da ronda (03/11/2026: "ao clicar na linha já abre uma barra lateral") #}
-      {% for r in registros %}{% set v = r.veredito %}
-        <tr{% if r.usina_id %} class="rd-linha" tabindex="0" title="Ver tudo da ronda" data-detalhe="{{ url_for('torre_campo.rondas_detalhe', usina_id=r.usina_id, os=(r.os if r.os and not r.sem_os else None), data=r.data, ini=r.ini_hm) }}"{% endif %}><td class="m" data-ordem="{{ r.data }} {{ r.ini_hm }}"><b>{{ dia_curto(r.data) }}</b></td>
-          <td data-ordem="{{ '' if r.dur_min is none else r.dur_min }}">{% if r.ini_hm or r.fim_hm %}{% set dica = 'Iniciou às ' ~ (r.ini_hm or '—') ~ ' · terminou às ' ~ (r.fim_hm or '—') ~ ' (Brasília)' %}<span class="cn-dur" tabindex="0" data-dica="{{ dica }}"><b class="{{ 'cn-t-critico' if r.dur_min is not none and r.dur_min < k.dur_min else '' }}">{{ duracao(r.dur_min) }}</b><span class="cn-oculto">. {{ dica }}</span></span>{% else %}<b>{{ duracao(r.dur_min) }}</b>{% endif %}</td>
-          <td class="cn-pessoa" data-ordem="{{ r.tecnico }}"><span class="cn-avatar">{{ iniciais(r.tecnico) }}</span>{{ r.tecnico or '—' }}</td>
-          <td>{% if r.usina_id %}<a class="cn-link" href="{{ url_for('torre_campo.rondas_usina', usina_id=r.usina_id) }}">{{ r.usina }}</a>{% else %}{{ r.usina }}{% endif %}</td><td class="cn-menor">{{ r.equipe or '—' }}</td>
-          <td data-ordem="{{ r.tipo }}"><span class="cn-tipo{% if r.tipo == 'longa' %} cn-tipo--longa{% endif %}">{{ r.tipo or '—' }}</span>{% if r.avulsa %} <span class="cn-avulsa" tabindex="0" title="{{ explicacao_avulsa }}">Avulsa</span>{% endif %}</td>
-          <td data-ordem="{{ '' if r.nota is none else r.nota }}">{% if r.nota is not none %}{% set c = 'ok' if r.nota >= 95 else ('alerta' if r.nota >= 85 else 'critico') %}<span class="cn-nota-barra"><b class="cn-t-{{ c }}">{{ r.nota }}%</b><span class="cn-barrinha"><span class="cn-b-{{ c }}" style="width: {{ r.nota }}%"></span></span></span>{% else %}—{% endif %}</td>
+      {# a linha abre a barra lateral com tudo da ronda, fotos inclusive (Levi, 03/11/2026) #}
+      {% for r in registros %}{% set v = r.veredito %}{% set grave = {'Não está bom': 0, 'Sem devolutiva': 0, 'Atenção': 1, 'Bom': 2, 'Muito bom': 3}.get(v[1], '') %}
+        <tr{% if r.usina_id %} class="rd-linha" tabindex="0" data-detalhe="{{ url_for('torre_campo.rondas_detalhe', usina_id=r.usina_id, os=(r.os if r.os and not r.sem_os else None), data=r.data, ini=r.ini_hm) }}"{% endif %} data-busca="{{ alvo(r) }}"><td class="c2" data-ordem="{{ r.data }} {{ r.ini_hm }}">{{ dm(r.data) }}</td>
+          <td data-ordem="{{ '' if r.dur_min is none else r.dur_min }}">{% set tom = 'rd-r' if r.dur_min is not none and r.dur_min < k.dur_min else '' %}{% if r.ini_hm or r.fim_hm %}{% set dica = 'Iniciou às ' ~ (r.ini_hm or '—') ~ ' · terminou às ' ~ (r.fim_hm or '—') ~ ' (Brasília)' %}<span class="cn-dur {{ tom }}" data-dica="{{ dica }}">{{ duracao(r.dur_min) }}<span class="cn-oculto">. {{ dica }}</span></span>{% else %}<span class="{{ tom }}">{{ duracao(r.dur_min) }}</span>{% endif %}</td>
+          <td class="rd-us c1">{{ da_usina(r) }}</td><td class="c3" title="{{ r.tecnico or '' }}">{{ r.tecnico or '—' }}</td><td class="rd-s" title="{{ r.equipe or '' }}">{{ r.equipe or '—' }}</td>
+          <td class="rd-s">{% if r.avulsa %}<span title="{{ explicacao_avulsa }}">avulsa</span>{% else %}{{ r.tipo or '—' }}{% endif %}</td>
+          <td data-ordem="{{ '' if r.nota is none else r.nota }}">{% if r.nota is none %}—{% else %}<span class="{{ 'rd-r' if r.nota < k.limite else ('rd-a' if r.nota < 95) }}">{{ r.nota }}%</span>{% endif %}</td>
           {# o veredito ordena pela gravidade (o pior primeiro), não pelo alfabeto #}
-          <td data-ordem="{{ {'Não está bom': 0, 'Sem devolutiva': 0, 'Atenção': 1, 'Bom': 2, 'Muito bom': 3}.get(v[1], '') }}"><span class="cn-selo cn-selo--{{ v[0] }}" title="{{ r.falhas }}">{{ v[1] }}</span></td>
-          <td class="cn-pend">{% if r.pendencia %}<span class="cn-t-{{ 'alerta' if r.pendencia == 'sem_os' else 'info' }}">{{ r.pend_obs }}</span>{% elif r.avulsa and r.comentario %}<span class="mudo">{{ r.comentario }}</span>{% else %}—{% endif %}</td>
-          <td class="m" data-ordem="{{ r.trk_apontados or '' }}">{{ r.trk_respondidos ~ '/' ~ r.trk_apontados if r.trk_apontados else '—' }}</td>
-          <td class="m">{% if r.sem_os %}<span class="cn-t-alerta">sem OS</span>{% elif r.sem_os_cliente %}<span class="mudo" title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS (regra do cliente)</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
-      {% else %}<tr><td colspan="11" class="mudo">Nenhuma ronda com esses filtros.</td></tr>{% endfor %}
-      </tbody></table></div>
-    {% if n_pag > 1 %}<p class="rd-pe-paginas">{{ paginas(n_registros) }}</p>{% endif %}
-    {% include 'campo/_ronda_fotos_caixa.html' %}
-    {% include 'campo/_ronda_gaveta.html' %}
-    <div class="cn-dica-flut" role="tooltip" id="cn-dica-flut" hidden></div>
-    <script>
-      // a dica da duração (início e fim em Brasília) no mouse e no foco do teclado; fixa na tela para a rolagem da
-      // tabela não cortar; o texto entra por textContent (vem do livro do App)
-      (function () {
-        var dica = document.getElementById('cn-dica-flut'), dono = null;
-        function mostra(el) {
-          dono = el; dica.textContent = el.dataset.dica; dica.hidden = false;
-          el.setAttribute('aria-describedby', 'cn-dica-flut');
-          var r = el.getBoundingClientRect(), l = dica.offsetWidth, a = dica.offsetHeight;
-          var esq = Math.max(8, Math.min(r.left + r.width / 2 - l / 2, window.innerWidth - l - 8));
-          var cima = r.top - a - 8;
-          dica.style.left = esq + 'px';
-          dica.style.top = (cima < 4 ? r.bottom + 8 : cima) + 'px';
-        }
-        function esconde() { if (dono) dono.removeAttribute('aria-describedby'); dono = null; dica.hidden = true; }
-        document.querySelectorAll('.cn-dur[data-dica]').forEach(function (el) {
-          el.addEventListener('mouseenter', function () { mostra(el); });
-          el.addEventListener('focus', function () { mostra(el); });
-          el.addEventListener('mouseleave', esconde);
-          el.addEventListener('blur', esconde);
-        });
-        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') esconde(); });
-        window.addEventListener('scroll', esconde, true);
-      })();
-    </script>
-
+          <td class="c4" data-ordem="{{ grave }}"{% if r.falhas %} title="{{ r.falhas }}"{% endif %}><span class="{{ {0: 'rd-r', 1: 'rd-a'}.get(grave, '') }}">{{ v[1] }}</span></td>
+          {% set p = r.pend_obs if r.pendencia else (r.comentario if r.avulsa else '') %}<td class="c5{% if not p %} rd-nada{% endif %}"{% if p %} title="{{ p }}"{% endif %}>{{ p or '—' }}</td>
+          <td data-ordem="{{ r.trk_apontados or '' }}"{% if not r.trk_apontados %} class="rd-s"{% endif %}>{{ r.trk_respondidos ~ '/' ~ r.trk_apontados if r.trk_apontados else '—' }}</td>
+          <td class="rd-s">{% if r.sem_os %}<span class="rd-a">sem OS</span>{% elif r.sem_os_cliente %}<span title="A equipe deste cliente não tem conta no Fracttal da Grid: a ronda fecha sem OS, por regra, e conta como feita">sem OS</span>{% else %}{{ r.os or '—' }}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody></table>
     {% else %}
-    <div class="cn-lista-cab"><h2>Rondas com trackers apontados</h2><span class="mudo">a performance apontou trackers para o técnico olhar</span></div>
-    <div class="cn-tab cn-tab--rondas"><table class="cn-ordenavel">
-      <thead><tr><th data-primeiro="desc" aria-sort="descending">Data</th><th>Técnico</th><th>Usina</th><th>Equipe</th><th data-primeiro="desc">Apontados</th><th data-primeiro="desc">Respondidos</th><th>Devolutiva</th><th>OS</th></tr></thead>
+    <table class="rd-t rd-t--trackers cn-ordenavel" data-paginas>
+      <thead><tr><th data-primeiro="desc" aria-sort="descending">Data</th><th>Usina</th><th>Técnico</th><th>Equipe</th><th data-primeiro="desc">Apontados</th><th data-primeiro="desc">Respondidos</th><th>Devolutiva</th><th data-primeiro="desc">OS</th></tr></thead>
       <tbody>
       {% for r in trackers %}{% set pc = (100 * r.trk_respondidos / r.trk_apontados)|round|int %}
-        <tr><td class="m" data-ordem="{{ r.data }}">{{ dia_curto(r.data) }}</td><td class="cn-pessoa" data-ordem="{{ r.tecnico }}"><span class="cn-avatar">{{ iniciais(r.tecnico) }}</span>{{ r.tecnico or '—' }}</td>
-          <td>{{ r.usina }}</td><td>{{ r.equipe or '—' }}</td><td class="m">{{ r.trk_apontados }}</td><td class="m">{{ r.trk_respondidos }}</td>
-          <td data-ordem="{{ pc }}"><span class="cn-st cn-t-{{ 'ok' if pc >= 100 else ('critico' if pc == 0 else 'alerta') }}">{{ pc }}%</span></td><td class="m">{{ r.os or '—' }}</td></tr>
-      {% else %}<tr><td colspan="8" class="mudo">Nenhuma ronda com trackers apontados no período.</td></tr>{% endfor %}
-      </tbody></table></div>
+        <tr data-busca="{{ alvo(r) }}"><td class="c2" data-ordem="{{ r.data }} {{ r.ini_hm }}">{{ dm(r.data) }}</td><td class="rd-us c1">{{ da_usina(r) }}</td><td class="c3">{{ r.tecnico or '—' }}</td><td class="rd-s">{{ r.equipe or '—' }}</td>
+          <td>{{ r.trk_apontados }}</td><td>{{ r.trk_respondidos }}</td><td class="c4" data-ordem="{{ pc }}"><span class="{{ 'rd-r' if pc == 0 else ('rd-a' if pc < 100) }}">{{ pc }}%</span></td><td class="rd-s">{{ r.os or '—' }}</td></tr>
+      {% endfor %}
+      </tbody></table>
     {% endif %}
+    {% set tem = (sem_ronda if cob else registros) if na_lista else trackers %}
+    <p class="rd-vazio" data-rd-vazio{% if tem %} hidden{% endif %}><b>{{ 'Nenhuma usina sem ronda' if na_lista and cob else 'Nenhuma ronda encontrada' }}</b><span>Tire um filtro ou procure por outro nome.</span></p>
+    </div>
   </section>
+</div>
+  <div class="cn-dica-flut" role="tooltip" id="cn-dica-flut" hidden></div>
+  {% include 'campo/_ronda_fotos_caixa.html' %}
+  {% include 'campo/_ronda_gaveta.html' %}
+  <script type="application/json" id="rd-lista-usinas">{{ usinas_busca|tojson }}</script>
   {% include 'campo/_ordenar.html' %}
-  <script>
-    // o painel dos Filtros (o modelo do Histórico do OS Creator Web, 03/11/2026): abre pelo botão; só vale no Aplicar;
-    // fechar (×, Esc, clique fora) sem aplicar descarta o que se mexeu; Limpar volta cada lista ao "todos"
-    (function () {
-      var f = document.querySelector('[data-rd-form]'); if (!f) return;
-      var abrir = f.querySelector('[data-rd-abrir]'), painel = f.querySelector('.rd-painel'), veu = f.querySelector('[data-rd-veu]');
-      function fecha(descartar) {
-        if (painel.hidden) return;
-        if (descartar) f.querySelectorAll('.rd-painel select').forEach(function (s) {
-          s.value = (s.querySelector('option[selected]') || s.options[0]).value;
-        });
-        painel.hidden = true; veu.hidden = true; abrir.setAttribute('aria-expanded', 'false');
-      }
-      abrir.addEventListener('click', function () {
-        if (!painel.hidden) { fecha(true); return; }
-        painel.hidden = false; veu.hidden = false; abrir.setAttribute('aria-expanded', 'true');
-        var s = painel.querySelector('select'); if (s) s.focus();
-      });
-      f.querySelector('[data-rd-fechar]').addEventListener('click', function () { fecha(true); abrir.focus(); });
-      veu.addEventListener('click', function () { fecha(true); });
-      f.querySelector('[data-rd-limpar]').addEventListener('click', function () {
-        f.querySelectorAll('.rd-painel select').forEach(function (s) { s.value = s.dataset.padrao; });
-      });
-      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !painel.hidden) { fecha(true); abrir.focus(); } });
-      document.addEventListener('click', function (ev) { if (!painel.hidden && !painel.contains(ev.target) && !abrir.contains(ev.target)) fecha(true); });
-      // o endereço só com o que foi escolhido (o vazio é o "todos"; o "*" fica: ele vence o filtro que vem do login)
-      f.addEventListener('submit', function () {
-        f.querySelectorAll('input[name], select[name]').forEach(function (c) { if (!c.value) c.disabled = true; });
-      });
-    })();
-    // os menus do cabeçalho (Duração, Pendências): a caixa fica presa à tela (a rolagem da tabela a cortaria); ordenar
-    // usa a mesma ordem do clique no cabeçalho (_ordenar.html)
-    (function () {
-      var menus = document.querySelectorAll('details.rd-menu');
-      function fechaTodos(menos) { menus.forEach(function (m) { if (m !== menos) m.open = false; }); }
-      menus.forEach(function (m) {
-        var caixa = m.querySelector('.rd-menu-caixa');
-        m.addEventListener('toggle', function () {
-          if (!m.open) return;
-          fechaTodos(m);
-          var r = m.querySelector('summary').getBoundingClientRect();
-          caixa.style.left = Math.max(8, Math.min(r.left, window.innerWidth - caixa.offsetWidth - 8)) + 'px';
-          caixa.style.top = (r.bottom + 6) + 'px';
-        });
-        m.querySelectorAll('[data-ordenar]').forEach(function (b) {
-          b.addEventListener('click', function () {
-            var th = m.closest('th');
-            if (th && th._ordenar) th._ordenar(b.dataset.ordenar === 'desc');
-            m.open = false;
-          });
-        });
-      });
-      document.addEventListener('click', function (ev) { menus.forEach(function (m) { if (m.open && !m.contains(ev.target)) m.open = false; }); });
-      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fechaTodos(null); });
-      window.addEventListener('scroll', function () { fechaTodos(null); }, true);
-    })();
-  </script>
-  {% if d.get('sem_mobilizacao') %}<p class="mudo cn-rodape">{{ d.sem_mobilizacao|length }} usinas em OPERAÇÃO no cadastro sem data de mobilização ficam de fora da cobertura até a data entrar no cadastro.</p>{% endif %}
+  <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+  <script src="{{ url_for('static', filename='campo-rondas.js') }}"></script>
 </div>
 {% endblock %}

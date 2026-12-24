@@ -1,0 +1,9 @@
+{# A faixa de números de toda tela do Nexus (Levi, 23/12/2026: "eu queria muito que fosse uma regra [...] O padrão de KPI
+   é o mesmo que está em chamados e garantias"): baixa, o rótulo em cima, o número e a nota curta na mesma linha. O número
+   que filtra é um link; o escolhido leva o traço verde e o clique de novo tira o filtro. A cor é só do número que pede
+   ação (`tom`). O estilo é o `.kb-kpis` do nexus.css. Uso:
+     {% from "_kpis.html" import faixa, kpi %}
+     {% call faixa('As rondas do período') %}{{ kpi('Rondas feitas', 423, '24 hoje', href=url(dia='hoje'), ativo=dia == 'hoje') }}{% endcall %} #}
+{% macro faixa(rotulo, n=5) %}<nav class="kb-kpis kb-kpis--{{ n }}" aria-label="{{ rotulo }}">{{ caller() }}</nav>{% endmacro %}
+{% macro kpi(rotulo, valor, nota='', unidade='', href='', ativo=False, tom='', dica='') %}<{{ 'a' if href else 'div' }} class="kb-kpi{% if href %} kb-kpi--ir{% endif %}"{% if href %} href="{{ href }}" data-troca{% endif %}{% if ativo %} aria-current="page"{% endif %}{% if dica %} title="{{ dica }}"{% endif %}><span class="kb-kpi-rot">{{ rotulo }}</span>
+  <span class="kb-kpi-linha"><b class="kb-kpi-v{% if tom and valor %} kb-kpi-v--{{ tom }}{% endif %}">{{ '–' if valor is none else valor }}{% if unidade and valor is not none %}<small>{{ unidade }}</small>{% endif %}</b><span class="kb-kpi-nota">{{ nota }}</span></span></{{ 'a' if href else 'div' }}>{% endmacro %}

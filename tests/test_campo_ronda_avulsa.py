@@ -81,7 +81,7 @@ def test_avulsa_entra_nas_rondas_conta_na_cobertura_e_explica_no_mouse(tecnico, 
     assert (a["tecnico"], a["usina"], a["ini_hm"], a["fim_hm"], a["dur_min"]) == ("Técnico Silva", "Coração 1", "08:00", "09:10", 70)
     assert a["nota"] is None and a["veredito"][1] == "—" and not a["sem_os"] and a["pendencia"] == ""
     html = tecnico.get("/t/campo/rondas").get_data(as_text=True)
-    assert "Avulsa" in html and RA.EXPLICACAO in html                   # o title do selo explica o que é
+    assert f'<span title="{RA.EXPLICACAO}">avulsa</span>' in html        # o mouse na palavra explica o que é
     assert "Ronda avulsa" in html                                        # o botão para lançar
     hist = tecnico.get("/t/campo/rondas/usina/3").get_data(as_text=True)
     assert "Avulsa" in hist and "Portão com cadeado" in hist             # o comentário aparece decifrado na tela

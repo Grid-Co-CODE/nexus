@@ -55,7 +55,7 @@ def test_aba_de_sujidade_e_vegetacao(banco, logado, monkeypatch):  # noqa: F811
     # a aba saiu da tela de Rondas (Levi, 03/11/2026: "Esse 'sujidade e vegetação' também é redundante pois os
     # registros já mostram"): o endereço cai nos Registros; a leitura segue no histórico da usina
     html = logado.get("/t/campo/rondas?aba=sujidade").get_data(as_text=True)
-    assert "<h2>Rondas diárias</h2>" in html and "Sujidade e vegetação</a>" not in html
+    assert "rd-t--rondas" in html and "Sujidade e vegetação</a>" not in html
     pag = logado.get("/t/campo/rondas/usina/1").get_data(as_text=True)
     assert 'class="cn-nivel-txt cn-nivel-txt--4">4<' in pag and "IPOA" in pag and "Parcial" in pag
 

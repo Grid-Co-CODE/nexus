@@ -195,7 +195,7 @@ def test_os_dados_do_relatorio_sao_os_das_telas_donas(tela):
 
 # ── 3ª rodada (05/11/2026), os nove pedidos do Levi sobre a Central da usina ─────────────────────────────────────────
 CSS = Path(__file__).resolve().parents[1] / "nexus" / "static" / "campo.css"
-BUSCA = Path(__file__).resolve().parents[1] / "nexus" / "torres" / "campo" / "templates" / "campo" / "_busca_usina.html"
+TEMPLATES = Path(__file__).resolve().parents[1] / "nexus" / "torres" / "campo" / "templates" / "campo"
 
 
 def _quadro(html, ident):
@@ -265,7 +265,7 @@ def test_a_performance_traz_o_grafico_da_geracao(tela, logado):
     # a janela do PR desenha o mesmo gráfico, da mesma macro
     jan = logado.get("/t/campo/responsaveis/usina/1/pr").get_data(as_text=True)
     assert jan.count('class="cr-barra cr-barra--') == 2
-    assert "{% macro geracao(g) %}" in (BUSCA.parent / "_graficos.html").read_text(encoding="utf-8")
+    assert "{% macro geracao(g) %}" in (TEMPLATES / "_graficos.html").read_text(encoding="utf-8")
     # sem a série do dia a dia no banco, o cartão e o painel ficam sem o gráfico (a Brodowski 1)
     sem = _central(logado, "&usina=2")
     assert 'class="cr-svg"' not in _quadro(sem, "pu-perf") and 'class="pu-spark"' not in sem

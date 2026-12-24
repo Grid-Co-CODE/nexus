@@ -1,5 +1,6 @@
 """A visão do Nexus para o Campo · App (05/10/2026): Rondas, PT, Zeladoria, Central de atenção e a aprovação da
 PT, pelos livros que o App grava no banco e pelo cadastro do Nexus. Banco falso (pg_falso), datas relativas a hoje."""
+import re
 import base64
 import json
 import time
@@ -191,19 +192,17 @@ def test_painel_de_rondas_duracao_veredito_e_indicadores(banco):
     assert p["quem"][0]["tecnico"] == "Fulano Souza" and p["quem"][0]["rondas"] == 3
 
 
-def test_tela_de_rondas_no_estilo_do_painel(banco, logado):
+def test_tela_de_rondas(banco, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
-    assert "Cobertura, duração e qualidade da ronda" in html and "Rondas finalizadas" in html
-    # 12/11/2026 (a revisão de desenho): a "Usina mais atrasada" saiu da faixa; o pendente leva à Central de atenção
-    assert 'class="rd-pend"' in html and "Rondas diárias" in html and 'class="cn-avatar">FS<' in html
-    assert "1h00" in html and "Atenção" in html and "Exportar CSV" in html
+    assert "Rondas feitas" in html and "rd-t--rondas" in html and "Fulano Souza" in html
+    assert "1h00" in html and "Atenção" in html and "Baixar planilha" in html
     r = logado.get("/t/campo/rondas?csv=1")
     assert r.mimetype == "text/csv" and "Fulano Souza" in r.get_data(as_text=True)
     assert "Coração 1" in logado.get("/t/campo/rondas?aba=cobertura").get_data(as_text=True)
-    # o Quem ronda saiu (Levi, 03/11/2026: "Menos é mais!"): o endereço cai nos Registros
+    # o Quem ronda saiu (Levi, 03/11/2026: "Menos é mais!"): o endereço cai nas Rondas
     quem = logado.get("/t/campo/rondas?aba=quem").get_data(as_text=True)
-    assert "Quem ronda" not in quem and "<h2>Rondas diárias</h2>" in quem and "Fulano Souza" in quem
-    assert "Nenhuma ronda" in logado.get("/t/campo/rondas?dur=curta").get_data(as_text=True)
+    assert "Quem ronda" not in quem and "rd-t--rondas" in quem and "Fulano Souza" in quem
+    assert '<p class="rd-vazio" data-rd-vazio><b>Nenhuma ronda encontrada' in logado.get("/t/campo/rondas?dur=curta").get_data(as_text=True)
 
 
 def test_pt_fila_da_mais_antiga_nome_resumido_e_local(banco):
@@ -256,8 +255,8 @@ def test_telas_mostram_o_dado_do_banco(banco, logado):
 
 def test_as_pendencias_das_rondas_e_a_pt_parada_sem_hashtag_na_os(banco, logado):
     html = logado.get("/t/campo/rondas?pend=sem_os").get_data(as_text=True)
-    # a pendência se escolhe no cabeçalho "Pendências" (03/11/2026), marcado quando filtra
-    assert '<summary class="rd-menu-ativo">Pendências' in html and "Não criada" in html and "Brodowski 1" in html and "#500" not in html
+    # a pendência é um dos Filtros (no cabeçalho da coluna de 03/11 a 23/12/2026)
+    assert '<option value="sem_os" selected>' in html and "Não criada" in html and "Brodowski 1" in html and "#500" not in html
     html = logado.get("/t/campo/rondas?pend=incompleta").get_data(as_text=True)
     assert "item sem foto de evidência" in html and ">500<" in html
     html = logado.get("/t/hseq/apr-pt").get_data(as_text=True)
@@ -676,25 +675,25 @@ def test_pt_ja_decidida_no_app_nao_recebe_decisao_e_outro_site_nao_decide(app, b
 def test_indicadores_da_ronda_filtram_a_tabela(banco, logado):
     """Levi, 05/10: "quero que esses botões sejam clicáveis e filtre a tabela"."""
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
-    # 08/10: o 7º indicador (nunca tiveram ronda) e a aba Sem ronda no lugar da Cobertura
-    # juntos numa faixa desde 03/11/2026 ("no padrão de tudo junto"); a Sem ronda é o filtro cob
-    faixa = html.split('class="cn-numeros cn-numeros--filtro rd-numeros">', 1)[1].split("</div>", 1)[0]
-    # 12/11/2026 (a revisão de desenho): cinco, só do que foi feito; "nunca tiveram ronda" e "usina mais atrasada"
-    # são pendência, e a pendência mora na Central de atenção
-    assert faixa.count("<a href=") == 5
-    assert 'href="?ind=qualidade"' in html and 'href="?cob=sem"' in html and 'href="?dur=curta"' in html
-    # o filtro aplicado vira uma etiqueta com o × (03/11/2026, o modelo do Histórico do OS Creator Web)
-    html = logado.get("/t/campo/rondas?ind=hoje").get_data(as_text=True)
-    assert "Indicador: <b>só as de hoje</b>" in html and "Nenhuma ronda com esses filtros" in html   # nenhuma hoje
-    html = logado.get("/t/campo/rondas?ind=qualidade").get_data(as_text=True)
-    assert "Indicador: <b>qualidade abaixo de 85%</b>" in html and "Nenhuma ronda com esses filtros" in html   # todas com 90%
+    faixa = html.split('<nav class="kb-kpis', 1)[1].split("</nav>", 1)[0]
+    # 12/11/2026 (a revisão de desenho): cinco, só do que foi feito; o pendente mora na Visão do responsável
+    assert re.findall(r'href="([^"]+)"', faixa) == ["?dia=hoje", "?cob=sem", "?nota=baixa", "?dur=longa", "?dur=curta"]
+
+    def linhas(q):
+        return logado.get("/t/campo/rondas" + q).get_data(as_text=True).count('class="rd-linha"')
+    assert linhas("") == 3 and linhas("?dia=hoje") == 0 and linhas("?dia=ontem") == 1 and linhas("?dia=7") == 3
+    assert linhas("?nota=baixa") == 0                                         # todas com 90%
+    # o escolhido fica marcado, e o clique de novo tira o filtro; o endereço de antes (`ind`) segue valendo
+    for q in ("?dia=hoje", "?ind=hoje"):
+        h = logado.get("/t/campo/rondas" + q).get_data(as_text=True)
+        assert 'href="?" data-troca aria-current="page" title="Ver as de hoje"' in h and 'value="hoje" selected' in h, q
+    assert 'value="baixa" selected' in logado.get("/t/campo/rondas?ind=qualidade").get_data(as_text=True)
     html = logado.get("/t/campo/rondas?aba=cobertura&cob=sem").get_data(as_text=True)
-    corpo = html.split('<section class="cn-painel">', 1)[1]           # sem a lista do Buscar por usina, que leva todas
-    assert "Coração 1" in corpo and "Brodowski 1" not in corpo and "Mostrar: <b>Sem ronda nos últimos 30 dias</b>" in html
+    corpo = html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]
+    assert "Coração 1" in corpo and "Brodowski 1" not in corpo and '<option value="sem" selected>' in html
     html = logado.get("/t/campo/rondas?aba=cobertura&cob=atrasadas").get_data(as_text=True)
-    assert "Coração 1" in html and "<td>Altair</td>" not in html
-    html = logado.get("/t/campo/rondas?ind=duracao").get_data(as_text=True)
-    assert "Indicador: <b>da mais longa para a mais curta</b>" in html
+    corpo = html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]
+    assert "Coração 1" in corpo and "Altair" not in corpo
 
 
 def test_motivo_de_ronda_sem_os_fala_do_tecnico():
@@ -727,10 +726,10 @@ def test_filtro_por_cliente_conta_a_cobertura_pelas_usinas_do_cadastro(banco, lo
     cob = {c["usina"]: c["cliente"] for c in visao.rondas().dados["cobertura"]}
     assert cob == {"Altair": "Thopen", "Brodowski 1": "Thopen", "Coração 1": "Outro Cliente"}
     html = logado.get("/t/campo/rondas?cliente=Thopen").get_data(as_text=True)
-    assert "cobertura das rondas: <b class=\"cn-t-ok\">100%</b>" in html
-    assert "2 de 2 usinas mobilizadas do cliente" in html
+    # a faixa solta do cliente saiu em 23/12/2026: o número da Cobertura já é o dele, e o mouse diz de quantas usinas
+    assert '>100<small>%</small></b>' in html and 'title="2 de 2 usinas com ronda' in html
     outro = logado.get("/t/campo/rondas?cliente=Outro+Cliente").get_data(as_text=True)
-    assert "0 de 1 usinas mobilizadas do cliente" in outro
+    assert 'title="0 de 1 usinas com ronda' in outro
 
 
 def test_historico_de_rondas_da_usina_com_sujidade_e_vegetacao(banco, logado):
@@ -866,7 +865,7 @@ def test_supervisor_de_campo_que_entra_pelo_fracttal_ja_vem_na_regiao_dele(banco
                                           "regioes": ["Sudeste 03"]}
         assert s["usuario"]["nome"] == "Supervisora C." and not s.get("admin")
     html = cliente.get("/t/campo/rondas?aba=sem&cob=nunca").get_data(as_text=True)
-    tabela = html.split('<section class="cn-painel">', 1)[1]          # (a lista do Buscar por usina leva todas)
+    tabela = html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]    # (a busca leva o nome de todas)
     assert '<option value="Sudeste 03" selected>' in html and "Coração 1" not in tabela     # Coração é da Sul 01
     todas = cliente.get("/t/campo/rondas?aba=sem&cob=nunca&regiao_campo=*").get_data(as_text=True)
     assert "Coração 1" in todas                                                             # pode trocar
@@ -881,7 +880,7 @@ def test_gestor_de_contrato_entra_nas_usinas_dele_e_coordenador_ve_tudo(banco, c
                                           "gestor": "Beltrano Supervisor"}
     html = cliente.get("/t/campo/rondas?aba=sem&cob=nunca").get_data(as_text=True)
     assert '<option value="Beltrano Supervisor" selected>' in html
-    assert "Coração 1" not in html.split('<section class="cn-painel">', 1)[1]
+    assert "Coração 1" not in html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]
     # o coordenador vê todas as regiões (sem filtro)
     _entra_fracttal(cliente, monkeypatch, "coordenador@exemplo.test", "Coordenador C.")
     with cliente.session_transaction() as s:
