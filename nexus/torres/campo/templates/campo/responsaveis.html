@@ -444,10 +444,11 @@
   {% elif modo == 'cartoes' %}
   {# o quadro comparativo (12/11/2026, a revisão de desenho; Levi, vendo a prévia: "Segue pai"). Até aqui era um cartão
      por Responsável O&M com os três blocos, 20 números do mesmo peso e a legenda das cores em cada bloco. Agora uma
-     linha por pessoa: o "Focar primeiro" (o `pior`, a resposta da pergunta da tela) ao lado do nome; cada frente com a
-     barra da triagem (quantas usinas em cada nível, o número dentro) e UM número (a meta do mês, as rondas pendentes,
-     as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só o que a régua de sempre já pintava de
-     crítico (a disponibilidade crítica, a PT parada de hoje, o extintor vencido). O resto dos números (abaixo da meta,
+     linha por pessoa: cada frente com a barra da triagem (quantas usinas em cada nível, o número dentro) e UM número (a
+     meta do mês, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só o que a régua de sempre já pintava de
+     crítico (a disponibilidade crítica, a PT parada de hoje, o extintor vencido). A coluna "Focar primeiro" saiu em
+     23/12/2026 (Levi: "pode tirar esse focar primeiro [...] e aí foca em performance, acompanhamento e manutenção"): a
+     ordem das usinas por foco está na Visão geral da pessoa. O resto dos números (abaixo da meta,
      chamados, tarefas pausadas, semana passada) fica nas usinas da pessoa, que a linha abre #}
   {% macro frente(t, valor, cls, fora) %}{% set tot = t.critico + t.atencao + t.ok %}
         <div class="cr-qf">
@@ -458,8 +459,8 @@
   {% if cartoes %}
   <p class="cr-quadro-leg"><span><i class="c"></i>focar</span><span><i class="a"></i>acompanhar</span><span><i class="o"></i>em dia</span></p>
   <table class="cr-quadro">
-    <colgroup><col class="q1"><col class="q2"><col><col><col><col class="q6"></colgroup>
-    <thead><tr><th scope="col">Responsável</th><th scope="col">Focar primeiro</th>
+    <colgroup><col class="q1"><col><col><col><col class="q6"></colgroup>
+    <thead><tr><th scope="col">Responsável</th>
       <th scope="col">Performance<small>meta do mês</small></th><th scope="col">Acompanhamento<small>rondas pendentes</small></th>
       <th scope="col">Manutenção<small>tarefas atrasadas</small></th><th scope="col" aria-hidden="true"></th></tr></thead>
     <tbody>
@@ -470,7 +471,6 @@
     <tr class="cr-qlin{% if c.responsavel == sem_responsavel %} cr-qlin--sem{% endif %}">
       <th scope="row"><a class="cr-qquem" href="{{ url(responsavel=c.responsavel, modo=None, filtro=None, bloco=None) }}">{{ c.responsavel }}</a>
         <small>{% if c.usinas %}{{ c.usinas }} usina{{ 's' if c.usinas != 1 }}{{ ' sem responsável no cadastro' if c.responsavel == sem_responsavel }}{% else %}{{ c.pts }} PT esperando em usina fora da lista{% endif %}</small></th>
-      <td class="cr-qfoco" data-rot="Focar primeiro">{{ c.pior|join(', ') if c.pior else '—' }}</td>
       <td data-rot="Performance · meta do mês">{{ frente(c.perf, pct(c.meta_pct, 1), c_meta(c.meta_pct), fora_perf) }}</td>
       <td data-rot="Acompanhamento · rondas pendentes">{{ frente(c.acomp, c.rondas, '', fora_acomp) }}</td>
       <td data-rot="Manutenção · tarefas atrasadas">{{ frente(c.manut, c.atrasadas, '', []) }}</td>
@@ -638,10 +638,8 @@
 
   {# As réguas ("De onde vem cada número, e a régua de cada alerta") foram para o "!" do título (05/11/2026, o padrão do
      Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). O que muda com o dado fica aqui. #}
-  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) or sem_mob %}
+  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
   <div class="cn-nota">
-    {# o aviso era da Central de atenção (22/12/2026); com o responsável escolhido, só as dele #}
-    {% if sem_mob %}<details class="cr-sem-mob"><summary>{{ sem_mob|length }} usina{{ 's' if sem_mob|length != 1 }} em operação sem data de mobilização no cadastro {{ 'ficam' if sem_mob|length != 1 else 'fica' }} fora desta tela.</summary><p>{{ sem_mob|map(attribute='usina')|join(', ') }}</p></details>{% endif %}
     {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
     {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
     {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}

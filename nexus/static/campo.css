@@ -620,7 +620,8 @@ details.cr-parada[open] .cr-parada-ver{display:none}
 
 /* ── o quadro comparativo da Visão do responsável > Por responsável (12/11/2026, a revisão de desenho; Levi, vendo a
    prévia: "Segue pai"). Eram 8 cartões com 20 números do mesmo peso cada, a borda vermelha em todos e a legenda das
-   cores escrita 24 vezes. Agora uma linha por pessoa: o "Focar primeiro" ao lado do nome, as três frentes em coluna
+   cores escrita 24 vezes. Agora uma linha por pessoa e as três frentes em coluna (a coluna "Focar primeiro" saiu em
+   23/12/2026, Levi: "aí foca em performance, acompanhamento e manutenção")
    (a barra diz quantas usinas em cada nível e um número diz o principal), o rótulo uma vez no cabeçalho, e em vermelho
    só o que a régua de sempre já pinta de crítico. No celular cada linha vira um bloco */
 .cr-quadro-leg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 16px;margin:18px 0 0;font-size:13px;color:var(--tinta-2)}
@@ -629,22 +630,20 @@ details.cr-parada[open] .cr-parada-ver{display:none}
 .cr-quadro-leg .a{background:var(--alerta-a35)}
 .cr-quadro-leg .o{background:var(--linha-forte)}
 .cr-quadro{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
-.cr-quadro col.q1{width:17%}
-.cr-quadro col.q2{width:23%}
+.cr-quadro col.q1{width:19%}
 .cr-quadro col.q6{width:34px}
 .cr-quadro thead th{padding:0 10px 10px;border-bottom:1px solid var(--linha-forte);text-align:left;vertical-align:bottom;
   font:600 13px/1.25 var(--font-sans);color:var(--tinta)}
 .cr-quadro thead th small{display:block;font:400 12px/1.3 var(--font-sans);color:var(--mudo)}
 .cr-qlin{position:relative}
 .cr-qlin > *{padding:13px 10px;border-bottom:1px solid var(--linha);vertical-align:top;text-align:left;font-weight:400}
-.cr-qlin > th,.cr-qlin > .cr-qfoco,.cr-qlin > .cr-qir{vertical-align:middle}
+.cr-qlin > th,.cr-qlin > .cr-qir{vertical-align:middle}
 .cr-qlin:hover > *{background:var(--superficie)}
 .cr-qquem{display:block;font:600 15.5px/1.25 var(--font-sans);color:var(--tinta);text-decoration:none;overflow-wrap:anywhere}
 .cr-qquem::after{content:"";position:absolute;inset:0}          /* a linha inteira abre as usinas da pessoa */
 .cr-qquem:focus-visible{outline:none}
 .cr-qquem:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px;border-radius:var(--raio-controle)}
 .cr-qlin th small{font-size:12.5px;color:var(--mudo)}
-.cr-qfoco{font-size:14px;color:var(--tinta)}
 .cr-qf{display:grid;grid-template-columns:minmax(80px,1fr) auto;gap:7px 12px;align-items:center;min-width:0}
 .cr-qbar{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden;min-width:0}
 .cr-qbar span{display:flex;align-items:center;justify-content:center;min-width:3px;font:600 12px/1 var(--font-mono)}
@@ -655,6 +654,19 @@ details.cr-parada[open] .cr-parada-ver{display:none}
 .cr-qfora{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
 .cr-qfora span{padding:4px 6px;border-radius:5px;background:var(--critico-suave);color:var(--critico);font:500 11.5px/1 var(--font-sans)}
 .cr-qir{color:var(--mudo);text-align:right;font-size:16px}
+/* o contraste no tema escuro (23/12/2026, Levi: "melhora um pouco mais esse contraste no tema escuro"): o "acompanhar"
+   era um marrom apagado e o "em dia" quase sumia no fundo, e a barra não tinha a cor da legenda. Agora as duas usam a
+   mesma cor, o número dentro da barra é claro, e o texto pequeno, as linhas e as etiquetas sobem um tom. O "focar" segue
+   sendo o único cheio. O tema claro não muda */
+:root:not([data-tema="claro"]) .cr-qbar .a,:root:not([data-tema="claro"]) .cr-quadro-leg .a{background:var(--alerta-a40)}
+:root:not([data-tema="claro"]) .cr-qbar .o,:root:not([data-tema="claro"]) .cr-quadro-leg .o{background:color-mix(in srgb,var(--tinta) 27%,transparent)}
+:root:not([data-tema="claro"]) .cr-qbar .a,:root:not([data-tema="claro"]) .cr-qbar .o{color:var(--tinta)}
+:root:not([data-tema="claro"]) :is(.cr-quadro thead th small,.cr-qlin th small,.cr-qir){color:var(--tinta-2)}
+:root:not([data-tema="claro"]) .cr-qlin > td[data-rot]::before{color:var(--tinta-2)}
+:root:not([data-tema="claro"]) .cr-quadro-leg{color:var(--tinta)}
+:root:not([data-tema="claro"]) .cr-quadro thead th{border-bottom-color:var(--fraco)}
+:root:not([data-tema="claro"]) .cr-qlin > *{border-bottom-color:var(--linha-forte)}
+:root:not([data-tema="claro"]) .cr-qfora span{background:var(--critico-a30);color:var(--tinta)}
 @media (max-width:900px){
   .cr-quadro,.cr-quadro tbody,.cr-qlin,.cr-qlin > *{display:block}
   .cr-quadro thead,.cr-quadro colgroup,.cr-qir{display:none}
@@ -962,11 +974,9 @@ a.cr-gr-kpi:hover{border-left-color:var(--verde)}
 .cr-gr-kpi small{display:block;color:var(--mudo);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
 .cr-gr-tri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cr-gr-limite{margin-top:10px}
-/* as PT de usina fora da lista e as usinas sem data de mobilização (22/12/2026, vieram da Central de atenção) */
+/* as PT de usina fora da lista (22/12/2026, vieram da Central de atenção) */
 button.cr-gr-fora{position:relative;z-index:1;margin-top:8px;background:none;font-family:inherit;color:inherit;cursor:pointer}
 button.cr-gr-fora:hover{border-color:var(--linha-forte)}
-.cr-sem-mob summary{cursor:pointer}
-.cr-sem-mob p{margin:6px 0 0;color:var(--mudo)}
 .cr-gr-estado{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 10px;font-size:13.5px}
 .cr-gr-filtro{display:inline-flex;align-items:center;gap:8px;padding:3px 4px 3px 12px;border:1px solid var(--verde);border-radius:999px;
   font-weight:600;color:var(--verde)}

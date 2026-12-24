@@ -477,12 +477,10 @@ def responsaveis():
                 and (not q or q in " ".join(str(u.get(c) or "") for c in CAMPOS_DA_BUSCA).lower()))
     base = [u for u in todas if passa(u)]
     usinas = [u for u in base if not responsavel or (u.get("responsavel") or visao.SEM_RESPONSAVEL) == responsavel]
-    # as PT esperando em usina que a Visão não lista e as usinas sem data de mobilização (22/12/2026, a Central de atenção
-    # saiu do menu; Levi: "pode construir"): com os mesmos filtros
+    # as PT esperando em usina que a Visão não lista (22/12/2026, a Central de atenção saiu do menu; Levi: "pode
+    # construir"): com os mesmos filtros
     fora_base = [p for p in d.get("pts_fora") or [] if passa(p)]
     pts_fora = [p for p in fora_base if not responsavel or (p.get("responsavel") or visao.SEM_RESPONSAVEL) == responsavel]
-    sem_mob = [u for u in d.get("sem_mobilizacao") or [] if (not responsavel or u["responsavel"] == responsavel)
-               and (not cliente or u["cliente"] == cliente)]
     modo = request.args.get("modo")
     # Onde focar virou a Visão geral (Levi, 18/10/2026: "A IDEIA É QUE A VISÃO GERAL SEJA UMA MELHORIA DO ONDE FOCAR,
     # ENTÃO PODE TIRAR O ONDE FOCAR"): o endereço antigo (`modo=foco`, link guardado) abre a Visão geral
@@ -571,7 +569,7 @@ def responsaveis():
         iniciais=_iniciais,
         foto_os=campo_resp.foto_das_os(((d.get("info") or {}).get("manut") or {}).get("gerado_em"), visao._agora()),
         usinas=usinas, cartoes=campo_resp.por_responsavel(base, fora_base),
-        resumo=campo_resp.soma(responsavel or "Todos", usinas, pts_fora), sem_mob=sem_mob, pts_fora=pts_fora,
+        resumo=campo_resp.soma(responsavel or "Todos", usinas, pts_fora), pts_fora=pts_fora,
         pts_geral=campo_painel.pts(usinas, pts_fora) if modo == "geral" and pts_fora else None,
         blocos=[(b, nome, txt, campo_resp.bloco(usinas, b)) for b, nome, txt in campo_resp.BLOCOS],
         opcoes_responsavel=nomes, opcoes_cliente=opcoes_cliente,

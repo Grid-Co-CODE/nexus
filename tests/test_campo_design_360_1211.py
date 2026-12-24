@@ -59,8 +59,11 @@ def test_por_responsavel_e_um_quadro_com_uma_linha_por_pessoa(manut, logado):
     html = logado.get(URL).get_data(as_text=True)
     q = _quadro(html)
     cab = q[:q.index("</thead>")]
-    for coluna in ("Responsável", "Focar primeiro", "Performance", "Acompanhamento", "Manutenção"):
+    for coluna in ("Responsável", "Performance", "Acompanhamento", "Manutenção"):
         assert coluna in cab, coluna
+    # o "Focar primeiro" saiu (Levi, 23/12/2026: "aí foca em performance, acompanhamento e manutenção"): em nenhuma parte
+    # do quadro, e cada linha tem as células do cabeçalho
+    assert "Focar primeiro" not in q and "cr-qfoco" not in q and cab.count("<th ") == 5
     # o número de cada frente diz o que é uma vez, no cabeçalho, e não em cada linha
     assert "meta do mês" in cab and "rondas pendentes" in cab and "tarefas atrasadas" in cab
     linhas = re.findall(r"<tr class=\"cr-qlin[^\"]*\">", q)
@@ -80,16 +83,15 @@ def test_a_legenda_das_cores_aparece_uma_vez(manut, logado):
     assert "cr-tri-leg" not in _quadro(html)
 
 
-def test_o_focar_primeiro_fica_ao_lado_do_nome_e_a_linha_abre_as_usinas(manut, logado):
+def test_a_linha_abre_as_usinas_da_pessoa_sem_o_filtro_de_antes(manut, logado):
     html = logado.get(URL + "&filtro=manut.atrasadas&bloco=perf").get_data(as_text=True)
     q = _quadro(html)
-    assert "Primeiro: " not in html
     links = re.findall(r'<a class="cr-qquem" href="([^"]*)"', q)
     assert links and all("responsavel=" in h and "filtro=" not in h and "bloco=" not in h for h in links)
-    # cada linha: quem, o foco e as três frentes, com a barra que diz quantas usinas em cada nível
+    # cada linha: quem e as três frentes, com a barra que diz quantas usinas em cada nível
     linha = q[q.index('class="cr-qlin'):]
     linha = linha[:linha.index("</tr>")]
-    assert linha.count('class="cr-qbar"') == 3 and 'class="cr-qfoco"' in linha
+    assert linha.count('class="cr-qbar"') == 3 and linha.count("<td") == 4
     assert re.search(r'aria-label="\d+ para focar, \d+ para acompanhar e \d+ em dia"', linha)
 
 

@@ -980,15 +980,6 @@ def pts_fora(b, pts, hoje) -> list[dict]:
     return out
 
 
-def sem_mobilizacao(b) -> list[dict]:
-    """As usinas em OPERAÇÃO no cadastro sem data de mobilização (ou com ela no futuro), que ficam fora da Visão, com o
-    responsável de cada uma: o aviso era o da Central de atenção (22/12/2026). O conserto é no cadastro."""
-    nomes = set(b.sem_mobilizacao)
-    return sorted(({"usina": o["usina"], "responsavel": o["responsavel"], "cliente": o["cliente"]}
-                   for o in (b.onde(uid) for uid in b.por_id if uid not in b.mobilizadas) if o["usina"] in nomes),
-                  key=lambda x: x["usina"])
-
-
 def montar(b, usinas_ronda, pendentes, pts, fontes, hoje) -> list[dict]:
     """Uma linha por usina MOBILIZADA, com o que cada fonte diz dela e os dois blocos (alertas, o que está bem, o nível
     e o peso de cada um; os valores da linha compacta e o detalhe). `hoje` = o dia de Brasília (a PT parada de hoje é a
@@ -1391,7 +1382,6 @@ def soma(nome: str, usinas: list[dict], fora=()) -> dict:
     s["meta_pct"] = round(100 * prod / meta, 1) if meta else None
     s["disp"] = round(disp_p / pot, 1) if pot else None
     s["semana_pct"] = round(100 * sem_feitas / sem_prog, 1) if sem_prog else None
-    s["pior"] = [u["usina"] for u in sorted((u for u in usinas if u["nivel"] == "critico"), key=ordem_do_foco)[:3]]
     s["nivel"] = min(("critico" if s[q]["critico"] else ("atencao" if s[q]["atencao"] else "ok")
                       for q in ("perf", "acomp", "manut")), key=NIVEIS.index)
     return s
@@ -1640,7 +1630,7 @@ def visao_responsaveis() -> "visao.leitura.Leitura":
         return {"usinas": usinas, "mes_id": mes_id, "hoje": hoje.isoformat(), "erros": erros,
                 "info": {"metas": met_i, "disp": dsp_i, "ativos": atv_i, "chamados": cha_i, "extintores": ext_i,
                          "limpeza": lim_i, "paradas": par_i, "manut": man_i},
-                "responsaveis_por_pessoa": responsaveis_por_pessoa, "sem_mobilizacao": sem_mobilizacao(b),
+                "responsaveis_por_pessoa": responsaveis_por_pessoa,
                 "pts_fora": pts_fora(b, (pts.dados or {}).get("aguardando") or [], hoje),
                 # o nome do site no Fracttal (o link das OS não iniciadas) vem na conta, e não no pedido: o de-para do
                 # cadastro relido a cada 2 min fazia o filtro esperar o banco (19/10/2026)

@@ -39,7 +39,6 @@ def test_a_pt_de_usina_fora_da_lista_chega_com_o_porque(com_fora):
     # nenhuma PT some e nenhuma conta duas vezes: as da lista mais as de fora são as que a APR e PT mostra
     na_lista = [p["numero"] for u in d["usinas"] for p in u["pt"]["lista"]]
     assert sorted(na_lista + list(fora)) == sorted(p["numero"] for p in visao.pts().dados["aguardando"])
-    assert d["sem_mobilizacao"] == [{"usina": "Sem Data", "responsavel": BELTRANO, "cliente": ""}]
 
 
 def test_a_conta_do_responsavel_leva_a_pt_de_fora_e_so_ela(com_fora):
@@ -70,15 +69,13 @@ def test_o_painel_e_a_visao_geral_mostram_a_pt_de_fora(com_fora, logado):
     assert "PT de usina fora da lista" not in dele
 
 
-def test_o_aviso_das_usinas_sem_data_de_mobilizacao(com_fora, logado):
-    def aviso(**q):
+def test_a_visao_nao_avisa_das_usinas_sem_data_de_mobilizacao(com_fora, logado):
+    """O aviso veio da Central em 22/12/2026 e saiu no dia seguinte (Levi: "Isso daqui é um problema de outro setor"): a
+    data é do cadastro. A PT parada numa dessas usinas continua à vista."""
+    for q in ({"responsavel": "*"}, {"modo": "geral", "responsavel": "*"}, {"modo": "geral", "responsavel": BELTRANO}):
         html = logado.get(VISAO, query_string=q).get_data(as_text=True)
-        m = re.search(r'<details class="cr-sem-mob">.*?</details>', html, re.S)
-        return m.group(0) if m else ""
-    todos = aviso(modo="geral", responsavel="*")
-    assert "1 usina em operação sem data de mobilização no cadastro fica fora desta tela." in todos and "Sem Data" in todos
-    assert "Sem Data" in aviso(modo="geral", responsavel=BELTRANO)
-    assert aviso(modo="geral", responsavel=CICLANO) == ""                  # não é dele: não mostra
+        assert "sem data de mobilização no cadastro" not in html and "cr-sem-mob" not in html, q
+    assert "PT-5" in html
 
 
 def test_a_central_saiu_e_o_endereco_leva_a_visao_com_o_filtro(banco, logado):

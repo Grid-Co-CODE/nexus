@@ -220,7 +220,7 @@ def test_cartoes_por_responsavel_com_os_dois_blocos(tela):
     assert ciclano["perf"] == {"critico": 1, "atencao": 0, "ok": 1} and ciclano["acomp"] == {"critico": 1, "atencao": 0, "ok": 1}
     assert ciclano["meta_pct"] == 92.5 and ciclano["disp"] == 92.5                 # (850 + 1000) ÷ (1000 + 1000)
     assert (ciclano["abaixo_meta"], ciclano["pr_abaixo"], ciclano["chamados"], ciclano["ext_vencidos"]) == (1, 0, 1, 1)
-    assert ciclano["ativos_criticos"] == 1 and ciclano["pior"] == ["Altair"]
+    assert ciclano["ativos_criticos"] == 1
     assert beltrano["perf"] == {"critico": 0, "atencao": 0, "ok": 1} and beltrano["acomp"]["critico"] == 1
     assert list(c)[0] == "Ciclano Chefe"                                # quem tem mais usina pedindo foco primeiro
 

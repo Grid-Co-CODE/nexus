@@ -806,14 +806,18 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
 - **Rotas do dia saiu do menu** (`TELAS_QUE_SAIRAM`): era o lugar reservado e mostrava "Para construir esta tela, crie a
   view em nexus/torres/campo/".
 - **Visão do responsável > Por responsável é um QUADRO comparativo** (`cr-quadro`, no lugar dos 8 cartões com 20 números
-  cada): uma linha por pessoa, na ordem de sempre; o **Focar primeiro** (`pior`) ao lado do nome; as três frentes em
-  coluna, cada uma com a barra da triagem (quantas usinas em cada nível, o número dentro do pedaço) e UM número (a meta
-  do mês na cor da régua, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só
+  cada): uma linha por pessoa, na ordem de sempre; as três frentes em coluna, cada uma com a barra da triagem (quantas
+  usinas em cada nível, o número dentro do pedaço) e UM número (a meta do mês na cor da régua, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só
   o que a régua de sempre já pintava de crítico (a disponibilidade crítica, a PT parada com parada de hoje, o extintor
   vencido). **Saíram da frente** e ficam nas usinas da pessoa, que a linha inteira abre: abaixo da meta, a
   disponibilidade que não é crítica, chamados, tarefas pausadas e semana passada. A PT parada sem nenhuma de hoje também
   não aparece (a régua de sempre não a pintava). No celular (até 900 px) cada linha vira um bloco com o rótulo de cada
-  frente. Medido com os dados de 12/11: a tela caiu de 1.660 px para ~1.270 px de altura e a legenda das cores, de 24
+  frente. **A coluna Focar primeiro saiu em 23/12/2026** (Levi: "pode tirar esse focar primeiro [...] e aí foca em
+  performance, acompanhamento e manutenção"): a ordem por foco está na Visão geral da pessoa. **O contraste no escuro**
+  subiu no mesmo dia (pedido dele): a barra e a legenda têm a mesma cor, número claro dentro do "acompanhar" e do "em
+  dia", texto pequeno em `--tinta-2`, etiqueta vermelha com letra branca; só o "focar" é cheio, e o tema claro não mudou.
+  Medido: a barra "acompanhar" contra o fundo, de 1,3 para 2,9; o número do "em dia", de 6,0 para 7,5; o texto pequeno,
+  de 7,4 para 11,8; a etiqueta, de 5,5 para 10,8. Com os dados de 12/11, a tela caiu de 1.660 px para ~1.270 px de altura e a legenda das cores, de 24
   vezes para 1.
 - **A Parada agora numa linha** (ver "O bloco Manutenção, a Limpeza e a faixa Parada agora").
 - **Prova:** `tests/test_campo_design_360_1211.py`; na bancada com o banco de verdade só para leitura, nos dois temas e
@@ -1046,8 +1050,12 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   conta das PT do responsável da ficha (e só nela: triagem e números das usinas não mudam), na lista do Painel com o porquê
   e, na Visão geral, no botão "N PT de usina fora da lista", que abre todas. A sem usina no cadastro é do "Sem responsável
   O&M", que ganha cartão mesmo sem usina nenhuma.
-- **As usinas em operação sem data de mobilização** (`responsaveis.sem_mobilizacao`): a frase no pé, fechada, com os nomes
-  ao abrir; com um responsável escolhido, só as dele. O conserto é a data no cadastro.
+- **O aviso das usinas em operação sem data de mobilização veio e SAIU em 23/12/2026** (Levi: "Isso daqui é um problema de
+  outro setor"): quem conserta é quem cuida do cadastro, e o jeito de avisar esse setor ainda vai ser combinado. Não pôr de
+  volta aqui. A conta (`visao._Base.sem_mobilizacao`) fica, e o pé das Rondas ainda a mostra.
+- **De onde sai o responsável** (Levi perguntou em 23/12/2026 se era o setor de Base → Acessos): **só da ficha da usina**
+  (`usinas.responsavel_om_id`). O setor decide que telas a pessoa abre, nunca de quem é a usina: em 23/12/2026 havia
+  responsável em quatro setores diferentes, e gente da Supervisão de Campo sem usina nenhuma.
 - **Prova:** `tests/test_campo_visao_sem_central_22_12.py`.
 
 ### O Painel do responsável (28/10/2026)
