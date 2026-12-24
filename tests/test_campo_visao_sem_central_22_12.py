@@ -46,8 +46,11 @@ def test_a_conta_do_responsavel_leva_a_pt_de_fora_e_so_ela(com_fora):
     sem, com = ({c["responsavel"]: c for c in R.por_responsavel(d["usinas"], f)} for f in ((), d["pts_fora"]))
     assert (sem[BELTRANO]["pts"], com[BELTRANO]["pts"], com[BELTRANO]["paradas"]) == (0, 1, 1)
     assert com[CICLANO] == sem[CICLANO]                                    # quem não tem PT de fora não muda
-    assert {k: v for k, v in com[BELTRANO].items() if k not in ("pts", "paradas", "agora")} == {
-        k: v for k, v in sem[BELTRANO].items() if k not in ("pts", "paradas", "agora")}
+    muda = ("pts", "paradas", "agora", "pendencias")
+    assert {k: v for k, v in com[BELTRANO].items() if k not in muda} == {
+        k: v for k, v in sem[BELTRANO].items() if k not in muda}
+    # e entra no total de pendências dele (23/12/2026), uma vez só
+    assert com[BELTRANO]["pendencias"] == sem[BELTRANO]["pendencias"] + 1
     # a PT sem usina no cadastro é do "Sem responsável O&M", que aparece mesmo sem usina nenhuma na lista
     assert visao.SEM_RESPONSAVEL not in sem
     assert (com[visao.SEM_RESPONSAVEL]["usinas"], com[visao.SEM_RESPONSAVEL]["pts"]) == (0, 1)

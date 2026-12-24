@@ -327,7 +327,6 @@ def atencao_mudou():
 # o limite das atrasadas de quem olha (Levi, 18/10/2026: "o supervisor decide, começa com 30 dias mas pode alterar";
 # "no navegador dele"): um cookie de preferência de tela, não dado de negócio, então não vai ao banco
 COOKIE_LIMITE = "nexus_resp_limite"
-FAIXA_MAX = 6
 CAMPOS_DA_BUSCA = ("usina", "cidade", "equipe", "cliente", "uf", "responsavel", "gestor")
 
 
@@ -554,6 +553,11 @@ def responsaveis():
     # a faixa "Parada agora" (18/10/2026): as OS de parada abertas nas usinas DO FILTRO, a mais antiga primeiro
     faixa = sorted(((u, p) for u in usinas for p in u.get("paradas_abertas") or ()),
                    key=lambda up: (up[1]["_ini"], up[0]["usina"]))
+    # as mesmas paradas, para a janela que o número "Paradas agora" abre na tabela de todos (23/12/2026), com os dias
+    hoje = visao._agora().date()
+    paradas = [dict(usina=u["usina"], responsavel=u.get("responsavel") or visao.SEM_RESPONSAVEL, escopo=p["escopo"],
+                    os=p["os"], desde=p["inicio"], dias=max(0, (hoje - ini.date()).days) if (ini := visao._dt(p["_ini"])) else None)
+               for u, p in faixa] if modo == "cartoes" else []
     from ...campo import tarefas_os
     html = render_template("campo/responsaveis.html", **_comum(
         "responsaveis", leitura, responsavel=responsavel, cliente=cliente, q=request.args.get("q", ""), modo=modo,
@@ -565,7 +569,7 @@ def responsaveis():
         blocos_geral=[(b, nome, txt, campo_resp.bloco(usinas, b)) for b in campo_resp.BLOCOS_GERAL
                                            for bb, nome, txt in campo_resp.BLOCOS if bb == b],
         base_pequena=visao.BASE_PEQUENA,
-        responsavel_logado=logado, aviso=request.args.get("aviso", ""), limite=limite, faixa=faixa, faixa_max=FAIXA_MAX, estado_os=tarefas_os.estado(),
+        responsavel_logado=logado, aviso=request.args.get("aviso", ""), limite=limite, faixa=faixa, paradas=paradas, estado_os=tarefas_os.estado(),
         iniciais=_iniciais,
         foto_os=campo_resp.foto_das_os(((d.get("info") or {}).get("manut") or {}).get("gerado_em"), visao._agora()),
         usinas=usinas, cartoes=campo_resp.por_responsavel(base, fora_base),

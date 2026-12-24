@@ -11,7 +11,7 @@ BASE = "/t/campo/responsaveis"
 
 def _rotulos(html):
     """Os rótulos dos botões do grupo `pn-acoes`, na ordem em que aparecem."""
-    m = re.search(r'<div class="pn-acoes">(.*?)</div>', html, re.S)
+    m = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', html, re.S)
     assert m, "o grupo de botões não está na página"
     return [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", x)).strip()
             for x in re.findall(r"<(?:a|button)\b.*?</(?:a|button)>", m.group(1), re.S)]
@@ -33,7 +33,7 @@ def test_os_botoes_de_cada_tela(tela, logado):
     geral = logado.get(BASE + "?responsavel=Ciclano+Chefe&modo=geral").get_data(as_text=True)
     assert 'class="cr-gr"' in geral and _rotulos(geral) == ["Painel", "Equipe"]
     cartoes = logado.get(BASE).get_data(as_text=True)
-    assert 'class="cr-quadro"' in cartoes and _rotulos(cartoes) == ["Painel", "Visão em tabela"]
+    assert 'class="rs-t cn-ordenavel"' in cartoes and _rotulos(cartoes) == ["Painel", "Visão em tabela"]
     # com "Todos" não há um responsável: sem o botão da equipe
     todos = logado.get(BASE + "?modo=painel&responsavel=*").get_data(as_text=True)
     assert "Equipe" not in _rotulos(todos) and _rotulos(todos)[:2] == ["Por responsável", "Visão em tabela"]
@@ -44,17 +44,17 @@ def test_os_botoes_de_cada_tela(tela, logado):
 
 def test_os_destinos_dos_botoes(tela, logado):
     painel = logado.get(BASE + "?responsavel=Ciclano+Chefe&cliente=Thopen").get_data(as_text=True)
-    grupo = re.search(r'<div class="pn-acoes">(.*?)</div>', painel, re.S).group(1)
+    grupo = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', painel, re.S).group(1)
     hrefs = re.findall(r'href="([^"]*)"', grupo)
     assert any("modo=geral" in h and "responsavel=Ciclano+Chefe" in h and "cliente=Thopen" in h for h in hrefs)
     assert any(h.endswith("/t/campo/responsaveis/equipe?responsavel=Ciclano+Chefe") for h in hrefs)
     cartoes = logado.get(BASE).get_data(as_text=True)
-    grupo = re.search(r'<div class="pn-acoes">(.*?)</div>', cartoes, re.S).group(1)
+    grupo = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', cartoes, re.S).group(1)
     hrefs = re.findall(r'href="([^"]*)"', grupo)
     assert any("modo=painel" in h and "responsavel=*" in h.replace("%2A", "*") for h in hrefs)
     assert any("modo=geral" in h and "responsavel=*" in h.replace("%2A", "*") for h in hrefs)
     geral = logado.get(BASE + "?responsavel=Ciclano+Chefe&modo=geral&filtro=acomp.rondas&ver=mapa").get_data(as_text=True)
-    grupo = re.search(r'<div class="pn-acoes">(.*?)</div>', geral, re.S).group(1)
+    grupo = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', geral, re.S).group(1)
     painel_href = re.findall(r'href="([^"]*)"', grupo)[0]
     assert "modo=painel" in painel_href and "filtro=" not in painel_href and "ver=" not in painel_href \
         and "responsavel=Ciclano+Chefe" in painel_href
@@ -68,12 +68,12 @@ def test_minha_equipe_ou_equipe(tela, logado, cliente):
     # o responsável logado, no Painel dele: "Minha equipe"; no de outro, o administrador e ele veem "Equipe"
     html = _responsavel(cliente).get(BASE).get_data(as_text=True)
     assert _rotulos(html) == ["Visão em tabela", "Minha equipe", "Baixar dossiê", "Exportar relatório"]
-    assert "responsavel=Beltrano+Supervisor" in re.search(r'<div class="pn-acoes">(.*?)</div>', html, re.S).group(1)
+    assert "responsavel=Beltrano+Supervisor" in re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', html, re.S).group(1)
     html = cliente.get(BASE + "?responsavel=Ciclano+Chefe").get_data(as_text=True)
     assert _rotulos(html)[1] == "Equipe"
     # o responsável logado nunca chega à tabela comparativa
     html = _responsavel(cliente).get(BASE + "?modo=cartoes").get_data(as_text=True)
-    assert 'class="cr-quadro"' not in html
+    assert 'class="rs-t cn-ordenavel"' not in html
 
 
 def test_o_aviso_da_minha_equipe_sem_responsavel(tela, logado):
@@ -97,7 +97,7 @@ def test_o_por_responsavel_segue_com_botao_quando_o_responsavel_e_todos(tela, lo
     for q in ("?modo=painel&responsavel=*", "?modo=geral&responsavel=*"):
         html = logado.get(BASE + q).get_data(as_text=True)
         assert _rotulos(html)[0] == "Por responsável", q
-        grupo = re.search(r'<div class="pn-acoes">(.*?)</div>', html, re.S).group(1)
+        grupo = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', html, re.S).group(1)
         h = re.findall(r'href="([^"]*)"', grupo)[0]
         assert "modo=cartoes" in h and "filtro=" not in h and "ver=" not in h and "ph-users" in grupo
     assert _rotulos(logado.get(BASE + "?modo=geral&responsavel=*").get_data(as_text=True)) == ["Por responsável", "Painel"]

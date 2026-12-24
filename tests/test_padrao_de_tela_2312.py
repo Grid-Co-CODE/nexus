@@ -62,3 +62,12 @@ def test_a_macro_dos_numeros(app):
     assert 'kb-kpi-v">–<' in h                                       # sem dado não se inventa número, nem a unidade
     assert '<a class="kb-kpi kb-kpi--ir" href="?dur=curta" data-troca aria-current="page">' in h
     assert 'kb-kpi-v kb-kpi-v--critico">17<' in h
+
+
+def test_o_numero_que_abre_ou_ordena_e_um_botao(app):
+    """Sem endereço próprio (as paradas na janela, a tabela na ordem daquele número): o botão chega pelo teclado e o leitor
+    de tela o anuncia como botão. A Visão do responsável, 23/12/2026."""
+    from flask import render_template_string
+    with app.test_request_context("/"):
+        h = render_template_string('''{% from "_kpis.html" import kpi %}{{ kpi("Paradas agora", 21, "nota", acao="paradas") }}''')
+    assert '<button class="kb-kpi kb-kpi--ir" type="button" data-acao="paradas">' in h and h.rstrip().endswith("</button>")

@@ -804,20 +804,28 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   no título e na pergunta.
 - **Rotas do dia saiu do menu** (`TELAS_QUE_SAIRAM`): era o lugar reservado e mostrava "Para construir esta tela, crie a
   view em nexus/torres/campo/".
-- **Visão do responsável > Por responsável é um QUADRO comparativo** (`cr-quadro`, no lugar dos 8 cartões com 20 números
-  cada): uma linha por pessoa, na ordem de sempre; as três frentes em coluna, cada uma com a barra da triagem (quantas
-  usinas em cada nível, o número dentro do pedaço) e UM número (a meta do mês na cor da régua, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só
-  o que a régua de sempre já pintava de crítico (a disponibilidade crítica, a PT parada com parada de hoje, o extintor
-  vencido). **Saíram da frente** e ficam nas usinas da pessoa, que a linha inteira abre: abaixo da meta, a
-  disponibilidade que não é crítica, chamados, tarefas pausadas e semana passada. A PT parada sem nenhuma de hoje também
-  não aparece (a régua de sempre não a pintava). No celular (até 900 px) cada linha vira um bloco com o rótulo de cada
-  frente. **A coluna Focar primeiro saiu em 23/12/2026** (Levi: "pode tirar esse focar primeiro [...] e aí foca em
-  performance, acompanhamento e manutenção"): a ordem por foco está na Visão geral da pessoa. **O contraste no escuro**
-  subiu no mesmo dia (pedido dele): a barra e a legenda têm a mesma cor, número claro dentro do "acompanhar" e do "em
-  dia", texto pequeno em `--tinta-2`, etiqueta vermelha com letra branca; só o "focar" é cheio, e o tema claro não mudou.
-  Medido: a barra "acompanhar" contra o fundo, de 1,3 para 2,9; o número do "em dia", de 6,0 para 7,5; o texto pequeno,
-  de 7,4 para 11,8; a etiqueta, de 5,5 para 10,8. Com os dados de 12/11, a tela caiu de 1.660 px para ~1.270 px de altura e a legenda das cores, de 24
-  vezes para 1.
+- **Visão do responsável > todos é uma TABELA EM BLOCOS** (`_responsaveis_todos.html`, `.rs-*` no `campo.css`,
+  `static/responsaveis-todos.js`; 23/12/2026, no lugar do quadro com as barras da triagem de 12/11, que o Levi achou
+  feio: "o amarelo ele tá meio opaco [...] um cinza do nada, dá pra entender [...] nada, um monte de número"). O esboço
+  que ele aprovou, com o que mudou nas duas voltas:
+  - **Uma linha por Responsável O&M, da pior meta do mês para a melhor** (`por_responsavel`; "Sem responsável O&M" sempre
+    no fim, em qualquer ordem). Cada área é um bloco separado, com a faixa e o fundo da cor dela ("bota um destaque maior
+    entre as áreas [...] se eu não tivesse lido com bastante atenção, eu não perceberia"): Performance (meta em barra, com
+    o traço nos 100%; abaixo da meta; paradas agora), Acompanhamento (rondas pendentes, PT paradas, extintores vencidos)
+    e Manutenção (tarefas atrasadas). As cores das áreas não são as do semáforo. **Sem ícone nas áreas e com a ponta
+    quase reta** (`--rs-ponta`, 6 px): "tira esses ícones e deixa um pouquinho mais quadrado, sem ser 100% quadrado".
+  - **Pendências, a última coluna** (`soma()["pendencias"]`): paradas agora + rondas pendentes + PT paradas + extintores
+    vencidos + tarefas atrasadas, a soma do que está à vista. Abaixo da meta fica de fora (é resultado). A OS de parada
+    com a tarefa atrasada conta nas duas colunas, e por isso duas vezes no total (4 das 21 em 23/12/2026).
+  - **Os cliques:** o número leva às usinas dele na Visão geral (`filtro`); a linha, ao Painel da pessoa; Paradas agora
+    (no alto ou na linha) abre a lista na janela, com há quantos dias; os outros números do alto põem o pior em cima.
+  - **A conta é só a do servidor:** a busca (enquanto digita) e o Cliente pedem a página e trocam os pedaços
+    `data-rs-parte`, sem recarregar e sem perder a ordem. Escolher um Responsável no filtro abre o Painel dele.
+  - A faixa vermelha "Parada agora" não aparece aqui (é o 1º número); segue no Painel e na Visão geral. Chamados, tarefas
+    pausadas por pessoa, disponibilidade e semana passada ficam nas usinas da pessoa.
+  - **Prova:** `tests/test_campo_responsaveis_todos_2312.py` (cada número é o da `soma`; o total é a soma da linha; a
+    ordenação com dois andares de cabeçalho). Com o banco de verdade, só leitura, em 23/12/2026: os totais iguais aos do
+    esboço (21, 89,1%, 70, 30, 684), sem rolar a 1440x900 e sem nome cortado a 1366.
 - **A Parada agora numa linha** (ver "O bloco Manutenção, a Limpeza e a faixa Parada agora").
 - **Prova:** `tests/test_campo_design_360_1211.py`; na bancada com o banco de verdade só para leitura, nos dois temas e
   a 500 px.
@@ -948,7 +956,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
 - **O responsável que entra pelo Fracttal vai direto para o Painel dele** (Levi, 12/10/2026: "caso a pessoa que logue
   seja algum desses responsáveis não vai aparecer por responsável, já vai direto para Onde Focar!"; Onde focar virou a
   Visão geral em 18/10/2026, e o Painel passou a ser a tela inicial em 28/10/2026): `_responsavel_do_login`
-  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, os cartões comparativos (`modo=cartoes`, o "Por responsável") não abrem e o `modo=cartoes` do
+  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, a tabela de todos (`modo=cartoes`, o "Por responsável") não abre e o `modo=cartoes` do
   endereço não vale para ele (o Ranking das equipes, desde 18/10/2026, ele vê, com as equipes dele); o filtro continua (para olhar as usinas de quem ele estiver cobrindo; "Todos" mostra as
   de todos, ainda na Visão geral). Quem não é responsável (admin, coordenador) segue com os cartões; o clique no cartão
   de um responsável abre o Painel dele.

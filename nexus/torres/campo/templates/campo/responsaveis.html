@@ -70,7 +70,17 @@
       {% else %}<li class="pn-vazio">Nenhuma PT esperando o De acordo.</li>{% endfor %}
     </ol>
 {% endmacro %}
-<div class="campo-nativa{% if modo == 'painel' and painel %} pn-pagina{% endif %}">
+<div class="campo-nativa{% if modo == 'painel' and painel %} pn-pagina{% elif modo == 'cartoes' %} rd-tela rs{% endif %}"{% if modo == 'cartoes' %} data-rs{% endif %}>
+  {# a tabela de todos os responsáveis tem o alto do padrão de tela (23/12/2026): o nome da tela, o "!" e os botões #}
+  {% if modo == 'cartoes' %}
+  <div class="rd-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>{{ reguas_do_titulo() }}</div></div>
+    <div class="rd-acoes">
+      <a class="fo-btn" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}" aria-label="Painel"><i class="ph ph-squares-four" aria-hidden="true"></i><span>Painel</span></a>
+      <a class="fo-btn" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None, ver=None) }}" aria-label="Visão em tabela"><i class="ph ph-table" aria-hidden="true"></i><span>Visão em tabela</span></a>
+    </div>
+  </div>
+  {% else %}
   <div class="cn-cab">
     {# no Painel, o nome do responsável é o título (Levi, 28/10/2026: "vai ter o nome do responsável como [título]") #}
     {% if modo == 'painel' and painel %}
@@ -80,6 +90,7 @@
     <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>{{ reguas_do_titulo() }}</div><p class="cn-pergunta">{{ tela.pergunta }}</p></div>
     {% endif %}
   </div>
+  {% endif %}
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% for f, e in erros.items() %}<div class="cn-erro cn-aviso" role="status">Não consegui ler {{ fonte_nome.get(f, f) }} ({{ e }}): essa parte ficou de fora, o resto da tela vale.</div>{% endfor %}
   {% if not leitura.erro and not (info.get('metas') or {}).get('publicado') %}
@@ -111,6 +122,7 @@
   {# a Minha equipe aberta sem um responsável escolhido volta para cá (30/11/2026, Levi: o botão só existe com UM
      responsável; o endereço guardado ou o "Todos" cai aqui com o recado, sem abrir a equipe de ninguém) #}
   {% if aviso == 'minha_equipe' and not responsavel %}<div class="cn-erro cn-aviso" role="status"><b>Escolha um responsável para abrir a Minha equipe.</b> Ela mostra as equipes e as usinas de um responsável por vez.</div>{% endif %}
+  {% if modo == 'cartoes' %}{% include 'campo/_responsaveis_todos.html' %}{% else %}
   <form class="cn-filtros" method="get" data-fs>
     {# o responsável que entrou pelo Fracttal não vê os cartões dos outros: vai direto para a Visão geral, que desde
        18/10/2026 ocupa o lugar de Onde focar. O Ranking das equipes saiu em 09/11/2026 (Levi, pelo Scrum master: "Pode
@@ -144,10 +156,6 @@
        o "Painel" de quem olha todos vai ao Painel de todos, e a "Visão em tabela" à Visão geral. A "Minha equipe" (a dele)
        ou "Equipe" (a de outro) só existe com UM responsável escolhido #}
     <div class="pn-acoes">
-      {% if modo == 'cartoes' %}
-      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>
-      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
-      {% else %}
       {# o caminho de volta à tabela comparativa (30/11/2026, revisão: "nenhuma entrada de hoje se perde"): com "Todos" no filtro o
          `modo` escondido mantém o Painel ou a Visão geral de todos, e a tabela só abria pelo menu. O responsável logado nunca a vê (12/10/2026) #}
       {% if not responsavel_logado and not responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='cartoes', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-users" aria-hidden="true"></i> Por responsável</a>{% endif %}
@@ -156,11 +164,11 @@
       {% if responsavel and responsavel != sem_responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.responsaveis_equipe', responsavel=responsavel) }}"><i class="ph ph-users-three" aria-hidden="true"></i> {{ 'Minha equipe' if responsavel == responsavel_logado else 'Equipe' }}</a>{% endif %}
     {% if modo == 'painel' and painel and insights_ia %}<a class="gc-btn gc-btn--contorno pn-dossie" data-pn-dossie aria-disabled="true" title="Clique numa usina para baixar o dossiê dela"><i class="ph ph-file-text" aria-hidden="true"></i> Baixar dossiê</a>{% endif %}
     {% if modo == 'painel' and painel %}<button type="button" class="gc-btn gc-btn--contorno pn-exportar" data-pn-rel aria-haspopup="dialog" title="Escolher os temas e baixar o relatório do Painel em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Exportar relatório</button>{% endif %}
-      {% endif %}
     </div>
   </form>
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
   <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>
+  {% endif %}
 
   {# o Nexus IA Insights das usinas do responsável, entre os filtros e os KPIs (29/11/2026, Levi: "Quero trazer esse
      Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra,
@@ -278,7 +286,7 @@
   {# a Parada agora numa linha (12/11/2026, a revisão de desenho: eram as paradas em texto corrido num bloco vermelho,
      6 nas abas e todas no Painel): o total, a mais antiga e o "ver as N", que abre a lista INTEIRA ali mesmo (a regra do
      Painel segue valendo, Levi, 28/10/2026: "não podemos deixar nada de fora") #}
-  {% if faixa %}{% set n_par = faixa|length %}{% set u0, p0 = faixa[0] %}
+  {% if faixa and modo != 'cartoes' %}{% set n_par = faixa|length %}{% set u0, p0 = faixa[0] %}
   <details class="cr-parada">
     <summary><b>{{ n_par }}</b> <span>parada{{ 's' if n_par != 1 }} agora</span>
       {% if n_par == 1 %}<span><strong>{{ u0.usina }} · {{ p0.escopo }}</strong> · OS {{ p0.os }} · desde {{ p0.inicio }}</span>
@@ -444,47 +452,6 @@
       <div class="pn-rel-pe"><button type="submit" class="gc-btn gc-btn--primario"><i class="ph ph-file-pdf" aria-hidden="true"></i> Baixar PDF</button></div>
     </form>
   </template>
-  {% elif modo == 'cartoes' %}
-  {# o quadro comparativo (12/11/2026, a revisão de desenho; Levi, vendo a prévia: "Segue pai"). Até aqui era um cartão
-     por Responsável O&M com os três blocos, 20 números do mesmo peso e a legenda das cores em cada bloco. Agora uma
-     linha por pessoa: cada frente com a barra da triagem (quantas usinas em cada nível, o número dentro) e UM número (a
-     meta do mês, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só o que a régua de sempre já pintava de
-     crítico (a disponibilidade crítica, a PT parada de hoje, o extintor vencido). A coluna "Focar primeiro" saiu em
-     23/12/2026 (Levi: "pode tirar esse focar primeiro [...] e aí foca em performance, acompanhamento e manutenção"): a
-     ordem das usinas por foco está na Visão geral da pessoa. O resto dos números (abaixo da meta,
-     chamados, tarefas pausadas, semana passada) fica nas usinas da pessoa, que a linha abre #}
-  {% macro frente(t, valor, cls, fora) %}{% set tot = t.critico + t.atencao + t.ok %}
-        <div class="cr-qf">
-          <div class="cr-qbar" role="img" aria-label="{{ t.critico }} para focar, {{ t.atencao }} para acompanhar e {{ t.ok }} em dia" title="{{ t.critico }} para focar, {{ t.atencao }} para acompanhar e {{ t.ok }} em dia">{% for k, n in (('c', t.critico), ('a', t.atencao), ('o', t.ok)) if n %}<span class="{{ k }}" style="flex: {{ n }}">{{ n if n * 10 >= tot else '' }}</span>{% endfor %}</div>
-          <b class="cr-qnum {{ cls }}">{{ valor }}</b>
-          {% if fora %}<div class="cr-qfora">{% for f in fora %}<span>{{ f }}</span>{% endfor %}</div>{% endif %}
-        </div>{% endmacro %}
-  {% if cartoes %}
-  <p class="cr-quadro-leg"><span><i class="c"></i>focar</span><span><i class="a"></i>acompanhar</span><span><i class="o"></i>em dia</span></p>
-  <table class="cr-quadro">
-    <colgroup><col class="q1"><col><col><col><col class="q6"></colgroup>
-    <thead><tr><th scope="col">Responsável</th>
-      <th scope="col">Performance<small>meta do mês</small></th><th scope="col">Acompanhamento<small>rondas pendentes</small></th>
-      <th scope="col">Manutenção<small>tarefas atrasadas</small></th><th scope="col" aria-hidden="true"></th></tr></thead>
-    <tbody>
-    {% for c in cartoes %}
-    {% set fora_perf = ['disponibilidade ' ~ pct(c.disp, 1)] if c_disp(c.disp) == 'cn-t-critico' else [] %}
-    {% set fora_acomp = ([c.paradas ~ ' PT parada' ~ ('s' if c.paradas != 1 else '') ~ ', ' ~ c.agora ~ ' hoje'] if c.agora else [])
-                        + ([c.ext_vencidos ~ (' extintores vencidos' if c.ext_vencidos != 1 else ' extintor vencido')] if c.ext_vencidos else []) %}
-    <tr class="cr-qlin{% if c.responsavel == sem_responsavel %} cr-qlin--sem{% endif %}">
-      <th scope="row"><a class="cr-qquem" href="{{ url(responsavel=c.responsavel, modo=None, filtro=None, bloco=None) }}">{{ c.responsavel }}</a>
-        <small>{% if c.usinas %}{{ c.usinas }} usina{{ 's' if c.usinas != 1 }}{{ ' sem responsável no cadastro' if c.responsavel == sem_responsavel }}{% else %}{{ c.pts }} PT esperando em usina fora da lista{% endif %}</small></th>
-      <td data-rot="Performance · meta do mês">{{ frente(c.perf, pct(c.meta_pct, 1), c_meta(c.meta_pct), fora_perf) }}</td>
-      <td data-rot="Acompanhamento · rondas pendentes">{{ frente(c.acomp, c.rondas, '', fora_acomp) }}</td>
-      <td data-rot="Manutenção · tarefas atrasadas">{{ frente(c.manut, c.atrasadas, '', []) }}</td>
-      <td class="cr-qir" aria-hidden="true"><i class="ph ph-caret-right"></i></td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="mudo">Nenhum responsável com esses filtros.</p>
-  {% endif %}
   {% elif modo == 'geral' %}
   {# a Visão geral (18/10/2026, Levi: "uma visão onde unifica todas as usinas"; no mesmo dia, no lugar de Onde focar: "A
      IDEIA É QUE A VISÃO GERAL SEJA UMA MELHORIA DO ONDE FOCAR, ENTÃO PODE TIRAR O ONDE FOCAR"). Os três blocos em cima,
@@ -643,10 +610,12 @@
      Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). Até que dia vai a disponibilidade e o que ficou fora do de-para foram
      para lá em 23/12/2026 (Levi: "esse disclaimer aí pode tirar, disclaimer de baixo, não faz sentido"); aqui só fica o
      aviso de leitura que falhou, e só quando falha. #}
-  {% if (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
+  {% set sem_ext = info.get('extintores') and not info.extintores.publicado %}
+  {% set sem_ativos = modo != 'cartoes' and info.get('ativos') and not info.ativos.completa %}  {# a tabela de todos não mostra os ativos #}
+  {% if sem_ext or sem_ativos %}
   <div class="cn-nota">
-    {% if info.get('extintores') and not info.extintores.publicado %}<p>O livro de extintores do App ainda não chegou ao banco: a coluna Extintores fica vazia.</p>{% endif %}
-    {% if info.get('ativos') and not info.ativos.completa %}<p>A leitura das OS de falha do Fracttal ainda não terminou: os ativos podem estar incompletos.</p>{% endif %}
+    {% if sem_ext %}<p>O livro de extintores do App ainda não chegou ao banco: a coluna Extintores fica vazia.</p>{% endif %}
+    {% if sem_ativos %}<p>A leitura das OS de falha do Fracttal ainda não terminou: os ativos podem estar incompletos.</p>{% endif %}
   </div>
   {% endif %}
 

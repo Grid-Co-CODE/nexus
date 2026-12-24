@@ -625,61 +625,76 @@ details.cr-parada[open] .cr-parada-ver{display:none}
 .cr-parada-lista li{padding:7px 0;border-top:1px solid var(--linha);min-width:0}
 .cr-parada-lista li b{color:var(--tinta);font-weight:600}
 
-/* ── o quadro comparativo da Visão do responsável > Por responsável (12/11/2026, a revisão de desenho; Levi, vendo a
-   prévia: "Segue pai"). Eram 8 cartões com 20 números do mesmo peso cada, a borda vermelha em todos e a legenda das
-   cores escrita 24 vezes. Agora uma linha por pessoa e as três frentes em coluna (a coluna "Focar primeiro" saiu em
-   23/12/2026, Levi: "aí foca em performance, acompanhamento e manutenção")
-   (a barra diz quantas usinas em cada nível e um número diz o principal), o rótulo uma vez no cabeçalho, e em vermelho
-   só o que a régua de sempre já pinta de crítico. No celular cada linha vira um bloco */
-.cr-quadro-leg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 16px;margin:18px 0 0;font-size:13px;color:var(--tinta-2)}
-.cr-quadro-leg i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;vertical-align:-1px}
-.cr-quadro-leg .c{background:var(--critico)}
-.cr-quadro-leg .a{background:var(--alerta-a35)}
-.cr-quadro-leg .o{background:var(--linha-forte)}
-.cr-quadro{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
-.cr-quadro col.q1{width:19%}
-.cr-quadro col.q6{width:34px}
-.cr-quadro thead th{padding:0 10px 10px;border-bottom:1px solid var(--linha-forte);text-align:left;vertical-align:bottom;
-  font:600 13px/1.25 var(--font-sans);color:var(--tinta)}
-.cr-quadro thead th small{display:block;font:400 12px/1.3 var(--font-sans);color:var(--mudo)}
-.cr-qlin{position:relative}
-.cr-qlin > *{padding:13px 10px;border-bottom:1px solid var(--linha);vertical-align:top;text-align:left;font-weight:400}
-.cr-qlin > th,.cr-qlin > .cr-qir{vertical-align:middle}
-.cr-qlin:hover > *{background:var(--superficie)}
-.cr-qquem{display:block;font:600 15.5px/1.25 var(--font-sans);color:var(--tinta);text-decoration:none;overflow-wrap:anywhere}
-.cr-qquem::after{content:"";position:absolute;inset:0}          /* a linha inteira abre as usinas da pessoa */
-.cr-qquem:focus-visible{outline:none}
-.cr-qquem:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px;border-radius:var(--raio-controle)}
-.cr-qlin th small{font-size:12.5px;color:var(--mudo)}
-.cr-qf{display:grid;grid-template-columns:minmax(80px,1fr) auto;gap:7px 12px;align-items:center;min-width:0}
-.cr-qbar{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden;min-width:0}
-.cr-qbar span{display:flex;align-items:center;justify-content:center;min-width:3px;font:600 12px/1 var(--font-mono)}
-.cr-qbar .c{background:var(--critico);color:var(--fundo)}
-.cr-qbar .a{background:var(--alerta-suave);color:var(--alerta)}
-.cr-qbar .o{background:var(--linha);color:var(--mudo)}
-.cr-qnum{font:600 15px/1 var(--font-mono);text-align:right;white-space:nowrap}          /* a cor é a da régua (cn-t-*) */
-.cr-qfora{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
-.cr-qfora span{padding:4px 6px;border-radius:5px;background:var(--critico-suave);color:var(--critico);font:500 11.5px/1 var(--font-sans)}
-.cr-qir{color:var(--mudo);text-align:right;font-size:16px}
-/* o contraste no tema escuro (23/12/2026, Levi: "melhora um pouco mais esse contraste no tema escuro"): o "acompanhar"
-   era um marrom apagado e o "em dia" quase sumia no fundo, e a barra não tinha a cor da legenda. Agora as duas usam a
-   mesma cor, o número dentro da barra é claro, e o texto pequeno, as linhas e as etiquetas sobem um tom. O "focar" segue
-   sendo o único cheio. O tema claro não muda */
-:root:not([data-tema="claro"]) .cr-qbar .a,:root:not([data-tema="claro"]) .cr-quadro-leg .a{background:var(--alerta-a40)}
-:root:not([data-tema="claro"]) .cr-qbar .o,:root:not([data-tema="claro"]) .cr-quadro-leg .o{background:color-mix(in srgb,var(--tinta) 27%,transparent)}
-:root:not([data-tema="claro"]) .cr-qbar .a,:root:not([data-tema="claro"]) .cr-qbar .o{color:var(--tinta)}
-:root:not([data-tema="claro"]) :is(.cr-quadro thead th small,.cr-qlin th small,.cr-qir){color:var(--tinta-2)}
-:root:not([data-tema="claro"]) .cr-qlin > td[data-rot]::before{color:var(--tinta-2)}
-:root:not([data-tema="claro"]) .cr-quadro-leg{color:var(--tinta)}
-:root:not([data-tema="claro"]) .cr-quadro thead th{border-bottom-color:var(--fraco)}
-:root:not([data-tema="claro"]) .cr-qlin > *{border-bottom-color:var(--linha-forte)}
-:root:not([data-tema="claro"]) .cr-qfora span{background:var(--critico-a30);color:var(--tinta)}
+/* ── a tabela de todos os responsáveis (23/12/2026, o esboço aprovado pelo Levi: "agora sim"). A de antes, com a barra da
+   triagem, ele achou feia: "o amarelo tá meio opaco [...] um cinza do nada [...] um monte de número". Cada área é um bloco
+   separado do outro, com a faixa e o fundo da cor dela no alto ("bota um destaque maior entre as áreas [...] se eu não
+   tivesse lido com bastante atenção, eu não perceberia"); sem ícone e com a ponta quase reta, a pedido dele. As cores das
+   áreas não são as do semáforo, que seguem só no número que pede ação. */
+.rs{--rs-perf:var(--serie-ghi);--rs-acomp:var(--serie-goes);--rs-manut:var(--serie-poari);--rs-ponta:var(--raio-tag)}
+.rs [aria-busy="true"]{opacity:.55}
+.rs-lista{margin-top:12px}
+.rs-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
+.rs-t col.n{width:158px}.rs-t col.u{width:66px}.rs-t col.v{width:11px}.rs-t col.m{width:18%}.rs-t col.mn{width:140px}.rs-t col.t{width:88px}.rs-t col.s{width:30px}
+.rs-t :is(th,td):not(.vao){background:var(--superficie)}
+.rs-t .vao{padding:0;border:0}
+.rs-t .ini{border-left:1px solid var(--linha)}.rs-t .fim{border-right:1px solid var(--linha)}
+.rs-g :not(.vao){height:38px;padding:0 6px;border-top:3px solid var(--linha-forte);border-radius:var(--rs-ponta) var(--rs-ponta) 0 0;color:var(--tinta);
+  font:700 14.5px/1 var(--font-sans);text-align:center;white-space:nowrap}
+.rs-g .vao{height:auto}
+.rs-t .rs-g .a-perf{border-top-color:var(--rs-perf);background:color-mix(in srgb,var(--rs-perf) 20%,var(--superficie))}
+.rs-t .rs-g .a-acomp{border-top-color:var(--rs-acomp);background:color-mix(in srgb,var(--rs-acomp) 20%,var(--superficie))}
+.rs-t .rs-g .a-manut{border-top-color:var(--rs-manut);background:color-mix(in srgb,var(--rs-manut) 22%,var(--superficie))}
+.rs-t .rs-g .a-tot{border-top-color:var(--tinta-2)}
+.rs-h th{height:40px;padding:0 2px;color:var(--tinta-2);font:600 11.5px/1.25 var(--font-sans);text-align:center}
+.rs-h .cn-ordem{justify-content:center;font:inherit;letter-spacing:0;text-align:center;text-transform:none;white-space:normal}
+.rs-h th:not([aria-sort]) .cn-ordem::after{content:none}
+.rs-t tbody :where(th,td):where(:not(.vao)){height:46px;padding:0 6px;border-top:1px solid var(--linha);color:var(--tinta);font-weight:400;text-align:center}
+.rs-t tbody tr:last-child :where(th,td):where(:not(.vao)){border-bottom:1px solid var(--linha)}
+.rs-t tbody tr:last-child .ini{border-bottom-left-radius:var(--rs-ponta)}.rs-t tbody tr:last-child .fim{border-bottom-right-radius:var(--rs-ponta)}
+.rs-t tbody tr{position:relative}
+.rs-t tbody tr:hover :is(th,td):not(.vao){background:var(--superficie-2)}
+.rs-h th:first-child,.rs-t tbody .nome{padding:0 0 0 16px;text-align:left}
+.rs-t tbody .nome{overflow:hidden;font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.rs-nome{color:inherit;text-decoration:none}
+.rs-nome::after{content:"";position:absolute;inset:0}          /* a linha inteira abre o Painel da pessoa */
+.rs-nome:focus-visible{outline:none}
+.rs-nome:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px;border-radius:var(--rs-ponta)}
+.rs-t tbody .us,.rs-t tbody .ir,.rs-t .rs-nada{color:var(--mudo)}
+.rs-t tbody .ir{padding:0;font-size:16px}
+/* o número é um link próprio, por cima do da linha: as usinas daquele número */
+.rs-num{position:relative;z-index:1;display:inline-block;min-width:34px;padding:5px 8px;border:0;border-radius:var(--rs-ponta);background:none;color:inherit;
+  font:inherit;text-align:center;text-decoration:none;cursor:pointer}
+.rs-num:hover{background:var(--superficie-3);text-decoration:underline}
+.rs-num:focus-visible{outline:2px solid var(--foco);outline-offset:-1px}
+.rs-num--critico{color:var(--critico);font-weight:600}
+.rs-t tbody .tot{font-size:16px;font-weight:700}
+/* a meta: a barra vai até 120%, e o traço marca os 100% */
+.rs-meta{display:flex;align-items:center;justify-content:center;gap:12px}
+.rs-meta b{width:58px;font-weight:600;text-align:right}
+.rs-trilho{position:relative;flex:0 1 140px;height:8px;border-radius:4px;background:var(--linha-forte)}
+.rs-trilho i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ok)}
+.rs-trilho::after{content:"";position:absolute;left:83.33%;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--tinta)}
+.rs-meta--critico i{background:var(--critico)}.rs-meta--critico b{color:var(--critico)}
+.rs-meta--alerta i{background:var(--alerta)}.rs-meta--alerta b{color:var(--alerta)}
+/* as paradas, na janela */
+.cr-modal:has(.rs-paradas){width:min(680px,calc(100vw - 32px))}
+.rs-paradas{margin:0;padding:0;list-style:none;font-size:14px}
+.rs-paradas li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 92px;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}
+.rs-paradas span{color:var(--tinta-2)}.rs-paradas em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
 @media (max-width:900px){
-  .cr-quadro,.cr-quadro tbody,.cr-qlin,.cr-qlin > *{display:block}
-  .cr-quadro thead,.cr-quadro colgroup,.cr-qir{display:none}
-  .cr-qlin{padding:14px 0;border-bottom:1px solid var(--linha-forte)}
-  .cr-qlin > *{padding:5px 0;border:0}
-  .cr-qlin > td[data-rot]::before{content:attr(data-rot);display:block;margin-bottom:4px;font-size:12px;color:var(--mudo)}
+  .rs-t,.rs-t tbody{display:block}.rs-t thead,.rs-t colgroup,.rs-t .vao,.rs-t tbody .ir{display:none}
+  .rs-t tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-bottom:10px;padding:14px;border:1px solid var(--linha);
+    border-radius:var(--raio-md);background:var(--superficie)}
+  .rs-t tbody tr > :where(th,td){display:block;height:auto;padding:0;border:0;font-size:16px;font-weight:600}
+  .rs-t tbody tr > :is(.ini,.fim){border:0}.rs-t tbody tr :is(th,td):not(.vao),.rs-t tbody tr:hover :is(th,td):not(.vao){background:none}
+  .rs-t tbody [data-rot]::before{content:attr(data-rot);display:block;margin-bottom:2px;font:400 11.5px/1.3 var(--font-sans);color:var(--mudo)}
+  .rs-t tbody tr .nome{grid-column:1/3;padding:0;font-size:16.5px}
+  .rs-t tbody tr .us{font-size:13px;font-weight:400;text-align:right;white-space:nowrap}.rs-t .us::after{content:" usinas"}
+  .rs-t tbody tr .meta{grid-column:1/-1}.rs-meta{justify-content:space-between}.rs-trilho{flex:1}
+  .rs-num{min-width:44px;padding:8px}
+  .rs-t tbody tr > .tot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--linha);border-radius:0}
+  .rs-t tbody .tot::before{margin:0;font-size:13px}
+  .rs-paradas li{grid-template-columns:minmax(0,1fr) auto}.rs-paradas span{grid-row:2;grid-column:1/-1}
 }
 .cr-cols{padding:9px 16px;font:700 10px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
   border-bottom:1px solid var(--linha)}

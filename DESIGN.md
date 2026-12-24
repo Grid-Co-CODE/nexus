@@ -167,7 +167,11 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   import faixa, kpi %}`, com o estilo `.kb-kpis` no `nexus.css`. Até cinco numa faixa baixa (70 px), o rótulo em cima, o
   número e a nota curta na mesma linha. O que filtra é um link (`href`); o escolhido leva o traço verde (`ativo`) e o
   clique de novo tira. Cor (`tom`) só no número que pede ação, e nunca no zero. Sem dado é "–". A lista filtrada na
-  própria página (o Almoxarifado) usa a macro irmã, de `pcm/_almox_filtro.html`.
+  própria página (o Almoxarifado) usa a macro irmã, de `pcm/_almox_filtro.html`. O número que abre uma janela ou
+  ordena a tabela, sem endereço próprio, é um botão (`acao`; a Visão do responsável).
+- **Tabela com áreas** (a Visão do responsável, 23/12/2026; Levi: "bota um destaque maior entre as áreas"): cada área é um
+  bloco separado por um vão, com a faixa e o fundo da cor dela só no cabeçalho, sem ícone e com a ponta de 6 px. A cor da
+  área nunca é a do semáforo.
 - **Lista em páginas** (`nexus/static/paginas-lista.js`, `.pl-*` no `nexus.css`; 23/12/2026, Levi: "Você tem que dar um scroll
   gigante para ir para a próxima página [...] O certo seria uma seta"; "Faz por página, página 1, 2, 3. E aí tem o contador
   ali do lado inferior direito. Quantas linhas tem cada página"): `<table data-paginas>` dentro de um

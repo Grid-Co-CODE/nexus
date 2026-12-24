@@ -235,12 +235,12 @@ def test_o_link_do_email_da_seguranca_abre_o_painel_pelo_numero_da_pessoa(tela, 
     html = logado.get("/t/campo/responsaveis?r=91&modo=painel").get_data(as_text=True)
     assert 'class="pn"' in html and '<h1 class="cn-titulo">Ciclano Chefe</h1>' in html
     # o número de quem não é responsável não filtra nada: os cartões de todos
-    assert 'class="cr-quadro"' in logado.get("/t/campo/responsaveis?r=999").get_data(as_text=True)
+    assert 'class="rs-t cn-ordenavel"' in logado.get("/t/campo/responsaveis?r=999").get_data(as_text=True)
 
 
 def test_todos_sem_responsavel_segue_nos_cartoes_e_o_painel_de_todos_abre(tela, logado):
     html = logado.get("/t/campo/responsaveis").get_data(as_text=True)
-    assert 'class="cr-quadro"' in html and 'class="pn"' not in html              # quem não é responsável: o quadro
+    assert 'class="rs-t cn-ordenavel"' in html and 'class="pn"' not in html              # quem não é responsável: a tabela
     html = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
     assert 'class="pn"' in html and "Todos os responsáveis</h1>" in html
 
@@ -248,7 +248,7 @@ def test_todos_sem_responsavel_segue_nos_cartoes_e_o_painel_de_todos_abre(tela, 
 def test_o_responsavel_logado_entra_no_painel_dele(tela, cliente):
     html = _responsavel(cliente).get("/t/campo/responsaveis").get_data(as_text=True)
     assert '<h1 class="cn-titulo">Beltrano Supervisor</h1>' in html and 'class="pn"' in html
-    assert ">Por responsável</a>" not in html and 'class="cr-quadro"' not in html
+    assert ">Por responsável</a>" not in html and 'class="rs-t cn-ordenavel"' not in html
     # com "Todos" ele fica na Visão geral de todas, como antes
     html = cliente.get("/t/campo/responsaveis?responsavel=*").get_data(as_text=True)
     assert 'class="cr-gr"' in html and 'class="pn"' not in html

@@ -1,0 +1,95 @@
+{# Visão do responsável > todos: uma linha por Responsável O&M (23/12/2026, o esboço que o Levi aprovou). Ele sobre a de
+   antes, com a barra da triagem: "tá feião [...] o amarelo tá meio opaco [...] um cinza do nada, dá pra entender nada, um
+   monte de número"; e, no esboço: uma coluna de total de pendências no fim, as usinas coladas nos nomes, "um destaque
+   maior entre as áreas" e, por fim, sem os ícones das áreas e com a ponta "um pouquinho mais quadrada".
+   De cima para baixo, o padrão de tela (DESIGN.md, seção 5): os cinco números (as paradas abrem a lista; os outros põem o
+   pior em cima), a busca com os Filtros, e a tabela em blocos. Cada número leva às usinas dele na Visão geral; a linha, ao
+   Painel da pessoa. A conta é a de sempre (`por_responsavel`/`soma`, nexus/campo/responsaveis.py): a busca e o Cliente
+   refazem no servidor e trocam só os pedaços `data-rs-parte` (static/responsaveis-todos.js). #}
+{% from "_kpis.html" import faixa as numeros, kpi as numero %}
+{% macro n(v) %}{{ '{:,}'.format(v)|replace(',', '.') }}{% endmacro %}
+{% macro tom_meta(x) %}{{ '' if x is none or x >= limites.meta_ok else ('alerta' if x >= limites.meta_atencao else 'critico') }}{% endmacro %}
+{# a célula de um número: o zero é um traço, e o resto leva às usinas daquele número #}
+{% macro celula(c, valor, rot, filtro, classe='') %}<td class="{{ classe }}" data-rot="{{ rot }}" data-ordem="{{ valor }}">{% if valor %}<a class="rs-num" href="{{ url(responsavel=c.responsavel, modo='geral', filtro=filtro if c.usinas else None, bloco=None, ver=None) }}" title="Ver as usinas">{{ n(valor) }}</a>{% else %}<span class="rs-nada">–</span>{% endif %}</td>{% endmacro %}
+  {% macro ha(d) %}{{ 'sem data' if d is none else ('desde hoje' if not d else 'há ' ~ d ~ (' dia' if d == 1 else ' dias')) }}{% endmacro %}
+  {% set com_data = paradas|rejectattr('dias', 'none')|list %}
+  <div data-rs-parte>
+  {% call numeros('Todos os responsáveis') %}
+    {{ numero('Paradas agora', n(resumo.paradas_abertas), 'a mais antiga ' ~ ha(com_data[0].dias) if com_data else ('' if paradas else 'nenhuma'), tom='critico' if paradas, acao='paradas', dica='Ver as paradas') }}
+    {{ numero('Meta do mês', none if resumo.meta_pct is none else ('%.1f'|format(resumo.meta_pct))|replace('.', ','), n(resumo.abaixo_meta) ~ (' usina abaixo' if resumo.abaixo_meta == 1 else ' usinas abaixo'), unidade='%', tom=tom_meta(resumo.meta_pct), acao='meta', ativo=True, dica='Pôr o pior em cima') }}
+    {{ numero('Rondas pendentes', n(resumo.rondas), 'de ' ~ n(resumo.usinas) ~ (' usina' if resumo.usinas == 1 else ' usinas'), acao='rondas', dica='Pôr o pior em cima') }}
+    {{ numero('PT paradas', n(resumo.paradas), n(resumo.agora) ~ ' de hoje', acao='pts', dica='Pôr o pior em cima') }}
+    {{ numero('Tarefas atrasadas', n(resumo.atrasadas), 'e ' ~ n(resumo.tarefas_paradas) ~ (' pausada' if resumo.tarefas_paradas == 1 else ' pausadas'), acao='atrasadas', dica='Pôr o pior em cima') }}
+  {% endcall %}
+  </div>
+  <div class="rd-barra">
+    {# escolher um responsável abre o Painel dele, como sempre foi; o Cliente e a busca refazem a tabela na hora #}
+    <form class="rd-filtros" method="get" action="{{ url_for('torre_campo.responsaveis') }}" data-fo="local" autocomplete="off">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar responsável, usina, cidade ou equipe" aria-label="Buscar responsável, usina, cidade ou equipe" autocomplete="off">
+      <label><span class="gc-rotulo">Responsável O&amp;M</span>
+        <select class="gc-campo" name="responsavel" data-padrao="*"><option value="*">Todos</option>{% for r in opcoes_responsavel %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></label>
+      <label><span class="gc-rotulo">Cliente</span>
+        <select class="gc-campo" name="cliente" data-padrao=""><option value="">Todos</option>{% for c in opcoes_cliente %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+      {% if equipe %}<input type="hidden" name="equipe" value="{{ equipe }}">{% endif %}
+      <button type="submit" class="gc-btn gc-btn--primario" data-fo-some>Filtrar</button>
+    </form>
+    {# o endereço guardado da Central de atenção pode trazer uma equipe: a tabela só dela tem de dizer isso #}
+    {% if equipe %}<a class="cn-filtro-ativo" href="{{ url(equipe=None) }}" title="As usinas de todas as equipes">Equipe {{ equipe }} <span aria-hidden="true">×</span></a>{% endif %}
+  </div>
+  <section class="rs-lista" aria-label="Os responsáveis" data-rs-parte>
+    {% if cartoes %}
+    <table class="rs-t cn-ordenavel">
+      <colgroup><col class="n"><col class="u"><col class="v"><col class="m"><col><col><col class="v"><col><col><col><col class="v"><col class="mn"><col class="v"><col class="t"><col class="s"></colgroup>
+      <thead>
+        <tr class="rs-g"><td colspan="2" class="ini fim rs-g-nome"></td><td class="vao"></td>
+          <th colspan="3" scope="colgroup" class="ini fim a-perf">Performance</th><td class="vao"></td>
+          <th colspan="3" scope="colgroup" class="ini fim a-acomp">Acompanhamento</th><td class="vao"></td>
+          <th scope="colgroup" class="ini fim a-manut">Manutenção</th><td class="vao"></td>
+          <th colspan="2" scope="colgroup" class="ini fim a-tot">Total</th></tr>
+        {# cada espaço entre os blocos é uma célula também aqui: a ordenação casa a coluna pela posição #}
+        <tr class="rs-h" data-colunas>
+          <th scope="col" class="ini" data-col="nome">Responsável</th>
+          <th scope="col" class="fim" data-col="usinas" data-primeiro="desc" title="Usinas mobilizadas da pessoa">Usinas</th>
+          <td class="vao" data-sem-ordem></td>
+          <th scope="col" class="ini" data-col="meta" aria-sort="ascending" title="Produção sobre a meta do mês. O traço na barra é a meta (100%)">Meta do mês</th>
+          <th scope="col" data-col="abaixo" data-primeiro="desc" title="Usinas abaixo de {{ limites.meta_ok|int }}% da meta do mês">Abaixo da meta</th>
+          <th scope="col" class="fim" data-col="paradas" data-primeiro="desc" title="OS de parada ainda abertas: inversor, cabine ou a usina inteira">Paradas agora</th>
+          <td class="vao" data-sem-ordem></td>
+          <th scope="col" class="ini" data-col="rondas" data-primeiro="desc" title="Usinas que nunca tiveram ronda, sem ronda há 7 dias ou mais, ou com ronda longa pendente">Rondas pendentes</th>
+          <th scope="col" data-col="pts" data-primeiro="desc" title="PT esperando o De acordo há mais de 2 h: a equipe está segura por ela">PT paradas</th>
+          <th scope="col" class="fim" data-col="extintores" data-primeiro="desc" title="Extintores vencidos nas usinas da pessoa">Extintores vencidos</th>
+          <td class="vao" data-sem-ordem></td>
+          <th scope="col" class="ini fim" data-col="atrasadas" data-primeiro="desc" title="Tarefas de OS programadas há mais de 10 dias">Tarefas atrasadas</th>
+          <td class="vao" data-sem-ordem></td>
+          <th scope="col" class="ini" data-col="total" data-primeiro="desc" title="Paradas agora + rondas pendentes + PT paradas + extintores vencidos + tarefas atrasadas">Pendências</th>
+          <td class="fim" data-sem-ordem></td></tr>
+      </thead>
+      <tbody>
+      {% for c in cartoes %}{% set sem = c.responsavel == sem_responsavel %}{% set tom = tom_meta(c.meta_pct) %}
+        <tr{% if sem %} data-ordem-fim{% endif %}>
+          <th scope="row" class="nome ini"><a class="rs-nome" href="{{ url(responsavel=c.responsavel, modo=None, filtro=None, bloco=None) }}"{% if sem %} title="{{ 'Usina sem responsável no cadastro' if c.usinas else 'PT em usina que ainda não tem responsável no cadastro' }}"{% endif %}>{{ 'Sem responsável' if sem else c.responsavel }}</a></th>
+          <td class="us fim" data-ordem="{{ c.usinas }}">{{ c.usinas or '–' }}</td><td class="vao"></td>
+          <td class="meta ini" data-ordem="{{ '' if c.meta_pct is none else c.meta_pct }}">{% if c.meta_pct is none %}<span class="rs-nada" title="Sem meta publicada">–</span>{% else %}<div class="rs-meta{% if tom %} rs-meta--{{ tom }}{% endif %}"><span class="rs-trilho" aria-hidden="true"><i style="width:{{ [100, c.meta_pct / 1.2]|min|round(1) }}%"></i></span><b>{{ pct(c.meta_pct, 1) }}</b></div>{% endif %}</td>
+          {{ celula(c, c.abaixo_meta, 'Abaixo da meta', 'perf.abaixo_meta') }}
+          <td class="fim" data-rot="Paradas agora" data-ordem="{{ c.paradas_abertas }}">{% if c.paradas_abertas %}<button type="button" class="rs-num rs-num--critico" data-rs-paradas="{{ c.responsavel }}" aria-haspopup="dialog" title="Ver as paradas">{{ n(c.paradas_abertas) }}</button>{% else %}<span class="rs-nada">–</span>{% endif %}</td><td class="vao"></td>
+          {{ celula(c, c.rondas, 'Rondas pendentes', 'acomp.rondas', 'ini') }}
+          {{ celula(c, c.paradas, 'PT paradas', 'acomp.pts') }}
+          {{ celula(c, c.ext_vencidos, 'Extintores vencidos', 'acomp.ext', 'fim') }}<td class="vao"></td>
+          {{ celula(c, c.atrasadas, 'Tarefas atrasadas', 'manut.atrasadas', 'ini fim') }}<td class="vao"></td>
+          <td class="tot ini" data-rot="Total de pendências" data-ordem="{{ c.pendencias }}">{{ n(c.pendencias) if c.pendencias else '–' }}</td>
+          <td class="ir fim" aria-hidden="true"><i class="ph ph-caret-right"></i></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="rd-vazio"><b>Nenhum responsável encontrado</b><span>Tire um filtro ou procure por outro nome.</span></p>
+    {% endif %}
+    {# as paradas de agora, a mais antiga primeiro: o número do alto abre todas; o da linha, as da pessoa #}
+    <template data-rs-lista>
+      <header class="cr-jan-cab"><div><p class="gc-eyebrow">Paradas agora</p><h2></h2></div></header>
+      <ul class="rs-paradas">{% for p in paradas %}<li data-r="{{ p.responsavel }}"><b>{{ p.usina }}</b><span>{{ p.escopo }} · OS {{ p.os }}</span><em{% if p.dias is not none %} title="Desde {{ p.desde }}"{% endif %}>{{ ha(p.dias) }}</em></li>{% endfor %}</ul>
+    </template>
+  </section>
+  <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  {% include 'campo/_ordenar.html' %}
+  <script src="{{ url_for('static', filename='responsaveis-todos.js') }}" defer></script>

@@ -1382,23 +1382,27 @@ def soma(nome: str, usinas: list[dict], fora=()) -> dict:
     s["meta_pct"] = round(100 * prod / meta, 1) if meta else None
     s["disp"] = round(disp_p / pot, 1) if pot else None
     s["semana_pct"] = round(100 * sem_feitas / sem_prog, 1) if sem_prog else None
+    # o total de pendências (Levi, 23/12/2026: "seria interessante no final uma coluna de total de pendências"): a soma do
+    # que está à vista na linha, para quem somar de cabeça chegar no mesmo número. "Abaixo da meta" fica de fora: é o
+    # resultado, não uma pendência. A OS de parada com a tarefa atrasada conta nas duas colunas (4 das 21 em 23/12/2026)
+    s["pendencias"] = s["paradas_abertas"] + s["rondas"] + s["paradas"] + s["ext_vencidos"] + s["atrasadas"]
     s["nivel"] = min(("critico" if s[q]["critico"] else ("atencao" if s[q]["atencao"] else "ok")
                       for q in ("perf", "acomp", "manut")), key=NIVEIS.index)
     return s
 
 
 def por_responsavel(usinas: list[dict], fora=()) -> list[dict]:
-    """Um cartão por Responsável O&M (`soma` das usinas dele e das PT dele em usina fora da lista, já filtradas pela
-    tela). "Sem responsável O&M" por último; antes, quem tem mais usinas pedindo foco."""
+    """Uma linha por Responsável O&M (`soma` das usinas dele e das PT dele em usina fora da lista, já filtradas pela
+    tela), da pior meta do mês para a melhor (Levi, 23/12/2026; até ali, quem tinha mais usinas pedindo foco): sem meta
+    no fim, e no empate quem tem mais tarefas atrasadas. "Sem responsável O&M" sempre por último."""
     g, pt = collections.defaultdict(list), collections.defaultdict(list)
     for u in usinas:
         g[u.get("responsavel") or visao.SEM_RESPONSAVEL].append(u)
     for p in fora:
         pt[p.get("responsavel") or visao.SEM_RESPONSAVEL].append(p)
     out = [soma(nome, g.get(nome) or [], pt.get(nome) or ()) for nome in {**g, **pt}]
-    out.sort(key=lambda s: (s["responsavel"] == visao.SEM_RESPONSAVEL,
-                            -(s["perf"]["critico"] + s["acomp"]["critico"] + s["manut"]["critico"]),
-                            -(s["perf"]["atencao"] + s["acomp"]["atencao"] + s["manut"]["atencao"]), s["responsavel"]))
+    out.sort(key=lambda s: (s["responsavel"] == visao.SEM_RESPONSAVEL, s["meta_pct"] is None, s["meta_pct"] or 0,
+                            -s["atrasadas"], s["responsavel"]))
     return out
 
 

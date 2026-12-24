@@ -222,7 +222,7 @@ def test_cartoes_por_responsavel_com_os_dois_blocos(tela):
     assert (ciclano["abaixo_meta"], ciclano["pr_abaixo"], ciclano["chamados"], ciclano["ext_vencidos"]) == (1, 0, 1, 1)
     assert ciclano["ativos_criticos"] == 1
     assert beltrano["perf"] == {"critico": 0, "atencao": 0, "ok": 1} and beltrano["acomp"]["critico"] == 1
-    assert list(c)[0] == "Ciclano Chefe"                                # quem tem mais usina pedindo foco primeiro
+    assert list(c)[0] == "Ciclano Chefe"                                # da pior meta do mês para a melhor (23/12/2026)
 
 
 def test_fonte_que_falha_nao_derruba_as_outras(tela, monkeypatch):
@@ -239,8 +239,8 @@ def test_fonte_que_falha_nao_derruba_as_outras(tela, monkeypatch):
 def test_tela_dos_cartoes_e_a_dos_dois_blocos(tela, logado):
     html = logado.get("/t/campo/responsaveis").get_data(as_text=True)
     assert "Visão do responsável" in html and "Ciclano Chefe" in html and "Beltrano Supervisor" in html
-    # a linha do quadro abre as usinas dele; o extintor vencido aparece porque está fora da régua (12/11/2026)
-    assert "responsavel=Ciclano+Chefe" in html and re.search(r"\d+ extintor(es)? vencidos?<", html)
+    # a linha da tabela abre o Painel dele, e o extintor vencido tem a coluna dele (23/12/2026)
+    assert "responsavel=Ciclano+Chefe" in html and 'data-rot="Extintores vencidos" data-ordem="1"' in html
     # escolhido o responsável, o Painel (Levi, 28/10/2026: "uma tela inicial claro, se for para se aprofundar aí é outro
     # nível"); a Visão geral (18/10/2026, no lugar de Onde focar) é a aba do outro nível
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
@@ -763,14 +763,6 @@ def test_a_ordem_do_bloco_manutencao():
         "A", "B", "C", "J", "D", "E", "F", "I", "G", "H"]
 
 
-def test_o_quadro_com_as_tres_frentes(manut, logado):
-    """Desde 12/11/2026 (a revisão de desenho) os cartões são um quadro: uma linha por responsável, as três frentes em
-    coluna, cada uma com a sua barra."""
-    html = logado.get("/t/campo/responsaveis?modo=cartoes&responsavel=*").get_data(as_text=True)
-    quadro = html[html.index('<table class="cr-quadro"'):html.index('</table>')]
-    assert quadro.count('class="cr-qlin') == 2 and quadro.count('class="cr-qbar"') == 6 and "Manutenção" in quadro
-
-
 def test_a_programacao_e_lida_do_fim(tela, monkeypatch):
     """A semana vem do `fato_programacao`, que guarda as semanas desde a W21 (16.540 linhas em 18/10/2026: 4,4 s a aba
     inteira a cada conta). A carga põe as 4 semanas do arquivo do PCM no fim: lê-se do fim para trás e para depois de
@@ -1094,7 +1086,7 @@ def test_todos_os_responsaveis_fica_na_visao_geral(manut, logado):
     todos = re.search(r'href="([^"]*)" title="As usinas de todos os responsáveis"', html).group(1)
     assert "modo=geral" in todos
     html = logado.get("/t/campo/responsaveis?modo=cartoes&responsavel=*&filtro=manut.atrasadas&bloco=perf").get_data(as_text=True)
-    cartoes = re.findall(r'<a class="cr-qquem" href="([^"]*)"', html)
+    cartoes = re.findall(r'<a class="rs-nome" href="([^"]*)"', html)
     assert cartoes and all("filtro=" not in h and "bloco=" not in h for h in cartoes)
 
 
@@ -1177,7 +1169,7 @@ def test_o_destaque_do_bloco_e_uma_faixa_verde_do_cabecalho_ao_fim(manut, logado
 def test_as_reguas_ficam_no_ponto_de_exclamacao_ao_lado_do_titulo(manut, logado):
     """Levi (05/11/2026, o padrão do Nexus): "De onde vem cada número, e a régua de cada alerta" mora no "!" amarelo ao
     lado do título (antes, desde 18/10, ficava num "!" abaixo da tabela). Fechado ao abrir a tela; o texto de sempre."""
-    for modo, tabela in (("geral", 'class="cr-gr-lista"'), ("cartoes", '<table class="cr-quadro"')):
+    for modo, tabela in (("geral", 'class="cr-gr-lista"'), ("cartoes", '<table class="rs-t ')):
         html = logado.get(f"/t/campo/responsaveis?responsavel=*&modo={modo}").get_data(as_text=True)
         i = html.index('<details class="gc-explica">')
         assert html.index('<h1 class="cn-titulo">') < i < html.index(tabela), modo

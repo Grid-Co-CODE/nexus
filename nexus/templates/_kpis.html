@@ -3,7 +3,9 @@
    que filtra é um link; o escolhido leva o traço verde e o clique de novo tira o filtro. A cor é só do número que pede
    ação (`tom`). O estilo é o `.kb-kpis` do nexus.css. Uso:
      {% from "_kpis.html" import faixa, kpi %}
-     {% call faixa('As rondas do período') %}{{ kpi('Rondas feitas', 423, '24 hoje', href=url(dia='hoje'), ativo=dia == 'hoje') }}{% endcall %} #}
+     {% call faixa('As rondas do período') %}{{ kpi('Rondas feitas', 423, '24 hoje', href=url(dia='hoje'), ativo=dia == 'hoje') }}{% endcall %}
+   `acao` (23/12/2026, a Visão do responsável): o número que não leva a outro endereço, mas abre uma janela ou ordena a
+   tabela da tela. Vira um botão com `data-acao`, e o script da tela faz o resto. #}
 {% macro faixa(rotulo, n=5) %}<nav class="kb-kpis kb-kpis--{{ n }}" aria-label="{{ rotulo }}">{{ caller() }}</nav>{% endmacro %}
-{% macro kpi(rotulo, valor, nota='', unidade='', href='', ativo=False, tom='', dica='') %}<{{ 'a' if href else 'div' }} class="kb-kpi{% if href %} kb-kpi--ir{% endif %}"{% if href %} href="{{ href }}" data-troca{% endif %}{% if ativo %} aria-current="page"{% endif %}{% if dica %} title="{{ dica }}"{% endif %}><span class="kb-kpi-rot">{{ rotulo }}</span>
-  <span class="kb-kpi-linha"><b class="kb-kpi-v{% if tom and valor %} kb-kpi-v--{{ tom }}{% endif %}">{{ '–' if valor is none else valor }}{% if unidade and valor is not none %}<small>{{ unidade }}</small>{% endif %}</b><span class="kb-kpi-nota">{{ nota }}</span></span></{{ 'a' if href else 'div' }}>{% endmacro %}
+{% macro kpi(rotulo, valor, nota='', unidade='', href='', ativo=False, tom='', dica='', acao='') %}{% set marca = 'a' if href else ('button' if acao else 'div') %}<{{ marca }} class="kb-kpi{% if href or acao %} kb-kpi--ir{% endif %}"{% if href %} href="{{ href }}" data-troca{% elif acao %} type="button" data-acao="{{ acao }}"{% endif %}{% if ativo %} aria-current="page"{% endif %}{% if dica %} title="{{ dica }}"{% endif %}><span class="kb-kpi-rot">{{ rotulo }}</span>
+  <span class="kb-kpi-linha"><b class="kb-kpi-v{% if tom and valor %} kb-kpi-v--{{ tom }}{% endif %}">{{ '–' if valor is none else valor }}{% if unidade and valor is not none %}<small>{{ unidade }}</small>{% endif %}</b><span class="kb-kpi-nota">{{ nota }}</span></span></{{ marca }}>{% endmacro %}

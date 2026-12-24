@@ -1231,6 +1231,8 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .kb-kpi-v small{margin-left:3px;font-size:14px;font-weight:600;color:var(--mudo)}
 /* o número que filtra a lista: um link; o escolhido leva o traço verde no pé da faixa, como a aba aberta */
 .kb-kpi--ir{position:relative;color:inherit;text-decoration:none}
+button.kb-kpi{border-width:0 0 0 1px;border-style:solid;border-color:var(--linha);background:none;font:inherit;text-align:left;cursor:pointer}
+button.kb-kpi:first-child{border-left-width:0}
 .kb-kpi--ir:hover .kb-kpi-rot,.kb-kpi--ir[aria-current] .kb-kpi-rot{color:var(--tinta)}
 .kb-kpi--ir:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:4px}
 .kb-kpi--ir[aria-current]::after{content:"";position:absolute;left:0;right:0;bottom:-12px;height:2px;background:var(--verde)}
