@@ -461,7 +461,8 @@ direito dizendo "Pergunte sobre o contrato" (a barra lateral da 1ª versão viro
 - **A tela: a janela flutuante no canto** (01/12/2026; até então uma barra lateral, que o Levi achou feia: "Veja como as
   empresas estão fazendo [...] Mais enxuta, não precisa ficar mostrando essa porrada de pergunta"; o mockup aprovado no
   padrão Intercom, Zendesk e assistentes de banco: "Constrói assim"). `torres/comando/contratos_ia.py`,
-  `comando/_contratos_ia.html`, `static/contratos-ia.js`, `cia-*` no `contratos.css`:
+  `comando/_contratos_ia.html`, `static/contratos-ia.js`; o estilo do robô (`cia-*`) mora no `comando.css` desde 25/12/2026, o
+  mesmo do robô do prontuário da usina (o do contrato aberto ao lado, `cia-doc`, segue no `contratos.css`):
   - o robô só aparece para quem pode (`pode_o_chat`: administrador ou o setor "Supervisor de Contrato", pelo nome); o
     balão "Dúvida sobre o contrato?" convida uma vez por sessão (o X dispensa); o robô vira o X com a janela aberta;
   - a janela (400 px, acima do robô; no celular, a tela inteira) pede o pedaço `/t/comando/contratos/ia?cliente=` com o

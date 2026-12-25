@@ -134,15 +134,36 @@ def _de_todas():
             ant = (hoje.replace(day=1) - __import__("datetime").timedelta(days=1))
             meses = {f"{hoje:%Y-%m}", f"{ant:%Y-%m}"}
             out = collections.defaultdict(lambda: {"strings": [], "trackers": []})
+            # as OS vinculadas às falhas na tela Strings e trackers (25/12/2026, Levi: a string fora sem OS de
+            # recomposição é da Performance; com ela, é direcionar a equipe): vale a última decisão de cada vínculo
+            vinc = None
+            try:
+                ult = {}
+                for r in visao._livro("nexus_falhas", "fato_decisao_vinculo_os"):
+                    ult[(str(r.get("plant_id")), r.get("tipo"), str(r.get("equipamento")), r.get("data_id_inicio"), r.get("os"))] = r
+                vinc = collections.defaultdict(lambda: collections.defaultdict(list))
+                for (pid, tipo, equip, ini, os_), r in ult.items():
+                    if r.get("decisao") == "vincular":
+                        vinc[pid][(tipo, equip)].append((ini, os_))
+            except Exception:       # noqa: BLE001 — sem os vínculos, a string e o tracker aparecem sem dizer a OS
+                _log.exception("prontuário: os vínculos das OS às falhas não abriram")
             campos = {"strings": ("mes", "inversor", "string", "saiu", "voltou", "situacao", "perda_kwh"),
                       "trackers": ("mes", "tracker", "parou", "voltou", "situacao", "perda_kwh", "cronico")}
             for aba, chave in (("strings_episodios", "strings"), ("trackers_episodios", "trackers")):
-                for r in visao._livro("falhas_performance", aba):
+                linhas = visao._livro("falhas_performance", aba)
+                # a folha que diz o "agora": a do mês corrente ou, no dia 1º antes da primeira publicação, a do anterior
+                vigente = max((str(r.get("mes") or "") for r in linhas if str(r.get("mes") or "") in meses), default="")
+                for r in linhas:
                     if str(r.get("mes") or "") not in meses:
                         continue
                     uid = nomes.usina(r.get("usina"))[0]
                     if uid:
-                        out[uid][chave].append({k: r.get(k) for k in campos[chave]})
+                        out[uid][chave].append({**{k: r.get(k) for k in campos[chave]}, "vigente": str(r.get("mes")) == vigente})
+                        if vinc is not None:
+                            v = out[uid].setdefault("vinculos", {})
+                            pid = str(r.get("plant_id"))
+                            if pid in vinc:
+                                v.update(vinc[pid])
             return dict(out)
 
         def ler_estrutura():
@@ -300,14 +321,26 @@ def montar(usina_id: int, x: dict, cu: dict, vivos: list[dict], rel_url: str = "
     pts_aguardando = PR._int((cu.get("pts") or {}).get("aguardando")) or 0
     resumos = PR.resumos(u, x, vivos, cos, luvas, pts_aguardando, cu.get("seguranca") or (), demandas, conversa["n"])
     # strings e trackers (16/11/2026): a fonte que não abriu fica None (o cartão diz "sem leitura", nunca "nenhuma")
-    st = PR.strings_trackers((d.get("strings") or {}).get(usina_id, {"strings": [], "trackers": []})
+    st = PR.strings_trackers((d.get("strings") or {}).get(usina_id, {"strings": [], "trackers": [], "vinculos": {}})
                              if "strings" not in (d.get("erros") or {}) and d.get("strings") is not None else None, hoje)
     resumos["strings"] = st["resumo"] if st else {"tom": "neutro", "txt": "Sem leitura agora"}
+    painel = PR.painel(u, x, itens, cos, vivos, resumos, anterior)
+    # a frase e os ofensores do alto (25/12/2026): a conta não derruba a página; sem ela, vale a frase da IA
+    ofensores = {"frase": "", "celulas": [], "ult": ""}
+    try:
+        from ...comando import ofensores as OF
+        ofensores = OF.calcular(u, x, (painel.get("perf") or {}).get("medidores"), st, cu.get("serie_ger"), hoje)
+        ofensores["html"] = OF.html(ofensores["frase"])
+    except Exception:           # noqa: BLE001
+        _log.exception("prontuário: os ofensores não saíram")
     return {
         "parecer": PR.parecer(itens),
         "atencao": itens,
         "em_dia": PR.em_dia(u),
-        "painel": PR.painel(u, x, itens, cos, vivos, resumos, anterior),
+        "painel": painel,
+        "ofensores": ofensores,
+        # as OS abertas da usina: a string com OS vinculada já fechada segue fora (o dossiê diz as duas coisas)
+        "os_abertas": sorted({str(t.get("os")) for t in tarefas if t.get("os")}),
         "resumos": resumos,
         "pts_aguardando": pts_aguardando,
         # as ações do alto: criar a OS (as formas de hoje do OS Creator, com a usina escolhida onde a tela de lá aceita) e

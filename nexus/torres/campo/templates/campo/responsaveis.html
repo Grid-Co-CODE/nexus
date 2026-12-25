@@ -227,9 +227,9 @@
       alvo.appendChild(el);
       NexusDiag.ligar(el, {fora: true, cardOs: true});
       // a conversa com a IA sobre a usina, embaixo do Insights (29/11/2026, Levi: "senti falta do chat, de eu conseguir
-      // perguntar para IA coisas específicas ali da usina"): o mesmo pedaço do prontuário, com o comando/ia.js
+      // perguntar para IA coisas específicas ali da usina"): a caixa embutida (no prontuário, desde 25/12/2026, ela é a janela do robô), com o comando/ia.js
       var chat = document.createElement('div');
-      chat.className = 'pu-ia pn-ia-chat';
+      chat.className = 'pn-ia-chat';
       alvo.appendChild(chat);
       fetch(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
         .then(function (r) { return r.ok ? r.text() : ''; })

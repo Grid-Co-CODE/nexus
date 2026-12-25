@@ -412,10 +412,11 @@ def _central_da_usina(todas: list[dict], usina_id: int | None = None) -> dict:
         out["chamados_mes"], out["erros"]["chamados_mes"] = [], "os chamados finalizados no mês"
     # o gráfico da geração do mês no quadro da Performance (05/11/2026, Levi: "Quero que o gráfico de geração também
     # apareça na visão do responsável > central da usina"): o mesmo da janela do PR, do mesmo leitor
-    out["graf_ger"] = None
+    out["graf_ger"], out["serie_ger"] = None, []
     try:
         import calendar
         serie = campo_resp.serie_diaria(uid, hoje.year * 100 + hoje.month, campo_resp.Nomes(visao._Base()))
+        out["serie_ger"] = serie["dias"]            # os ofensores do prontuário (`comando/ofensores.py`)
         if serie["dias"]:
             out["graf_ger"] = campo_graficos.geracao(serie["dias"], calendar.monthrange(hoje.year, hoje.month)[1])
     except Exception:           # noqa: BLE001

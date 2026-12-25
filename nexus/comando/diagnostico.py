@@ -27,10 +27,13 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from . import diagnostico_regras as RG
 from . import ia as IA
 
 log = logging.getLogger(__name__)
 
+MODELO_DO_INSIGHT = "haiku"      # 25/12/2026, Levi, com a pergunta passando ao Sonnet 5.6 (20 vezes mais caro): "a da
+                                 # madrugada fica com Haiku". Vale também para o feito na hora e para o do mês
 MODELO_PADRAO = "nemotron"       # o grátis com a melhor nota no teste de 14/11/2026; NEXUS_IA_DIAGNOSTICO_MODELO troca
                                  # (com a chave da NVIDIA, o mesmo Nemotron vai por ela: `modelo`)
 ESPERA_ERRO_S = 20 * 60          # o erro guardado vale isto; depois a próxima abertura tenta de novo
@@ -39,7 +42,8 @@ TRAVA_MORTA_S = 5 * 60           # a trava mais velha que isto é de um pedido q
 # trazia um exemplo com "16 desligamentos", e duas usinas saíram com 16 no lugar de 11 e de 3)
 VERSAO = 6                       # a falha provável de dado (29/11/2026) e a conferência do dado fora do supervisor
                                  # (09/12/2026, `tirar_da_performance`, que vale também na tela) NÃO subiram a versão:
-                                 # subir refaria o de hoje a preço cheio
+                                 # subir refaria o de hoje a preço cheio. As regras de 25/12/2026 (`diagnostico_regras`)
+                                 # também não: o lote da madrugada seguinte já sai com elas
 # o diagnóstico vai em Busca, sem o pensamento do Claude (18/11/2026, Levi, com a 1ª abertura do dia em 40 s: "diagnóstico
 # em busca, rode alguns diagnósticos e bata os dados para ver se a informação está confiável"). True volta a pensar
 PENSAR = False
@@ -48,17 +52,22 @@ MAX_DIAS_ANTERIOR = 7            # o diagnóstico mais velho que isto não apare
 MAX_ITENS = {"tem_que_fazer": 4, "pode_fazer": 3, "pendente": 4}
 MAX_ITEM, MAX_SITUACAO, MAX_PEDIDO = 160, 320, 600
 
-PEDIDO = """Faça o DIAGNÓSTICO DO DIA desta usina para o supervisor dela. A performance do dossiê vai até ontem (D-1); as pendências são as de agora. Seja direto: o supervisor lê em 20 segundos e sabe o que fazer hoje.
+PEDIDO = """Faça o DIAGNÓSTICO DO DIA desta usina para o supervisor dela. A performance do dossiê vai até o último dia com dado (a seção da Performance diz qual); as pendências são as de agora. Seja direto: o supervisor lê em 20 segundos e sabe o que fazer hoje.
 Responda SÓ com o bloco abaixo, em JSON válido, sem nada antes ou depois, sem markdown e sem citar as seções (§). Este formato vale acima do limite de palavras.
 <diagnostico>{"situacao": "...", "tem_que_fazer": [{"acao": "...", "os": null, "destino": null, "pedido": null}], "pode_fazer": [{"acao": "...", "os": null, "destino": null, "pedido": null}], "pendente": [{"item": "...", "os": null, "destino": null, "pedido": null}]}</diagnostico>
-- situacao: 1 ou 2 frases, a conclusão primeiro: como a usina está e por quê, com o número que sustenta (até 220 caracteres).
+- situacao: 1 ou 2 frases, a conclusão primeiro: como a usina está e por quê, com o número que sustenta (até 220 caracteres). Quando o §2 traz a linha "Situação do mês, calculada pelo Nexus", a tela já mostra essa frase e os principais ofensores: copie a frase em "situacao" e use as listas só para dizer o que fazer com eles.
+- Cada item das listas: a ação primeiro e, depois de dois-pontos, o detalhe que a sustenta ("Direcionar a equipe para as 10 OS atrasadas: 7 trackers, a mais antiga há 60 dias").
 - O diagnóstico é do MÊS CORRENTE (o mês de hoje, que o dossiê marca como parcial): a situação e os números de meta, PR, geração, disponibilidade, desligamentos e o que foi feito no ativo são os deste mês. Não ponha na situação o que aconteceu em mês anterior. O que vem de mês anterior só entra se ainda está em aberto (OS, chamado, pendência), e entra como pendência, sem os números de performance daquele mês.
 - tem_que_fazer: o que o supervisor TEM que fazer (obrigação vencida ou crítica: ronda atrasada, extintor vencido, OS crítica parada, desligamento que se repete), o mais urgente primeiro; até 4; cada um em até 110 caracteres, começando pelo verbo.
 - pode_fazer: o que ele PODE fazer para melhorar (recomendação, não obrigação); até 3; até 110 caracteres, começando pelo verbo.
 - pendente: o que está em aberto esperando alguém (fabricante, concessionária, outro setor, peça, chamado); até 4; até 110 caracteres.
 - Cada número com o nome que o dossiê dá a ele. Desligamento é só a parada em que a geração parou (a perda de comunicação não conta): o número de desligamentos é o da coluna "Desligamentos (a geração parou)" da tabela por mês da seção do COS, na linha do mês corrente. Não conte as linhas das paradas e não use outro número no lugar.
-- Janela de tempo: cada número do texto leva a janela que o dossiê dá a ele: "hoje" ou "agora" (o COS agora, as OS, as pendências), "até ontem" (a meta, a geração, o PR e a disponibilidade do mês, que é parcial) e "normalizados no mês" (os desligamentos da tabela por mês, que só conta a parada em que a usina já voltou). A ocorrência aberta agora NÃO está na tabela por mês: com equipamento parado hoje, nunca escreva que o mês teve zero ou nenhum desligamento sem dizer "já normalizados" e sem citar a parada de hoje na mesma frase.
+- Janela de tempo: cada número do texto leva a janela que o dossiê dá a ele: "hoje" ou "agora" (o COS agora, as OS, as pendências), "até dd/mm" (a meta, a geração, o PR e a disponibilidade do mês, que é parcial, até o último dia com dado que o dossiê diz; nunca escreva "até ontem") e "normalizados no mês" (os desligamentos da tabela por mês, que só conta a parada em que a usina já voltou). A ocorrência aberta agora NÃO está na tabela por mês: com equipamento parado hoje, nunca escreva que o mês teve zero ou nenhum desligamento sem dizer "já normalizados" e sem citar a parada de hoje na mesma frase.
 - Possível falha de dado (a seção da Performance, com as pistas): o número apontado NÃO é desempenho real. Não diga que a usina vai bem ou mal por ele; diga na situação, numa frase curta, que o número está em conferência pela Performance. Conferir a geração, o PR, a irradiação ou o dado é trabalho da Performance, não do supervisor: NÃO ponha item de conferir geração, PR, irradiação ou dado em nenhuma lista.
+- Acompanhar a meta, o PR ou a geração também não é item. E só compare com o que o contrato garante quando a seção do Contrato traz o percentual.
+- String fora: verificar string é trabalho da Performance, não do supervisor. Sem OS de recomposição (o §8 diz a OS vinculada de cada inversor), vai em "pendente" com {"pedir": "Performance"}; com a OS aberta, em "tem_que_fazer": "Direcionar a equipe para a recomposição de string". String fora não é inversor parado: só diga que um inversor está parado ou desligado quando o COS tem a ocorrência aberta agora ou há OS aberta da parada dele.
+- Ativo com falhas repetidas: se a Engenharia já acompanha (o §6 lista os ativos em acompanhamento), o supervisor só confere ({"ver": "engenharia"}); se ela não acompanha, vai em "pendente" com {"pedir": "Engenharia"}. Nunca escreva que está em acompanhamento ou em análise pela Engenharia o que o §6 não lista.
+- Parada que o COS mostra com "Voltou em" preenchido já normalizou: não é pendência.
 - Ronda: só peça para programar a ronda quando o dossiê diz que ela está atrasada ou sem cobertura. Zeladoria vencida não é ronda: é pedido à Zeladoria.
 - O que o dossiê marca como "sem dado" ou "sem leitura" não vira item nem conclusão: não é zero, nem "sem conferência", nem pendência.
 - "os": o número de uma OS do dossiê ligada ao item, ou null. Nunca invente OS, pendência ou número.
@@ -71,8 +80,9 @@ Responda SÓ com o bloco abaixo, em JSON válido, sem nada antes ou depois, sem 
 - OS: executar, iniciar ou concluir uma OS é do técnico de campo, que o supervisor coordena: vai em "tem_que_fazer" como cobrança da equipe (com "ver": "os"), nunca como pedido a outro setor (nem à Manutenção). Das não iniciadas, só entram as urgentes (religamento, corretiva emergencial) e as atrasadas; as "no prazo" não entram em lista nenhuma.
 - Tarefa pausada: o supervisor não libera a pausa. Diga o motivo e de quem depende ("Como ler a pausa", no §5); vai em "pendente", e só pede algo ao setor do motivo se a tarefa pesa (geração parada, equipamento em falha).
 - Chamados de garantia: cobrar o fabricante, o andamento e juntar uma OS a um chamado é da área Chamados ("pedir": "Chamados", com o tema dela: "Cobrança ao fabricante", "Vincular OS ao chamado de garantia"...). Juntar a OS ao chamado é a sugestão do Insight pelo mesmo equipamento: o dossiê não diz se já estão ligadas, então o item é pedir a Chamados para avaliar, nunca afirmar que não estão.
+- Chamado com "Aguardando retorno do Supervisor" espera o SUPERVISOR, e não o fabricante: vai em "tem_que_fazer" como responder ao chamado, com {"ver": "chamados"}.
 - Demanda já aberta (a seção das demandas entre setores): não peça de novo o que já tem demanda aberta com o setor. O assunto vai em "pendente", dizendo que aguarda o setor (e que está vencida, quando estiver), com "destino": {"ver": "demandas"} e sem "pedido".
-- Cada assunto numa lista só: o que o supervisor tem que fazer não se repete em "pendente"; "pendente" é só o que espera outra pessoa ou empresa.
+- Cada assunto numa lista só (e cada OS também): o que o supervisor tem que fazer não se repete em "pendente"; "pendente" é só o que espera outra pessoa ou empresa.
 - Lista vazia quando não houver nada."""
 
 _RX_BLOCO = re.compile(r"[<‹]diagnostico>\s*(.*?)\s*(?:[<‹]/diagnostico>|$)", re.S | re.I)
@@ -288,11 +298,13 @@ def _nasce_de_sem_dado(texto: str, assuntos: list[str]) -> bool:
 # O item que começa pelo verbo de conferir e fala de geração, PR, irradiação ou do dado sai das três listas
 _RX_CONFERE_DA_PERFORMANCE = re.compile(
     r"^(conferir|verificar|checar|validar|revisar|confirmar)\b.*\b(geracao|pr|irradiacao|ipoa|ghi|poa|dado|dados|"
-    r"medicao|piranometro|etm)\b")
+    r"medicao|piranometro|etm)\b|"
+    # 25/12/2026, na Sarandi: "Acompanhar a meta do mês em 42% contra 90% do contrato" também é da Performance
+    r"^(acompanhar|monitorar)\b[^.,;:]*\b(meta|geracao|pr|irradiacao)\b")
 
 
 def da_performance(texto: str) -> bool:
-    """O item é a conferência de dado da Performance (geração, PR, irradiação, o dado)?"""
+    """O item é da Performance: a conferência de dado (geração, PR, irradiação) ou acompanhar a meta?"""
     return bool(_RX_CONFERE_DA_PERFORMANCE.search(_sem_acento(texto)))
 
 
@@ -342,6 +354,10 @@ _RX_AGORA_COS = re.compile(r"^- Agora[^\n:]*: (\d+) ocorrências? abertas?[^\n]*
 _RX_ZERO_DESLIGAMENTO = re.compile(r"\b(?:0|zero|nenhum|sem)\s+desligamentos?\b", re.I)
 
 
+_RX_COS_LIMPO = re.compile(r"^- Agora[^\n:]*: nenhuma ocorrência aberta", re.M)
+_RX_INVERSOR_PARADO = re.compile(r"\binversor(?:es)?\b(?:[^.;:]|\.\d){0,40}?\b(?:parad|desligad)[oa]s?\b", re.I)
+
+
 def paradas_abertas(dossie: str) -> int:
     """Quantas ocorrências abertas AGORA no COS são equipamento parado ou em falha (a falha de comunicação não é parada):
     elas ainda não foram normalizadas e estão fora da tabela por mês do dossiê."""
@@ -362,6 +378,8 @@ def conferir(diag: dict | None, dossie: str, dia: str | None = None) -> list[str
     - o "zero desligamentos" (0, zero, nenhum, sem) dito com parada ABERTA agora no COS, sem a janela ("normalizados")
       na mesma frase: a tabela por mês só conta a parada que já voltou (19/11/2026, Levi: o Insights dizia "0
       desligamentos com a geração parada" e, no título, "SKID 2 parado hoje").
+    - o "inversor parado" (ou desligado) sem data, sem OS e com o COS sem nenhuma ocorrência aberta agora (25/12/2026, na
+      Sarandi: "1 inversor desligado agora" era uma string fora).
     Sem a tabela ou sem a linha no dossiê, aquela conferência não é feita."""
     if not diag:
         return []
@@ -401,6 +419,12 @@ def conferir(diag: dict | None, dossie: str, dia: str | None = None) -> list[str
                        for t in textos for m in _RX_ZERO_DESLIGAMENTO.finditer(t)):
         falhas.append(f"zero desligamentos no mês: o dossiê tem {abertas} {'ocorrência aberta' if abertas == 1 else 'ocorrências abertas'} "
                       "agora com equipamento parado, que ainda não entrou na contagem do mês (só as já normalizadas)")
+    if _RX_COS_LIMPO.search(dossie or ""):
+        for t in textos:
+            m = _RX_INVERSOR_PARADO.search(t)
+            if m and not re.search(r"\d{2}/\d{2}|\bOS \d|string|normaliz", _frase(t, m.start(), m.end()), re.I):
+                falhas.append("inversor parado: o COS não tem ocorrência aberta agora")
+                break
     return falhas
 
 
@@ -422,7 +446,7 @@ def registro(usina_id, dia: str, r: dict, diag: dict | None, falhas: list[str], 
     d = {"usina_id": int(usina_id), "dia": dia, "ts": time.time(), "gerado_em": agora.isoformat(timespec="seconds"),
          "ok": bool(r.get("ok")), "modelo": r.get("id") or "", "rotulo": r.get("rotulo") or "",
          "troca": r.get("troca") or "", "erro": r.get("erro") or "", "ms": r.get("ms"), "versao": VERSAO,
-         "dossie_sha": assinatura(dossie) if dossie else ""}
+         "regras": RG.VERSAO, "dossie_sha": assinatura(dossie) if dossie else ""}
     if r.get("ok"):
         d["diag"] = diag
         d["texto"] = "" if d["diag"] else IA.limpar_citacoes(r.get("texto") or "")[:3000]
@@ -441,6 +465,20 @@ def gravar(cfg, d: dict) -> None:
         (pasta / f"{int(d['usina_id'])}.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
 
 
+def com_as_regras(cfg, d: dict, dossie: str, setores: list[dict] | None = None) -> dict:
+    """O guardado feito antes das regras de hoje (`diagnostico_regras`), arrumado e regravado, sem chamar a IA: em
+    25/12/2026 os 146 do dia já estavam prontos quando elas subiram, e refazer custaria o dia a preço cheio."""
+    diag = {**d["diag"], **{k: list(d["diag"].get(k) or []) for k in MAX_ITENS}}
+    tirar_da_performance(diag)
+    RG.aplicar(diag, dossie, setores)
+    d = {k: v for k, v in d.items() if k != "conferir"} | {"diag": diag, "regras": RG.VERSAO}
+    falhas = conferir(diag, dossie, d["dia"])
+    if falhas:
+        d["conferir"] = falhas
+    gravar(cfg, d)
+    return d
+
+
 # ── o guardado do dia ────────────────────────────────────────────────────────────────────────────────────────────────
 def hoje(agora: datetime | None = None) -> str:
     return f"{(agora or datetime.now(IA._BRT)):%Y-%m-%d}"
@@ -452,8 +490,14 @@ def _pasta(cfg, dia: str) -> Path | None:
 
 
 def modelo(cfg) -> str:
-    """O NEXUS_IA_DIAGNOSTICO_MODELO; sem ele, o padrão da Nexus IA (o Nemotron pela NVIDIA quando há a chave dela)."""
-    return str(cfg.get("NEXUS_IA_DIAGNOSTICO_MODELO") or IA.padrao(cfg) or MODELO_PADRAO).strip()
+    """O NEXUS_IA_DIAGNOSTICO_MODELO; sem ele, o Haiku com chave e dentro do teto do mês; senão, o padrão da Nexus IA (o
+    Nemotron). O padrão da pergunta é o Sonnet 5.6, e ele não entra aqui: 147 usinas por noite nele passam do teto."""
+    quer = str(cfg.get("NEXUS_IA_DIAGNOSTICO_MODELO") or "").strip()
+    if quer:
+        return quer
+    if IA.pago_liberado(cfg) and any(m["id"] == MODELO_DO_INSIGHT and m.get("tem_chave") for m in IA.disponiveis(cfg)):
+        return MODELO_DO_INSIGHT
+    return str(IA.padrao(cfg) or MODELO_PADRAO).strip()
 
 
 def disponivel(cfg) -> bool:
@@ -582,6 +626,7 @@ def gerar(cfg, usina_id: int, dossie: str, dossie_tokens: int = 0, dia: str | No
         diag = ler(r.get("texto") or "", dossie, setores) if r.get("ok") else None
         tirar_sem_dado(diag, dossie)        # o item que nasce de "sem dado" não chega à tela (Levi: "Não deve poder")
         tirar_da_performance(diag)          # conferir geração, PR ou irradiação é da Performance (Levi, 09/12/2026)
+        RG.aplicar(diag, dossie, setores)   # a frase calculada e o que vai em cada lista (Levi, 25/12/2026)
         return r, diag
 
     try:

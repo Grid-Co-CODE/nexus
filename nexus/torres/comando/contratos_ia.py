@@ -15,7 +15,7 @@ um robô e a barra lateral.
 A pergunta com "todos" que cita UM cliente pelo nome vai ao contrato dele (`cliente_da_pergunta`): "qual o SLA da
 Athon?" precisa das regras, que o resumo da carteira não tem.
 
-**Só o Claude responde** (`_modelos_pagos`): a Nexus IA das usinas cai nas IAs grátis quando o Haiku falha ou o teto do
+**Só o Claude responde** (`_modelos_pagos`): a Nexus IA das usinas cai nas IAs grátis quando o Claude falha ou o teto do
 mês estoura, e no plano grátis o provedor pode usar o que recebe para melhorar os produtos dele. Contrato (valores,
 cláusulas, multas) é dado de cliente: sem o Claude, a pergunta é recusada com o motivo, e nada vai a uma IA grátis.
 """

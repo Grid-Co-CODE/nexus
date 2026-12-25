@@ -250,9 +250,9 @@ def _cartao(html, sec):
 
 def test_o_prontuario_abre_pelo_parecer_e_pelo_painel_com_os_cartoes_fechados(tela, logado):
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)
-    assert '<h1 class="cu-nome cmu-nome">Altair ' in html and "Prontuário da usina" in html
+    assert '<h1 class="pt-nome">Altair ' in html and "Prontuário da usina" in html
     # o parecer numa linha, antes do painel; o painel antes dos cartões
-    assert html.index('class="pu-parecer pu-parecer--') < html.index('class="pu-painel"') < html.index('id="pu-perf"')
+    assert html.index('class="pt-ia"') < html.index('class="pu-painel"') < html.index('id="pu-perf"')
     painel = html.split('class="pu-painel"', 1)[1].split('class="pu-faixa"', 1)[0]
     for bloco in ("Performance do mês", "OS e manutenção", "Pendências"):
         assert bloco in painel, bloco
@@ -274,9 +274,9 @@ def test_o_prontuario_abre_pelo_parecer_e_pelo_painel_com_os_cartoes_fechados(te
 
 def test_as_acoes_do_alto_criam_a_os_e_o_ticket_com_a_usina_e_baixam_o_relatorio(tela, logado):
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)
-    acoes = html.split('class="pu-acoes"', 1)[1].split("</header>", 1)[0]
+    acoes = html.split('class="pt-acoes"', 1)[1].split("</header>", 1)[0]
     # o Criar OS abre as cinco formas de hoje do OS Creator; a avulsa e a solicitação já com a usina; sem o ticket
-    menu = acoes.split('class="pu-menu-caixa"', 1)[1].split("</div>", 1)[0]
+    menu = acoes.split('class="pu-menu pt-criar"', 1)[1].split("</details>", 1)[0]
     assert menu.count(" href=") == 5 and "ticket</b>" not in acoes and "Criar ticket" not in html
     assert re.search(r'href="/os/tradicional\?ativo=[A-Z0-9-]+"><b>OS avulsa</b>', menu)
     assert re.search(r'href="/os/solicitacao\?ativo=[A-Z0-9-]+"><b>Solicitação de OS</b>', menu)
@@ -284,8 +284,8 @@ def test_as_acoes_do_alto_criam_a_os_e_o_ticket_com_a_usina_e_baixam_o_relatorio
                      ("/os/chamados/inspecao", "Inspeção de chamados")):
         assert f'href="{url}"><b>{rot}</b>' in menu, rot
     assert "data-pu-rel" in acoes and 'href="/t/comando/conversa/usina/1"' in acoes
-    # a conversa abre na janela por cima (13/11/2026: "Faça no mesmo modelo de janela"); o href fica para o botão do meio
-    assert 'data-pu-jan="/t/comando/conversa/usina/1/janela" data-pu-jan-t="Conversa · Altair"' in acoes
+    # os comentários (a conversa, até 25/12/2026) abrem na janela por cima; o href fica para o botão do meio
+    assert 'data-pu-jan="/t/comando/conversa/usina/1/janela" data-pu-jan-t="Comentários · Altair"' in acoes
     for js in ("comando/conversa.js", "comando/demandas.js", "comando/prontuario.js"):
         assert js in html, js
     # o clique abre a tela de criação na janela por cima do prontuário, não numa aba (13/11/2026, Levi: "está jogando para
@@ -318,7 +318,7 @@ def test_a_pessoa_sem_a_tela_nao_ve_o_link_nem_o_botao_dela(tela, logado, monkey
     monkeypatch.setattr(setor_telas, "liberadas_do_menu", lambda: {"campo/responsaveis", "campo/rondas"})
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)       # (a aba da Usinas 360° saiu em 16/11/2026)
     # o endereço do OS Creator na página (o `/t/os/...` do menu lateral da casca é outra coisa: é a tela do Nexus)
-    assert 'href="/os/tradicional' not in html and 'href="/os/solicitacao' not in html and "pu-menu-caixa" not in html
+    assert 'href="/os/tradicional' not in html and 'href="/os/solicitacao' not in html and "pt-criar" not in html
     assert "/t/comando/conversa/usina/1" not in html and "Abrir os Insights" not in html
     assert "Abrir a Mesa da Segurança" not in html and "/t/campo/rondas/usina/1" in html
     assert "data-pu-rel" in html                                               # o relatório é da própria tela
@@ -342,8 +342,9 @@ def test_strings_e_trackers_do_que_esta_fora_agora():
     st = PR.strings_trackers(ep, date(2026, 11, 16))
     assert [(i["inversor"], i["n"], i["strings"], i["desde"]) for i in st["inversores"]] == [
         ("Inversor 5", 2, ["ST 09", "ST 14"], "16/11 06:50"), ("Inversor 7", 1, ["ST 05"], "16/11 07:10")]
-    assert st["trackers"] == [{"tracker": "Tracker 03", "desde": "16/11 08:10", "cronico": True}]
-    assert st["mes"] == {"strings": 4, "inversores": 3, "trackers": 1, "perda": "104,8 kWh"}
+    assert st["trackers"] == [{"tracker": "Tracker 03", "desde": "16/11 08:10", "cronico": True, "os": None}]
+    assert {k: st["mes"][k] for k in ("strings", "inversores", "trackers", "perda")} == {
+        "strings": 4, "inversores": 3, "trackers": 1, "perda": "104,8 kWh"}
     assert st["resumo"] == {"tom": "alerta", "txt": "3 strings fora em 2 inversores · 1 tracker parado"}
     assert PR.strings_trackers(None, date(2026, 11, 16)) is None
     assert PR.strings_trackers({}, date(2026, 11, 16))["resumo"]["tom"] == "ok"

@@ -134,11 +134,11 @@ def test_quem_ja_tem_o_insight_de_hoje_e_quem_nao_tem_dossie_ficam_fora_do_lote(
 
 
 def test_com_o_teto_do_mes_atingido_a_noite_nao_manda_o_lote(cfg, monkeypatch):
-    monkeypatch.setattr(IA, "gasto_do_mes", lambda cfg, agora=None: 12.01)
+    monkeypatch.setattr(IA, "gasto_do_mes", lambda cfg, agora=None: 30.01)
     cli = Lotes()
     e = NT.preparar(cfg, DIA, [1], lambda uid: (_dossie(uid), 100), SETORES, cli)
     assert e["fase"] == "teto" and not cli.criados
-    assert IA.TETO_PADRAO_USD == 12.0                                      # o teto que o Levi definiu em 19/11/2026
+    assert IA.TETO_PADRAO_USD == 30.0                                      # o teto do Levi: US$ 12 em 19/11/2026, US$ 30 desde 25/12/2026
 
 
 def test_sem_o_haiku_com_chave_nao_ha_lote(tmp_path):

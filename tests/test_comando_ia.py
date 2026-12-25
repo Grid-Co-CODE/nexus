@@ -58,12 +58,13 @@ def test_o_custo_conta_o_cache_da_anthropic():
     assert IA.custo(haiku, 1000, 300, cache_lido=10000) == pytest.approx((100 + 100 + 150) / 1e6)
 
 
-def test_so_o_haiku_da_anthropic_e_ele_vem_marcado_com_a_chave():
-    """18/11/2026, Levi: "dar prioridade a ela na aba usinas [...] quero usar só o haiku 5.5 na qualidade alta"."""
-    assert [m.id for m in IA.MODELOS_PADRAO if m.provedor == "anthropic"] == ["haiku"]
+def test_o_sonnet_responde_a_pergunta_e_o_haiku_segue_na_lista():
+    """25/12/2026, Levi: "pode mudar aí a padrão para Sonnet. Sonnet 5.6" e "a da madrugada fica com Haiku, e se a pessoa
+    fizer alguma pergunta, vai para o Sonnet" (era só o Haiku, de 18/11/2026)."""
+    assert [m.id for m in IA.MODELOS_PADRAO if m.provedor == "anthropic"] == ["sonnet", "haiku"]
     assert IA.padrao({"OPENROUTER_API_KEY": "sk-or-x"}) == "nemotron"
-    assert IA.padrao({"OPENROUTER_API_KEY": "sk-or-x", "ANTHROPIC_API_KEY": "sk-ant-x"}) == "haiku"
-    assert IA.TETO_PADRAO_USD == 12.0          # 19/11/2026: o teto subiu com o Insights de madrugada em lote
+    assert IA.padrao({"OPENROUTER_API_KEY": "sk-or-x", "ANTHROPIC_API_KEY": "sk-ant-x"}) == "sonnet"
+    assert IA.TETO_PADRAO_USD == 30.0          # 25/12/2026, Levi: "Aumenta o gasto [...] para $30 por mês ali no geral"
 
 
 # ── os números da resposta que estão no dossiê ───────────────────────────────────────────────────────────────────────
@@ -119,7 +120,7 @@ def test_anthropic_o_haiku_em_esforco_medio_e_o_opus_com_reserva(monkeypatch):
     assert k["output_config"] == {"effort": "medium"} and k["max_tokens"] == IA.MAX_SAIDA_ANTHROPIC
     # a recusa vira erro escrito, nunca resposta vazia
     _Msg.stop_reason = "refusal"
-    assert IA.responder(cfg, IA.MODELOS_PADRAO[0], DOSSIE, "?")["erro"] == "O modelo recusou responder a esta pergunta."
+    assert IA.responder(cfg, next(m for m in IA.MODELOS_PADRAO if m.id == "haiku"), DOSSIE, "?")["erro"] == "O modelo recusou responder a esta pergunta."
 
 
 def test_gemini_tira_o_pensamento_e_soma_o_que_pensou_na_saida(monkeypatch):
@@ -197,9 +198,10 @@ def test_registro_do_mes_e_o_teto(tmp_path):
 # ── a tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_caixa_vem_embutida_e_para_todos(tela, logado):
     """16/11/2026, Levi: "libera para todos" (era só administrador); e o retorno do time: "Tem que ser a caixa de texto
-    para a IA sem abrir uma janela". A caixa vem por trás para o lugar embaixo do Insights."""
+    para a IA sem abrir uma janela". A caixa embutida segue no Painel da Visão do responsável; no prontuário ela virou a
+    janela do robô (25/12/2026, `test_comando_prontuario_topo_25_12.py`)."""
     p = logado.get("/t/campo/usinas/1").get_data(as_text=True)
-    assert 'data-pu-ia="/t/campo/usinas/1/ia?parcial=1"' in p and "/static/comando/ia.js" in p
+    assert "data-pu-ia=" not in p and "/static/comando/ia.js" in p
     h = logado.get("/t/campo/usinas/1/ia?parcial=1").get_data(as_text=True)
     assert "<html" not in h.lower() and 'data-ia-url="/t/campo/usinas/1/ia/perguntar"' in h
     assert "Como foi a performance no mês?" in h and "Nenhuma IA ligada neste servidor" in h and "sem chave" in h
@@ -566,7 +568,7 @@ def test_o_haiku_que_falha_ou_passa_do_teto_vai_as_gratis(monkeypatch, tmp_path)
     IA.registrar(cfg, 1, "?", [{"id": "haiku", "ok": True, "texto": "x", "custo_usd": IA.TETO_PADRAO_USD + 0.5}], "abc", 100)
     chamados.clear()
     r = IA.perguntar(cfg, ["haiku"], DOSSIE, "?")
-    assert chamados == ["nemotron"] and "teto do mês" in r[0]["troca"] and "US$ 12.00" in r[0]["troca"]
+    assert chamados == ["nemotron"] and "teto do mês" in r[0]["troca"] and "US$ 30.00" in r[0]["troca"]
     assert IA.padrao(cfg) == "nemotron"                              # e não vem marcado na tela
 
 

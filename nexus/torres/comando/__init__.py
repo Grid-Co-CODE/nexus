@@ -589,11 +589,12 @@ def usina_dossie_md(usina_id):
 # mês? Por que a usina caiu? Qual a tendência? [...] Teste com várias IAs". As regras moram em nexus/comando/ia.py.
 # 16/11/2026, Levi: "libera para todos": quem abre o prontuário pergunta (era só administrador, no teste). E a caixa fica
 # na própria tela, embaixo do Nexus IA Insights, sem janela (retorno do time: "Tem que ser a caixa de texto para a IA sem
-# abrir uma janela"): o prontuario.js pede o pedaço desta rota e o põe no lugar. O teto do mês segue valendo para todos.
+# abrir uma janela"). 25/12/2026, Levi: "poderia ser um robozinho que fica ali suspenso ao lado inferior direito, que nem é
+# na parte de comando contratos": no prontuário a caixa virou a janela do robô (robo-ia.js). O teto do mês vale para todos.
 @bp_usinas.route("/<int:usina_id>/ia")
 def usina_ia(usina_id):
-    """A caixa da conversa com a IA sobre a usina (o pedaço, `?parcial=1`, embaixo do Insights no prontuário e no Painel
-    da Visão do responsável; a página inteira, sem). Só precisa do nome e do número da usina, que vêm do cadastro
+    """A caixa da conversa com a IA sobre a usina: a janela do robô no prontuário (`?chat=1`), o pedaço embutido no Painel
+    da Visão do responsável (`?parcial=1`) e a página inteira, sem nada. Só precisa do nome e do número da usina, que vêm do cadastro
     (`_usinas`): até 29/11/2026 ela montava o prontuário inteiro e a 1ª abertura levava 23,8 s (Levi: "O chatzinho para
     perguntar tá demorando muito para aparecer [...] Aparecer o chat primeiro")."""
     from ...comando import ia as IA
@@ -603,7 +604,10 @@ def usina_ia(usina_id):
     cfg = current_app.config
     dados = dict(x={"usina_id": usina_id, "usina": usinas[usina_id]}, modelos=IA.disponiveis(cfg), padrao=IA.padrao(cfg), sugestoes=IA.SUGESTOES, gasto=IA.gasto_do_mes(cfg),
                  teto=IA.teto(cfg), max_pergunta=IA.MAX_PERGUNTA, setores=_ia_setores(), criar_os=_ia_criar_os())
-    if request.args.get("parcial") == "1":          # a janela por cima do prontuário
+    if request.args.get("chat") == "1":             # a janela do robô, no canto do prontuário (25/12/2026)
+        return render_template("comando/_ia_janela.html", ia_chat=True, ia_lendo="Lendo o dossiê da usina",
+                               **{**dados, "sugestoes": IA.SUGESTOES[:3]})     # 3 bastam no chat, como nos contratos
+    if request.args.get("parcial") == "1":          # a caixa embutida (o Painel da Visão do responsável)
         return render_template("comando/_ia.html", **dados)
     return render_template("comando/ia.html", torre=_torre_usinas()[0], tela=_torre_usinas()[1], **dados)
 
@@ -888,6 +892,11 @@ def usina_ia_diagnostico(usina_id):
         resp = jsonify(out)
         resp.headers["Cache-Control"] = "no-store"
         return resp
+    if d and d.get("diag") and d.get("regras") != DG.RG.VERSAO and request.args.get("ler") != "1":
+        try:                                    # o feito antes das regras de hoje: arruma na abertura, sem a IA
+            d = DG.com_as_regras(cfg, d, _dossie(usina_id)[1]["texto"], _setores_ativos())
+        except Exception:                       # noqa: BLE001 — sem o dossiê agora, vale o guardado
+            current_app.logger.exception("Insights da usina %s: as regras não entraram no guardado", usina_id)
     if d:
         out = DG.para_tela(d)
     elif not DG.disponivel(cfg):

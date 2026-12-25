@@ -7,17 +7,19 @@
    comando.conversa_janela). A ideia de cada parte e a regra delas moram nas telas donas (a conversa e as demandas). #}
 {% from "comando/_conversa.html" import fio %}
 {% import "comando/_demanda_nova.html" as nova %}
-{% set abas = (('conversa', 'Conversa', conv.n), ('pedir', 'Pedir a um setor', none), ('demandas', 'Demandas da usina', demandas|length)) %}
-<div class="pu-cv" data-pu-cv>
+{% set abas = (('conversa', 'Comentários', conv.n), ('pedir', 'Pedir a um setor', none), ('demandas', 'Demandas da usina', demandas|length)) %}
+{# 25/12/2026 (Levi: "Botão de conversa [...] acredito que sejam comentários"): a janela abre direto no texto; as abas só
+   aparecem quando há demanda da usina para ver ou quando a pessoa passa ao pedido (`data-pu-cv-aba`, prontuario.js) #}
+<div class="pu-cv" data-pu-cv data-pu-cv-aba="{{ aba }}"{% if demandas %} data-pu-cv-dem{% endif %}>
   {% if aviso %}<div class="cn-erro{% if aviso[0] == 'ok' %} ins-ok{% endif %}" role="{{ 'status' if aviso[0] == 'ok' else 'alert' }}"><b>{{ aviso[1] }}</b></div>{% endif %}
   {% if erro_conversa %}<div class="cn-erro cn-aviso" role="status"><b>Não li as conversas agora ({{ erro_conversa }}).</b></div>{% endif %}
   {% if not tem_login %}<div class="cn-erro cn-aviso" role="status">Entre com o seu login (Microsoft ou Fracttal) para escrever e pedir: a senha de administrador não diz quem é a pessoa.</div>{% endif %}
-  <div class="cn-seg pu-cv-seg" role="tablist" aria-label="Conversa da usina">
+  <div class="cn-seg pu-cv-seg" role="tablist" aria-label="Comentários da usina">
     {% for k, rot, n in abas %}<button type="button" role="tab" id="pu-cv-aba-{{ k }}" aria-controls="pu-cv-{{ k }}" aria-selected="{{ 'true' if k == aba else 'false' }}" data-pu-seg="{{ k }}">{{ rot }}{% if n %} <b class="cu-n">{{ n }}</b>{% endif %}</button>{% endfor %}
   </div>
 
   <div class="pu-cv-painel" id="pu-cv-conversa" role="tabpanel" aria-labelledby="pu-cv-aba-conversa" data-pu-seg-painel="conversa"{% if aba != 'conversa' %} hidden{% endif %}>
-    {{ fio(ob, conv, codigo, voltar_jan, tem_login, areas, 'Mensagens sobre a usina', true) }}
+    {{ fio(ob, conv, codigo, voltar_jan, tem_login, areas, '', janela=true) }}
     {% if tem_login and conv.n %}<form class="conv-lida" method="post" action="{{ raiz }}/t/comando/conversa/acao">
       <input type="hidden" name="codigo" value="{{ codigo }}"><input type="hidden" name="objeto" value="{{ ob }}"><input type="hidden" name="voltar" value="{{ voltar_jan }}">
       <button class="gc-btn gc-btn--ui gc-btn--fantasma" name="acao" value="leu" type="submit">Marcar as menções como lidas</button>

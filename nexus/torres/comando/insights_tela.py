@@ -9,7 +9,7 @@ quando a conta do portfólio está fria (a 1ª visita depois de um deploy leva p
 - `/insights/portfolio`: o resumo do portfólio (`nexus/comando/insights_portfolio.py`), da cópia da Visão gerencial, sem o
   valor dos contratos;
 - `/insights/ia`: a caixa da Nexus IA, a mesma da carteira, com o dossiê ampliado (o cumprimento, a saúde e os insights
-  abertos) e as instruções dele. O modelo é o de sempre (`IA.padrao`: o Claude Haiku 5.5, com a chave da Anthropic).
+  abertos) e as instruções dele. O modelo é o de sempre (`IA.padrao`: o Claude Sonnet 5.6, com a chave da Anthropic).
 """
 from flask import current_app, render_template
 

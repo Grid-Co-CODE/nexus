@@ -8,21 +8,11 @@
   var raiz = document.querySelector('[data-pu]');
   if (!raiz) return;
 
-  // a Nexus IA na tela, embaixo do Insights (16/11/2026: "sem abrir uma janela"): o pedaço vem por trás; sem ele (sem
-  // rede, erro), o lugar fica vazio e o resto da página vale
-  var lugarIa = raiz.querySelector('[data-pu-ia]');
-  if (lugarIa) {
-    fetch(lugarIa.getAttribute('data-pu-ia'), {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
-      .then(function (r) { return r.ok ? r.text() : ''; })
-      .then(function (h) { lugarIa.innerHTML = h; })
-      .catch(function () { /* fica vazio */ });
-  }
-
   // ── o diagnóstico do dia da IA, no lugar do parecer (14/11/2026) ───────────────────────────────────────────────────
   // O desenho mora em comando/diag-ia.js desde 29/11/2026, o mesmo do Painel da Visão do responsável (Levi: "uma não
   // anula a outra, elas vão coexistir trazendo o mesmo resultado"). Sem a IA (sem chave, teto, erro), fica o parecer
   var diagEl = raiz.querySelector('[data-pu-diag]');
-  if (diagEl && window.fetch && window.NexusDiag) NexusDiag.ligar(diagEl, {chave: 'nexus.pu-diag.recolhido'});
+  if (diagEl && window.fetch && window.NexusDiag) NexusDiag.ligar(diagEl, {chave: 'nexus.pu-diag.recolhido', blocos: true});
 
   // o número, a barra e a pendência do alto levam ao cartão deles: ele abre, os outros fecham (a página não vira uma
   // parede de texto), fica marcado e sobe para a vista (Levi, 12/11/2026: "clicar e já se encaminhando para aquela
@@ -50,12 +40,14 @@
   var h = (location.hash || '').slice(1);
   if (/^pu-[a-z]+$/.test(h)) abrir(h.slice(3), true);
 
-  // o menu do Criar OS fecha no clique fora e no Esc
-  var menu = raiz.querySelector('.pu-menu');
-  if (menu) {
-    document.addEventListener('click', function (ev) { if (menu.open && !menu.contains(ev.target)) menu.open = false; });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && menu.open) menu.open = false; });
-  }
+  // os menus do alto (o mês, o Criar OS e o Mais) fecham no clique fora, no Esc e ao escolher um item; só um por vez
+  var menus = raiz.querySelectorAll('.pu-menu');
+  function fecharMenus(menos) { menus.forEach(function (m) { if (m !== menos) m.open = false; }); }
+  document.addEventListener('click', function (ev) {
+    var m = ev.target.closest('.pu-menu');
+    fecharMenus(m && !ev.target.closest('.pu-menu-caixa') ? m : null);
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') fecharMenus(); });
 
   // o Criar OS por cima do prontuário (13/11/2026, Levi: "está jogando para uma aba nova do OS Creator, que não dá a
   // opção de voltar para o prontuário da usina [...] Abre o cardzão da OS, dando um blur de fundo, e aí quando a pessoa
@@ -72,7 +64,6 @@
       var a = ev.target.closest('[data-pu-criar]');
       if (!a || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
       ev.preventDefault();
-      if (menu) menu.open = false;
       tirar();
       var rot = ((a.querySelector('b') || a).textContent || '').trim() || 'Criar OS';
       var q = new URLSearchParams({url: a.getAttribute('data-pu-criar'), de: location.pathname + location.search});
@@ -102,8 +93,22 @@
   var pj = document.getElementById('pu-jan');
   if (pj) {
     var pjCorpo = pj.querySelector('[data-pu-jan-corpo]'), pjT = document.getElementById('pu-jan-t'), novas = [];
+    // os comentários chegam antes do clique (25/12/2026, Levi: "Botão de conversa, que demora pra caramba pra carregar"):
+    // abrir o menu Mais já pede a janela, e ela entra pronta. Vale 1 min e uma vez: a de depois é pedida de novo
+    var antes = null, maisMenu = raiz.querySelector('[data-pu-mais-menu]');
+    var pedirAntes = function () {
+      var a = maisMenu.querySelector('[data-pu-jan-antes]');
+      if (!a || (antes && Date.now() - antes.em < 60000)) return;
+      antes = {url: a.getAttribute('data-pu-jan'), em: Date.now()};
+      antes.r = fetch(antes.url, {credentials: 'same-origin'});
+      antes.r.catch(function () { antes = null; });
+    };
+    if (maisMenu) maisMenu.addEventListener('toggle', function () { if (maisMenu.open) pedirAntes(); });
     var montarJan = function () {
       if (window.nexusConversa) window.nexusConversa(pjCorpo);
+      // a janela abre no texto: é só escrever
+      var cv = pjCorpo.querySelector('[data-pu-cv]'), tx = pjCorpo.querySelector('.conv-form textarea');
+      if (cv && tx && cv.getAttribute('data-pu-cv-aba') === 'conversa') tx.focus();
       novas = [];
       pjCorpo.querySelectorAll('[data-pu-dm-nova]').forEach(function (f) {
         if (window.NexusDemandaNova) novas.push(window.NexusDemandaNova(f));
@@ -114,7 +119,9 @@
     };
     var carregar = function (url, opcoes) {
       pjCorpo.setAttribute('aria-busy', 'true');
-      return fetch(url, Object.assign({credentials: 'same-origin'}, opcoes || {})).then(function (r) {
+      var pronta = !opcoes && antes && antes.url === url && Date.now() - antes.em < 60000 ? antes.r : null;
+      antes = null;
+      return (pronta || fetch(url, Object.assign({credentials: 'same-origin'}, opcoes || {}))).then(function (r) {
         if (r.redirected && /\/entrar/.test(r.url)) { location.reload(); return null; }     // a sessão do Nexus caiu
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.text();
@@ -148,8 +155,9 @@
       if (ev.target === pj) { pj.close(); return; }
       var s = ev.target.closest('[data-pu-seg]');
       if (s) {
-        var k = s.getAttribute('data-pu-seg');
-        pjCorpo.querySelectorAll('[data-pu-seg]').forEach(function (b) { b.setAttribute('aria-selected', b === s ? 'true' : 'false'); });
+        var k = s.getAttribute('data-pu-seg'), cv = pjCorpo.querySelector('[data-pu-cv]');
+        if (cv) cv.setAttribute('data-pu-cv-aba', k);
+        pjCorpo.querySelectorAll('[role="tab"][data-pu-seg]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-pu-seg') === k ? 'true' : 'false'); });
         pjCorpo.querySelectorAll('[data-pu-seg-painel]').forEach(function (p) { p.hidden = p.getAttribute('data-pu-seg-painel') !== k; });
         if (k === 'pedir') novas.forEach(function (n) { n.carregarPessoas(); });
         return;

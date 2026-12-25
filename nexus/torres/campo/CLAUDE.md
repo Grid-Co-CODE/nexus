@@ -1090,7 +1090,7 @@ tem que clicar"). Só no Painel de UM
 responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta.
 **Com o Insights vêm a conversa com a IA e o dossiê** (29/11/2026, Levi: "senti falta do chat, de eu conseguir perguntar
 para IA coisas específicas ali da usina. E também conseguir baixar o dossiê [...] ao lado esquerdo de exportar
-relatório"): embaixo do Insights, a mesma caixa do Nexus IA do prontuário (o pedaço `/t/campo/usinas/<id>/ia?parcial=1` e
+relatório"): embaixo do Insights, a caixa embutida do Nexus IA (no prontuário, desde 25/12/2026, ela é a janela do robô; o pedaço `/t/campo/usinas/<id>/ia?parcial=1` e
 o `comando/ia.js`, por delegação); e o "Baixar dossiê" à esquerda do "Exportar relatório", apagado até o clique numa
 usina, que passa a baixar o `dossie.md` dela. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
 `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights). O que se faz abre o prontuário da usina

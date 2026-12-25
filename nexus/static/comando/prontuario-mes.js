@@ -12,27 +12,12 @@
       return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
     });
   }
-  // a OS do item: a parada do COS abre o card da OS; o chamado, o Raio X (noutra aba)
-  function os(n, tipo) {
-    if (!n) return '';
-    if (tipo === 'chamado') {
-      return ' <a class="pu-diag-os" href="' + esc(nexusRota('/t/engenharia/equipe/os/')) + esc(n) + '?de=garantias" target="_blank" rel="noopener" title="Raio X da OS ' + esc(n) + ' (abre em outra aba)">Ver OS ' + esc(n) + '</a>';
-    }
-    return ' <button type="button" class="pu-diag-os" data-pm-os="' + esc(n) + '" title="Abrir o card da OS ' + esc(n) + '">Ver OS ' + esc(n) + '</button>';
-  }
   var LISTAS = [['pesou', 'O que pesou no mês', 'critico'], ['feito', 'O que foi feito', 'ok'], ['pendente', 'Segue pendente', 'alerta']];
   function desenhar(j) {
     var d = j.diag;
     if (d) {
       frase.textContent = d.situacao;
-      frase.classList.add('pu-par-t--ia');
-      corpo.innerHTML = LISTAS.map(function (l) {
-        var itens = d[l[0]] || [];
-        if (!itens.length) return '';
-        return '<div class="pu-diag-col pu-diag-col--' + l[2] + '"><h3>' + l[1] + '</h3><ul>' + itens.map(function (x) {
-          return '<li>' + esc(x.texto) + os(x.os, x.os_tipo) + '</li>';
-        }).join('') + '</ul></div>';
-      }).join('');
+      corpo.innerHTML = window.NexusDiag ? NexusDiag.blocos(el, d, LISTAS) : '';     // os blocos do prontuário (diag-ia.js)
     } else {
       frase.textContent = 'O diagnóstico de ' + mes;
       corpo.innerHTML = '<p class="pu-diag-texto">' + esc(j.texto) + '</p>';
@@ -63,8 +48,8 @@
       .catch(function () { frase.textContent = 'Os números de ' + mes + ' estão abaixo.'; });
   }
   el.addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-pm-os]');
-    if (b && window.NexusOsCard) window.NexusOsCard.abrirFolio(String(b.getAttribute('data-pm-os')), {status: ''});
+    var b = ev.target.closest('[data-pu-os]');
+    if (b && window.NexusOsCard) window.NexusOsCard.abrirFolio(String(b.getAttribute('data-pu-os')), {status: ''});
   });
   carregar(0);
 })();

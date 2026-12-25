@@ -490,15 +490,6 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .pu-diag-bt--fazer:hover{border-color:var(--verde);color:var(--verde-texto);background:var(--verde-suave)}
 .pu-diag-texto{margin:0;font-size:13.5px;line-height:1.5;white-space:pre-line}
 .pu-diag-fonte{margin:10px 0 0;font-size:12px;line-height:1.45;color:var(--mudo)}
-/* O prontuário por mês (18/11/2026): o seletor de mês no alto e a página do mês fechado (comando/usina_mes.html) */
-.pu-meses{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
-.pu-meses-r{margin-right:4px;color:var(--mudo);font:600 12px/18px var(--font-sans)}
-.pu-mes-op{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border:1px solid var(--linha-forte);border-radius:999px;
-  background:var(--superficie-2);color:var(--tinta);font:600 12.5px/18px var(--font-sans);text-decoration:none}
-.pu-mes-op:hover{border-color:var(--verde)}
-.pu-mes-op:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.pu-mes-op[aria-current="page"]{background:var(--verde-suave);border-color:var(--verde);color:var(--verde-texto)}
-.pu-mes-vig{color:var(--mudo);font-weight:400}
 .pm-mes{margin-left:6px;padding:2px 10px;border-radius:999px;background:var(--verde-suave);color:var(--verde-texto);
   font:600 13px/20px var(--font-sans);vertical-align:middle}
 .pm-diag{display:block}
@@ -853,8 +844,7 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .ia--embutida .ia-conversa{min-height:0;max-height:none;overflow:visible;padding:0}
 .ia--embutida .ia-conversa:empty{display:none}
 .ia--embutida .ia-turno{padding-top:12px;border-top:1px solid var(--linha)}
-.pu-ia{margin:0 0 16px}
-.pu-ia:empty,.cmu-ia:empty{display:none}
+.cmu-ia:empty{display:none}
 .cmu-ia{margin:0 0 16px}
 /* a tabela da resposta (a da carteira lista as usinas) e o link de cada usina */
 .ia-tab-rola{max-height:460px;overflow:auto;margin:4px 0 10px}
@@ -1127,3 +1117,197 @@ a.ins-titulo:hover{color:var(--verde-texto)}
   .inf-itens small{display:none}
   .inf-kpis > div:first-child{padding-left:16px}
 }
+
+/* O alto do prontuário da usina, compacto (25/12/2026, o mockup aprovado pelo Levi: "deixar o máximo resumido, compacto,
+   porém organizado"): a volta e o título numa linha; o nome com o cliente e a potência; quem atende em colunas; três botões */
+.pt-volta{display:flex;align-items:center;gap:10px;margin:0;font:500 12.5px/18px var(--font-sans);color:var(--mudo)}
+.pt-volta a{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.pt-cab{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 24px;margin-top:6px}
+.cn-erro + .pt-cab{margin-top:16px}
+.pt-id{flex:1 1 300px;min-width:0}
+.pt-nome{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0;font:700 25px/1.25 var(--font-sans);letter-spacing:-.01em;color:var(--tinta)}
+.pt-onde{margin-left:4px;font:500 14px/1.4 var(--font-sans);letter-spacing:0;color:var(--mudo)}
+.pt-gente{display:flex;flex-wrap:wrap;gap:8px 32px;margin:10px 0 0}
+.pt-gente dt{color:var(--mudo);font:400 11.5px/16px var(--font-sans)}
+.pt-gente dd{margin:0;color:var(--tinta);font:600 13.5px/20px var(--font-sans)}
+.pt-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.pt-acoes .pu-menu-caixa{left:auto;right:0}
+.pt-acoes .pt-mes .pu-menu-caixa{min-width:270px}
+.pt-mes-op{display:flex!important;justify-content:space-between;gap:12px}
+.pt-mes-op[aria-current="page"]{color:var(--verde-texto);font-weight:600}
+.pt-mes-op small{color:var(--mudo);font-size:12px;font-weight:400}
+/* o Nexus IA Insights numa borda só (Levi: "parecer um bloco só"): a frase, os ofensores e o que fazer em três blocos */
+.pt-ia{margin-top:16px;padding:14px;border:1px solid var(--linha-forte);border-radius:var(--raio-md)}
+.pt-ia-cab{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:8px 14px}
+.pt-ia-frase{margin:0;padding-top:3px;font:500 14.5px/1.5 var(--font-sans);color:var(--mudo)}
+.pt-ia-frase a{color:var(--tinta);font-weight:600;text-decoration:none}
+.pt-ia-frase a:hover{text-decoration:underline;text-underline-offset:4px}
+.pt-ia-lado{display:flex;align-items:center;gap:12px;color:var(--mudo);font-size:12px;white-space:nowrap}
+.pt-ia-lado button{margin:0}
+.pt-blocos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin-top:4px}
+.pt-dobra[hidden]{display:none}
+/* os principais ofensores: o que tira a usina da meta, do maior para o menor, e o que está atrasado */
+.pt-of{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:12px 0 0;padding:10px 0;border-top:1px solid var(--linha)}
+.pt-of>div{padding:0 14px}.pt-of>div:first-child{padding-left:0}.pt-of>div+div{border-left:1px solid var(--linha)}
+.pt-of dt{color:var(--mudo);font:400 12px/16px var(--font-sans)}
+.pt-of dd{margin:1px 0 0}
+.pt-of span{display:block;color:var(--tinta-2);font-size:12px;line-height:1.45}
+.pt-bl{--cor:var(--critico);overflow:hidden;border:1px solid var(--linha);border-top:3px solid var(--cor);border-radius:var(--raio-tag);background:var(--superficie)}
+.pt-bl--ok{--cor:var(--ok)}.pt-bl--alerta{--cor:var(--alerta)}
+.pt-bl h3{display:flex;align-items:center;justify-content:space-between;margin:0;padding:8px 14px;
+  background:color-mix(in srgb,var(--cor) 16%,var(--superficie));color:var(--tinta);font:600 14px/20px var(--font-sans)}
+.pt-bl h3 b{color:var(--cor);font-weight:700;font-variant-numeric:tabular-nums}
+.pt-bl ul{margin:0;padding:0;list-style:none}
+.pt-bl li{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:3px 12px;padding:10px 14px}
+.pt-bl li+li{border-top:1px solid var(--linha)}
+.pt-bl li>b{flex:1 1 100%;color:var(--tinta);font:600 13.5px/1.42 var(--font-sans)}
+.pt-bl li>span{flex:1 1 200px;color:var(--tinta-2);font-size:12.5px;line-height:1.5}
+.pt-bl li>div{display:flex;gap:6px;margin-left:auto}
+.pt-bl .pu-diag-bt{margin:0;padding:2px 11px}
+.pt-bl .pu-diag-oslink{font-size:inherit}
+@media (max-width:1100px){.pt-blocos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:767px){
+  .pt-of{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}.pt-of>div:nth-child(odd){padding-left:0;border-left:0}
+  .pt-cab{gap:8px}
+  .pt-ia-cab{grid-template-columns:auto 1fr}.pt-ia-frase{grid-column:1/-1;grid-row:2}.pt-ia-lado{justify-content:flex-end}
+  .pt-ia{padding:12px}.pt-ia-lado{gap:8px;min-width:0}.pt-ia-lado button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pt-acoes{width:100%}.pt-acoes .pu-menu{flex:1 1 0}.pt-acoes summary{width:100%;height:44px;justify-content:center}
+  .pt-acoes .pt-mes{flex:1 1 100%}
+  /* o menu sobe do pé da tela, por cima do robô */
+  .pt-acoes .pu-menu-caixa{position:fixed;left:16px;right:16px;top:auto;bottom:16px;z-index:60;min-width:0}
+}
+.pt-gente dd.mudo{color:var(--mudo);font-weight:400}
+.pt-selo{color:var(--tinta-2);background:var(--superficie-2)}
+.pt-blocos:empty,.pt-ia-lado span:empty{display:none}
+.pt-blocos .pu-diag-texto{grid-column:1/-1}
+.pt-of a{display:block;color:var(--tinta);font:600 15px/22px var(--font-sans);font-variant-numeric:tabular-nums;text-decoration:none}
+.pt-of a:hover{text-decoration:underline;text-underline-offset:4px}
+/* o item do menu que é botão (o Relatório) com a cara dos links */
+.pu-menu-caixa button{display:block;width:100%;padding:8px 10px;border:0;border-radius:6px;background:none;color:var(--tinta);
+  font:500 13px/1.4 var(--font-sans);text-align:left;cursor:pointer}
+.pu-menu-caixa button b{display:block;font-weight:600}
+.pu-menu-caixa button span{display:block;font-size:12px;line-height:1.4;color:var(--mudo)}
+.pu-menu-caixa button:hover,.pu-menu-caixa button:focus-visible{background:var(--superficie-2)}
+/* a janela dos comentários abre no texto: as abas só com demanda para ver, ou já no pedido */
+.pu-cv[data-pu-cv-aba="conversa"]:not([data-pu-cv-dem]) .pu-cv-seg{display:none}
+.pu-cv .conv-botoes{justify-content:flex-end}
+/* o robô fica por cima do canto: a página ganha o espaço dele no fim, e o último cartão nunca fica embaixo */
+.campo-nativa:has(> .pu){padding-bottom:72px}
+/* no celular o convite taparia o texto: fica só o robô */
+@media (max-width:767px){.pu ~ .cia .cia-balao{display:none}}
+
+/* O robô da Nexus IA no canto: o Comando › Contratos (30/11/2026; a janela flutuante, 01/12/2026, no lugar da barra lateral
+   que o Levi achou feia) e o prontuário da usina (25/12/2026, Levi: "um robozinho que fica ali suspenso [...] mais friendly"):
+   o robô no canto, o balão que convida uma vez por sessão e a janela compacta acima dele, como os assistentes das
+   empresas (Intercom, Zendesk, os bancos): cabeçalho curto com o chip do contrato e o menu "⋯", a conversa em balões de
+   cima para baixo, 3 sugestões só antes da 1ª pergunta, a caixa de texto presa no pé e as fontes numeradas. A caixa é a
+   Nexus IA de sempre (comando.css, .ia-*) no modo chat (data-ia-chat). contratos-ia.js e
+   comando/robo-ia.js */
+.cia-chama { position: fixed; right: 20px; bottom: 20px; z-index: 50; padding: 0; border: 0; background: none; cursor: pointer; }
+.cia-robo { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--verde); color: var(--sobre-verde); font-size: 28px; box-shadow: 0 8px 24px var(--sombra);
+  transition: transform .15s ease; }
+.cia-chama:hover .cia-robo, .cia-chama:focus-visible .cia-robo { transform: translateY(-2px); }
+.cia-chama:focus-visible { outline: none; } .cia-chama:focus-visible .cia-robo { outline: 2px solid var(--foco); outline-offset: 3px; }
+.cia-balao { position: fixed; right: 86px; bottom: 30px; z-index: 50; display: flex; align-items: center; gap: 2px;
+  padding: 4px 4px 4px 12px; border: 1px solid var(--linha-forte); border-radius: 14px 14px 4px 14px;
+  background: var(--superficie-2); box-shadow: 0 6px 18px var(--sombra); animation: cia-chega .3s ease-out both; }
+.cia-balao[hidden] { display: none; }
+.cia-balao-t { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; cursor: pointer;
+  color: var(--tinta); font: 500 13px/18px var(--font-sans); }
+.cia-balao-t .ph { font-size: 16px; color: var(--verde-texto); }
+.cia-balao-x { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--mudo); cursor: pointer; }
+.cia-balao-x:hover { background: var(--superficie-3); color: var(--tinta); }
+.cia--aberta .cia-balao { display: none; }
+@keyframes cia-chega { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.cia-janela { position: fixed; right: 20px; bottom: 88px; z-index: 55; display: flex; flex-direction: column;
+  width: 400px; height: min(620px, calc(100vh - 110px)); overflow: hidden; border: 1px solid var(--linha-forte);
+  border-radius: 16px; background: var(--fundo); box-shadow: 0 18px 48px var(--sombra);
+  transform-origin: bottom right; animation: cia-abre .18s ease-out; }
+.cia-janela[hidden] { display: none; }
+@keyframes cia-abre { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.cia-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cia-lendo { margin: 0; padding: 18px 16px; font-size: 13px; }
+.cia-cab { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--linha);
+  background: var(--superficie); }
+.cia-av { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px;
+  border-radius: 50%; background: var(--verde); color: var(--sobre-verde); font-size: 19px; }
+.cia-cab-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.cia-cab-t h2 { margin: 0; font: 600 14px/18px var(--font-sans); color: var(--tinta); }
+.cia-chip-sel { position: relative; display: inline-flex; align-items: center; justify-self: start; max-width: 100%; }
+.cia-chip-sel select { appearance: none; max-width: 230px; padding: 1px 22px 1px 8px; border: 1px solid var(--linha-forte);
+  border-radius: 999px; background: transparent; color: var(--tinta-2); font: 500 12px/18px var(--font-sans); cursor: pointer;
+  text-overflow: ellipsis; }
+.cia-chip-sel select:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.cia-chip-sel .ph { position: absolute; right: 7px; font-size: 11px; color: var(--mudo); pointer-events: none; }
+.cia-icone { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px;
+  border: 0; border-radius: 8px; background: none; color: var(--mudo); font-size: 18px; cursor: pointer; }
+.cia-icone:hover, .cia-icone[aria-expanded="true"] { background: var(--superficie-3); color: var(--tinta); }
+.cia-icone:focus-visible { outline: 2px solid var(--foco); outline-offset: 1px; }
+.cia-menu-w { position: relative; }
+.cia-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 2; display: grid; min-width: 230px; padding: 6px;
+  border: 1px solid var(--linha-forte); border-radius: 12px; background: var(--superficie-2); box-shadow: 0 10px 28px var(--sombra); }
+.cia-menu[hidden] { display: none; }
+.cia-menu > button, .cia-menu > a, .cia-menu-ck { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 0;
+  border-radius: 8px; background: none; color: var(--tinta); font: 400 13px/18px var(--font-sans); text-decoration: none;
+  text-align: left; cursor: pointer; }
+.cia-menu > button:hover, .cia-menu > a:hover, .cia-menu-ck:hover { background: var(--superficie-3); }
+.cia-menu .ph { font-size: 16px; color: var(--mudo); }
+.cia-menu-ck input { margin: 0; accent-color: var(--verde); }
+.cia-menu-pe { margin: 4px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--linha); color: var(--mudo); font-size: 11.5px; line-height: 15px; }
+
+/* a conversa: a saudação e os balões rolam; a caixa de texto fica presa no pé */
+.cia-rolo { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 14px 0; }
+.cia-ola { align-self: flex-start; max-width: 88%; margin-bottom: 10px; padding: 9px 12px; border-radius: 14px 14px 14px 4px;
+  background: var(--superficie-2); color: var(--tinta); font-size: 13.5px; line-height: 1.5; }
+.cia-rolo .ia--embutida { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: transparent; }
+.cia-rolo .ia-cab { display: none; }
+.cia-rolo .ia-aviso { order: 0; }
+.cia-rolo .ia-sugestoes { order: 1; }
+.cia-rolo .ia-conversa { order: 2; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+.cia-rolo .ia:has(.ia-turno) .ia-sugestoes { display: none; }
+.cia-rolo .ia-sugestao { font-size: 12.5px; padding: 5px 12px; }
+.cia-rolo .ia-turno { padding-top: 0; border-top: 0; gap: 8px; }
+.cia-rolo .ia-pergunta { max-width: 85%; border-radius: 14px 14px 4px 14px; background: var(--verde-suave); color: var(--tinta); font-size: 13.5px; }
+.cia-rolo .ia-respostas { justify-items: start; }
+.cia-rolo .ia-r { max-width: 92%; padding: 10px 12px; border: 0; border-radius: 14px 14px 14px 4px; background: var(--superficie-2); }
+.cia-rolo .ia-r--erro { border: 1px solid var(--critico-suave); }
+.cia-rolo .ia-r-cab, .cia-rolo .ia-r-pe { display: none; }
+.cia-rolo .ia-lendo { display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 14px 14px 14px 4px;
+  background: var(--superficie-2); color: var(--mudo); }
+.cia-rolo .ia-form { order: 3; position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: flex-end; gap: 8px; margin-left: -14px; margin-right: -14px;
+  padding: 10px 12px 12px; border-top: 1px solid var(--linha); background: var(--fundo); }
+.cia-rolo .ia--embutida .ia-form textarea { flex: 1; min-height: 40px; max-height: 120px; padding: 9px 14px; border-radius: 20px;
+  resize: none; font-size: 13.5px; }
+.cia-rolo .ia-modo { display: none; }
+.cia-rolo .ia-form [data-ia-enviar] { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 0;
+  justify-content: center; }
+.cia-rolo .ia-form [data-ia-enviar] .ph { font-size: 18px; }
+/* os três pontinhos: o robô "digitando" (a espera da resposta e a abertura da janela) */
+.ia-digita { display: inline-flex; gap: 4px; }
+.ia-digita i { width: 6px; height: 6px; border-radius: 50%; background: var(--mudo); animation: cia-ponto 1s ease-in-out infinite; }
+.ia-digita i:nth-child(2) { animation-delay: .15s; } .ia-digita i:nth-child(3) { animation-delay: .3s; }
+@keyframes cia-ponto { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+/* as fontes: o número pequeno no texto e a linha "Fontes" no pé; os dois abrem o contrato na página, com o trecho marcado */
+.cia .ia-cita-n { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin: 0 1px;
+  padding: 0 4px; border: 0; border-radius: 5px; background: var(--verde-suave); color: var(--verde-texto); cursor: pointer;
+  font: 600 10.5px/16px var(--font-sans); vertical-align: 2px; }
+.cia .ia-cita-n:hover, .cia .ia-cita-n:focus-visible { background: var(--verde); color: var(--sobre-verde); outline: none; }
+.cia .ia-fontes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 8px; border-top: 1px solid var(--linha); }
+.cia .ia-fontes-t { width: 100%; color: var(--mudo); font-size: 11.5px; }
+.cia .ia-fonte { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--linha-forte);
+  border-radius: 999px; background: none; color: var(--tinta-2); cursor: pointer; font: 500 11.5px/16px var(--font-sans); }
+.cia .ia-fonte .ph { color: var(--verde-texto); }
+.cia .ia-fonte:hover, .cia .ia-fonte:focus-visible { border-color: var(--verde); color: var(--tinta); outline: none; }
+.cia-rolo .ia--embutida .ia-acao, .cia-rolo .ia--embutida .ia-demanda { grid-template-columns: minmax(0, 1fr); }
+.cia-rolo .ia--embutida .ia-acao-setor { justify-self: start; }
+.cia-rolo .ia--embutida .ia-acao-botoes { justify-content: flex-start; }
+@media (max-width: 640px) {
+  .cia-chama { right: 14px; bottom: 14px; }
+  .cia-balao { right: 78px; bottom: 24px; }
+  .cia-janela { inset: 0; width: auto; height: auto; border: 0; border-radius: 0; }
+  .cia--aberta .cia-chama { display: none; }
+.cia .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pu-cv .so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cia-cab-s{overflow:hidden;color:var(--mudo);font:400 12px/16px var(--font-sans);text-overflow:ellipsis;white-space:nowrap}

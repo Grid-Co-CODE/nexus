@@ -7,7 +7,10 @@
    `NexusDiag.ligar(el, ctx)`: `el` é a seção `[data-pu-diag]`; `ctx.chave` guarda no navegador o recolhido (o
    prontuário); `ctx.fora` = o Painel: o cartão, o card da OS e a janela do Fazer abrem o prontuário da usina noutra aba,
    já no lugar (#pu-<cartão>, ?os=, ?jan=), e a seção abre aberta só com `data-pu-diag-aberto`; `ctx.cardOs` = a página
-   tem o card da OS (oscreator/card_os_abrir.html), e o "Ver OS" o abre ali mesmo. */
+   tem o card da OS (oscreator/card_os_abrir.html), e o "Ver OS" o abre ali mesmo.
+   `ctx.blocos` = o prontuário desde 25/12/2026 (o mockup aprovado pelo Levi): três blocos por cor, cada item com a ação em
+   cima e o detalhe embaixo, e o número da OS no texto já é o link. A frase é a calculada pelo Nexus (`data-pu-diag-calc`),
+   que já vem na página, e o recolher leva junto os ofensores (`data-pu-diag-dobra`). */
 (function () {
   'use strict';
 
@@ -58,9 +61,10 @@
     return '<a class="' + classe + '" href="' + escD(nexusRota('/t/engenharia/equipe/os/')) + escD(n) + de +
       '" target="_blank" rel="noopener" title="' + dica + '">' + html + '</a>';
   }
-  function osFrase(el, n, tipo) {
-    if (tipo === 'os' || tipo === 'religamento' || !tipo) return botaoOs(el, n, 'pu-diag-oslink', 'OS ' + escD(n));
-    return raioX(n, tipo, 'pu-diag-oslink', 'OS ' + escD(n), 'Raio X da OS ' + escD(n));
+  function osFrase(el, n, tipo, rotulo) {
+    var t = rotulo || 'OS ' + escD(n);
+    if (tipo === 'os' || tipo === 'religamento' || !tipo) return botaoOs(el, n, 'pu-diag-oslink', t);
+    return raioX(n, tipo, 'pu-diag-oslink', t, 'Raio X da OS ' + escD(n));
   }
   function fraseClicavel(d, el) {
     // o tipo de cada OS: o da frase (o servidor confere no dossiê) e, no diagnóstico guardado de antes, o dos itens
@@ -137,8 +141,49 @@
 
   var LISTAS_DIAG = [['tem_que_fazer', 'Tem que fazer', 'critico'], ['pode_fazer', 'Pode fazer', 'ok'],
                      ['pendente', 'Pendente com outros', 'alerta']];
+  // ── os blocos do prontuário (25/12/2026) ───────────────────────────────────────────────────────────────────────────
+  // a ação e o detalhe saem do próprio item: a 1ª vírgula, dois-pontos ou ponto e vírgula fora dos parênteses, depois de
+  // 12 letras (o texto antigo, de antes do pedido "a ação primeiro e, depois de dois-pontos, o detalhe", também parte)
+  function partir(t) {
+    var fundo = 0;
+    t = String(t || '').trim();
+    for (var i = 0; i < t.length - 1; i++) {
+      if (t[i] === '(') fundo++;
+      else if (t[i] === ')') fundo--;
+      else if (!fundo && i > 12 && /[,:;]/.test(t[i]) && t[i + 1] === ' ') {
+        var r = t.slice(i + 2).trim().replace(/^que /, '').replace(/\.$/, '');
+        return [t.slice(0, i), r.charAt(0).toUpperCase() + r.slice(1)];
+      }
+    }
+    return [t.replace(/\.$/, ''), ''];
+  }
+  // "OS 20494, 18374 e 20172": cada número é o link da OS dele
+  function comOs(el, t, tipo) {
+    return escD(t).replace(/OS (\d{4,6}(?:(?:, | e )\d{4,6})*)/g, function (_t, ns) {
+      return 'OS ' + ns.replace(/\d{4,6}/g, function (n) { return osFrase(el, n, tipo, n); });
+    });
+  }
+  // `listas` = [[chave, título, tom]]; `botoes(lista, item)` = o que vai à direita (nada no mês fechado)
+  function blocos(el, d, listas, botoes) {
+    el._nxCtx = el._nxCtx || {};
+    return listas.map(function (l) {
+      var itens = d[l[0]] || [];
+      if (!itens.length) return '';
+      return '<section class="pt-bl pt-bl--' + l[2] + '"><h3>' + l[1] + '<b>' + itens.length + '</b></h3><ul>' + itens.map(function (x) {
+        var p = partir(x.texto), det = p[1], b = botoes ? botoes(l[0], x) : '';
+        if (x.os && String(x.texto).indexOf(x.os) < 0) det += (det ? ' · ' : '') + 'OS ' + x.os;
+        return '<li><b>' + comOs(el, p[0], x.os_tipo) + '</b>' + (det ? '<span>' + comOs(el, det, x.os_tipo) + '</span>' : '') +
+          (b ? '<div>' + b + '</div>' : '') + '</li>';
+      }).join('') + '</ul></section>';
+    }).join('');
+  }
+  function hoje() {
+    var h = new Date();
+    return String(h.getDate()).padStart(2, '0') + '/' + String(h.getMonth() + 1).padStart(2, '0');
+  }
+
   function recolher(el, sim) {
-    var corpo = el.querySelector('[data-pu-diag-corpo]'), bt = el.querySelector('[data-pu-diag-alterna]');
+    var corpo = el.querySelector('[data-pu-diag-dobra]') || el.querySelector('[data-pu-diag-corpo]'), bt = el.querySelector('[data-pu-diag-alterna]');
     corpo.hidden = sim;
     bt.setAttribute('aria-expanded', sim ? 'false' : 'true');
     bt.querySelector('span').textContent = sim ? 'Ver o que fazer' : 'Recolher';
@@ -154,14 +199,18 @@
   function desenharDiag(el, j) {
     var frase = el.querySelector('[data-pu-diag-frase]'), corpo = el.querySelector('[data-pu-diag-corpo]');
     var fonte = el.querySelector('[data-pu-diag-fonte]'), bt = el.querySelector('[data-pu-diag-alterna]');
-    var d = j.diag;
+    var d = j.diag, emBlocos = !!el._nxCtx.blocos;
     if (d) {
-      frase.innerHTML = fraseClicavel(d, el);
-      frase.classList.add('pu-par-t--ia');
+      // a frase calculada já está na página, e com o dado de agora: a guardada de madrugada não a troca
+      if (!frase.hasAttribute('data-pu-diag-calc')) {
+        frase.innerHTML = fraseClicavel(d, el);
+        frase.classList.add('pu-par-t--ia');
+      }
       // o selo diz de quem é a leitura, na cor do nível do parecer (14/11/2026, Levi: "mude o nome de 'Pede ação agora'
       // para Nexus IA Insights"); sem a IA, fica o título do parecer
       el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights';
-      corpo.innerHTML = LISTAS_DIAG.map(function (l) {
+      corpo.innerHTML = emBlocos ? blocos(el, d, LISTAS_DIAG, function (lista, x) { return botaoDiag(el, j, lista, x).trim(); })
+        : LISTAS_DIAG.map(function (l) {
         var itens = d[l[0]] || [];
         if (!itens.length) return '';
         return '<div class="pu-diag-col pu-diag-col--' + l[2] + '"><h3>' + l[1] + '</h3><ul>' + itens.map(function (x) {
@@ -171,14 +220,23 @@
     } else {
       corpo.innerHTML = '<p class="pu-diag-texto">' + escD(j.texto) + '</p>';
     }
-    fonte.textContent = 'Diagnóstico da IA de ' + (j.data || 'hoje') + (j.hora ? ', feito às ' + j.hora : '') +
-      (j.rotulo ? ' pelo ' + j.rotulo : '') + ', com a performance até ontem e as pendências daquela hora. ' +
+    var origem = 'Diagnóstico da IA de ' + (j.data || 'hoje') + (j.hora ? ', feito às ' + j.hora : '') +
+      (j.rotulo ? ' pelo ' + j.rotulo : '') + ', com a performance até o último dia com dado e as pendências daquela hora. ' +
       'É um por dia: quem abrir hoje vê este mesmo.' + (j.troca ? ' ' + j.troca : '') +
       // o insight reaproveitado de madrugada (19/11/2026): o dossiê da usina está idêntico ao daquele dia
       (j.sem_mudanca_desde ? ' O dossiê da usina não mudou desde ' + j.sem_mudanca_desde + ': o diagnóstico é o daquele dia.' : '') +
       // o que a conferência do Nexus não achou no dossiê (18/11/2026: o número de desligamentos)
       (j.conferir && j.conferir.length ? ' A conferir: ' + j.conferir.join('; ') + '.' : '');
-    fonte.hidden = false;
+    // no prontuário, a origem é a hora ao lado do Recolher, e o resto fica no passar do mouse (Levi: sem recado no pé)
+    var hora = el.querySelector('[data-pu-diag-hora]');
+    if (hora) {
+      hora.textContent = (!j.data || j.data === hoje() ? 'hoje' : j.data) + (j.hora ? ', ' + j.hora : '');
+      hora.title = origem;
+      fonte.hidden = true;
+    } else {
+      fonte.textContent = origem;
+      fonte.hidden = false;
+    }
     if (corpo.innerHTML) {
       bt.hidden = false;
       recolher(el, recolhidoDe(el));
@@ -256,13 +314,15 @@
     el._nxCtx = ctx || {};
     var bt = el.querySelector('[data-pu-diag-alterna]');
     bt.addEventListener('click', function () {
-      var sim = !el.querySelector('[data-pu-diag-corpo]').hidden;
+      var sim = bt.getAttribute('aria-expanded') === 'true';
       recolher(el, sim);
       if (el._nxCtx.chave) {
         try { localStorage.setItem(el._nxCtx.chave, sim ? '1' : '0'); } catch (e) { /* segue sem lembrar */ }
       }
     });
+    // os ofensores já estão na página: quem deixou recolhido não os vê abrir e fechar
+    if (el.querySelector('[data-pu-diag-dobra]') && !bt.hidden) recolher(el, recolhidoDe(el));
     carregarDiag(el, 0);
   }
-  window.NexusDiag = {ligar: ligar, botoesDoItem: botoesDoItem};
+  window.NexusDiag = {ligar: ligar, botoesDoItem: botoesDoItem, blocos: blocos};
 })();

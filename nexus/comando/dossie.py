@@ -34,7 +34,7 @@ from datetime import date, datetime
 
 from . import prontuario as PR
 
-VERSAO = 8
+VERSAO = 9
 # a cor da tela em palavras (a régua é a de cada tela dona; aqui só o nome)
 GRAVIDADE = {"critico": "crítico", "alerta": "atenção", "atencao": "atenção", "semcom": "sem comunicação",
              "info": "informativo", "ok": "em dia", "neutro": ""}
@@ -112,7 +112,10 @@ def _identificacao(x: dict, u: dict, cu: dict, p: dict, com_pessoas: bool) -> li
 
 def _parecer(p: dict, com_pessoas: bool) -> list[str]:
     par = p.get("parecer") or {}
-    out = [f"- Parecer: {_t(par.get('titulo'))} ({_g(par.get('nivel')) or 'em dia'})", f"- Em uma frase: {_t(par.get('frase'))}"]
+    from . import ofensores as OF
+    # a frase e os ofensores que a tela já mostra (25/12/2026): a IA escreve só o que fazer com eles
+    out = OF.linhas_do_dossie(p.get("ofensores"))
+    out += [f"- Parecer: {_t(par.get('titulo'))} ({_g(par.get('nivel')) or 'em dia'})", f"- Em uma frase: {_t(par.get('frase'))}"]
     itens = p.get("atencao") or []
     if itens:
         out += ["", f"O que pede atenção agora ({len(itens)}), do mais grave para o menos:"]
@@ -133,7 +136,10 @@ def _performance(x: dict, u: dict, cu: dict, p: dict) -> list[str]:
     out = []
     if perf.get("periodo"):
         out.append(f"- O mês corrente é parcial: os números cobrem {perf['periodo']}.")
-        out.append("- Janela da meta, da geração, do PR e da disponibilidade do mês corrente: até ontem (hoje não entra).")
+        # o último dia com dado de verdade (25/12/2026: em 25/12 o texto dizia "até ontem" com o último dado de 20/12)
+        ult = (p.get("ofensores") or {}).get("ult")
+        out.append("- Janela da meta, da geração, do PR e da disponibilidade do mês corrente: "
+                   + (f"até {ult}, o último dia com dado (depois dele ainda não há leitura)." if ult else "até ontem (hoje não entra)."))
     if not perf.get("medidores"):
         out.append(f"- Meta, PR e disponibilidade do mês: {SEM_DADO}.")
     for m in perf.get("medidores") or []:
@@ -358,6 +364,17 @@ def _observacoes(extras: dict, com_pessoas: bool) -> list[str]:
     return out
 
 
+def _os_vinculada(oss: list | None, abertas: list | None) -> str:
+    """A OS que a Performance vinculou à string na tela Strings e trackers (25/12/2026, Levi: sem OS de recomposição, a
+    string é da Performance; com ela, é direcionar a equipe). None = os vínculos não abriram: não se diz nada."""
+    if oss is None:
+        return ""
+    if not oss:
+        return "; OS vinculada: nenhuma"
+    return "; OS vinculada: " + ", ".join(
+        f"{o} ({'aberta' if o in abertas else 'já fechada'})" if abertas else str(o) for o in oss)
+
+
 def _strings(p: dict) -> list[str]:
     """As strings fora e os trackers parados agora, e o mês (16/11/2026: a informação não chegava à IA)."""
     st = p.get("strings")
@@ -367,13 +384,13 @@ def _strings(p: dict) -> list[str]:
     if st["inversores"]:
         out.append(f"- Strings fora agora: {sum(i['n'] for i in st['inversores'])}, em {len(st['inversores'])} inversores")
         out += [f"  - {i['inversor']}: {i['n']} strings ({', '.join(i['strings'])}), fora desde {i['desde']}, perda até agora "
-                f"{i['perda']}" for i in st["inversores"]]
+                f"{i['perda']}" + _os_vinculada(i.get("os"), p.get("os_abertas")) for i in st["inversores"]]
     else:
         out.append("- Nenhuma string fora agora.")
     if st["trackers"]:
         cron = sum(1 for t in st["trackers"] if t["cronico"])
         out.append(f"- Trackers parados agora: {len(st['trackers'])}" + (f" ({cron} crônicos)" if cron else "") + ": "
-                   + ", ".join(t["tracker"] for t in st["trackers"][:60]) + (" e mais" if len(st["trackers"]) > 60 else ""))
+                   + ", ".join(t["tracker"] + (f" (OS {', '.join(t['os'])})" if t.get("os") else "") for t in st["trackers"][:60]) + (" e mais" if len(st["trackers"]) > 60 else ""))
     else:
         out.append("- Nenhum tracker parado agora.")
     m = st["mes"]
@@ -750,7 +767,8 @@ COMO_LER = (
     # 19/11/2026, Levi: "Cada dado precisa declarar a sua janela de tempo (hoje, até ontem, mês parcial) para que o texto
     # não se contradiga"
     "- Cada número tem a sua JANELA de tempo, e ela vem escrita junto dele: AGORA ou HOJE (o COS agora, as OS, as "
-    "pendências, a última ronda); ATÉ ONTEM (a meta, a geração, o PR e a disponibilidade do mês corrente, que é parcial); "
+    "pendências, a última ronda); ATÉ O ÚLTIMO DIA COM DADO (a meta, a geração, o PR e a disponibilidade do mês corrente, que "
+    "é parcial; a seção da Performance diz que dia é); "
     "e NO MÊS, SÓ AS JÁ NORMALIZADAS (os desligamentos da tabela por mês: a parada aberta agora não está nela). Não junte "
     "números de janelas diferentes sem dizer a janela de cada um.",
     # 19/11/2026: as duas fontes novas (a programação do PCM e o contrato)

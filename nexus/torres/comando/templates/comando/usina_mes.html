@@ -11,28 +11,27 @@
    diagnóstico moram em nexus/comando/diagnostico_mes.py. #}
 {% macro n(v, casas=1) %}{% if v is none %}—{% else %}{{ ('%.' ~ casas ~ 'f')|format(v)|replace('.', ',') }}{% endif %}{% endmacro %}
 <div class="campo-nativa pm">
-  <p class="cmu-volta"><a class="cn-link" href="{{ raiz }}/t/campo/usinas"><i class="ph ph-arrow-left" aria-hidden="true"></i> Usinas</a></p>
+  <p class="pt-volta"><a class="cn-link" href="{{ raiz }}/t/campo/usinas"><i class="ph ph-arrow-left" aria-hidden="true"></i> Usinas</a><span>Prontuário da usina · mês fechado</span></p>
   {% for tema, e in d.erros.items() %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ nomes_tema.get(tema, tema) }} deste mês: essa parte ficou de fora, o resto da página vale.</span></div>{% endfor %}
 
-  <header class="cu-cab">
-    <div class="cu-id">
-      <p class="gc-eyebrow">Prontuário da usina · mês fechado</p>
-      <h1 class="cu-nome cmu-nome">{{ d.usina }} <span class="pm-mes">{{ mes_rot }}</span></h1>
-      <p class="cu-onde">{{ d.cliente or '—' }}{% if d.cidade %} · {{ d.cidade }}{% if d.uf %}/{{ d.uf }}{% endif %}{% endif %}{% if d.potencia_mwp is not none %} · {{ n(d.potencia_mwp) }} MWp{% endif %}</p>
+  {# o mesmo alto do prontuário (25/12/2026): o mês no menu e o Insights numa borda só, com o que fazer em blocos #}
+  <header class="pt-cab">
+    <div class="pt-id">
+      <h1 class="pt-nome">{{ d.usina }} <span class="pt-onde">{{ d.cliente or '—' }}{% if d.potencia_mwp is not none %} · {{ n(d.potencia_mwp) }} MWp{% endif %}</span></h1>
     </div>
-    <div class="pu-acoes">
+    <div class="pt-acoes">
+      {% include "comando/_meses.html" %}
       <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/campo/usinas/{{ d.uid }}/relatorio.pdf?mes={{ mes }}" title="O relatório da usina deste mês, em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Relatório de {{ d.mes_txt }}</a>
     </div>
   </header>
-  {% include "comando/_meses.html" %}
 
   {# o Nexus IA Insights do mês: um por usina por mês, guardado; a página não espera por ele (prontuario-mes.js) #}
-  <section class="pu-parecer pu-diag pm-diag" aria-labelledby="pm-diag-t" data-pm-diag="{{ raiz }}/t/campo/usinas/{{ d.uid }}/ia/diagnostico?mes={{ mes }}" data-pm-mes="{{ d.mes_txt }}">
-    <div class="pu-diag-linha">
-      <span class="pu-par-selo"><span>Nexus IA Insights · {{ d.mes_txt }}</span></span>
-      <h2 class="pu-par-t" id="pm-diag-t" data-pm-frase>A IA está lendo o fechamento de {{ d.mes_txt }}…</h2>
+  <section class="pt-ia" aria-labelledby="pm-diag-t" data-pm-diag="{{ raiz }}/t/campo/usinas/{{ d.uid }}/ia/diagnostico?mes={{ mes }}" data-pm-mes="{{ d.mes_txt }}">
+    <div class="pt-ia-cab">
+      <span class="pu-par-selo pt-selo"><span>Nexus IA Insights · {{ d.mes_txt }}</span></span>
+      <h2 class="pt-ia-frase" id="pm-diag-t" data-pm-frase>A IA está lendo o fechamento de {{ d.mes_txt }}…</h2>
     </div>
-    <div class="pu-diag-corpo" data-pm-corpo hidden></div>
+    <div class="pt-blocos" data-pm-corpo hidden></div>
     <p class="pu-diag-fonte" data-pm-fonte hidden></p>
   </section>
 
@@ -109,5 +108,6 @@
   </section>
 </div>
 {% include "oscreator/card_os_abrir.html" %}
+<script src="{{ url_for('static', filename='comando/diag-ia.js') }}" defer></script>
 <script src="{{ url_for('static', filename='comando/prontuario-mes.js') }}" defer></script>
 {% endblock %}
