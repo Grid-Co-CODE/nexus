@@ -17021,10 +17021,10 @@ function historicoSimulacoesRepasseEquipeHtml(historico){
    na mão se for um caso fora do padrão. Fornecedor vem de `fornecedoresAtivos()`, com opção
    "— Nenhum —" (continua opcional). O espaço que sobrou virou o campo Observação. */
 /* Pagamentos parciais (22/12/2026, pedido do HEAD da zeladoria): quando o pagamento de uma parcela vai entrando aos
-   poucos (ex.: 90 mil previstos, paga 70 em dezembro e 20 em janeiro), cada pedaço some aqui com a PRÓPRIA data — pra
+   poucos (ex.: uma parte em dezembro e o resto em janeiro), cada pedaço some aqui com a PRÓPRIA data — pra
    contar no "Já pago" do mês em que de fato saiu do caixa, e não tudo de uma vez no mês da parcela. Quando a parcela
    fecha (Data realizada preenchida), o que falta pra bater o valor total conta como um último "pagamento" na data
-   realizada — se já tinha pago os 70 e fecha com 20 a mais, o total sobe pros 90 certos, nunca pros 70+90. */
+   realizada — o total sobe só até o valor da parcela, nunca a parte já paga mais a parcela inteira. */
 var editingPagParcialId = null;
 function somaPagamentosParciais(f){ return r2((f.pagamentosParciais || []).reduce(function(s, p){ return s + (Number(p.valor) || 0); }, 0)); }
 /* Todo pagamento de fato recebido desta parcela, cada um com sua data — para somar por mês de verdade. */

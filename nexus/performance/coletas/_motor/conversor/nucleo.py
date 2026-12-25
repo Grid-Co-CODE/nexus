@@ -296,7 +296,8 @@ def _bucket_curto(caminho):
         ws = wb.worksheets[0]
         linhas = []
         for i, r in enumerate(ws.iter_rows(values_only=True)):
-            if i == 0 and (not r or norm(r[0]) != "bucket"):
+            # o "bucket" em qualquer coluna: o export da Tupi Paulista (15/12/2026) vem com as colunas em ordem alfabética
+            if i == 0 and (not r or "bucket" not in [norm(x) for x in r]):
                 return None
             linhas.append(tuple(r))
             if i >= BUCKET_LINHAS:

@@ -1048,28 +1048,49 @@ BUCKET_CANAIS = {
     "ghi": ("ir_ghi", "irradiancia_ghi", "irradiacao_ghi", "pira_ghi1", "ir_ghi1", "pira_ghi", "rad_ghi"),
     "temp": ("temp_modulo", "temp_mod", "temp_modulo1", "temp_mod1", "temp_pv"),
 }
+# A ESTAÇÃO DA TUPI PAULISTA (Levi, 15/12/2026, "dados_Dezembro_2026 (11).xlsx": "faz o conversor interpretar esses dados
+# de estação meteorológica de Tupi Paulista"). O mesmo export, com três diferenças que o leitor de 30/11 não via:
+# - as colunas vêm em ordem ALFABÉTICA ("absorvidade1_avg" na A1, o "bucket" na 11ª): o arquivo caía como formato novo.
+#   O "bucket" vale em qualquer coluna;
+# - -1 é o "sem leitura" desta estação, em TODOS os canais ao mesmo tempo (a chuva_total também vai a -1), e o minuto
+#   misturado tem a média entre o -1 e a leitura (chuva_total_avg 152,4 com o contador em 919,4). O minuto em que o
+#   _min (ou a média) é -1 sai e vira buraco: o dia entra com o que foi medido e a observação, como o resto do app. Sem
+#   isso, o -1 contava como 0 W/m² e o 13/12 (sem leitura das 13:59 em diante) fechava sem aviso nenhum. Na madrugada a
+#   estação lê -0,3/-0,4 de verdade, que não é -1;
+# - a usina não vem no arquivo, e o BD diz qual é: o IPOA e o GHI diários do arquivo são os da aba em 4 ou mais
+#   comparações (dia e canal), 80% dentro de 3%, só nos dias que a estação mediu inteiros de 06 a 18 h (ver
+#   _dias_bucket). Tupi Paulista: 12 de 12 (02, 03, 05, 07, 11 e 12/12/2026, a maior diferença 2,5%: o BD vem desta
+#   estação pela coleta); nos dois BDs, a aba seguinte bate 2 de 6 (Pacaembu, a vizinha). A régua só procura no BD_Performance (destino pelo
+#   EtmBucketPerformance, e lá só em célula vazia, como o datalogger 8057): o export da Lara do BD_Thopen segue na aba
+#   "Sem usina" (Levi, 26/11/2026). Mais de uma aba que bate e não é a mesma estação: pergunta. Nenhuma: "Sem usina".
+BUCKET_SEM_LEITURA = -1
+BUCKET_CASA, BUCKET_CASA_DIAS, BUCKET_CASA_FRACAO = 0.03, 4, 0.8
 
 
 def _formato_bucket(arq):
-    """{'tipo': 'bucket', 'poa', 'ghi', 'temp', 'chuva', ...} com os índices das colunas, ou None."""
+    """{'tipo': 'bucket', 'ib', 'poa', 'ghi', 'temp', 'chuva', 'min', ...} com os índices das colunas, ou None."""
     if arq.ext not in (".xlsx", ".xlsm"):
         return None
     for _, linhas in arq.planilhas():
         if not linhas:
             continue
         h = [norm(x) for x in linhas[0]]
-        if not h or h[0] != "bucket":
+        if "bucket" not in h:
             continue
 
         def canal(tipo):
             for base in BUCKET_CANAIS[tipo]:
                 if base + "_avg" in h:
-                    return h.index(base + "_avg")
-            return None
+                    return h.index(base + "_avg"), (h.index(base + "_min") if base + "_min" in h else None)
+            return None, None
 
+        (poa, poa_m), (ghi, ghi_m), (temp, temp_m) = canal("poa"), canal("ghi"), canal("temp")
         jc = next((h.index("chuva_total" + s) for s in ("_last", "_max", "_avg") if "chuva_total" + s in h), None)
-        fmt = {"tipo": "bucket", "poa": canal("poa"), "ghi": canal("ghi"), "temp": canal("temp"),
-               "chuva": (jc, "total") if jc is not None else None, "nomes": None, "etm": []}
+        fmt = {"tipo": "bucket", "ib": h.index("bucket"), "poa": poa, "ghi": ghi, "temp": temp,
+               "chuva": (jc, "total") if jc is not None else None,
+               "min": {"IPOA": poa_m, "GHI": ghi_m, "Temperatura": temp_m,
+                       "Chuva": h.index("chuva_total_min") if "chuva_total_min" in h else None},
+               "nomes": None, "etm": []}
         return fmt if fmt["poa"] is not None or fmt["ghi"] is not None else None
     return None
 
@@ -1086,52 +1107,207 @@ def _hora_bucket(v):
     return None
 
 
+_CACHE_BUCKET = {}          # o reconhecer (que casa a usina pelo BD) e o ler usam a mesma leitura do arquivo
+
+
 def _pontos_bucket(caminho, fmt):
     """{(canal, datetime): valor} do export inteiro, em read_only e só das colunas usadas (o arquivo tem até 135 MB).
-    -999 é o "sem leitura" do export e fica fora aqui; o resto da faixa é com o _fechar_dia."""
+    -999 é o "sem leitura" do export da Lara e -1 o da Tupi Paulista (ver BUCKET_SEM_LEITURA): ficam fora aqui; o resto
+    da faixa é com o _fechar_dia."""
     import openpyxl
-    canais = [(c, j) for c, j in (("IPOA", fmt["poa"]), ("GHI", fmt["ghi"]), ("Temperatura", fmt.get("temp")),
-                                  ("Chuva", (fmt.get("chuva") or (None,))[0])) if j is not None]
+    try:
+        st = os.stat(caminho)
+        chave = (os.path.normcase(os.path.abspath(caminho)), st.st_size, st.st_mtime_ns, fmt.get("ib", 0))
+    except OSError:
+        chave = None
+    if chave in _CACHE_BUCKET:
+        return _CACHE_BUCKET[chave]
+    mins = fmt.get("min") or {}
+    canais = [(c, j, mins.get(c)) for c, j in (("IPOA", fmt["poa"]), ("GHI", fmt["ghi"]),
+                                               ("Temperatura", fmt.get("temp")),
+                                               ("Chuva", (fmt.get("chuva") or (None,))[0])) if j is not None]
+    ib = fmt.get("ib", 0)
     out = {}
     wb = openpyxl.load_workbook(caminho, read_only=True, data_only=True)
     try:
         for i, r in enumerate(wb.worksheets[0].iter_rows(values_only=True)):
-            if i == 0 or not r:
+            if i == 0 or not r or ib >= len(r):
                 continue
-            t = _hora_bucket(r[0])
+            t = _hora_bucket(r[ib])
             if not t:
                 continue
-            for canal, j in canais:
+            for canal, j, jm in canais:
                 v = r[j] if j < len(r) else None
-                if isinstance(v, (int, float)) and not isinstance(v, bool) and v > -900:
-                    out[(canal, t)] = float(v)
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= -900:
+                    continue
+                if v == BUCKET_SEM_LEITURA or (jm is not None and jm < len(r) and r[jm] == BUCKET_SEM_LEITURA):
+                    continue
+                out[(canal, t)] = float(v)
     finally:
         wb.close()
+    if chave:
+        while len(_CACHE_BUCKET) >= 6:                     # os 5 da Lara de uma vez cabem; mais que isso, o mais velho sai
+            _CACHE_BUCKET.pop(next(iter(_CACHE_BUCKET)))
+        _CACHE_BUCKET[chave] = out
+    return out
+
+
+BUCKET_FALTA_MAX = 600      # s: o que pode faltar de 06 a 18 h num dia que entra na régua (2 min em -1 a 1000 W/m² = 0,5%)
+
+
+def _medido_inteiro(pts):
+    """o canal leu de 06 a 18 h com no máximo BUCKET_FALTA_MAX faltando, somados os buracos."""
+    dia = sorted(t for t, _ in pts if 6 <= t.hour < 18)
+    if len(dia) < 3:
+        return False
+    passo = statistics.median((b - a).total_seconds() for a, b in zip(dia, dia[1:]))
+    seis = dia[0].replace(hour=6, minute=0, second=0, microsecond=0)
+    falta = max(0.0, (dia[0] - seis).total_seconds() - passo)
+    falta += max(0.0, (seis.replace(hour=18) - dia[-1]).total_seconds() - passo)
+    falta += sum(max(0.0, (b - a).total_seconds() - passo) for a, b in zip(dia, dia[1:]))
+    return falta <= BUCKET_FALTA_MAX
+
+
+def _dias_bucket(pontos):
+    """{(canal, date): kWh/m²} de IPOA e GHI, só do dia medido (quase) inteiro de 06 a 18 h: é a régua para achar a
+    usina. Dia com mais de 10 min de falta não entra: o BD_Performance da Tupi Paulista vem da coleta, que conta o
+    minuto em -1 como 0, e o _fechar_dia passa o trapézio por cima do buraco de até 30 min (04/12/2026: 6,03 kWh/m² no
+    BD e 6,35 no arquivo pelos 28 min em -1; 08/12: 8,75 e 9,35)."""
+    serie = {}
+    for (canal, t), v in pontos.items():
+        if canal in ("IPOA", "GHI"):
+            serie.setdefault((canal, t.date()), []).append((t, v))
+    out = {}
+    for k, pts in serie.items():
+        if not _medido_inteiro(pts):
+            continue
+        v, m = _fechar_dia(pts)
+        if v is not None and not m:
+            out[k] = v
+    return out
+
+
+def _casar_bucket(ctx, destino, dias):
+    """[(aba, dias iguais, dias comparados)] das abas do `destino` cujo IPOA/GHI diário é o do arquivo (ver
+    BUCKET_CASA)."""
+    out = []
+    for nome in ctx.abas(destino):
+        if _NAO_USINA.match(norm(nome)):
+            continue
+        ab = ctx.aba(destino, nome)
+        if ab is None:
+            continue
+        n = ok = 0
+        for canal in ("IPOA", "GHI"):
+            j = ab.col(canal)
+            if j is None:
+                continue
+            for (c, d), v in dias.items():
+                b = num(ab.valor(d, j)) if c == canal else None
+                if b is None or b < 0.5:
+                    continue
+                n += 1
+                ok += abs(v - b) <= BUCKET_CASA * b
+        if n >= BUCKET_CASA_DIAS and ok >= BUCKET_CASA_FRACAO * n:
+            out.append((nome, ok, n))
+    return out
+
+
+_CACHE_PELO_BD = {}         # os dois leitores do export perguntam a mesma coisa no reconhecer
+
+
+def _usina_pelo_bd(arq, ctx, fmt):
+    """(destino, abas, candidatas, pergunta, detalhe) da usina do arquivo pela régua do BD_Performance, ou None se nenhuma
+    aba bate."""
+    b = ctx.bd(BD_PERFORMANCE)
+    try:
+        st = os.stat(arq.caminho)
+        chave = (os.path.normcase(os.path.abspath(arq.caminho)), st.st_size, st.st_mtime_ns, id(b),
+                 getattr(b, "lido_em", None))
+    except OSError:
+        chave = None
+    if chave in _CACHE_PELO_BD:
+        return _CACHE_PELO_BD[chave]
+    out = None
+    try:
+        dias = _dias_bucket(_pontos_bucket(arq.caminho, fmt))
+    except Exception:                                      # arquivo quebrado: o ler diz o que houve
+        dias = None
+    achou = _casar_bucket(ctx, BD_PERFORMANCE, dias) if dias and b is not None else []
+    if achou:
+        nomes = [a for a, _, _ in achou]
+        det = "; ".join("IPOA e GHI iguais aos da aba %s em %d de %d comparações" % (a, ok, n) for a, ok, n in achou)
+        if len(nomes) == 1:
+            out = BD_PERFORMANCE, nomes, [], None, det
+        else:
+            out = BD_PERFORMANCE, [], nomes, "A irradiação do arquivo bate com a de %s." % " e ".join(nomes), det
+    if chave:
+        if len(_CACHE_PELO_BD) >= 6:
+            _CACHE_PELO_BD.clear()
+        _CACHE_PELO_BD[chave] = out
     return out
 
 
 class EtmBucket(EtmPolaris):
     """O ler() é o do datalogger da EtmPolaris (dia pela _fechar_dia, temperatura pela regra da Tucano, chuva só em
-    célula vazia); só o reconhecimento e a leitura dos pontos são deste formato."""
+    célula vazia); só o reconhecimento e a leitura dos pontos são deste formato. Este fica com o arquivo do BD_Thopen e
+    com o "Sem usina"; o da usina do BD_Performance é o EtmBucketPerformance."""
     id = "polaris_bucket"
     fonte = "Estação solarimétrica, export por minuto"
 
-    def reconhecer(self, arq, ctx):
+    def _reconhecer(self, arq, ctx):
         try:
             fmt = _formato_bucket(arq)
         except Exception:                                  # arquivo de outro formato não derruba a tela
-            return None
+            return None, None
         if not fmt:
-            return None
+            return None, None
         abas = _abas(ctx)
         usinas, cand, perg = _usinas_etm(arq, fmt, set(), abas)
+        destino, det_bd = BD_THOPEN, None
+        if not usinas and perg == SEM_INFO_USINA:
+            pelo_bd = _usina_pelo_bd(arq, ctx, fmt)
+            if pelo_bd:
+                destino, usinas, cand, perg, det_bd = pelo_bd
         o_que = [n for n, ok in (("IPOA", fmt["poa"] is not None), ("GHI", fmt["ghi"] is not None),
                                  ("temperatura do módulo", fmt["temp"] is not None),
                                  ("chuva", fmt["chuva"] is not None)) if ok]
-        rec = Reconhecimento(self.fonte, usinas=usinas, estado=fmt, detalhe="%s · export por minuto" % ", ".join(o_que))
+        det = "%s · export por minuto" % ", ".join(o_que) + (" · usina pelo BD: %s" % det_bd if det_bd else "")
+        rec = Reconhecimento(self.fonte, usinas=usinas, estado=fmt, detalhe=det)
         if not usinas and perg != SEM_INFO_USINA:
             rec.candidatas, rec.pergunta = cand, perg
-        return rec
+        return destino, rec
+
+    def reconhecer(self, arq, ctx):
+        destino, rec = self._reconhecer(arq, ctx)
+        return rec if destino == self.destino else None
+
+
+class EtmBucketPerformance(EtmBucket):
+    """O mesmo export quando a régua do BD acha a usina no BD_Performance (Tupi Paulista, 15/12/2026). Como o datalogger
+    8057: só em célula vazia (o BD_Performance vem da coleta; Levi, 01/12/2026: "Não trocar nada"), e coluna que a aba
+    não tem (a Tupi Paulista não tem Temperatura nem Chuva) fica de fora com um aviso."""
+    id = "polaris_bucket_performance"
+    destino = BD_PERFORMANCE
+
+    def ler(self, arq, ctx, rec, escolha=None):
+        cel, avisos = super().ler(arq, ctx, rec, escolha)
+        return _so_colunas_da_aba(cel, avisos, ctx, so_vazio=True)
+
+
+def _so_colunas_da_aba(cel, avisos, ctx, so_vazio=False):
+    """Tira as células de coluna que a aba não tem (com um aviso informativo por aba e coluna)."""
+    fora, out = collections.Counter(), []
+    for c in cel:
+        ab = ctx.aba(c.destino, c.aba)
+        if ab is not None and ab.col(c.coluna) is None:
+            fora[(c.aba, c.coluna)] += 1
+            continue
+        out.append(c._replace(so_vazio=True) if so_vazio else c)
+    for (aba, col), k in sorted(fora.items()):
+        avisos.append(("info", "%s não tem a coluna %s: %d dia(s) do datalogger ficaram só nas outras abas"
+                       % (aba, col, k)))
+    return out, avisos
 
 
 # ------------------------------------------------------------------------------------------------ datalogger de usina
@@ -1187,17 +1363,8 @@ class EtmLoggerPerformance(EtmPolaris):
 
     def ler(self, arq, ctx, rec, escolha=None):
         cel, avisos = super().ler(arq, ctx, rec, escolha)
-        fora, out = collections.Counter(), []
-        for c in cel:
-            ab = ctx.aba(c.destino, c.aba)
-            if ab is not None and ab.col(c.coluna) is None:
-                fora[(c.aba, c.coluna)] += 1
-                continue
-            out.append(c._replace(so_vazio=True))
-        for (aba, col), k in sorted(fora.items()):
-            avisos.append(("info", "%s não tem a coluna %s: %d dia(s) do datalogger ficaram só nas outras abas"
-                           % (aba, col, k)))
-        return out, avisos
+        return _so_colunas_da_aba(cel, avisos, ctx, so_vazio=True)
 
 
-LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris, EtmBucket, EtmLoggerPerformance]
+LEITORES = [RelatorioInversor, RelatorioInstalacao, EtmPolaris, EtmBucket, EtmBucketPerformance,
+            EtmLoggerPerformance]
