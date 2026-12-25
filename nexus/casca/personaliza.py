@@ -19,8 +19,8 @@ COOKIE_BARRA = "nexus_barra"
 COOKIE_PALETA = "nexus_paleta"
 
 BARRAS = (
-    ("lista", "Lista", "As áreas numa lista que abre para baixo. É a barra de sempre."),
-    ("icones", "Ícones", "As áreas numa coluna de símbolos; as telas abrem ao lado, em grupos."),
+    ("lista", "Visual de sempre", "As áreas numa lista, que abre para baixo."),
+    ("icones", "Visual alternativo", "As áreas numa coluna de símbolos. Passe o mouse e as telas aparecem ao lado, em grupos."),
 )
 # as cores de cada uma: static/paletas.css (só fundo, texto e destaque; o semáforo é o mesmo em todas)
 PALETAS = (
@@ -102,6 +102,20 @@ def agrupar(menu: list[dict]) -> None:
             resto[0]["grupo"] = "Outras"
             telas += resto
         t["telas"] = telas
+
+
+def amostra(menu: list[dict]) -> dict | None:
+    """A miniatura de cada barra lateral na Personalização, com as áreas da própria pessoa: as seis primeiras e, aberta, a
+    primeira delas que tem grupos e três telas ou mais. 25/12/2026, Levi: "não vi a personalização de barra lateral com o
+    visual alternativo, tem que ter!". Ela estava no alto da página, num desenho de tracinhos chamado "Ícones"."""
+    areas = menu[:6]
+    if not areas:
+        return None
+    aberta = next((t for t in areas if t["id"] in GRUPOS and t["id"] != "campo" and len(t["telas"]) >= 3), areas[0])
+    nomes = {s["id"]: s["nome"] for s in aberta["telas"]}
+    grupos = [(g, [nomes[i] for i in ids if i in nomes][:3]) for g, ids in GRUPOS.get(aberta["id"], ())]
+    return {"areas": areas, "aberta": aberta["id"], "nome": aberta["nome"], "telas": [s["nome"] for s in aberta["telas"][:3]],
+            "grupos": [g for g in grupos if g[1]][:2]}
 
 
 # ── os números do menu ──

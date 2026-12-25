@@ -139,8 +139,8 @@ calma para que não ocorra bugs!". O escuro navy segue o padrão e **não mudou 
   "o fundo claro podemos ter o fundo claro e os cards um pouco mais escuros, indico um cinza claro"; e "um cinza um pouco
   mais escuro"): página #ffffff, cartão #e9ecf1, hover #e3e7ed, o tom mais fundo #dde2e9; o mudo, o fraco e as palavras
   do semáforo (ok, crítico, info, sem comunicação) escurecidos para seguir em 4,5:1 nesses cinzas (o test_tema cobra).
-  Comparar os dois temas: **Paleta Nexus** (`/t/base/paleta`: o Caddy só manda ao Nexus a raiz, `/t/*` e poucos outros; só administradores, no menu da conta; `paleta_tokens.py` lê os
-  dois blocos do nexus.css a cada abertura). Todo token tem valor nos dois. As
+  Comparar os dois temas: os três pontos de cada paleta na Personalização (`/t/base/paleta?p=<paleta>`, a antiga Paleta
+  Nexus; `paleta_tokens.py` lê os blocos do nexus.css e do paletas.css a cada abertura). Todo token tem valor nos dois. As
   outras folhas (`campo`, `pcm`, `cadastro`, `dados`, `engenharia`, `clima`, `clima-mapa`) não têm cor nenhuma, só
   `var(--token)`; os tokens locais delas (`--cl-*`, `--pg-*`, `--mp-*`) apontam para os globais.
 - **REGRA: cor só por token.** Cor nova = token novo nos DOIS blocos, com o valor do escuro e o do claro; nada de
@@ -1272,6 +1272,11 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
 - **Onde se guarda:** nos cookies `nexus_barra` e `nexus_paleta` (1 ano, como o tema), e não no banco: é gosto, por navegador.
   Quem não escolheu nada não recebe nenhum CSS a mais. No template, `minha_barra` e `minha_paleta` (há telas com uma macro
   `barra` e uma variável `paleta` delas).
+- **A amostra de cada barra** sai com as áreas da própria pessoa (`personaliza.amostra`) e se chama "Visual de sempre" e
+  "Visual alternativo": no desenho de tracinhos, com o nome "Ícones", o Levi não reconheceu a opção (25/12/2026).
+- **As cores de cada paleta** abrem pelos três pontos do cartão, para todos (25/12/2026, Levi: "a pessoa clica em três pontos
+  de cada tema e vê a paleta"): um link para `/t/base/paleta?p=...`, que o script abre por cima da página. A Paleta Nexus saiu
+  do menu da conta. O nome de cada cor para quem não programa é o `ROTULOS` do `paleta_tokens.py`.
 - **Barra de ícones** (`static/barra-icones.css`): é o MESMO menu com outra aparência, as mesmas telas e o mesmo destino no
   clique (`t.primeira`). O servidor só reordena em grupos (`personaliza.GRUPOS`, `data-grupo` no 1º `<li>` de cada um);
   **tela nova de torre com grupos entra num deles**, senão cai em "Outras" e o teste acusa. Nasce recolhida e guarda o `[`

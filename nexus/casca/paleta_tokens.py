@@ -1,8 +1,10 @@
-"""A Paleta Nexus (04/11/2026): o tema escuro ao lado do claro, token a token, lidos do próprio nexus.css.
+"""As cores de uma paleta (04/11/2026, a Paleta Nexus): o tema escuro ao lado do claro, token a token, lidos do próprio CSS.
 
 Levi, 04/11/2026, ao ver a comparação feita para decidir o cinza dos cartões do claro: "achei do caralho essa visão...
 gostaria até que inserisse essa página ao clicar no nome da pessoa aparecer 'paleta nexus' só para os administradores".
-Nada é guardado: a página lê os dois blocos de tokens do CSS a cada abertura, então mostra sempre o que está no ar. As
+Desde 25/12/2026 mora na Personalização, para todos, uma por paleta (Levi: "inclua as paletas dentro da personalização, a
+pessoa clica em três pontos de cada tema e vê a paleta"): a da Grid são os dois blocos do nexus.css; as outras, os mesmos
+com o que o paletas.css troca. Nada é guardado: a página lê os blocos de tokens do CSS a cada abertura, então mostra sempre o que está no ar. As
 cores de texto trazem o contraste sobre o cartão (mínimo 4,5:1, a mesma conta do tests/test_tema.py).
 """
 import re
@@ -16,9 +18,9 @@ SELETOR_CLARO = ':root[data-tema="claro"]{'
 GRUPOS = [
     ("Superfícies", "O fundo da página, o cartão e os tons dentro dele",
      ["fundo", "superficie", "superficie-2", "superficie-3", "barra", "linha", "linha-forte"], False),
-    ("Texto", "Sobre o cartão (--superficie); a razão é o contraste, mínimo 4,5:1 para texto",
+    ("Texto", "Sobre o cartão; o número é o contraste, mínimo 4,5:1",
      ["tinta", "tinta-2", "mudo", "fraco"], True),
-    ("Verde Grid", "A marca: o verde de área, o de texto e o de foco",
+    ("Destaque", "Botão, link e tela aberta: a cor de área, a de texto e a de foco",
      ["verde", "verde-hover", "verde-suave", "verde-texto", "sobre-verde", "foco", "faixa-verde"], False),
     ("Semáforo (palavra)", "A cor da palavra de status, sobre o cartão",
      ["ok", "alerta", "severo", "critico", "erro", "info", "semcom", "laranja", "fogo-nasa"], True),
@@ -41,12 +43,33 @@ def _bloco(css: str, seletor: str) -> dict:
     return dict(re.findall(r"--([\w-]+)\s*:\s*([^;]+);", css[j + 1:css.index("}", j)]))
 
 
-def tokens() -> tuple[dict, dict]:
-    """(o escuro, o claro) do nexus.css de agora; o claro herda do escuro o que não redefine."""
-    css = (Path(current_app.static_folder) / "nexus.css").read_text(encoding="utf-8")
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+# o nome de cada cor para quem não programa (25/12/2026, quando a vista passou a ser de todos); o do CSS vem embaixo
+ROTULOS = {
+    "fundo": "Fundo da página", "superficie": "Cartão", "superficie-2": "Cartão com o mouse", "superficie-3": "Tom mais fundo",
+    "barra": "Barra do alto", "linha": "Linha", "linha-forte": "Contorno", "tinta": "Texto principal", "tinta-2": "Texto de apoio",
+    "mudo": "Texto discreto", "fraco": "Texto mais fraco", "verde": "Botão principal", "verde-hover": "Botão com o mouse",
+    "verde-suave": "Fundo da tela aberta", "verde-texto": "Link e menu", "sobre-verde": "Texto do botão", "foco": "Contorno do foco",
+    "faixa-verde": "Faixa de destaque", "ok": "Em dia", "alerta": "Atenção", "severo": "Severo", "critico": "Crítico", "erro": "Erro",
+    "info": "Informação", "semcom": "Sem comunicação", "laranja": "Laranja", "fogo-nasa": "Foco de calor",
+}
+ABERTOS = 4            # as superfícies, o texto, o destaque e o semáforo; o resto nasce fechado
+
+
+def _folha(nome: str) -> str:
+    css = (Path(current_app.static_folder) / nome).read_text(encoding="utf-8")
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def tokens(paleta: str = "grid") -> tuple[dict, dict]:
+    """(o escuro, o claro) da paleta, do CSS de agora; o claro herda do escuro o que não redefine."""
+    css = _folha("nexus.css")
     esc = {k: v.strip() for k, v in _bloco(css, SELETOR_ESCURO).items()}
-    return esc, {**esc, **{k: v.strip() for k, v in _bloco(css, SELETOR_CLARO).items()}}
+    cla = {**esc, **{k: v.strip() for k, v in _bloco(css, SELETOR_CLARO).items()}}
+    if paleta != "grid":
+        css = _folha("paletas.css")
+        esc = {**esc, **{k: v.strip() for k, v in _bloco(css, f'[data-paleta="{paleta}"],').items()}}
+        cla = {**cla, **{k: v.strip() for k, v in _bloco(css, f':root[data-tema="claro"][data-paleta="{paleta}"],').items()}}
+    return esc, cla
 
 
 def _rgb(v: str):
@@ -80,22 +103,22 @@ def contraste(cor: str, fundo: str) -> float | None:
     return round((la + 0.05) / (lb + 0.05), 1)
 
 
-def grupos() -> tuple[dict, dict, list[dict]]:
+def grupos(paleta: str = "grid") -> tuple[dict, dict, list[dict]]:
     """(escuro, claro, os grupos com as linhas): cada linha com o valor de cada tema, o contraste das de texto e se é
     igual nos dois. O que não está em grupo nenhum vai no último, fechado."""
-    esc, cla = tokens()
+    esc, cla = tokens(paleta)
     vistos = {t for _, _, ts, _ in GRUPOS for t in ts}
 
     def lado(tema, nome, texto):
         cr = contraste(tema[nome], tema["superficie"]) if texto else None
         return {"valor": tema[nome], "cr": cr, "ruim": cr is not None and cr < 4.5, "fundo": tema["superficie"],
-                "tinta": tema["tinta-2"]}
+                "tinta": tema["tinta-2"], "contorno": tema["linha-forte"]}
 
     def linhas(nomes, texto):
-        return [{"nome": n, "texto": texto, "igual": esc[n].lower() == cla[n].lower(), "esc": lado(esc, n, texto),
+        return [{"nome": n, "rotulo": ROTULOS.get(n, ""), "texto": texto, "igual": esc[n].lower() == cla[n].lower(), "esc": lado(esc, n, texto),
                  "cla": lado(cla, n, texto)} for n in nomes if n in esc]
-    out = [{"titulo": t, "sub": s, "linhas": linhas(ns, tx), "fechado": False} for t, s, ns, tx in GRUPOS]
+    out = [{"titulo": t, "sub": s, "linhas": linhas(ns, tx), "fechado": i >= ABERTOS} for i, (t, s, ns, tx) in enumerate(GRUPOS)]
     resto = [k for k in esc if k not in vistos]
-    out.append({"titulo": f"As outras transparências e o papel ({len(resto)} tokens)", "sub": "",
+    out.append({"titulo": f"As outras transparências e o papel ({len(resto)} cores)", "sub": "",
                 "linhas": linhas(resto, False), "fechado": True})
     return esc, cla, out

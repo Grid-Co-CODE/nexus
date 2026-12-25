@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block titulo %}Paleta Nexus{% endblock %}
+{% block titulo %}Paleta {{ nome }}{% endblock %}
 {% block conteudo %}
-{# A Paleta Nexus (04/11/2026, só administradores): o escuro ao lado do claro, lidos do nexus.css a cada abertura
-   (casca/paleta_tokens.py). As cores das amostras vêm do próprio CSS como valor de estilo: a página mostra os tokens, não os usa. #}
+{# As cores de uma paleta (04/11/2026, a Paleta Nexus; desde 25/12/2026 pelos três pontos de cada paleta da Personalização,
+   que abre só o `.pal` daqui por cima da página): o escuro ao lado do claro, lidos do CSS a cada abertura (casca/paleta_tokens.py). As cores das amostras vêm do próprio CSS como valor de estilo: a página mostra os tokens, não os usa. #}
 {% macro mini(t, barra, nome) %}
 <div class="pal-mini" style="background:{{ t['fundo'] }};border-color:{{ t['linha-forte'] }}">
   <div class="pal-mini-topo" style="background:{{ barra }}">Grid Co. <span>Nexus</span></div>
@@ -25,29 +25,32 @@
     <div class="pal-mini-botoes">
       <span style="background:{{ t['verde'] }};color:{{ t['sobre-verde'] }}">Botão principal</span>
       <span style="border-color:{{ t['linha-forte'] }};color:{{ t['tinta'] }}">Contorno</span>
-      <span style="color:{{ t['verde-texto'] }}">Link verde</span>
+      <span style="color:{{ t['verde-texto'] }}">Link</span>
     </div>
   </div>
 </div>
 {% endmacro %}
 {% macro celula(x) %}
 <td class="pal-cel" style="background:{{ x.fundo }}">
-  <span class="pal-chip" style="background:{{ x.valor }}"></span>
+  <span class="pal-chip" style="background:{{ x.valor }};--contorno:{{ x.contorno }}"></span>
   <code style="color:{{ x.tinta }}">{{ x.valor }}</code>
   {% if x.cr %}<span class="cn-pill cn-{{ 'critico' if x.ruim else 'ok' }} pal-cr">{{ x.cr|string|replace('.', ',') }}:1</span>{% endif %}
 </td>
 {% endmacro %}
 <div class="pal">
-  <p class="gc-eyebrow">Administradores</p>
-  <h1 class="pal-titulo">Paleta Nexus</h1>
-  <p class="mudo pal-sub">O tema escuro ao lado do claro, token a token, lidos do nexus.css que está no ar. Nas cores de texto, o contraste com o cartão (mínimo 4,5:1).</p>
+  <a class="pal-volta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-arrow-left" aria-hidden="true"></i> Personalização</a>
+  <p class="gc-eyebrow">Paleta de cores</p>
+  <div class="pal-cab"><h1 class="pal-titulo" id="pal-titulo">{{ nome }}</h1>
+    {% if qual == minha_paleta %}<span class="cn-pill cn-ok">Em uso</span>
+    {% else %}<form method="post" action="{{ raiz }}/t/base/personalizacao"><button class="gc-btn gc-btn--ui gc-btn--primario" name="paleta" value="{{ qual }}">Usar esta paleta</button></form>{% endif %}</div>
+  <p class="mudo pal-sub">{{ sub }}</p>
   <div class="pal-lado">{{ mini(escuro, escuro['barra'], 'escuro') }}{{ mini(claro, escuro['barra'], 'claro') }}</div>
   {% for g in grupos %}
   {% if g.fechado %}<details class="pal-resto"><summary>{{ g.titulo }}</summary>{% else %}<h2 class="pal-h2">{{ g.titulo }}</h2>{% if g.sub %}<p class="mudo pal-sub">{{ g.sub }}</p>{% endif %}{% endif %}
   <table class="pal-tab">
-    <thead><tr><th>Token</th><th>Escuro</th><th>Claro</th></tr></thead>
+    <thead><tr><th>Cor</th><th>Escuro</th><th>Claro</th></tr></thead>
     <tbody>{% for l in g.linhas %}
-      <tr><th><code>--{{ l.nome }}</code>{% if l.igual %}<span class="mudo pal-igual">igual nos dois</span>{% endif %}</th>{{ celula(l.esc) }}{{ celula(l.cla) }}</tr>
+      <tr><th>{% if l.rotulo %}<span class="pal-rot">{{ l.rotulo }}</span>{% endif %}<code>--{{ l.nome }}</code>{% if l.igual %}<span class="mudo pal-igual">igual nos dois</span>{% endif %}</th>{{ celula(l.esc) }}{{ celula(l.cla) }}</tr>
     {% endfor %}</tbody>
   </table>
   {% if g.fechado %}</details>{% endif %}

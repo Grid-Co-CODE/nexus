@@ -34,9 +34,9 @@ def test_sem_escolher_nada_e_o_nexus_de_sempre(logado):
     assert "data-barra" not in _html(html) and "data-paleta" not in _html(html)
     assert "paletas.css" not in html and "barra-icones.css" not in html and "duotone" not in html
     assert "data-grupo" not in html.split("<script", 1)[0] and "data-grupo" not in _menu(html)
-    # o caminho, logo depois da Paleta Nexus, no menu da conta
+    # o caminho, no menu da conta
     conta = html[html.index('class="conta-caixa"'):html.index("</header>")]
-    assert conta.index("Paleta Nexus") < conta.index(f'href="{PAGINA}"') < conta.index('class="gc-btn gc-btn--ui gc-btn--fantasma sair"')
+    assert conta.index('id="troca-tema"') < conta.index(f'href="{PAGINA}"') < conta.index('class="gc-btn gc-btn--ui gc-btn--fantasma sair"')
 
 
 @pytest.mark.parametrize("campo,valor,cookie", [("barra", "icones", "nexus_barra"), ("paleta", "fria", "nexus_paleta")])
@@ -50,6 +50,24 @@ def test_o_clique_grava_o_cookie_e_volta_a_pagina(logado, campo, valor, cookie):
     assert re.search(rf'name="{campo}" value="{valor}" aria-pressed="true"', html)
     corpo = html[html.index('<form method="post" action="' + PAGINA):]
     assert corpo.count('aria-pressed="true"') == 2 and corpo.count("Em uso") == 2       # uma barra e uma paleta
+
+
+def test_a_barra_lateral_mostra_as_duas_amostras_com_as_areas_da_pessoa(logado):
+    """25/12/2026, Levi: "não vi a personalização de barra lateral com o visual alternativo, tem que ter!"."""
+    pag = logado.get(PAGINA).get_data(as_text=True)
+    form = pag[pag.index('<form method="post" action="' + PAGINA):pag.index("</form>", pag.index('id="ps-paleta"'))]
+    sempre, alternativo = form[:form.index('value="icones"')], form[form.index('value="icones"'):form.index('id="ps-paleta"')]
+    assert "Visual de sempre" in sempre and "Visual alternativo" in alternativo
+    for amostra, simbolo in ((sempre, "ph ph-"), (alternativo, "ph-duotone ph-")):
+        assert amostra.count(simbolo) == 6 and "Comando" in amostra and "COS" in amostra
+    assert 'class="ps-vg">' in alternativo and 'class="ps-vg">' not in sempre            # só a alternativa mostra os grupos
+
+
+def test_a_amostra_de_quem_tem_poucas_areas():
+    uma = [{"id": "relatorios", "nome": "Relatórios", "icone": "file", "telas": [{"id": "x", "nome": "Central"}]}]
+    a = P.amostra(uma)
+    assert (a["aberta"], a["telas"], a["grupos"]) == ("relatorios", ["Central"], [])
+    assert P.amostra([]) is None
 
 
 def test_escolha_desconhecida(logado):

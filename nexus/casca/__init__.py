@@ -636,7 +636,8 @@ def personalizacao():
     if not personaliza.tem():
         abort(403)
     if request.method == "GET":
-        return render_template("personalizacao.html", barras=personaliza.BARRAS, paletas=personaliza.PALETAS)
+        return render_template("personalizacao.html", barras=personaliza.BARRAS, paletas=personaliza.PALETAS,
+                               amostra=personaliza.amostra)
     for campo, cookie, opcoes in (("barra", personaliza.COOKIE_BARRA, personaliza.BARRAS),
                                   ("paleta", personaliza.COOKIE_PALETA, personaliza.PALETAS)):
         escolha = request.form.get(campo, "")
@@ -650,14 +651,19 @@ def personalizacao():
 
 @bp.route("/t/base/paleta")
 def paleta():
-    """A Paleta Nexus (04/11/2026): o escuro ao lado do claro, token a token. Só administradores (Levi: "ao clicar no
-    nome da pessoa aparecer 'paleta nexus' só para os administradores"). Mora em /t/base/ porque o Caddy do servidor só
-    manda ao Nexus a raiz, /t/* e poucos outros caminhos (tests/test_rotas_no_caminho_do_nexus.py)."""
-    if not session.get("admin"):
+    """As cores de uma paleta (`?p=fria`; sem `p`, a da Grid): o escuro ao lado do claro, token a token. Nasceu em 04/11/2026
+    como Paleta Nexus, só para administradores; desde 25/12/2026 abre pelos três pontos de cada paleta da Personalização, para
+    quem personaliza (Levi: "a pessoa clica em três pontos de cada tema e vê a paleta"). Mora em /t/base/ porque o Caddy do
+    servidor só manda ao Nexus a raiz, /t/* e poucos outros caminhos (tests/test_rotas_no_caminho_do_nexus.py)."""
+    if not personaliza.tem():
         abort(403)
+    qual = request.args.get("p", "grid")
+    nome, sub = next(((o[1], o[2]) for o in personaliza.PALETAS if o[0] == qual), (None, None))
+    if nome is None:
+        abort(404)
     from . import paleta_tokens as PA
-    escuro, claro, grupos = PA.grupos()
-    return render_template("paleta.html", escuro=escuro, claro=claro, grupos=grupos)
+    escuro, claro, grupos = PA.grupos(qual)
+    return render_template("paleta.html", escuro=escuro, claro=claro, grupos=grupos, qual=qual, nome=nome, sub=sub)
 
 
 # o ícone de cada tela no menu do cliente, que é uma lista só (16/12/2026): o da torre servia ao grupo, e duas telas da

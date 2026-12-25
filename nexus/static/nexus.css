@@ -1005,6 +1005,11 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 /* a Paleta Nexus (04/11/2026, só administradores; casca/paleta_tokens.py): as amostras levam a cor do token como valor de estilo */
 .pal{max-width:1180px}
 .pal-titulo{margin:2px 0 4px}
+.pal-cab{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.pal-cab form{margin:0}
+.pal-volta{display:inline-flex;align-items:center;gap:6px;margin:0 0 14px;font-size:13px;font-weight:600;color:var(--verde-texto);text-decoration:none}
+.pal-volta:hover{text-decoration:underline}
+.pal-rot{display:block;font-size:13px}
 .pal-sub{margin:0 0 12px;font-size:13px}
 .pal-h2{margin:30px 0 2px;font-size:17px;color:var(--tinta)}
 .pal-lado{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 8px}
@@ -1029,11 +1034,11 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .pal-tab{width:100%;border-collapse:separate;border-spacing:0 4px;table-layout:fixed}
 .pal-tab thead th{text-align:left;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mudo);padding:0 10px}
 .pal-tab tbody th{text-align:left;font-weight:500;padding:6px 10px;width:26%;vertical-align:middle;color:var(--tinta)}
-.pal-tab tbody th code{font-size:12.5px}
+.pal-tab tbody th code{font-size:12px;color:var(--mudo)}
 .pal-igual{display:block;font-size:11px}
 .pal-cel{padding:8px 10px;border-radius:8px}
 .pal-cel code{font-size:12px;margin-left:10px;vertical-align:middle;word-break:break-all}
-.pal-chip{display:inline-block;width:44px;height:28px;border-radius:6px;vertical-align:middle;box-shadow:inset 0 0 0 1px var(--linha-forte)}
+.pal-chip{display:inline-block;width:44px;height:28px;border-radius:6px;vertical-align:middle;box-shadow:inset 0 0 0 1px var(--contorno,var(--linha-forte))}
 .pal-cr{float:right;margin-top:3px}
 .pal-resto{margin-top:30px}
 .pal-resto summary{cursor:pointer;font-weight:600;color:var(--tinta)}
