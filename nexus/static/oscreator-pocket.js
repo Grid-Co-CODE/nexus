@@ -244,9 +244,9 @@
     function dizer(t, erro) { linha.textContent = t; linha.classList.toggle("pk-falar-l--erro", !!erro); }
     function desenhar() {
       var tem = !!campo.value.trim(), nome = ouve ? "Parar" : tem ? "Falar mais" : "Falar";
-      bt.className = "gc-btn pk-falar " + (ouve ? "pk-falar--ouve" : tem ? "gc-btn--contorno pk-mic" : "gc-btn--primario");
+      bt.className = "gc-btn pk-falar " + (ouve ? "pk-falar--ouve" : tem ? "gc-btn--contorno pk-falar--mais" : "gc-btn--primario");
       bt.setAttribute("aria-label", nome); bt.title = nome;
-      por(bt, ouve ? [h("span", {"class": "pk-parar", "aria-hidden": "true"}), h("span", {}, nome), onda(26), tempo] : [onda(5), !tem && h("span", {}, nome)]);
+      por(bt, ouve ? [h("span", {"class": "pk-parar", "aria-hidden": "true"}), h("span", {}, nome), onda(26), tempo] : [onda(5), h("span", {}, "Falar")]);
       vai.hidden = ouve || !tem;
     }
     function estado(e, motivo) {
@@ -358,16 +358,22 @@
 
   function telaDizer() {
     var s = P(), solic = E.parte === "solic", temFicha = !!(s.f.usina || s.f.titulo || s.f.ativos.length);
-    var fala_ = C.ia && dizerOuEscrever(s.texto, solic ? "Fale ou escreva: o que fazer, em qual ativo e em qual usina?" : "Fale ou escreva: qual atividade, em quais ativos, em qual usina e com quem?", function (t) { s.texto = t; guardar(); },
-      "Preencher com IA", function () { preencher(s.texto, false); });
+    var fala_ = dizerOuEscrever(s.texto, solic ? "Fale ou escreva: o que fazer, em qual ativo e em qual usina?" : "Fale ou escreva: qual atividade, em quais ativos, em qual usina e com quem?", function (t) { s.texto = t; guardar(); },
+      C.ia ? "Preencher com IA" : "Continuar", C.ia ? function () { preencher(s.texto, false); } : semIa);
     por(corpo, [
       solic && escolha("Para qual setor", ["pcm", "performance", "engenharia"].map(function (k) { return [k, C.setores[k].nome]; }), s.setor, trocarSetor),
-      aviso(s.erro, true), fala_ && fala_.campo,
-      h("div", {"class": "pk-fim"}, fala_ && fala_.acoes,
-        botao(temFicha ? "Voltar à ficha" : "Preencher à mão", "", fala_ ? "fantasma" : "primario", irAFicha),
+      aviso(s.erro, true), !C.ia && aviso("A IA está indisponível. O que você disser vai para o campo " + (solic ? s.setor === "pcm" ? "Detalhes" : "Problema" : "Observação") + "."),
+      fala_.campo, h("div", {"class": "pk-fim"}, fala_.acoes,
+        botao(temFicha ? "Voltar à ficha" : "Preencher à mão", "", "fantasma", irAFicha),
         temFicha && botao("Começar de novo", "", "fantasma", function () {
           abrirFolha("Começar de novo", h("p", {"class": "pk-recado"}, "A ficha e as fotos deste pedido serão apagadas."), botao("Apagar a ficha", "", "primario", function () { fecharFolha(); limpar(); pintar(); }));
         }))]);
+  }
+  /* sem a IA, o Falar segue na tela (Levi, 25/12/2026: "Tem que aparecer essa opção") e o texto vai para a ficha como foi dito */
+  function semIa() {
+    var s = P(), campo = E.parte === "solic" ? "descricao" : "observacao", ja = s.f[campo];
+    if (ja.indexOf(s.texto) < 0) s.f[campo] = (ja ? ja + "\n" : "") + s.texto;
+    irAFicha();
   }
   /* uma escolha entre poucas, todas à vista: [[chave, nome]] */
   function escolha(nome, opcoes, atual, aoTrocar, leve) {
@@ -718,7 +724,7 @@
     var falta = L.filter(function (l) { return l.falta; }), nota = resumo(), prep = preparando[E.parte];
     por(corpo, [avisoIncerto(s), aviso(s.erro, true)].concat((s.avisos || []).map(function (t) { return aviso(t); }), h("ul", {"class": "pk-linhas pk-ficha"}, L.map(desenharLinha), linhaFotos())));
     por(pe, [nota && h("p", {"class": "pk-nota"}, nota), h("div", {"class": "pk-pe-b"},
-      C.ia && h("button", {type: "button", "class": "gc-btn gc-btn--contorno pk-mic", "aria-label": "Falar para a IA o que mudar", title: "Falar o que mudar", onclick: pedirMudanca}, onda(5)),
+      C.ia && h("button", {type: "button", "class": "gc-btn gc-btn--contorno pk-falar--mais", "aria-label": "Falar para a IA o que mudar", title: "Falar o que mudar", onclick: pedirMudanca}, onda(5), h("span", {}, "Falar")),
       botao(prep ? "Preparando as fotos" : falta.length === 1 ? "Falta: " + falta[0].nome : falta.length ? "Faltam " + falta.length + " campos" : os ? "Criar OS" : pcm ? "Enviar ao PCM" : "Enviar à " + C.setores[s.setor].nome, "", "primario", function () {
         if (falta.length) { foco = falta[0].chave || falta[0].nome; return falta[0].abrir(); }
         (os ? criarOs : criarSolic)();

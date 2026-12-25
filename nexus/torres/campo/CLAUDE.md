@@ -1145,7 +1145,8 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
   diretos: "N chamados em aberto", "N equipes", "N extintores vencidos e M a vencer"; saíram a barra das Rondas e o
   aviso do Ranking ("os supervisores não são crianças!"). A **página do Painel é 20% menor** ("reduza a fonte de toda a página em 20%": o
   `zoom:.8` nos filhos de `.pn-pagina`, o cabeçalho, as abas, os filtros, a faixa e os quadros na mesma proporção;
-  as janelas por cima ficam no tamanho de sempre).
+  as janelas por cima ficam no tamanho de sempre). Até 820 px volta a `zoom:1` (25/12/2026): no celular a letra ficava miúda, e
+  os números do alto vêm um por linha, na largura da tela.
 - **Cada quadro com o total e a lista inteira:**
   - Usinas abaixo da performance: todas as usinas, da pior meta para a melhor, sem meta no fim; em colunas, a meta do
     mês (a barra e o número), o PR contra o previsto e a disponibilidade, com a cor que a Visão já dá na linha da usina

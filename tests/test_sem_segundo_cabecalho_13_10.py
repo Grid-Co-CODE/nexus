@@ -75,23 +75,17 @@ def test_setor_tema_e_sair_so_no_menu_da_conta(logado):
     assert 'ev.key !== "Escape"' in html and '.closest(".conta-topo, .sino-topo")' in html
 
 
-def test_no_celular_fica_so_o_avatar_ao_lado_do_sino():
+def test_no_celular_o_topo_e_uma_linha_com_o_avatar_ao_lado_do_menu():
     # o bloco do topo, e não o primeiro de 820 px do arquivo: a tela de entrar (07/11/2026) tem o seu antes dele
     celular = next(b for b in (p.split("\n}\n", 1)[0] for p in CSS.split("@media (max-width:820px)")[1:])
                    if ".botao-menu" in b)
-    # linha 1, a marca e o Menu; linha 2, o sino e o avatar (o Setor, o Tema e o Sair moram no menu da conta, 03/11/2026;
-    # numa linha só, a 375 px, o "Nexus" da marca entrava por baixo do Menu)
-    # desde 12/11/2026 o sininho das demandas (a bandeja) vem antes do botão do OS Creator, na mesma linha, e desde
-    # 16/11/2026 o aviso do Fora da programação vem depois dele, antes do avatar
-    # desde 21/11/2026 as demandas, as contestações e o Fora da programação são um sino só ("Una o 1 e o 3")
-    # desde 17/12/2026 os atalhos Usinas e Ativos (só o ícone) entre o capacete e o avatar
-    assert "grid-template-columns:minmax(0,1fr) auto auto auto auto auto;" in celular
-    assert ".sino-topo.sino-dem{grid-column:2;grid-row:2}" in celular and ".sino-topo{grid-column:3;grid-row:2}" in celular
-    assert ".topo-usinas{grid-column:4;grid-row:2}" in celular and ".topo-ativos{grid-column:5;grid-row:2}" in celular
-    assert ".topo-usinas>span:not(.sr-only){display:none}" in celular
-    assert "sino-fora" not in celular
-    assert ".conta-topo{grid-column:6;grid-row:2}" in celular
-    assert ".botao-menu{display:inline-flex;grid-column:2 / 7;grid-row:1;justify-self:end}" in celular
+    # desde 25/12/2026 o topo é uma linha só, com o símbolo, o nome Nexus, o avatar e o Menu (Levi: "Não tem necessidade
+    # do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do menu"); eram duas linhas em grade
+    assert "grid-row" not in celular and ":root{--topo:56px}" in celular
+    assert ".topo .sino-topo,.topo .topo-usinas{display:none}" in celular
+    # a caixa das notificações abre pelo menu da conta, presa embaixo do topo. A regra é `absolute` de propósito: herdando o
+    # `fixed` da tela estreita, o `top:100%` a punha fora da tela (a foto de 25/12/2026 pegou)
+    assert ".topo .sino-topo[open]>.sino-caixa{position:absolute;left:0;right:0;top:100%" in celular
     assert "troca-tema" not in celular and ".sair{" not in celular
     # e lá dentro o rótulo do Tema e o do Sair ficam sempre à vista (eram escondidos na barra estreita)
     assert ".rotulo-tema{display:none}" not in CSS and ".rotulo-sair{display:none}" not in CSS
@@ -167,3 +161,11 @@ def test_o_aviso_da_janela_so_sai_quando_a_criacao_deu_certo():
     avisos = json.loads(p.stdout)
     assert avisos == [[{"gc": "os-criada", "mensagem": "2 OS criadas", "detalhes": ["OS 101", "OS 102"], "falhas": 0},
                        "https://app.gridco.com.br"]]
+
+
+def test_no_celular_as_notificacoes_abrem_pelo_menu_da_conta(logado):
+    """Os sinos saíram do topo do celular em 25/12/2026: cada caixa que existe na página tem o seu botão no menu da conta."""
+    html = logado.get("/").get_data(as_text=True)
+    topo = html.split('<header class="topo"', 1)[1].split("</header>", 1)[0]
+    for botao, caixa in (('data-abre-sino=".sino-dem"', 'class="sino-topo sino-dem"'), ('data-abre-sino="#sino-os"', 'id="sino-os"')):
+        assert (botao in topo) == (caixa in topo), botao

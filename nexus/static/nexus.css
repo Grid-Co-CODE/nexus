@@ -223,6 +223,8 @@ a{color:inherit}
    "Centralize esse Versão no Ar que está no início do Nexus, tá feião": como <a>, ficava sem o espaço e sem a linha) */
 .gc-numeros>div,.gc-numeros>a{padding:18px 22px;border-left:1px solid var(--linha)}
 .gc-numeros>div:first-child,.gc-numeros>a:first-child{border-left:0}
+@media (max-width:640px){.gc-numeros{grid-template-columns:repeat(2,minmax(0,1fr))}.gc-numeros>:is(div,a){padding:14px 16px}
+  .gc-numeros>:is(div,a):nth-child(odd){border-left:0}}
 .gc-numeros .r{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo)}
 .gc-numeros .v{font:600 27px/32px var(--font-sans);letter-spacing:-.02em;color:var(--tinta);margin-top:6px}
 .gc-numeros .d{font-size:13px;color:var(--tinta-2);margin-top:2px}
@@ -492,7 +494,7 @@ a{color:inherit}
 .sem-setor i{font-size:44px;color:var(--mudo)}
 .sem-setor h1{font-size:24px;margin:14px 0 8px}
 .sem-setor p{color:var(--tinta-2);margin:6px 0}
-.botao-menu{display:none}
+.botao-menu,.conta-aviso{display:none}
 
 /* Corpo: menu lateral + conteúdo */
 /* A coluna do menu segue o conteúdo (o maior nome de torre ou tela), entre 176 e 224 px. Com 256 px
@@ -769,22 +771,33 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 @media (min-width:821px) and (max-width:1180px){.menu{max-width:196px}}
 
 @media (max-width:820px){
-  /* Linha 1: marca + Menu. Linha 2: o sino e o avatar da conta, à direita (desde 03/11/2026 o Setor, o Tema e o Sair
-     moram no menu da conta). Numa linha só a marca não cabe com o sino a 375 px: o "Nexus" entrava por baixo do Menu
-     (visto no navegador). */
-  .topo{height:auto;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto auto;padding:10px 16px;gap:10px}
-  .topo-espaco{grid-column:1;grid-row:2}
-  /* o sino das notificações do setor (as demandas, as contestações e o Fora da programação num só desde 21/11/2026)
-     antes do botão do OS Creator; sem ele (o administrador pela senha), a coluna fica vazia */
-  .sino-topo.sino-dem{grid-column:2;grid-row:2}
-  .sino-topo{grid-column:3;grid-row:2}
-  /* o atalho das Usinas (17/12/2026) entre o capacete e a conta; no celular, só o ícone */
-  .topo-usinas{grid-column:4;grid-row:2}
-  .topo-ativos{grid-column:5;grid-row:2}
-  .topo-usinas>span:not(.sr-only){display:none}
-  .conta-topo{grid-column:6;grid-row:2}
-  .cli-mes{grid-column:1;grid-row:2;justify-self:start;margin:0}
-  .botao-menu{display:inline-flex;grid-column:2 / 7;grid-row:1;justify-self:end}
+  /* o topo numa linha só (Levi, 25/12/2026, do OS Creator Pocket para o Nexus inteiro: "pode tirar o nome grid [...] Deixa
+     o símbolo e o nome nexus. Não tem necessidade do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do
+     menu"; eram duas linhas). O logo é o mesmo arquivo, cortado no símbolo. As notificações abrem pelo menu da conta
+     (`data-abre-sino`, base.html), por cima da tela; as Usinas e os Ativos estão no Menu */
+  :root{--topo:56px}
+  .topo{padding:0 16px;gap:8px}
+  .topo .sino-topo,.topo .topo-usinas{display:none}
+  .topo .sino-topo[open]{display:block;position:static}
+  .topo .sino-topo[open]>summary{display:none}
+  .topo .sino-topo[open]>.sino-caixa{position:absolute;left:0;right:0;top:100%;width:auto;max-height:calc(100dvh - var(--topo));overflow:auto;border-width:0 0 1px;border-radius:0}
+  .topo .sino-topo ul{max-height:none}
+  .topo .conta-topo{position:static}
+  .topo .conta-caixa{right:16px;top:calc(100% + 6px)}      /* presa à direita da tela: a do avatar saía pela esquerda a 320 px */
+  .topo .marca{gap:10px}
+  .topo .marca img{width:25px;object-fit:cover;object-position:0 50%}
+  .topo .marca-nexus{padding:0;border:0;font-size:19px}
+  .topo .conta-topo{order:1}
+  .topo .conta-topo>summary{min-height:44px}
+  .topo .conta-caixa .gc-btn{min-height:44px}
+  .conta-aviso{display:flex}
+  .conta-aviso b{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--tinta)}
+  .botao-menu{display:inline-flex;order:2;min-height:44px}
+  body:has(.abre-menu:checked) .botao-menu .bm-abre,body:not(:has(.abre-menu:checked)) .botao-menu .bm-fecha{display:none}
+  /* o mês do cliente (08/11/2026) fica na mesma linha: o nome Nexus sai, e quem encolhe é ele */
+  .topo:has(.cli-mes) .marca-nexus{display:none}
+  .topo .cli-mes{flex:0 1 auto;min-width:0;margin:0}
+  .topo .cli-mes select{width:100%;min-height:44px}
   /* No celular o menu já fica atrás do botão Menu; o trilho recolhido não se aplica. */
   .recolhe-menu{display:none}
   .menu-recolhido .menu{width:auto}
@@ -792,23 +805,29 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
   .menu-recolhido .torre ul{display:block}
   .menu-recolhido .item-inicio,.menu-recolhido .torre summary,.menu-recolhido .torre-capa{justify-content:flex-start;padding:8px 10px}
   .menu-recolhido .torre summary.tem-capa{padding:0}
-  .corpo{grid-template-columns:1fr}
-  .menu{display:none;width:auto;min-width:0;max-width:none;position:static;height:auto;border-right:0;border-bottom:1px solid var(--linha);padding:8px}
+  .corpo{grid-template-columns:minmax(0,1fr)}
+  /* o menu abre por cima da tela, embaixo do topo (era empurrando a página: com ela rolada, abria fora da vista) */
+  .menu{display:none;width:auto;min-width:0;max-width:none;position:fixed;inset:var(--topo) 0 0;z-index:9;height:auto;border:0;padding:8px 8px 40px;
+    background:var(--fundo);overscroll-behavior:contain}
   .abre-menu:checked + .menu{display:block}
+  body:has(.abre-menu:checked){overflow:hidden}
+  .menu :is(.item-inicio,.torre summary,.torre li a){min-height:44px;box-sizing:border-box;display:flex;align-items:center;font-size:15px;line-height:20px}
+  .menu .torre li a:has(.menu-pergunta){flex-wrap:wrap}
+  .menu .menu-pergunta{flex:0 0 100%}
+  .menu .torre li .menu-conta{bottom:13px}
+  .menu .menu-busca-campo{height:44px}                /* a letra de 16 px evita o zoom do iPhone; a tecla / não existe aqui */
+  .menu .menu-busca-campo input{font-size:16px}
+  .menu .menu-busca-tecla{display:none}
   .conteudo{padding:20px 16px}
-  /* a moldura do Conversor sem o recuo da .conteudo no celular (o recuo vem do título e de dentro da moldura): com os
-     dois, o título ia a 32 px e as outras abas a 16 (rodada 3 do QA, 10/12/2026) */
-  .conteudo--moldura:has(.coletas-casca){padding:0}
-  /* o OS Creator no celular (23/12/2026): a moldura ocupa o que sobra embaixo do topo, que aqui tem duas linhas. Com a altura
-     do topo do computador, a moldura passava 89 px da janela, e as setas da lista em páginas ficavam fora da tela. Com o menu
-     aberto, a página volta a rolar */
+  /* o OS Creator no celular (23/12/2026): a moldura ocupa o que sobra embaixo do topo e a página não rola por fora dela. Com
+     100vh, a barra do navegador do celular deixava as setas da lista em páginas fora da tela */
   .conteudo--moldura:has(> .os-moldura){padding:0;min-height:0}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)) .topo{flex:none}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)) .corpo{flex:1;min-height:0;display:flex;flex-direction:column}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)) .conteudo--moldura{flex:1}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)) .os-moldura{height:100%}
-  body:has(.os-moldura):not(:has(.abre-menu:checked)) .os-porta-pocket + .os-moldura{flex:1;height:auto;min-height:0}   /* o que sobra embaixo da porta */
+  body:has(.os-moldura){display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+  body:has(.os-moldura) .topo{flex:none}
+  body:has(.os-moldura) .corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+  body:has(.os-moldura) .conteudo--moldura{flex:1}
+  body:has(.os-moldura) .os-moldura{height:100%}
+  body:has(.os-moldura) .os-porta-pocket + .os-moldura{flex:1;height:auto;min-height:0}   /* o que sobra embaixo da porta */
   .coletas-titulo{padding:20px 16px 0}
   .coletas-abas{padding:0 16px}
   .linha-bloco{grid-template-columns:1fr;gap:4px}
@@ -925,7 +944,6 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
   color:var(--mudo);font:600 12px/1.4 var(--font-sans);cursor:pointer}
 .sino-lida:hover,.sino-lida:focus-visible{color:var(--tinta);background:var(--superficie-2)}
 .sino-lidas{display:flex;justify-content:flex-end;margin:-8px 0 12px}
-@media (max-width:640px){.sino-caixa{position:fixed;left:16px;right:16px;top:64px;width:auto}}
 /* as notificações em lista, como as do GitHub e do Facebook (21/11/2026, Levi: "ficou muito feio. É melhor quando a
    pessoa tiver passando o mouse em cima da notificação aparecer as ações [...] pensar como um garçom"): uma linha por
    aviso (o ícone do tipo, o que é, de onde veio), sem título por parte nem etiqueta; as ações aparecem ao passar o mouse
@@ -1263,6 +1281,7 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .kb-kpi-nota b{font-weight:600;color:var(--tinta);white-space:nowrap}   /* "OS 15901" não parte no celular */
 @media (max-width:900px){.kb-kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
   .kb-kpi:nth-child(odd){padding-left:0;border-left:0}.kb-kpi:nth-child(even){padding:0 0 0 12px;border-left:1px solid var(--linha)}}
+@media (max-width:820px){.kb-kpi-linha{flex-wrap:wrap;gap:0 8px}.kb-kpi-nota{flex:1 1 auto;max-width:100%}}      /* a nota longa vai para baixo do número */
 .kb-kpi-v small{margin-left:3px;font-size:14px;font-weight:600;color:var(--mudo)}
 /* o número que filtra a lista: um link; o escolhido leva o traço verde no pé da faixa, como a aba aberta */
 .kb-kpi--ir{position:relative;color:inherit;text-decoration:none}
@@ -1316,3 +1335,41 @@ table[data-copiavel] .tc-marc{background:color-mix(in srgb,var(--verde) 22%,tran
   padding:10px 16px;border-radius:var(--raio-controle);background:var(--superficie);border:1px solid var(--linha-forte);
   color:var(--tinta);font-size:13px;box-shadow:0 6px 24px var(--sombra)}
 .tc-aviso[hidden]{display:none}
+
+/* ── O Nexus no celular (25/12/2026, Levi: "bora estender esse projeto não só para o OS Creator, mas para o Nexus em si") ──
+   O que vale para toda tela até 820 px; o que é de uma área fica na folha dela. O `.conteudo` na frente é a força para
+   vencer a folha da área, que carrega depois desta. */
+@media (max-width:820px){
+  .titulo-pagina{font-size:26px;line-height:32px}
+  /* o "!" segue a última palavra do título, também no de duas linhas (descia para uma linha só dele); o toque pega 10 px em
+     volta, e com a caixa aberta o toque fora só a fecha (acionava o link que estivesse embaixo do dedo) */
+  :is(.gc-titulo-explica,.hs-titulo,.eg-cab-tit,.gu-titulo,.lp-titulo,.q-titulo){gap:10px}
+  :is(.gc-titulo-explica,.hs-titulo,.eg-cab-tit,.gu-titulo,.lp-titulo,.q-titulo):not(:has(> :nth-child(3))){display:block;text-wrap:balance}      /* sem o balance, o "!" caía sozinho na linha de baixo */
+  :is(.gc-titulo-explica,.hs-titulo,.eg-cab-tit,.gu-titulo,.lp-titulo,.q-titulo):not(:has(> :nth-child(3))) > :is(h1,h2){display:inline}
+  :is(.gc-titulo-explica,.hs-titulo,.eg-cab-tit,.gu-titulo,.lp-titulo,.q-titulo):not(:has(> :nth-child(3))) > details{margin-left:10px}
+  .gc-explica[open]>.gc-explica-bt::before,.topo .conta-topo[open]>summary::before{content:"";position:fixed;inset:0;z-index:29}
+  .gc-explica-caixa{top:calc(var(--topo) + 12px);max-height:calc(100dvh - var(--topo) - 96px)}
+  .gc-explica-bt{position:relative}
+  .gc-explica-bt::after{content:"";position:absolute;inset:-10px}
+  /* as abas numa linha que corre para o lado, até a borda da tela (quebravam em duas ou três); a aberta vem à vista (base.html) */
+  .gc-subabas{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-right:-16px;padding-right:16px}
+  .gc-subabas::-webkit-scrollbar{display:none}
+  .gc-subabas a{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;margin-bottom:0;white-space:nowrap;font-size:14px}
+  .ini-abas>.gc-subabas{flex:0 0 calc(100% + 16px);min-width:0}
+  .conteudo--moldura .gc-subabas{margin-right:0}          /* ali a .conteudo não tem recuo: a página ficava 16 px mais larga */
+  /* o dedo acerta e o iPhone não dá zoom na página ao tocar num campo (é o que ele faz com letra menor que 16 px) */
+  .conteudo .gc-btn{min-height:40px;justify-content:center}
+  .conteudo .gc-campo:not(td *){min-height:44px}
+  .conteudo :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea):not(td *){font-size:16px}
+  /* a barra de filtros das telas: o rótulo em cima do campo, em duas colunas; o que não é filtro ocupa a linha */
+  .conteudo .cn-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .conteudo .cn-filtros > *{grid-column:1/-1;margin-left:0}
+  .conteudo .cn-filtros > :is(.ext-filtro,.cn-filtro-par,.campo){grid-column:auto;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:4px;min-width:0}
+  .conteudo .cn-filtros :is(.gc-campo,.gc-btn){width:100%;max-width:none;min-width:0}
+  .conteudo .cn-filtros > .gc-rotulo{margin-bottom:-8px}
+  .conteudo .cn-filtros .pn-acoes{margin-left:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .conteudo .cn-filtros .pn-acoes > :last-child:nth-child(odd){grid-column:1/-1}
+  /* a tela numa moldura vai de ponta a ponta, na altura que a barra do navegador deixa */
+  .conteudo--moldura{padding:0}
+  .porta,.coletas-casca{height:calc(100dvh - var(--topo))}
+}

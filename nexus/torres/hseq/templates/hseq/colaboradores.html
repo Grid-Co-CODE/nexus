@@ -65,7 +65,7 @@
     <a href="{{ url(situacao='todos') }}"{% if situacao == 'todos' %} aria-current="page"{% endif %}><span class="gc-rotulo">Todos</span><span class="v">{{ contagem.todos }}</span><span class="d">fichas do cadastro</span></a>
   </div>
 
-  <div class="cn-tab cn-tab--compacta ext-tab"><table>
+  <div class="cn-tab cn-tab--compacta cn-tab--cartao ext-tab"><table>
     {# a ordem das colunas (18/11/2026, a Segurança: "NOME | CARGO | EQUIPE | PENDÊNCIAS") e a bolinha ao lado do nome:
        "VERMELHO - possui pendências, não tem status definido; VERDE - não possui pendências". Sem nada registrado também
        é vermelho (não dá para dizer que está em dia); o desligado fica cinza. A palavra vai no title e no aria-label, e a

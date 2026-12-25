@@ -53,8 +53,7 @@
 .pk .pk-falar,.pk-folha .pk-falar{min-height:64px;font-size:18px}
 .pk .pk-falar>i,.pk-folha .pk-falar>i{font-size:24px}
 .pk-acoes .gc-btn--primario{min-height:64px}
-.pk .pk-mic,.pk-folha .pk-mic{flex:none;width:64px;padding:0}
-.pk .pk-pe-b .pk-mic{width:52px}
+.pk .pk-falar--mais,.pk-folha .pk-falar--mais{flex:none;padding:0 14px;font-size:16px}
 .pk .pk-falar--ouve,.pk-folha .pk-falar--ouve{background:var(--tinta);color:var(--fundo)}
 .pk-falar--ouve .gc-num{font-weight:500}
 .pk-parar{flex:none;width:14px;height:14px;background:currentColor}
@@ -165,17 +164,7 @@
 .pk-marca--uma{border-radius:50%}
 [aria-checked="true"]>.pk-marca{background:var(--verde);border-color:var(--verde)}
 @media (max-width:820px){
-  /* o topo do Nexus numa linha só (Levi, 25/12/2026: "pode tirar o nome grid [...] Deixa o símbolo e o nome nexus. Não tem
-     necessidade do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do menu"). Sai com a rolagem: a altura
-     é da ficha. O logo é o mesmo arquivo do resto do Nexus, cortado no símbolo */
-  .topo{position:static;display:flex;height:56px;box-sizing:border-box;padding:0 16px;gap:8px}
-  .topo .sino-topo,.topo .topo-usinas{display:none}
-  .topo .marca{gap:10px}
-  .topo .marca img{width:25px;object-fit:cover;object-position:0 50%}
-  .topo .marca-nexus{padding:0;border:0;font-size:19px}
-  .topo .conta-topo{order:1}
-  .topo .botao-menu{order:2;min-height:44px}
-  .topo .conta-topo>summary{min-height:44px;box-sizing:border-box}
+  body:not(:has(.abre-menu:checked)) .topo{position:relative}                /* aqui o topo sai com a rolagem: a altura é da ficha */
   .corpo{min-height:0}
   .pk{min-height:calc(var(--alto,100dvh) - 76px)}                /* os 56 px do topo e os 20 px do conteúdo */
   .pk-partes{order:3;position:sticky;bottom:0;z-index:5;gap:0;margin:0 -16px;padding-bottom:env(safe-area-inset-bottom);background:var(--fundo);border-top:1px solid var(--linha)}

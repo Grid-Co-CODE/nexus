@@ -76,6 +76,7 @@
    mais de largura útil vira organograma, com os setores lado a lado pelo barramento. É uma container query: o espaço que
    conta é o da tela (o menu recolhido também dá largura), não o da janela. */
 .dd-topo{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:0 24px}
+@media (max-width:820px){.dd-topo{row-gap:12px}}
 .dd-ver{display:inline-flex;gap:2px;padding:3px;margin:0 0 10px;background:var(--superficie-2);border:1px solid var(--linha);border-radius:var(--raio-md)}
 .dd-ver a{font:600 13px/18px var(--font-sans);color:var(--mudo);text-decoration:none;padding:7px 16px;border-radius:7px;white-space:nowrap}
 .dd-ver a:hover{color:var(--tinta)}

@@ -181,7 +181,7 @@
   {# o botão do OS Creator, SÓ com as OS (21/11/2026, Levi: "A do OS Creator tem que ser focada apenas em OS mesmo [...]
      Talvez um capacete"): os avisos das OS da pessoa (comando/avisos.py), na mesma lista do sino; o clique abre o card da
      OS (o mesmo do Histórico, com o PDF) por cima da tela e já marca como lido. O ícone é o capacete (ph-hard-hat) #}
-  {% if sino is not none %}<details class="sino-topo">
+  {% if sino is not none %}<details class="sino-topo" id="sino-os">
     <summary class="gc-btn gc-btn--ui gc-btn--fantasma sino-bt" aria-label="Avisos das OS: {{ sino.n_avisos }}" data-rotulo="Avisos das OS">
       <i class="ph ph-hard-hat" aria-hidden="true"></i>{% if sino.n_avisos %}<b class="sino-n">{{ sino.n_avisos }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">A OS concluída pelo técnico</span><span class="sino-dica-i">A OS pausada</span><span class="sino-dica-i">A OS criada para você</span><span class="sino-dica-i">A solicitação que virou OS</span></span></summary>
     <div class="sino-caixa nt-caixa" role="region" aria-label="Avisos das OS" data-vazio="Nenhum aviso das suas OS.">
@@ -275,7 +275,7 @@
   {% if (session.usuario or session.admin) and not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
   {%- set atalho = namespace(ativos=none) %}{% for t in menu if t.id == 'os' %}{% for s in t.telas if s.id == 'ativos' %}{% set atalho.ativos = s.url %}{% endfor %}{% endfor %}
   {%- if atalho.ativos %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas topo-ativos" href="{{ raiz }}{{ atalho.ativos }}" target="_blank" rel="noopener" title="Os ativos do Fracttal numa aba nova"><i class="ph ph-cube" aria-hidden="true"></i><span>Ativos</span><span class="sr-only"> (abre numa aba nova)</span></a>{% endif %}{% endif %}
-  <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><i class="ph ph-list"></i> Menu</label>
+  <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><span class="bm-abre"><i class="ph ph-list"></i> Menu</span><span class="bm-fecha"><i class="ph ph-x"></i> Fechar</span></label>
   {# O menu da conta (03/11/2026, Levi: "esse negócio de tema e setor fique oculto nessa barra inicial, que só apareça
      quando clica no nome; aí vai ter: Setor, tema e sair"): no topo fica só quem entrou; o clique abre o Setor, o Tema e o
      Sair. Quem entrou é o avatar, o nome e o perfil do Fracttal (13/10/2026: o topo do OS Creator, que saiu de dentro do
@@ -294,6 +294,9 @@
       {# O setor da pessoa (Base → Acessos → Pessoas e setores), no lugar da cadeira, que saiu em 12/10/2026: é o setor
          que diz o que ela vê. A senha de administrador não tem setor: a linha não aparece. #}
       {% if setor %}<p class="conta-setor">Setor: <b>{{ setor.nome }}</b></p>{% endif %}
+      {# as notificações no celular (25/12/2026): os sinos saíram do topo, e a mesma caixa abre daqui, por cima da tela #}
+      {% if sino_dem is not none or sino_fora is not none or n_cx or (sino and sino.perf_on) %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-aviso" data-abre-sino=".sino-dem"><i class="ph ph-bell" aria-hidden="true"></i><span>Notificações</span><b></b></button>{% endif %}
+      {% if sino is not none %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-aviso" data-abre-sino="#sino-os"><i class="ph ph-hard-hat" aria-hidden="true"></i><span>Avisos das OS</span><b></b></button>{% endif %}
       {# Tema escuro (padrão) ou claro (08/10/2026): o botão diz o de agora. Sem JavaScript, o formulário troca pelo
          servidor. O ícone (meio círculo cheio) é desenhado no CSS, sem <svg> no topo: as telas com gráfico procuram o
          primeiro <svg> da página (os testes do Mapa de risco quebraram com um ícone em SVG aqui) e sem depender da fonte
@@ -504,10 +507,25 @@
   document.addEventListener("click", function (ev) {
     if (!ev.target.closest(".conta-topo, .sino-topo")) fecharSuspensos(null);
   });
+  // no celular (25/12/2026) o topo não tem os sinos: o menu da conta traz o número de cada um e abre a caixa dele
+  document.querySelectorAll("[data-abre-sino]").forEach(function (b) {
+    var d = document.querySelector(".topo " + b.dataset.abreSino);
+    if (!d) return;
+    b.closest("details").addEventListener("toggle", function () {
+      var n = d.querySelector(".sino-n");
+      b.querySelector("b").textContent = n ? n.textContent : "";
+    });
+    b.addEventListener("click", function () { d.open = true; });
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
     var aberto = document.querySelector(".topo details[open]:is(.conta-topo, .sino-topo)");
     if (aberto) { aberto.open = false; aberto.querySelector("summary").focus(); }
+  });
+  // no celular as abas correm para o lado (nexus.css): a aberta vem à vista
+  document.querySelectorAll(".gc-subabas").forEach(function (n) {
+    var a = n.querySelector("[aria-current]");
+    if (a) n.scrollLeft = a.offsetLeft - n.offsetLeft - 16;
   });
   // o "!" das explicações (_explica.html): clicar fora fecha a caixa aberta; o Esc fecha e volta o foco ao "!"
   document.addEventListener("click", function (ev) {

@@ -137,6 +137,7 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .cmu-quadro{margin-top:16px;padding:16px 18px 18px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md)}
 .cmu-faixa{display:flex;gap:3px;height:12px}
 .cmu-seg{flex:1 1 0;min-width:2px;border-radius:2px;background:var(--mudo)}
+@media (max-width:820px){.cmu-faixa{gap:0}.cmu-seg{min-width:0;border-radius:0}}      /* 147 usinas com vão não cabem: a página dobrava de largura */
 .cmu-seg[hidden]{display:none}
 .cmu-seg--ok{background:var(--ok)}
 .cmu-seg--alerta{background:var(--alerta)}
@@ -229,6 +230,7 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .dm-nota--erro{color:var(--erro)}
 .dm-mudo{color:var(--mudo);font-size:12px}
 .dm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dm{scroll-margin-top:calc(var(--topo) + 12px)}          /* quem chega pelo sino não a perde sob a barra do alto */
 .dm-abas{display:flex;gap:4px;margin-top:14px;border-bottom:1px solid var(--linha);overflow-x:auto}
 .dm-aba{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px;cursor:pointer;color:var(--tinta-2);
   font:600 13.5px/1.2 var(--font-sans);white-space:nowrap}
@@ -817,11 +819,13 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .ia-cab .ia-info{margin-left:auto}
 .ia-limpar:not([hidden]) + .ia-info{margin-left:0}
 .ia--embutida .ia-form textarea{min-height:44px;resize:none}
+@media (max-width:820px){.ia--embutida .ia-form textarea{min-height:92px}}
 .ia--embutida .ia-conversa{min-height:0;max-height:none;overflow:visible;padding:0}
 .ia--embutida .ia-conversa:empty{display:none}
 .ia--embutida .ia-turno{padding-top:12px;border-top:1px solid var(--linha)}
 .cmu-ia:empty{display:none}
 .cmu-ia{margin:0 0 16px}
+@media (max-width:820px){.cmu-ia{margin-top:12px}}
 /* a tabela da resposta (a da carteira lista as usinas) e o link de cada usina */
 .ia-tab-rola{max-height:460px;overflow:auto;margin:4px 0 10px}
 .ia-tab thead th{position:sticky;top:0;background:var(--superficie-2)}

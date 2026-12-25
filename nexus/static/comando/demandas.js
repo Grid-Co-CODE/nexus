@@ -290,7 +290,8 @@ window.NexusDemandaNova = function (dlg) {
       var u = new URL(window.location.href);
       u.searchParams.set('dem', abaAtual);
       if (id) u.searchParams.set('d', id); else u.searchParams.delete('d');
-      history.replaceState(null, '', u.pathname + u.search + '#demandas');
+      // o #demandas só com uma demanda aberta ou se já veio no endereço: posto na carga, a página abria rolada (25/12/2026)
+      history.replaceState(null, '', u.pathname + u.search + (id || location.hash ? '#demandas' : ''));
     }
   }
 

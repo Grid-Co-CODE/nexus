@@ -76,6 +76,12 @@
   border:1px solid var(--linha-forte);font-size:12.5px;font-weight:600;white-space:nowrap}
 .pcm-passo-estado--ok{color:var(--verde-texto);border-color:var(--verde);background:var(--verde-suave)}
 .pcm-passo-estado--falta{color:var(--critico);border-color:var(--critico);background:var(--critico-suave)}
+@media (max-width:820px){                         /* o texto na largura toda, e o estado embaixo dele (era uma coluna de 100 px) */
+  .pcm-passo{padding:16px}
+  .pcm-passo .gc-btn{max-width:100%;white-space:normal}
+  .pcm-passo-cab{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px 12px}
+  .pcm-passo-estado{grid-column:2;justify-self:start}
+}
 .pcm-passo-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .pcm-passo .pcm-gerar{margin:0}
 .pcm-passo .pcm-rolagem{margin-top:0}
@@ -212,6 +218,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-dias{display:inline-flex;gap:2px;flex:none}
 .obs-dia{width:21px;height:21px;border-radius:6px;border:1px solid var(--linha-forte);background:transparent;
   color:var(--mudo);font:600 11px/1 var(--font-sans);cursor:pointer;padding:0}
+@media (max-width:820px){.obs-dias{gap:6px}.obs-dia{width:36px;height:36px}}
 .obs-dia:hover{border-color:var(--verde-a60)}
 .obs-dia[aria-pressed="true"]{background:var(--verde-a16);border-color:var(--verde-a42);color:var(--verde-texto)}
 .obs-tirar{flex:none;width:22px;height:22px;border:0;background:transparent;color:var(--fraco);font-size:16px;line-height:1;
@@ -247,9 +254,6 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .pcm-log .pcm-pre{background:var(--superficie-2);border:1px solid var(--linha);border-radius:var(--raio-md);padding:10px 12px;max-height:360px;overflow:auto}
 
 @media (max-width:640px){
-  .pcm-passo{padding:14px 14px 16px}
-  .pcm-passo-cab{flex-wrap:wrap}
-  .pcm-passo-estado{margin-left:44px}
   .pcm-conf-linha{grid-template-columns:1fr;gap:4px}
   .obs-legenda{margin-left:0}
   .pcm-tabela{font-size:12px}
@@ -1094,6 +1098,7 @@ details.pgc-clu--sem{border-style:dashed}
 .fp-lapis{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;
   background:transparent;color:var(--mudo);cursor:pointer;opacity:.6}
 .fp-tab tr:hover .fp-lapis,.fp-lapis:focus-visible{opacity:1;color:var(--verde-texto)}
+@media (max-width:820px){.fp-lapis,.fp-vezes,.fp-mot,.fp-os-n,.fp-mais-b{min-width:36px;min-height:36px}}      /* o dedo acerta */
 .fp-lapis:hover{background:var(--superficie-3)}
 .fp-lapis:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 /* o campo ocupa a largura que a célula já tinha: abrir não alarga a tabela (a 1366 px ela vazava) */

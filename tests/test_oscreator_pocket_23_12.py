@@ -66,6 +66,21 @@ def test_sem_a_chave_a_tela_abre_sem_a_ia(pk, monkeypatch):
     assert pk.get("/os/api/pocket/inicio").get_json()["ia"] is False
 
 
+def test_o_clone_aberto_pelo_current_app_ve_as_chaves_do_nexus(monkeypatch):
+    """25/12/2026: a tela da Zeladoria abriu o clone com o `current_app`, e o Pedir com IA e o Falar sumiram de todos."""
+    from flask import current_app
+
+    from nexus import create_app
+    from nexus.torres.oscreator import ponte
+    app = create_app({"NEXUS_SECRET_KEY": "k", "NEXUS_SENHA_ADMIN": "s", "ANTHROPIC_API_KEY": "sk-ant-teste"})
+    for gancho in ("CHAVE", "LIBERADO", "REGISTRAR"):
+        monkeypatch.setattr(IA, gancho, None)
+    with app.app_context():
+        clone = ponte.clone(current_app)
+    with clone.test_request_context("/"):
+        assert IA.CHAVE() == "sk-ant-teste"
+
+
 def test_sem_o_login_do_fracttal_a_resposta_diz(pk):
     with pk.session_transaction() as s:
         s.clear()

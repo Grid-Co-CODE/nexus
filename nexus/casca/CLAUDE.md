@@ -1239,8 +1239,8 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
 
 **O atalho no topo (17/12/2026)**, Levi: "entre a notificação ali do capacete com o nome do usuário, ficasse um botão
 escrito usinas [...] abrir uma nova aba [...] porque muitas vezes a pessoa está com a tela travada criando um OS". O
-`a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular, só o
-ícone). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
+`a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular eles
+não aparecem desde 25/12/2026: estão no Menu). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
 À direita dele, o **Ativos** (`a.topo-ativos`, o mesmo dia: "do lado direito de usinas vai ter um botão de ativos [...]
 vai levar para os ativos do Fracttal do OS Creator"): a tela Ativos Fracttal (`/t/os/ativos`), numa aba nova, só
 quando a tela está no `menu` da pessoa (o acesso de Base › Acessos decide; quem não tem, não vê o botão).
@@ -1483,8 +1483,14 @@ que é uma tela dentro de uma tela!".
   e a caixa (`.conta-caixa`, navy como o topo e o sino nos dois temas) traz o Setor (só quem tem um), o Tema e o Sair. Na
   barra ficam só a marca, a ação da tela, o sino e o nome; o `.topo-espaco` vazio empurra o resto para a direita. Sem
   JavaScript abre e fecha no clique; com ele, fecha ao clicar fora, no Esc, e o sino e o menu da conta não ficam abertos
-  juntos. No celular: linha 1 a marca e o Menu, linha 2 o sino e o avatar (numa linha só, a 375 px, o "Nexus" da marca
-  entrava por baixo do Menu).
+  juntos.
+- **O topo no celular, uma linha só** (até 820 px; 25/12/2026, Levi, no OS Creator Pocket: "pode tirar o nome grid [...] Deixa o
+  símbolo e o nome nexus. Não tem necessidade do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do
+  menu"; e depois: "bora estender [...] para o Nexus em si"): o símbolo (o mesmo arquivo do logo, cortado), "Nexus", o avatar e
+  o Menu. As notificações não se perdem: o menu da conta traz "Notificações" e "Avisos das OS" com o número de cada uma
+  (`.conta-aviso`, o `data-abre-sino` diz qual caixa abrir), e a caixa abre embaixo do topo, na largura da tela. O menu é
+  um painel fixo por cima da página (empurrando-a, com a tela rolada, ele abria fora da vista). Cuidado de quem mexer: a
+  caixa do sino é `position:absolute` no celular; com o `fixed` que ela tinha, o `top:100%` a punha fora da tela.
 - **As notificações do topo, dois botões** (21/11/2026, Levi: "Una o 1 e o 3. E transforme o ícone em um sino [...] quando
   a pessoa passar o mouse, vai explicar o que chega nessa notificação" e "no ícone do OS Creator aparecesse também um
   texto explicando ao passar o mouse"):
@@ -1526,7 +1532,7 @@ que é uma tela dentro de uma tela!".
   manda o formulário dele por fetch com keepalive). No alto, "Notificações" / "Avisos das OS" e o "Marcar todas como
   lidas" (só quando há o que marcar); no pé do sino, "Ver tudo na Caixa de entrada". As regras do CSS são `.nt-caixa
   .nt-*`: a `.sino-caixa li a` antiga vencia a `.nt-a` sozinha e empilhava o ícone em cima do texto.
-  No celular: o sino na coluna 2, o OS Creator na 3 e o avatar na 4.
+  No celular os dois botões saem do topo e as caixas abrem pelo menu da conta (acima).
 - **A ação da tela no topo:** o bloco `topo_acoes`, antes do sino. Vazio desde 03/12/2026: o único que o usava, o "Modo
   TV" do Painel NOC, saiu com a tela (o Painel NOC foi para a Análise das usinas).
 - **O OS Creator dentro do Nexus sem o topo dele:** a ponte (`torres/oscreator/ponte.py`, `_MARCA_NO_NEXUS`) marca com

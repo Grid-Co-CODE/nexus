@@ -167,7 +167,6 @@
   /* no Início a barra sobe com a página (solta, ela cobriria o texto) e só tem o logo e a conta: o mês e o Menu são das telas */
   :root:not(.ini-tela) .topo{position:absolute}
   :root:not(.ini-tela) :is(.cli-mes,.botao-menu){display:none}
-  :root:not(.ini-tela) .conta-topo{grid-row:1}
   .ini-cena{position:relative;inset:auto}
   .ini-cena .cli-mapa{position:relative;inset:auto;height:min(56vh,440px)}
   .ini-veu{height:min(56vh,440px);bottom:auto;background:linear-gradient(0deg,var(--fundo) 0,transparent 90px),linear-gradient(180deg,var(--fundo) 0,transparent 110px)}

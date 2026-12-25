@@ -617,6 +617,9 @@ e quando foi registrado; quem é da Segurança registra em cada linha, sempre co
 cadastro, o valor da planilha virando situação, a validade pela norma, o casamento pelo cadastro sem chutar, nada
 pessoal nem a situação em claro no livro, a mesma planilha que não grava duas vezes, a ficha, quem pode registrar).
 
+No celular (25/12/2026) cada pessoa é um cartão (`cn-tab--cartao`, `campo.css`): só o nome cabia na tela, e as
+pendências, que são o assunto dela, ficavam fora à direita sem sinal.
+
 ## APR e PT
 
 Levi, 09/10/2026: "quero que esse visual e caminho vá para APR e PT de Segurança · HSEQ ... precisamos ter a visão

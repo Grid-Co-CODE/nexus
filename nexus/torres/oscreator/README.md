@@ -4159,8 +4159,8 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
   lado pintado"): nada de caixa em volta das coisas, nem pílula, nem borda de um lado; linhas finas de ponta a ponta, a ficha
   como numa OS de papel (o campo à esquerda, o valor à direita) e um botão verde por vez, o próximo passo, embaixo, no
   polegar. O Falar é uma onda sonora no lugar do microfone, e ela cresce quando o navegador ouve a pessoa. As três partes são a
-  barra de baixo no celular. O topo do Nexus, só nesta tela e só no celular, fica com o símbolo, "Nexus", a conta e o Menu.
-  Com o teclado aberto, a tela encolhe pelo `visualViewport` e o "Preencher com IA" fica logo acima dele. Na ficha, o que
+  barra de baixo no celular. O topo é o do Nexus no celular
+  (`nexus/casca/CLAUDE.md`); só aqui ele sai junto com a rolagem, para sobrar tela. Com o teclado aberto, a tela encolhe pelo `visualViewport` e o "Preencher com IA" fica logo acima dele. Na ficha, o que
   ninguém disse (vazio ou o valor de sempre) sai em letra leve; em negrito, o que a pessoa ou a IA pôs.
 - **A IA de criar OS** (`/os/api/solic/ia/os`): a pessoa diz a atividade, os ativos, a usina e o responsável, e a ficha volta
   preenchida. Mora debaixo de `solic/ia` porque é nesse caminho que a ponte diz quem pede e se a IA está liberada. Vale o que
@@ -4171,6 +4171,12 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
   resto: ficou de fora. As diferenças de cada navegador estão no alto do `oscreator-pocket-voz.js`. Onde ela falha (Nexus
   Field, que não tem a permissão do microfone; o app na tela inicial do iPhone), a tela manda usar o microfone do teclado.
   **Teste de voz nunca abre o microfone do PC**: o reconhecedor dos testes é de mentira.
+- **O Falar está sempre à vista** (Levi, 25/12/2026, no celular dele: "não está aparecendo ali a opção de você falar [...] Tem que
+  aparecer"), com a palavra no botão, também com texto escrito e na ficha. Sem a IA, o que a pessoa disse vai como foi dito
+  para o campo de texto da ficha, e a tela avisa. **O que o escondia:** a página de Serviços do App (Zeladoria) cria o clone
+  com o `current_app`; aberta antes do OS Creator depois de um reinício, o clone passava a procurar as chaves do Nexus nele
+  mesmo, e o Pedir com IA sumia para todos, no computador também, até o reinício seguinte. O `ponte.clone` agora guarda o app
+  de verdade, venha o que vier.
 - **Mais de um ativo:** em Criar OS e nas solicitações à Performance e à Engenharia sai uma OS com uma tarefa por ativo; ao
   PCM, uma solicitação por ativo, e a planta e a estação, uma OS por ativo (como no `perf.js`). As fotos de Criar OS vão na
   tarefa do 1º ativo, reduzidas no aparelho (o limite é de 4 MB).

@@ -463,7 +463,11 @@ class _SessaoDoClone(SecureCookieSessionInterface):
 def clone(app):
     """O app do clone, criado na primeira vez que alguém abre /os/ (e não na subida do Nexus): quem não usa o
     OS Creator não paga o app dele, e um clone quebrado não impede o Nexus de subir. Os MÓDULOS do clone o `servir.py` já
-    importa na subida, ao ligar os leitores do canto central, cada um num try (`ligar_leitor_do_clone`)."""
+    importa na subida, ao ligar os leitores do canto central, cada um num try (`ligar_leitor_do_clone`).
+
+    Os ganchos guardam o app do Nexus, e nunca o `current_app`: a tela da Zeladoria abria o clone com ele, e dentro do clone
+    ele é o próprio clone, sem as chaves do Nexus. O Pedir com IA sumia de todos até o reinício seguinte (25/12/2026)."""
+    app = getattr(app, "_get_current_object", lambda: app)()
     ext = app.extensions
     if "os_web_clone" not in ext:
         with _trava:

@@ -28,6 +28,7 @@
   if (!raiz || !tela) return;
   // o parque recolhe e abre embaixo de quem lê (`recolher`, `expandir`): a âncora de rolagem do navegador compensaria a
   // mudança de altura e seguraria a tabela no lugar, que é justamente o que não se quer
+  var TOQUE = window.matchMedia("(max-width: 820px)").matches;     // no celular não há mouse para passar
   var BASE = raiz.getAttribute("data-base") || "";      // só no Início: o endereço da tela, para onde o clique leva
   if (!BASE) document.documentElement.style.overflowAnchor = "none";
   /* A tela a 90% (12/12/2026, Levi, vendo o esboço com o navegador em 80%: "ficou melhor [...] se puder dar um 90%, vai"):
@@ -217,7 +218,7 @@
     }
     function foco() { var s = segs[hover], c = s && s.c;
       focoEl.innerHTML = c ? "<b>" + esc(c.cliente) + '</b><span><strong>' + n(c.mwp, 1) + " MWp</strong>, " + n(100 * c.mwp / (T.mwp || 1), 1) + "% do portfólio</span><span>" + usinas(c.usinas_n) + (c.valor ? ", " + brl(c.valor) + " por mês" : ", sem valor no contrato lido") + "</span><span>" + (c.media == null ? "Sem performance publicada" : "Saúde média " + c.media + " de 100") + "</span>"
-        : '<span class="mudo">Passe o mouse no anel ou na lista para ver um cliente. Clique para abrir.</span>';
+        : '<span class="mudo">' + (TOQUE ? 'Toque num cliente, no anel ou na lista, para abrir.' : 'Passe o mouse no anel ou na lista para ver um cliente. Clique para abrir.') + '</span>';
       linhas.forEach(function (l, i) { l.classList.toggle("vg-ativo", i === hover); }); }
     function quem(ev) { var b = ret(cv), z = Z(), dx = ev.clientX / z - b.left - G.cx, dy = ev.clientY / z - b.top - G.cy, dist = Math.sqrt(dx * dx + dy * dy);
       if (dist < G.R - 16 || dist > G.R + 42 + G.banda) return -1;
@@ -320,7 +321,7 @@
       focoEl.innerHTML = u ? "<b>" + esc(u.usina) + "</b><span><strong>" + n(u.mwp, 1) + " MWp</strong>" + (c.mwp ? ", " + n(100 * (u.mwp || 0) / c.mwp, 1) + "% do cliente" : "") + "</span><span>" +
         (b.sc.nota == null ? "Contrato sem nota: menos de dois itens medidos" : "<strong>Contrato " + b.sc.nota + " de 100</strong>: " + b.sc.itens.map(function (it) { return minuscula(it.nome) + " " + (it.nota == null ? "fora" : it.nota); }).join(", ")) +
         "</span><span>" + (u.valor == null ? "Sem ligação com o valor do contrato" : brlCheio(u.valor) + " por mês no contrato") + "</span>"
-        : '<span class="mudo">Passe o mouse num bloco ou na lista para ver uma usina. Clique para abrir a conta da nota.</span>';
+        : '<span class="mudo">' + (TOQUE ? 'Toque numa usina, no bloco ou na lista, para abrir a conta da nota.' : 'Passe o mouse num bloco ou na lista para ver uma usina. Clique para abrir a conta da nota.') + '</span>';
       linhas.forEach(function (l, i) { l.classList.toggle("vg-ativo", i === hover); }); }
     function quadro(agora) {
       if (!document.body.contains(cv)) return;

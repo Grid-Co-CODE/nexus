@@ -7,6 +7,8 @@
 @media (max-width:1100px){.rp-tela{grid-template-columns:minmax(0,1fr)}}
 /* a folha (largura fixa de A4) não pode alargar a coluna: ela é reduzida para caber (o script da tela) */
 .rp-esq,.rp-dir{min-width:0}
+/* no celular (25/12/2026) o relatório aberto vem antes da lista: o toque num item parecia voltar à mesma lista */
+@media (max-width:820px){.rp-tela:has(.rp-tipo.on)>.rp-esq{display:contents}.rp-tela:has(.rp-tipo.on) .rp-bloco{order:2;margin-bottom:0}.rp-tela:has(.rp-tipo.on)>.rp-dir{order:1}}
 .rp-card{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:14px 16px;
   margin-bottom:12px}
 .rp-card h2{margin:0 0 10px;font:700 11px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;

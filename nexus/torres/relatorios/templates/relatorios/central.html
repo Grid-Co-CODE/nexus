@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='relatorios-pcm.css') }}">
 <p class="gc-eyebrow">{{ torre.nome }}</p>
 <h1 class="titulo-pagina">{{ tela.nome }}</h1>
-<p class="lead">Escolha o relatório na coluna ao lado.
+<p class="lead">Escolha o relatório.
   {% if todos %}Como administrador, você vê todos.{% elif setor %}Aparecem os do setor {{ setor.nome }} e os liberados para ele.{% endif %}</p>
 
 {% if aviso %}<p class="aviso" role="status">{{ aviso }}</p>{% endif %}
@@ -26,8 +26,8 @@
   <div class="rp-esq">{{ blocos(lado) }}</div>
   <div class="rp-dir">
     <div class="rp-prev">
-      <div class="rp-papel"><p class="rp-vazio rp-sem-folha">Escolha o relatório na coluna ao lado: o período e o recorte
-        aparecem embaixo dele, e a folha, aqui.</p></div>
+      <div class="rp-papel"><p class="rp-vazio rp-sem-folha">Escolha o relatório: o período, o recorte e a folha
+        aparecem com ele.</p></div>
     </div>
   </div>
 </div>

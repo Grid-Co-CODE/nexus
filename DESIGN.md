@@ -90,7 +90,7 @@ Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As
 ## 4. Medidas e tela pequena
 
 - Raios: `--raio-tag` 6px (etiqueta), `--raio-controle` 8px (botão, campo), `--raio-md` 10px (cartão, caixa).
-- Topo: `--topo` 60px.
+- Topo: `--topo` 60px; 56px no celular. O que gruda embaixo dele usa `var(--topo)`, nunca o número.
 - **Menu recolhido (trilho de ícones):** passar o mouse num ícone abre ao lado a caixa com o nome da área e as telas
   dela (`.menu-voo`, o verde da tela pronta e a tela aberta, como no menu aberto); o clique no ícone leva à 1ª tela.
 - **Número no menu (23/12/2026):** `.menu-conta`, vermelho, só para o que espera a pessoa. Na área fechada, à direita do
@@ -100,8 +100,19 @@ Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As
 - **Busca do menu (14/11/2026):** o campo no alto do menu, na altura de um item (`.menu-busca`); o achado em destaque
   é o texto mais forte com o sublinhado verde, sem fundo (`mark.menu-achado`); a pergunta que trouxe a tela vai embaixo
   do nome em letra menor (`.menu-pergunta`). No trilho sobra a lupa. Regra em `nexus/casca/CLAUDE.md`.
-- **Até 820px:** o menu sai da lateral e abre pelo botão "Menu" (um checkbox, sem JavaScript); some o nome de quem
-  entrou.
+- **Até 820px:** o menu sai da lateral e abre pelo botão "Menu" (um checkbox, sem JavaScript), por cima da tela; some o
+  nome de quem entrou.
+- **O celular (25/12/2026, Levi: "deixar mais responsivo [...] para a visão do celular ficaria melhor"):** o topo é uma linha
+  só (o símbolo, "Nexus", o avatar e o Menu). O que vale para toda tela está no fim do `nexus.css` ("O Nexus no celular") e
+  chega sozinho a quem usa as classes comuns; não refaça na folha da área:
+  - `.gc-subabas` corre para o lado numa linha, com a aba aberta à vista; em `.gc-titulo-explica` o "!" segue a última palavra do título,
+    e com a caixa aberta o toque fora só a fecha (acionava o link que estivesse embaixo do dedo);
+  - `.gc-btn` com 40px de altura e `.gc-campo` com 44; letra de 16px nos campos (menor, o iPhone dá zoom na página ao tocar);
+  - `.cn-filtros` em duas colunas: ponha o rótulo e o campo no mesmo `<label class="ext-filtro">` (soltos, saem um por linha);
+  - `.conteudo--moldura` sem margem, com a altura em `100dvh` (com `100vh` a barra do navegador esconde o fim da tela).
+  - tabela em que só a 1ª coluna cabe: `cn-tab cn-tab--cartao` faz de cada linha um cartão, e o `data-rot` da célula é o
+    rótulo que o cabeçalho escondido deixou de dizer (Colaboradores, Acionamentos).
+  A tela que usa `zoom` para diminuir a letra no computador volta a `zoom:1` aqui. O que se toca numa tabela tem 36px.
 - **De 821 a 1180px:** o menu estreita (196px) e o setor do topo encolhe.
 - **Até 1180px:** o botão de tema mostra só o ícone.
 - **A prova é a 375px:** nenhuma rolagem lateral da página (tabela larga rola dentro da própria caixa).

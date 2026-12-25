@@ -182,6 +182,9 @@ comando, visão gerencial teste. Aí a gente vai colocar ali no início."
 - **Como provar**: `python -m pytest tests/test_inicio_comando_12_12.py -q` (quem vê, o seletor, o bloco, o portfólio
   enxuto valor a valor, o pedido que não espera, a pré-carga).
 
+Até 900 px a capa (`.ip--comando .vg-pot`) tem altura livre: com os 560 px do computador, a tabela Potência por cliente
+subia por cima do texto do portfólio (25/12/2026). Até 820 px as frases do `gerencial.js` dizem "Toque", não "Passe o mouse".
+
 ## Início do setor Segurança (`seguranca.py`, `seguranca_vista.py`, `templates/_inicio_seguranca.html`)
 
 Levi, 12/12/2026: "já começa a montar o de chamados e o de segurança [...] eu quero que siga esse mesmo padrão visual";

@@ -35,7 +35,7 @@ def test_o_administrador_ve_os_tres_blocos_na_ordem_em_toda_tela_da_central(loga
     for url in (CENTRAL, "/t/relatorios/pcm-diario", "/t/relatorios/pcm-executivo?tipo=semana",
                 "/t/relatorios/relatorio-semanal"):
         assert _blocos(logado.get(url).get_data(as_text=True)) == TITULOS, url
-    assert "Escolha o relatório na coluna ao lado" in logado.get(CENTRAL).get_data(as_text=True)
+    assert "Escolha o relatório: o período, o recorte e a folha" in logado.get(CENTRAL).get_data(as_text=True)
 
 
 def test_cada_setor_ve_so_os_blocos_dele(app, com_pcm, setores):   # noqa: F811

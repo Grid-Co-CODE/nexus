@@ -175,6 +175,9 @@ O desfecho e a repetição são daqui (`nexus/cos/religamentos.py`).
   "pedem ação" saem como "—". O Andamento de antes da rota responde 404, e a tela diz por cliente.
 - Testes: `tests/test_cos_acionamentos.py` (controle positivo: sem o telefone pessoal como reserva, vermelho).
 
+No celular (25/12/2026) cada linha das três tabelas é um cartão (`cn-tab--cartao`, `campo.css`): só a usina aparecia, e
+quem se aciona ficava fora da tela.
+
 ## Passagem de turno: a R12 no banco do Nexus (26/10/2026)
 
 *"O que o próximo turno precisa saber e quem assumiu?"* — R12: a passagem é registrada no sistema; sem registro, ela não
@@ -363,7 +366,7 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
   cliente escolhido), criado por (o operador), técnico, status no Fracttal (em processo, em verificação, fechada) e um
   texto livre (OS, usina, falha, equipamento, operador, técnico, informe). O "Como se conta" é a exclamação amarela ao
   lado do título, a macro `aviso` de `hseq/_legenda.html` (a mesma dos Extintores). As letras são 20% menores
-  (`zoom:.8` no `.cos-norm`, "diminua o tamanho de todas as fontes em 20%"). **Exportar CSV** = `?formato=csv` com os
+  (`zoom:.8` no `.cos-norm`, "diminua o tamanho de todas as fontes em 20%"; até 820 px, `zoom:1`, desde 25/12/2026). **Exportar CSV** = `?formato=csv` com os
   filtros da tela (`;`, com BOM para o Excel; o texto que começa com `=`, `+`, `-` ou `@` vai com apóstrofo, para o
   Excel não o executar).
 - **Operador e Técnico vêm da API** (desde 28/10/2026, `os_aberta_por` e `tecnico`; Levi: "boa, inclui lá"). Operador =

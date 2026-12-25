@@ -506,7 +506,8 @@ usina ou uma OS do caso aparece na linha do tempo do caso (`etm_tela.demandas_da
   sendo que é algo que tem que ser focado no tema do setor"): os números do alto, os avisos dos insights e o bloco dos
   insights e pedidos levam `data-cx-fora-temas` (a página já vem com `hidden` em `?dem=temas`; o `demandas.js` esconde e
   mostra ao trocar de aba). No alto, o aviso de que os temas são só daquele setor (aparecem na Nova demanda só para quem
-  escolhe o setor). A tabela tem as colunas e o cabeçalho centrados, menos o nome do tema (só o cabeçalho é centrado). Não
+  escolhe o setor). O `#demandas` só entra no endereço com uma demanda aberta ou se já veio nele (25/12/2026): o
+  `demandas.js` o punha na carga e a Caixa abria rolada, com o título fora da vista. A tabela tem as colunas e o cabeçalho centrados, menos o nome do tema (só o cabeçalho é centrado). Não
   há linha fantasma do tema novo: um "+" no último tema abre a linha (o "x" dela desiste); o setor sem tema nenhum já a
   vê aberta.
   Na tela, o campo do tema se chama `tema` e vai com `autocomplete="off"` (12/11/2026, Levi, com o print: "o campo que

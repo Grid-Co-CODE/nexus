@@ -61,6 +61,19 @@
 
 .cn-tab{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio-md);margin-top:10px;background:var(--superficie)}
 .cn-tab table{width:100%;border-collapse:collapse;font:400 13px/1.5 var(--font-sans);color:var(--tinta);min-width:980px}
+/* a tabela larga que no celular vira um cartão por linha (25/12/2026): só a 1ª coluna aparecia, sem sinal do resto. O
+   `data-rot` da célula é o rótulo dela, que o cabeçalho escondido deixou de dizer */
+@media (max-width:820px){
+  .cn-tab--cartao table{min-width:0}
+  .cn-tab--cartao thead{display:none}
+  .cn-tab--cartao :is(table,tbody,tr,td){display:block}
+  .cn-tab--cartao tbody tr{padding:14px;border-bottom:1px solid var(--linha)}
+  .cn-tab--cartao tbody tr:last-child{border-bottom:0}
+  .cn-tab.cn-tab--cartao td{width:auto;min-width:0;max-width:none;padding:0;border:0;text-align:left;white-space:normal}
+  .cn-tab--cartao td + td{margin-top:8px}
+  .cn-tab--cartao td > *{align-items:flex-start;text-align:left}
+  .cn-tab--cartao td[data-rot]::before{content:attr(data-rot) ": ";color:var(--mudo)}
+}
 .cn-tab th{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);text-align:center;
   padding:11px 14px;background:var(--superficie-2);border-bottom:1px solid var(--linha);white-space:nowrap}
 .cn-tab td{padding:12px 14px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center}
@@ -1574,6 +1587,7 @@ button.pn-it:hover{background:var(--superficie-2)}
    filtros, a faixa e os quadros, na mesma proporção (o `zoom` refaz o desenho como o zoom do navegador, e o conteúdo
    continua ocupando a largura toda). As janelas por cima (os <dialog>) ficam no tamanho de sempre */
 .pn-pagina > :not(dialog):not(template){zoom:.8}
+@media (max-width:820px){.pn-pagina > :not(dialog):not(template){zoom:1}}        /* no celular a letra fica do tamanho dela */
 /* o número das PT à esquerda da faixa "Parada agora", na mesma linha e com a mesma altura (29/10/2026: "faça caber ao
    lado esquerdo de parado agora"); sem paradas, ele fica sozinho na linha */
 /* os números com a altura deles (12/11/2026): com a Parada agora numa linha, que abre a lista para baixo, o
@@ -1709,6 +1723,7 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rd-tela .kb-kpis{margin-top:14px}
 /* a nota da Cobertura é a mais longa: a coluna dela leva a folga, e a faixa fica numa linha só a 1.366 px */
 .rd-tela .kb-kpi-linha{gap:8px}.rd-tela .kb-kpi-nota{white-space:nowrap}
+@media (max-width:820px){.rd-tela .kb-kpi-nota{white-space:normal}}
 .rd-tela .kb-kpis--5{grid-template-columns:.95fr 1.16fr 1fr 1.04fr .95fr}
 .rd-tela [aria-busy="true"] .rd-lista{opacity:.55}
 .rd-barra{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:14px}
@@ -2601,7 +2616,7 @@ a.cli-kb-c[hidden]{display:none}
   .cn-tab table.pt-enxuta{min-width:0}
   .pt-enxuta thead{display:none}
   .pt-enxuta,.pt-enxuta tbody,.pt-enxuta tr.cn-linha,.pt-enxuta tr.cn-linha td{display:block;width:auto}
-  .pt-enxuta tr.cn-linha{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 4px;border-bottom:1px solid var(--linha)}
+  .pt-enxuta tr.cn-linha{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;border-bottom:1px solid var(--linha)}
   .pt-enxuta tr.cn-linha td{padding:0;border:0;text-align:left}
   .pt-enxuta tr.cn-linha td:nth-child(2){grid-column:1;grid-row:1;font-size:15px}
   .pt-enxuta tr.cn-linha td.pt-espera{grid-column:2;grid-row:1;text-align:right}
@@ -2773,6 +2788,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
    de quem está dentro dele (medido no Edge em 01/12/2026: `top:100px` caiu a 80 px da tela e `100vh` a 80% da janela);
    o `sticky:top:12px` de antes caía a 9,6 px da tela, DEBAIXO da barra de 60 px */
 .me-pagina{--me-vao:10px;--me-topo:calc(var(--topo) / .8)}
+@media (max-width:820px){.me-pagina{--me-topo:var(--topo)}}
 /* os filtros no navegador (11/12/2026; Levi: "Os filtros recarregam a página ao invés de só mostrar os dados filtrados,
    corrija!"): a página leva todos os dados do responsável e o que não passa no filtro fica com o atributo `hidden`. A
    classe de quem tem `display` (o `.q-cartao` é grid, o `.me-nc` e as linhas também) venceria o `hidden` do navegador:
@@ -3045,6 +3061,8 @@ a.me-onde-ico{cursor:pointer}
 .vg-filtros .vg-campo{min-width:190px}
 .vg-topo{flex-wrap:wrap}
 .vg-topo > .pn-kpi{cursor:default}
+@media (max-width:820px){.pn-topo > .pn-kpi{display:flex;width:100%;height:auto}.pn-topo .pn-kpi-txt > span,.vg-pagina .pn-ver{white-space:normal}
+  .pn-topo .pn-kpi-seta{margin-left:auto}}
 .vg-topo > .pn-kpi:hover{background:var(--superficie);border-color:var(--linha)}
 .pn .pn-q.vg-rx,.pn .pn-q.vg-chq{height:auto}
 .pn .pn-q.vg-semq,.pn .pn-q.vg-ctq{grid-column:1/-1;height:auto}
