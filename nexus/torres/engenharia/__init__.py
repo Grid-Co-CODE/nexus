@@ -153,7 +153,7 @@ def _gavetas_e_listas(d: dict, f: dict, aba: str) -> dict:
     from ...engenharia import acompanhamento as AC
     lido = AC.ler()
     erro_acomp = "" if lido.get("lido_em") else (lido.get("erro") or "").split(":")[0]
-    acomps = AC.estado(lido["eventos"])
+    acomps = AC.estado(lido["eventos"], d.get("codigoHoje"))
     diags = AC.diagnosticos(lido["diagnosticos"])
     falhas_em = d.get("falhasEm") or {}
     sep = AC.separar(d["sinais"], acomps, falhas_em)
@@ -182,7 +182,7 @@ def _gavetas_e_listas(d: dict, f: dict, aba: str) -> dict:
     for x in sep["encerrado"]:
         anteriores.setdefault(canon(x["acomp"]["cod"]), []).append(x["acomp"])
 
-    chamados, rels = _chamados_por_ativo(), _relatorios_por_ativo()
+    chamados, rels = _chamados_por_ativo(d.get("codigoHoje")), _relatorios_por_ativo(d.get("codigoHoje"))
 
     def gaveta(i, a, acomp, novas):
         c = canon(a.get("cod") or (acomp or {}).get("cod"))
@@ -251,10 +251,10 @@ def _ler_chamados() -> list[dict]:
     return visao._livro("nexus_chamados", "fato_chamado")
 
 
-def _chamados_por_ativo() -> dict:
+def _chamados_por_ativo(hoje: dict | None = None) -> dict:
     """{código canônico: os chamados de garantia do ativo}, o aberto primeiro (Levi, 29/10/2026: "Em confiabildade
-    gostaria também mostrasse as OSs com etiqueta de chamados, caso tenha"). O banco dos chamados fora não derruba a
-    gaveta: ela segue sem o bloco."""
+    gostaria também mostrasse as OSs com etiqueta de chamados, caso tenha"). `hoje` = {código antigo: o de hoje} da
+    Confiabilidade. O banco dos chamados fora não derruba a gaveta: ela segue sem o bloco."""
     import logging
 
     from ...dados.equipamento import canon
@@ -268,6 +268,7 @@ def _chamados_por_ativo() -> dict:
     for r in linhas:
         c, sit = canon(str(r.get("codigo_ativo") or "").strip()), str(r.get("situacao") or "")
         os_ = str(r.get("os") or "").split(".")[0]
+        c = canon((hoje or {}).get(c, c))
         if not c or not os_ or sit not in SITUACAO_CHAMADO:
             continue
         dia = str(r.get("data_id_abertura") or "").split(".")[0]
@@ -480,7 +481,7 @@ def mesa():
     quem = "você" if not alvo or alvo == meu else (nome_alvo or "a pessoa")
     lido = AC.ler()
     erro = "" if lido.get("lido_em") else (lido.get("erro") or "").split(":")[0]
-    acomps = AC.estado(lido["eventos"])
+    acomps = AC.estado(lido["eventos"], d.get("codigoHoje"))
     falhas_em = d.get("falhasEm") or {}
     sep = AC.separar(d["sinais"], acomps, falhas_em)
     base = _ativos_por_codigo(d)
@@ -496,7 +497,7 @@ def mesa():
     for x in sep["encerrado"]:
         anteriores.setdefault(canon(x["acomp"]["cod"]), []).append(x["acomp"])
     gavetas = []
-    chamados, rels = _chamados_por_ativo(), _relatorios_por_ativo()
+    chamados, rels = _chamados_por_ativo(d.get("codigoHoje")), _relatorios_por_ativo(d.get("codigoHoje"))
 
     def gaveta(a, acomp, novas) -> str:
         c = canon(a.get("cod") or (acomp or {}).get("cod"))
@@ -607,7 +608,7 @@ def _agora_do_livro():
     from ...engenharia import acompanhamento as AC
     d = _dados()["dados"]
     lido = AC.ler(forcar=True)
-    acomps = AC.estado(lido["eventos"])
+    acomps = AC.estado(lido["eventos"], d.get("codigoHoje"))
     return d, lido, acomps, AC.separar(d["sinais"], acomps, d.get("falhasEm") or {})
 
 
@@ -619,7 +620,8 @@ def _gaveta_de(cod: str, acomp_id: str | None = None, aviso: str = "", erro: str
     from ...engenharia import acompanhamento as AC
     from ...engenharia import confiabilidade as C
     d, lido, acomps, sep = _agora_do_livro()
-    c = canon(cod)
+    hoje = d.get("codigoHoje") or {}
+    c = canon(hoje.get(canon(cod), cod))
     pode, meu = _quem_pode()
     aberto = next((x for x in sep["aberto"] if canon(x["acomp"]["cod"]) == c), None)
     acomp = acomps.get(acomp_id) if acomp_id else (aberto or {}).get("acomp")
@@ -631,7 +633,7 @@ def _gaveta_de(cod: str, acomp_id: str | None = None, aviso: str = "", erro: str
                   and (not acomp or x["acomp"]["id"] != acomp["id"])]
     gv = _montar_gaveta("g", a, acomp, novas, anteriores,
                         (d.get("falhasEm") or {}).get(c, []) if a.get("nivel") else [],
-                        _chamados_por_ativo().get(c, []), _relatorios_por_ativo().get(c, []))
+                        _chamados_por_ativo(hoje).get(c, []), _relatorios_por_ativo(hoje).get(c, []))
     diags = AC.diagnosticos(lido["diagnosticos"])
     erro_leitura = bool(lido.get("erro") and not lido.get("lido_em"))
     if erro_leitura and not erro:
@@ -1541,6 +1543,7 @@ def _ativo_da_conf(cod: str) -> dict | None:
     from ...dados.equipamento import canon
     d = _dados()["dados"]
     c = canon(cod)
+    c = canon((d.get("codigoHoje") or {}).get(c, c))
     if not c:
         return None
     return (next((s for s in d["sinais"] if canon(s["cod"]) == c), None)
@@ -1627,7 +1630,8 @@ def _folha(tipo: str, a: dict, valores: dict, sug: dict, *, ant: dict | None = N
     pode, _ = _quem_pode()
     p = B.pre(a)
     lido = AC.ler()
-    acomp = AC.aberto_de(AC.estado(lido["eventos"]), a["cod"]) if lido.get("lido_em") else None
+    hoje = _dados()["dados"].get("codigoHoje")
+    acomp = AC.aberto_de(AC.estado(lido["eventos"], hoje), a["cod"], hoje) if lido.get("lido_em") else None
     v = {k: ("" if x is None else str(x)) for k, x in valores.items()}
     marcados = {k for k, x in sug.items() if str(x) == v.get(k, "")}
     occ = B.ocorrencia(a.get("nFalha"))
@@ -1733,10 +1737,11 @@ def fmea_emitir():
                                          "emitido.", status=404)
     sug = _sugestoes(tipo, a)
     lido = AC.ler(forcar=True)
-    acomp = AC.aberto_de(AC.estado(lido["eventos"]), cod) if lido.get("lido_em") else None
+    hoje = _dados()["dados"].get("codigoHoje")
+    acomp = AC.aberto_de(AC.estado(lido["eventos"], hoje), cod, hoje) if lido.get("lido_em") else None
     try:
         nova = F.emitir(tipo, a, form, session.get("usuario"), pode, acompanhamento_id=(acomp or {}).get("id"),
-                        de=de or None)
+                        de=de or None, hoje=hoje)
     except F.Recusada as e:
         return _folha(tipo, a, form, sug, ant=ant, erro=str(e), status=400)
     except Exception as e:      # noqa: BLE001 — banco fora: a folha volta com o que foi digitado
@@ -1781,13 +1786,14 @@ def fmea_ver(numero: str):
             rev=u, volta_endpoint="torre_engenharia.fmea", volta_args={}, volta_texto="FMEA e causa raiz"))
 
 
-def _relatorios_por_ativo() -> dict:
-    """{código canônico: os relatórios do ativo} para a gaveta; o banco fora não derruba a gaveta (fica sem a lista)."""
+def _relatorios_por_ativo(hoje: dict | None = None) -> dict:
+    """{código canônico: os relatórios do ativo} para a gaveta (`hoje` = {código antigo: o de hoje}); o banco fora não
+    derruba a gaveta (fica sem a lista)."""
     import logging
 
     from ...engenharia import fmea as F
     try:
-        return F.por_ativo(F.relatorios(F.ler()["linhas"]))
+        return F.por_ativo(F.relatorios(F.ler()["linhas"]), hoje)
     except Exception as e:      # noqa: BLE001
         logging.warning("confiabilidade: os relatórios de FMEA e causa raiz não vieram (%s: %s)", type(e).__name__,
                         str(e)[:160])

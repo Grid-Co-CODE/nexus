@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from test_campo_responsaveis import HOJE, tela  # noqa: F401  (tela é fixture)
-from test_campo_visao import banco  # noqa: F401  (banco é fixture)
+from test_campo_visao import _aba, banco  # noqa: F401  (banco é fixture)
 
 from nexus.campo import manutencao as M
 from nexus.comando import prontuario as PR
@@ -348,3 +348,25 @@ def test_strings_e_trackers_do_que_esta_fora_agora():
     assert st["resumo"] == {"tom": "alerta", "txt": "3 strings fora em 2 inversores · 1 tracker parado"}
     assert PR.strings_trackers(None, date(2026, 11, 16)) is None
     assert PR.strings_trackers({}, date(2026, 11, 16))["resumo"]["tom"] == "ok"
+
+
+def test_o_equipamento_com_os_dos_dois_codigos_e_um_so(tela, logado):
+    """25/12/2026: o PCM trocou o código dos ativos no Fracttal, e a OS guarda o do dia em que nasceu. A tarefa de antes, a de
+    depois e o chamado são do mesmo inversor na tabela dos equipamentos com OS aberta."""
+    from nexus.campo import visao
+    from nexus.dados import equipamento as EQ
+    from nexus.dados import fato_tarefa_os as FT
+    from nexus.torres.comando import prontuario_dados as PD
+    antigo, novo = "ALT100-INVR1.1", "THPN-ALT100-INVR1.1"
+    foto = [[11, antigo, "Inversor 1.1", 7, "INVR", "2026-12-25", 2, None, 20261225],
+            [11, novo, "Inversor 1.1", 7, "INVR", "2026-12-25", 2, None, None]]
+    _aba(tela, "nexus_equipamentos", "dim_equipamento",
+         [dict(zip(EQ.CAB_DIM, l)) for l in EQ.membros(foto, {}, [{"usina_id": 1, "codigo": "THPN-ALT100"}])])
+    _aba(tela, FT.LIVRO, FT.ABA, [
+        {"os": n, "usina_id": 1, "codigo_ativo": c, "equipamento_id": EQ.equipamento_id(c), "data_id_criacao": 20261220,
+         "tipo_tarefa": "corretiva", "estado_tarefa": "aberta", "status_os": "aberta"} for n, c in ((1, antigo), (2, novo))])
+    visao.limpar()
+    with logado.application.test_request_context():
+        d = PD._de_todas().dados
+    e = PR.equipamentos_abertos(d["tarefas"][1], d["nomes_equip"], {})
+    assert [(x["codigo"], x["nome"], x["abertas"], x["os"]) for x in e["itens"]] == [(novo, "Inversor 1.1", 2, [1, 2])]

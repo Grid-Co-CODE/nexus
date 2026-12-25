@@ -1812,7 +1812,10 @@ testes seguem pelo RPC; sem a credencial REST (`FRACTTAL_CLIENT_ID`), não liga 
   detector, e nessa foto ela aparece sem o endereço até a 1ª leitura do Fracttal.
 - **A conferência** (`conferir_paridade`, contra o catálogo de agora: na 1ª noite o do RPC, a sondagem REST x RPC de verdade;
   depois, a leitura anterior): >= 99% dos códigos em comum com o mesmo cliente e usina, os campos obrigatórios (`id`,
-  `id_parent`, `id_type_item`) em >= 99% dos ativos e >= 95% dos códigos da leitura no catálogo. Na 1ª conferência (o REST
+  `id_parent`, `id_type_item`) em >= 99% dos ativos e >= 95% dos ativos da leitura no catálogo, pelo código ou, quando o
+  Fracttal trocou o código, pelo número interno (`id`), que não muda. Só pelo código, a troca em massa parecia "ativo que o
+  catálogo não tem": em 24/12/2026 às 02:24 a leitura não valeu (11,5 mil códigos trocados pelo PCM na véspera) e a foto do
+  banco parou no dia 23. O motivo diz quantos trocaram (`renomeados`). Na 1ª conferência (o REST
   ainda não valeu, ou a última que valeu passou de 30 h), >= 99% nos DOIS sentidos, e o motivo diz até 5 códigos dos que
   faltam de cada lado (revisão 1 da 2.2: com 95%, até 5% dos códigos do RPC podiam faltar no REST, saíam do catálogo e a foto os
   marcava "fora do Fracttal" sem estarem). O resultado vai a `estado()["paridade_rest"]` e ao `ativos_estado.json`, dizendo
@@ -1891,10 +1894,15 @@ ativos, só o nome do código"), em ondas: 1.109 ativos em 16/12 e, entre 23/12 
   mesmo ativo. O `api._asset_by_code` (criar a OS pelo código que a plataforma manda) usa o índice e já atende os dois.
   `codigos_da_os(codigo)`: o de agora e o antigo (as OS do Investigar ativo; a trava de "este ativo já tem chamado em aberto").
 - `in`, `[]` e os itens dos índices seguem sendo o catálogo como ele é: a conferência da leitura da noite compara por eles.
-- O cliente que MUDA na frente do código (a usina que trocou de cliente, `THPN-` virou `CGC-`) não é coberto: fica "—".
-- **Quem casa OS com ativo pelo código fora do OS Creator não passa por aqui** (Engenharia, chamados abertos do App de Campo,
-  dimensão de equipamento: o `equipamento_id` sai do código, `nexus/dados/equipamento.py`).
-Prova: `tests/test_oscreator_codigo_antigo_25_12.py`.
+- O cliente que MUDA na frente do código (a usina que trocou de cliente, `THPN-` virou `CGC-`) vem da base de equipamentos,
+  pelo número interno do ativo: `ativos_central.ligar_antigos({código antigo: id})`, que a volta dos chamados em aberto
+  entrega (`chamados_abertos.dimensao`, que já lia a dimensão de hora em hora). Só no servidor e depois da 1ª volta; no PC,
+  vale só a regra da sigla.
+- Fora do OS Creator, quem liga o código antigo ao de hoje é a dimensão de equipamento (`equipamento_atual_id`,
+  `nexus/dados/CLAUDE.md`); a Confiabilidade usa o `id_item` da OS (`nexus/torres/engenharia/CLAUDE.md`).
+- **O livro `nexus_chamados_abertos` segue com o código que a OS guarda** (contrato assinado com o App de Campo, que casa pelo
+  código): traduzir aqui, antes de o App ligar pelos dois, tiraria os avisos de hoje.
+Prova: `tests/test_oscreator_codigo_antigo_25_12.py` e `tests/test_codigo_de_hoje_25_12.py`.
 
 ## Os botões "Atualizar ativos" sem esperar o Fracttal (31/10/2026, tarefa 2.3 do canto central)
 

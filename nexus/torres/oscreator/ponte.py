@@ -1560,7 +1560,7 @@ def engenharia_acomp_pegar():
         try:
             d, lido, acomps, sep = T._agora_do_livro()
             _livro_lido(lido, "criado")
-            ab = AC.aberto_de(acomps, cod)
+            ab = AC.aberto_de(acomps, cod, d.get("codigoHoje"))
             if ab:
                 raise AC.Recusada(f"Este ativo já está com {ab['responsavel']['nome'] or 'outra pessoa'}: recarregue a "
                                   "página")
@@ -1574,7 +1574,8 @@ def engenharia_acomp_pegar():
             agora = _agora_brt()
             os_ = _no_fracttal(lambda api, regra, curto: _os_para(api, cod, s, para, quem["nome"], agora, falhas,
                                                                   curto), de)
-            _depois_do_fracttal(lambda: AC.pegar(T._para_gravar(s), usuario, pode, os=os_), os_["folio"],
+            _depois_do_fracttal(lambda: AC.pegar(T._para_gravar(s), usuario, pode, os=os_, hoje=d.get("codigoHoje")),
+                                os_["folio"],
                                 f"Tente de novo: o Nexus usa a mesma OS {os_['folio']}, sem criar outra "
                                 "(se o Nexus reiniciar antes, cancele a OS repetida no Fracttal).")
             _OS_SEM_LIVRO.pop(canon(cod), None)
@@ -1646,7 +1647,7 @@ def engenharia_acomp_encaminhar():
                 with _trava_da_os(ab["os_folio"]):     # a linha da nota, como o comentário: um não apaga o outro
                     extra = "; " + _no_fracttal(trocar, de)
             gravar = (lambda: AC.encaminhar(T._para_gravar(s) if s and not ab else {"cod": cod}, para["hmac"], usuario,
-                                            pode, pessoas, os=os_))
+                                            pode, pessoas, os=os_, hoje=d.get("codigoHoje")))
             if os_:
                 _depois_do_fracttal(gravar, os_["folio"],
                                     f"Tente de novo: o Nexus usa a mesma OS {os_['folio']}, sem criar outra "
@@ -1847,14 +1848,14 @@ def engenharia_acomp_gerar_os(aid):
         try:
             lido = AC.ler(forcar=True)
             _livro_lido(lido, "criado")
-            a = AC.estado(lido["eventos"]).get(aid)
+            d = T._dados()["dados"]
+            a = AC.estado(lido["eventos"], d.get("codigoHoje")).get(aid)
             if not (a and a["aberto"]):
                 raise AC.Recusada("Este acompanhamento não está aberto: recarregue a página")
             if a.get("os_id"):
                 raise AC.Recusada(f"Este acompanhamento já tem a OS {a['os_folio']}: recarregue a página")
             resp = next((p for p in T._pessoas(pode) if p.get("hmac") == a["responsavel"]["hmac"]), None) or {}
             para = {"fid": resp.get("fid"), "nome": a["responsavel"]["nome"] or resp.get("nome") or ""}
-            d = T._dados()["dados"]
             ativo = T._ativo_da_conf(a["cod"]) or {"cod": a["cod"], "nome": a["cod"]}
             falhas = (d.get("falhasEm") or {}).get(canon(a["cod"]), [])
             agora = _agora_brt()

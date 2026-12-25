@@ -91,18 +91,24 @@ def tickets_do_quadro():
 
 
 def dimensao(base, sessao, agora_s: float | None = None) -> dict:
-    """{código canônico: (equipamento_id, usina_id)} da dimensão de equipamento, guardada `DIM_TTL_S`."""
+    """{código canônico: (equipamento_id, usina_id)} da dimensão de equipamento, guardada `DIM_TTL_S`. A mesma leitura entrega
+    ao catálogo do OS Creator os códigos que cada ativo já teve (`ativos_central.ligar_antigos`)."""
     agora_s = time.monotonic() if agora_s is None else agora_s
     g = _ESTADO["dim"]
     if g and agora_s - g[0] < DIM_TTL_S:
         return g[1]
     from ...dados.equipamento import canon
-    out = {}
+    out, antigos = {}, {}
     for r in livros.ler(base, sessao, "nexus_equipamentos", "dim_equipamento"):
         c, eid = canon(r.get("codigo")), D._id(r.get("equipamento_id"))
         if c and eid:
             out[c] = (eid, D._id(r.get("usina_id")))
+            item = D._id(r.get("fracttal_item_id"))
+            if item and D._id(r.get("equipamento_atual_id")) not in (None, eid):
+                antigos[c] = item
     _ESTADO["dim"] = (agora_s, out)
+    if (ac := _modulo("ativos_central")) is not None:
+        ac.ligar_antigos(antigos)
     return out
 
 

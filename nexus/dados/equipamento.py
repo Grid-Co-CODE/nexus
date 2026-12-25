@@ -19,8 +19,14 @@ recusa a dimensão (`test_colisao_de_id_recusa_a_dimensao`), nunca liga ao membr
 JavaScript (< 2^53). PC e servidor rodam a carga (41 cargas do PC e 37 do servidor na auditoria): com "maior
 + 1" cada máquina daria o próximo número a um código diferente, o defeito que o cadastro já teve. Derivado do código, as
 duas calculam o mesmo número sem conversar, o fato põe o ID sem ler a dimensão e o membro que some e volta volta com o
-mesmo ID. Custo medido: o código renomeado no Fracttal vira membro novo (19 itens com outro código entre a foto de
-21/06 e a de 22/09); o `fracttal_item_id` liga os dois e a qualidade conta.
+mesmo ID. O custo: o código renomeado no Fracttal vira membro novo. Eram 19 itens entre a foto de 21/06 e a de 22/09; em
+12/2026 o PCM padronizou os códigos (cliente-usina-número) e foram 11.539 ativos de 70 usinas num dia só.
+
+O MESMO ATIVO COM DOIS CÓDIGOS (25/12/2026): `equipamento_atual_id` é o membro do código que o ativo tem HOJE no Fracttal,
+achado pelo número interno dele (`fracttal_item_id`), que não muda quando o código muda; no membro que não foi renomeado, é o
+próprio ID. É AQUI, e só aqui, que o código antigo se liga ao novo: o fato guarda o ID do código que a fonte escreveu (nada é
+regravado) e quem cruza fatos junta por `equipamento_atual_id`. O código reaproveitado por OUTRO ativo não liga (regra 4): ele
+é do ativo de hoje.
 
 Membros: SÓ do que as duas máquinas leem igual, o banco. A foto de ativos do Fracttal, `nexus_ativos_fracttal ·
 foto_ativos`, entrou UMA vez em 11/10/2026 (as fotos que o OS Creator guardou em arquivo) e, desde 31/10/2026, é renovada
@@ -52,14 +58,14 @@ LIVRO_FOTO, ABA_FOTO = "nexus_ativos_fracttal", "foto_ativos"
 NOME_FOTO = "Nexus · foto dos ativos do Fracttal (renovada toda noite pelo leitor do servidor)"
 LIVRO, NOME = "nexus_equipamentos", "Nexus · dimensão de equipamento (código do ativo do Fracttal) e apelidos"
 
-# As três últimas colunas entraram em 31/10/2026, NO FIM (o livro é para sempre): o tipo do item e o grupo de tarefas do
+# As três últimas colunas da foto entraram em 31/10/2026, NO FIM (o livro é para sempre): o tipo do item e o grupo de tarefas do
 # Fracttal (a criação de OS do OS Creator usa os dois) e o dia (data_id) em que o código deixou de vir do Fracttal. O
 # `foto_em` passou a ser o dia em que a LINHA mudou pela última vez (a renovação de toda noite só troca o livro quando o sha
 # muda). O `os_creator/ativos_foto.CAB_FOTO` é cópia desta (um teste confere).
 CAB_FOTO = ["fracttal_item_id", "codigo", "descricao", "pai_item_id", "tipo_fracttal", "foto_em",
             "id_type_item", "id_group_task", "fora_do_fracttal_desde"]
 CAB_DIM = ["equipamento_id", "codigo", "descricao", "usina_id", "usina_ligada_por", "motivo_sem_usina", "familia",
-           "tipo_fracttal", "pai_id", "fracttal_item_id", "na_foto", "foto_em", "fontes_qtd"]
+           "tipo_fracttal", "pai_id", "fracttal_item_id", "na_foto", "foto_em", "fontes_qtd", "equipamento_atual_id"]
 CAB_APELIDO = ["equipamento_id", "sistema", "chave_externa", "casou_por"]
 # Formato longo de propósito: a dimensão mede coisas de natureza diferente (membros, usina, cada fonte, cada sistema de
 # apelido) e uma medida nova não muda o cabeçalho de um livro que é para sempre.
@@ -238,6 +244,21 @@ def _como_dict(linhas, cab) -> list[dict]:
 
 # ── os membros ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _codigo_de_hoje(fotos) -> dict:
+    """{fracttal_item_id: o código que o ativo tem hoje}: o que está no Fracttal; se o ativo saiu inteiro, o último que saiu
+    (no mesmo dia, o primeiro pela ordem do texto, para as duas máquinas darem o mesmo)."""
+    melhor = {}
+    for f in fotos:
+        c, item = canon(f.get("codigo")), _int(f.get("fracttal_item_id"))
+        if not c or not item:
+            continue
+        fora = _int(f.get("fora_do_fracttal_desde"))
+        k = (0 if fora is None else 1, -(fora or 0), c)
+        if item not in melhor or k < melhor[item]:
+            melhor[item] = k
+    return {item: k[2] for item, k in melhor.items()}
+
+
 def membros(foto, codigos_por_fonte: dict, usinas) -> list[list]:
     """A `dim_equipamento` (CAB_DIM), em ordem de código.
     `foto`: as linhas de `foto_ativos` (como lidas do banco, dicts; ou listas no CAB_FOTO).
@@ -259,6 +280,7 @@ def membros(foto, codigos_por_fonte: dict, usinas) -> list[list]:
             codigo_do_item[item] = c or None
         if c and c not in por_codigo:
             por_codigo[c] = f
+    hoje = _codigo_de_hoje(fotos)
     em = defaultdict(set)
     for fonte, codigos in (codigos_por_fonte or {}).items():
         for c in map(canon, codigos or ()):
@@ -273,10 +295,14 @@ def membros(foto, codigos_por_fonte: dict, usinas) -> list[list]:
         f = por_codigo.get(c) or {}
         uid, como = usina_do_codigo(c, idx)
         pai = codigo_do_item.get(_int(f.get("pai_item_id")))
+        item = _int(f.get("fracttal_item_id"))
+        novo = hoje.get(item) or c
+        if novo != c and _int((por_codigo.get(novo) or {}).get("fracttal_item_id")) != item:
+            novo = c                    # o código para onde ele foi já é de outro ativo: não liga
         out.append([eid, c, _txt(f.get("descricao")) or None, uid, como if uid else None, None if uid else como,
                     familia(c), _txt(f.get("tipo_fracttal")) or None,
-                    equipamento_id(pai) if pai and pai != c else None, _int(f.get("fracttal_item_id")),
-                    1 if f else 0, _txt(f.get("foto_em")) or None, len(em.get(c, ()))])
+                    equipamento_id(pai) if pai and pai != c else None, item,
+                    1 if f else 0, _txt(f.get("foto_em")) or None, len(em.get(c, ())), equipamento_id(novo)])
     return out
 
 
@@ -288,6 +314,15 @@ def indice(dim) -> dict:
         if c and eid:
             out[c] = (eid, _int(d.get("na_foto")) == 1)
     return out
+
+
+def codigos_de_hoje(dim) -> dict:
+    """{código antigo: o código de hoje do mesmo ativo}, só dos que mudaram (`equipamento_atual_id`). A dimensão gravada antes
+    de 25/12/2026 não tem a coluna: vazio, e cada código segue valendo por si."""
+    linhas = [(canon(d.get("codigo")), _int(d.get("equipamento_id")), _int(d.get("equipamento_atual_id")))
+              for d in _como_dict(dim, CAB_DIM)]
+    codigo = {eid: c for c, eid, _ in linhas if c and eid}
+    return {c: codigo[novo] for c, eid, novo in linhas if c and novo and novo != eid and novo in codigo}
 
 
 def ligar(codigo, dim_index: dict) -> tuple[int | None, str | None]:
@@ -371,14 +406,20 @@ def apelidos(de_para_trackers, gemeo_alias, colunas, dim, conta: dict | None = N
         _poe(cand, (SISTEMA_TRACKER, chave), m[0], _txt(r.get("Como casou")) or "sem método")
         por_tracker[(_n(r.get("UFV Supervisório")), _n(r.get("Tracker Supervisório")))].add(m[0])
 
-    # inversor da usina pelo número: (usina_id, (n, m)) -> membros
-    inversor = defaultdict(set)
+    # inversor da usina pelo número: (usina_id, (n, m)) -> {ativo (equipamento_atual_id): o membro}. O mesmo inversor com o
+    # código antigo e o novo é UM (25/12/2026: contados como dois, as 70 usinas renomeadas perderiam a ligação da geração). Fica
+    # o membro mais antigo, o que os dias já gravados levam: trocá-lo regravaria a geração inteira dessas usinas
+    inversor = defaultdict(dict)
     for d in _como_dict(dim, CAB_DIM):
         c, uid = canon(d.get("codigo")), _int(d.get("usina_id"))
         cu = codigo_do_equipamento(c)
         m = _RE_INVR.match(c[len(cu):]) if uid and cu and c.startswith(cu) else None
         if m:
-            inversor[(uid, _numero(m.group(1)))].add(_int(d.get("equipamento_id")))
+            eid = _int(d.get("equipamento_id"))
+            ativo = _int(d.get("equipamento_atual_id")) or eid
+            k = (eid == ativo, _txt(d.get("foto_em")), eid)
+            ja = inversor[(uid, _numero(m.group(1)))]
+            ja[ativo] = min(ja.get(ativo, k), k)
     por_coluna = defaultdict(set)     # (sistema, aba, coluna) normalizados -> membros, para o alias do gêmeo
     for col in colunas or ():
         sistema = SISTEMA_COLUNA.get(_txt(col.get("livro")))
@@ -390,11 +431,11 @@ def apelidos(de_para_trackers, gemeo_alias, colunas, dim, conta: dict | None = N
         if not uid:
             c_(sistema)["aba sem usina"] += 1
             continue
-        alvo = inversor.get((uid, _numero(m.group(1))), set())
+        alvo = inversor.get((uid, _numero(m.group(1))), {})
         if len(alvo) != 1:
             c_(sistema)["sem o código do inversor" if not alvo else "2+ códigos do inversor"] += 1
             continue
-        eid = next(iter(alvo))
+        eid = next(iter(alvo.values()))[2]
         _poe(cand, (sistema, _chave(col.get("aba"), col.get("coluna"))), eid, "número do inversor")
         por_coluna[(sistema, _n(col.get("aba")), _n(col.get("coluna")))].add(eid)
 
@@ -463,6 +504,8 @@ def qualidade(dim, apel, conta_apelidos: dict, codigos_por_fonte, agora: str) ->
     # o mesmo item do Fracttal com dois códigos: renomeado entre as fotos (o custo do ID pelo código)
     itens = Counter(d[i["fracttal_item_id"]] for d in dim if d[i["fracttal_item_id"]])
     q.append(["fracttal", "itens com 2+ códigos", sum(1 for v in itens.values() if v > 1), None, None, agora])
+    trocados = sum(1 for d in dim if d[i["equipamento_atual_id"]] != d[i["equipamento_id"]])
+    q.append(["fracttal", "códigos antigos ligados ao de hoje", trocados, _pct(trocados, n), None, agora])
     ix = indice(dim)
     for fonte, codigos in sorted((codigos_por_fonte or {}).items()):
         distintos = sorted({canon(c) for c in codigos or () if canon(c)})

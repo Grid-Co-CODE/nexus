@@ -251,18 +251,42 @@ class Catalogo:
 _COM_CLIENTE = re.compile(r"([A-Z0-9]{2,6})-([A-Z]{3}\d{3})(-.*)?")      # "THPN-ABC100-INV1.1": cliente, usina, ativo
 
 
+_ANTIGOS: dict = {}         # {código que o ativo já teve: o número interno dele no Fracttal}
+_DO_ITEM: dict = {}         # {número interno: os códigos que ele já teve}
+
+
+def _canon(codigo) -> str:
+    return "".join(str(codigo or "").split()).upper()
+
+
+def ligar_antigos(antigos: dict) -> None:
+    """{código antigo: número interno do ativo}, da base de equipamentos do Nexus (`equipamento_atual_id`). Quem entrega é a
+    volta dos chamados em aberto (`nexus/torres/oscreator/chamados_abertos.py`), que já lê a base de hora em hora: nada se lê a
+    mais. Sem ela (o PC, os testes), vale só a regra da sigla da usina."""
+    global _ANTIGOS, _DO_ITEM
+    do_item: dict = {}
+    for c, i in antigos.items():
+        do_item.setdefault(i, set()).add(c)
+    _ANTIGOS, _DO_ITEM = dict(antigos), do_item
+
+
 class _PorCodigo(dict):
     """{código: valor} que também atende pelo código ANTIGO do ativo, sem o cliente na frente ("ABC100-INV1.1" acha
     "THPN-ABC100-INV1.1"). Em 24/12/2026 o Fracttal passou a trazer o cliente no código dos ativos de dezenas de usinas, e a OS
     guarda o código do dia em que nasceu: ~30% das OS do Histórico ficaram sem cliente e sem usina, fora do filtro da usina.
-    Só vale quando a sigla da usina é de UM cliente (a mesma sigla em dois não diz de quem é: fica "—", e não um chute). Só o
-    `get` atende pelo antigo; `in`, `[]` e os itens são o catálogo como ele é (a conferência do leitor compara por eles)."""
-    __slots__ = ("clientes",)
+    Só vale quando a sigla da usina é de UM cliente (a mesma sigla em dois não diz de quem é: fica "—", e não um chute). Antes
+    dela, o número interno do ativo (`_ANTIGOS`, da base de equipamentos), que não muda: é ele que acha a usina que trocou de
+    cliente ("THPN-ABC100-…" virou "CGC-ABC100-…"). Só o `get` atende pelo antigo; `in`, `[]` e os itens são o catálogo como
+    ele é (a conferência do leitor compara por eles)."""
+    __slots__ = ("clientes", "itens")
 
     def atual(self, codigo):
         """O código de agora do ativo; o que não é antigo volta como veio."""
         if isinstance(codigo, str) and codigo not in self:
             c = codigo.strip()
+            r = self.itens.get(_ANTIGOS.get(_canon(c)))
+            if r is not None and r.get("code") in self:
+                return r["code"]
             donos = self.clientes.get(c[:6], ())
             if len(donos) == 1 and "%s-%s" % (*donos, c) in self:
                 return "%s-%s" % (*donos, c)
@@ -343,6 +367,7 @@ def _indexar(copias, versao: str, fonte: str, lido_em: float, novos_em: float = 
                 curta[u] = usina_curta(u)
             local.setdefault(code, (cli or "", curta[u], tipo or ""))
     por_codigo.clientes = local.clientes = _siglas(local)
+    por_codigo.itens = local.itens = por_id
     return Catalogo(
         lista=tuple(lista), por_id=MappingProxyType(por_id), por_codigo=MappingProxyType(por_codigo),
         por_cliente=MappingProxyType({k: tuple(v) for k, v in por_cliente.items()}),
@@ -797,10 +822,13 @@ def codigo_atual(codigo):
 
 
 def codigos_da_os(codigo) -> set:
-    """Os códigos com que as OS deste ativo podem estar: o de agora e, se só pode ser dele, o antigo, sem o cliente."""
+    """Os códigos com que as OS deste ativo podem estar: o de agora e, se só podem ser dele, os antigos (o sem o cliente e os
+    que a base de equipamentos conhece)."""
     m = _COM_CLIENTE.fullmatch(codigo) if isinstance(codigo, str) else None
-    antigo = m[2] + (m[3] or "") if m else ""
-    return {codigo, antigo} if antigo and codigo_atual(antigo) == codigo else {codigo}
+    antigos = {m[2] + (m[3] or "")} if m else set()
+    if _DO_ITEM and codigo:
+        antigos |= _DO_ITEM.get((registro(codigo) or {}).get("id"), set())
+    return {codigo} | {a for a in antigos if codigo_atual(a) == codigo}
 
 
 def recusa_vigente(cat: Catalogo | None = None) -> dict | None:

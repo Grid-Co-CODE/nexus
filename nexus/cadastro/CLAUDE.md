@@ -1339,7 +1339,8 @@ de entender para você, quando eu for fazer não vou entender nada".
     que tem.
   - **Ativo do Fracttal:** o `equipamento_id` é DERIVADO do código no servidor (`equipamento.equipamento_id`), nunca o do
     pedido, e o código tem de ser membro da `dim_equipamento` (o THPN-PHS100, sem usina na dimensão, é membro e liga);
-    a dimensão com outro ID para o código recusa. Inversor só INVRn.m, cabine só CABNn. Um código num inversor vivo só
+    a dimensão com outro ID para o código recusa. O ativo renomeado no Fracttal aparece uma vez nas listas, com o código de
+    hoje (`dimensao()["por_usina"]`), e o código antigo já gravado segue valendo (`por_codigo`, 25/12/2026). Inversor só INVRn.m, cabine só CABNn. Um código num inversor vivo só
     da frota, conferido depois de aplicar (a troca entre dois inversores passa; a culpada é a usina que o recebeu).
   - **kWp, a regra do Levi, na usina INTEIRA** (todos os inversores vivos, não só os do pedido: na Itajá, só a Itaja 1
     daria 649 kWp por inversor em vez de 324,5): kWp do Registro mestre (`potencia_real` × 1.000; sem a real, a

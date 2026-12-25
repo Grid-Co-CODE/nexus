@@ -7,6 +7,8 @@ os números baterem; o que muda é o dado e a ligação:
 - o ativo é o CÓDIGO dele, que já traz a usina (IBI200-INVR1.3). No PCM o MTBF de cada ativo era casado pelo NOME (26
   letras), sem a usina: o "Inversor 1.3" de Ibirapuã 2 saía com o MTBF de 8.406 h do "Inversor 1.3" de Cipó Guaçu
   (o dele é 466 h). 318 dos 1.338 nomes se repetem entre usinas;
+- o ativo com dois códigos (25/12/2026: o PCM trocou 11.539 códigos em 23/12 para cliente-usina-número) é UM: a OS guarda o
+  código do dia em que nasceu, e o `id_item`, o número do ativo no Fracttal, não muda. Vale o código da OS mais nova dele;
 - usina, cliente, cluster e a data de mobilização vêm do cadastro do Nexus (o registro mestre), pelo de-para do
   Fracttal; sem ligação, o que o Fracttal escreve;
 - OS cancelada não entra em nada (no PCM ela entrava nos sinais dos 30 dias).
@@ -144,12 +146,31 @@ def _local(rs: list[dict], r0: dict) -> str:
     return ""
 
 
+def codigos_de_hoje(linhas: list[dict]) -> tuple[dict, dict]:
+    """({id_item: o código da OS mais nova do ativo}, {código canônico antigo: o de hoje}). O código que hoje é de outro ativo,
+    ou que foi de dois, não entra no segundo: não se sabe de quem é o que só o traz (regra 4 da camada de dados)."""
+    novo: dict = {}
+    tinha = collections.defaultdict(set)
+    for r in linhas:
+        item, cod = r.get("id_item"), _codigo(r)
+        if not item or not cod or _teste(r):
+            continue
+        tinha[canon(cod)].add(item)
+        k = (str(r.get("creation_date") or ""), str(r.get("wo_folio") or ""), cod)
+        if item not in novo or k > novo[item]:
+            novo[item] = k
+    do_item = {i: k[2] for i, k in novo.items()}
+    vigentes = {canon(c) for c in do_item.values()}
+    return do_item, {c: do_item[next(iter(itens))] for c, itens in tinha.items() if len(itens) == 1 and c not in vigentes}
+
+
 def calcular(linhas: list[dict], onde, agora: datetime | None = None) -> dict:
     """`linhas`: as OS de falha (`os_falhas.linhas()`); `onde(texto_usina, codigo)` -> {usina_id, usina, cliente,
     cluster, mobilizacao, ligada_por}: a ligação com o cadastro (a torre passa a do Campo · App)."""
     agora = agora or datetime.now(timezone.utc)
     inicio_janela = agora - timedelta(days=JANELA_DIAS)
     por = collections.defaultdict(list)
+    do_item, hoje = codigos_de_hoje(linhas)
     sem_codigo = 0
     for r in linhas:
         if _teste(r):
@@ -158,7 +179,7 @@ def calcular(linhas: list[dict], onde, agora: datetime | None = None) -> dict:
         if not cod:
             sem_codigo += 1
             continue
-        por[cod].append(r)
+        por[do_item.get(r.get("id_item")) or hoje.get(canon(cod), cod)].append(r)
 
     ativos = {}
     # as falhas de cada ativo em todo o período lido, pela MESMA regra do sinal (corretiva e corretiva emergencial, sem
@@ -268,8 +289,9 @@ def calcular(linhas: list[dict], onde, agora: datetime | None = None) -> dict:
     return {"kpi": kpi, "p90": p90, "critDist": dict(crit_dist), "sinais": sinais, "familias": familias,
             "ativos": [{k: v for k, v in a.items() if k != "janela"} for a in confi], "semCodigo": sem_codigo,
             "periodo": {"de": inicio_janela, "ate": agora},
+            # `codigoHoje`: para casar o que os livros (acompanhamento, FMEA, chamado) guardaram com o código antigo
             "falhasEm": {c: sorted(fs, key=lambda f: f["quando"]) for c, fs in falhas_em.items()},
-            "porAtivo": dict(por)}
+            "porAtivo": dict(por), "codigoHoje": hoje}
 
 
 def indicadores(ativos: list[dict], sinais: list[dict], por: str) -> list[dict]:

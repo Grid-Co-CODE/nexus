@@ -336,7 +336,9 @@ def conferir_paridade(registros, referencia_por_codigo, *, primeira: bool = Fals
     (`ativos_central.atual().por_codigo`) se:
     - dos códigos em comum, >= 99% dão o mesmo cliente e a mesma usina;
     - >= 99% dos registros têm os campos obrigatórios (`OBRIGATORIOS`: id, id_parent, id_type_item);
-    - >= 95% dos códigos da leitura estão no catálogo (o REST que trouxesse o que o RPC não traz, como os inativos, não vale só
+    - >= 95% dos ativos da leitura estão no catálogo, pelo código ou, com o código trocado no Fracttal, pelo número interno do
+      ativo, que não muda (em 23/12/2026 o PCM trocou 11.539 códigos num dia: conferida só pelo código, a leitura era recusada e
+      a foto do banco parou por duas noites) (o REST que trouxesse o que o RPC não traz, como os inativos, não vale só
       porque os em comum batem);
     - na `primeira` conferência (o REST ainda não valeu, ou a última que valeu passou de 30 h: é a sondagem REST x RPC),
       >= 99% nos DOIS sentidos, e o motivo diz até 5 códigos dos que faltam de cada lado (revisão 1 da 2.2: com 95%, até 5% dos
@@ -366,20 +368,25 @@ def conferir_paridade(registros, referencia_por_codigo, *, primeira: bool = Fals
             por_codigo.setdefault(r["code"], r)
     # o catálogo pode ter o mesmo registro em duas chaves (o código e ele aparado): conta-se o registro, uma vez
     do_ref: dict = {}
+    do_id: dict = {}
     for c, r in ref.items():
         do_ref.setdefault(id(r), c)
+        if r.get("id") is not None:
+            do_id.setdefault(r["id"], r)
     n_ref = len(do_ref)
-    comuns = [c for c in por_codigo if c in ref]
-    vistos = {id(ref[c]) for c in comuns}
+    par = {c: ref[c] if c in ref else do_id.get(r.get("id")) for c, r in por_codigo.items()}
+    comuns = [c for c, r in par.items() if r is not None]
+    renomeados = sum(1 for c in comuns if c not in ref)
+    vistos = {id(par[c]) for c in comuns}
     cob_ref = 100.0 * len(vistos) / max(n_ref, 1)
     cob_rest = 100.0 * len(comuns) / max(len(por_codigo), 1)
     if medidas is not None:
         medidas.update(cob_ref=round(cob_ref, 2), cob_rest=round(cob_rest, 2), comuns=len(comuns), n_ref=n_ref,
-                       n_rest=len(por_codigo))
+                       n_rest=len(por_codigo), renomeados=renomeados)
     if not comuns:
         return False, "nenhum código da leitura está no catálogo de agora", 0.0
     iguais = sum(1 for c in comuns if (por_codigo[c].get("cliente"), por_codigo[c].get("usina"))
-                 == (ref[c].get("cliente"), ref[c].get("usina")))
+                 == (par[c].get("cliente"), par[c].get("usina")))
     pct = round(100.0 * iguais / len(comuns), 2)
     problemas = []
     if pct < PARIDADE_MIN_PCT:
@@ -394,14 +401,15 @@ def conferir_paridade(registros, referencia_por_codigo, *, primeira: bool = Fals
         problemas.append("na 1ª conferência, a leitura não tem %d dos %d códigos do catálogo (%.2f%%; o mínimo é %.0f%%), "
                          "por exemplo %s" % (len(so_ref), n_ref, cob_ref, PRIMEIRA_MIN_PCT, _exemplos(so_ref)))
     if cob_rest < minimo:
-        so_rest = [c for c in por_codigo if c not in ref]
+        so_rest = [c for c, r in par.items() if r is None]
         problemas.append("a leitura traz %d códigos que o catálogo não tem, de %d (%.2f%%; o mínimo é %.0f%%), por exemplo %s"
                          % (len(so_rest), len(por_codigo), cob_rest, minimo, _exemplos(so_rest)))
     if problemas:
         return False, "; ".join(problemas), pct
     return True, ("%d códigos em comum, %.2f%% com o mesmo cliente e usina; os campos obrigatórios em %.2f%% dos ativos; "
                   "a leitura tem %.2f%% dos códigos do catálogo e o catálogo, %.2f%% dos dela"
-                  % (len(comuns), pct, pct_campos, cob_ref, cob_rest)), pct
+                  % (len(comuns), pct, pct_campos, cob_ref, cob_rest)
+                  + ("; %d com o código trocado no Fracttal" % renomeados if renomeados else "")), pct
 
 
 # ── a leitura da noite e a dos novos ───────────────────────────────────────────────────────────────────────────────────

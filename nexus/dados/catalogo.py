@@ -2039,7 +2039,8 @@ LIVROS = (
           True, "no banco (GET em 11/10/2026: dim_equipamento 8.395, equipamento_apelido 4.619, última gravação às "
                 "20:42, antes da foto_ativos): só os códigos dos livros do banco e do PCM. Com a foto gravada (21:06), "
                 "a carga seguinte lê a foto do banco e a dimensão cresce (medido em 08/10 com as fotos locais: "
-                "22.356)"),
+                "22.356). 25/12/2026: a última coluna, equipamento_atual_id, liga o código antigo do ativo ao de hoje "
+                "(o PCM trocou 11.539 códigos em 23/12), entra na 1ª carga do servidor com o código"),
     # 31/10/2026 (tarefa 2.2 do canto central do OS Creator): deixou de ser carga única. Registrado ANTES da 1ª renovação:
     # as três colunas novas no fim, o grão e o novo sentido do foto_em; só cresce (o código que sai do Fracttal fica marcado)
     Livro("nexus_ativos_fracttal", ("foto_ativos", "atualizacao"),

@@ -16,6 +16,7 @@ from flask import session
 from ...campo import responsaveis as R
 from ...campo import visao
 from ...comando import prontuario as PR
+from ...dados import equipamento as EQ
 
 _log = logging.getLogger(__name__)
 CHAVE = ("comando_prontuarios",)
@@ -193,8 +194,17 @@ def _de_todas():
             usados = {_id(t.get("equipamento_id")) for ts in d["tarefas"].values() for t in ts}
             usados |= {_id(c.get("equipamento_id")) for cs in d["chamados"].values() for c in cs}
             usados.discard(None)
+            dim = visao._livro(R.LIVRO_EQUIP, R.ABA_EQUIP)
+            # o ativo com OS de antes e de depois da troca do código dele no Fracttal é UM na tabela (25/12/2026): a tarefa e
+            # o chamado vão com o código de hoje, que a dimensão liga
+            hoje = EQ.codigos_de_hoje(dim)
+            for linhas in (*d["tarefas"].values(), *d["chamados"].values()):
+                for r in linhas:
+                    novo = hoje.get(EQ.canon(r.get("codigo_ativo")))
+                    if novo:
+                        r["codigo_ativo"] = novo
             return {_id(r.get("equipamento_id")): str(r.get("descricao") or "").strip()
-                    for r in visao._livro(R.LIVRO_EQUIP, R.ABA_EQUIP) if _id(r.get("equipamento_id")) in usados}
+                    for r in dim if _id(r.get("equipamento_id")) in usados}
         d["nomes_equip"] = tentar("nomes", "o nome dos equipamentos", ler_nomes, {})
         d["erros"] = erros
         return d
