@@ -430,7 +430,7 @@
     });
   }
   /* a ficha passa a ser a da IA. O que ela mudou e o catálogo não resolveu fica VAZIO (amarelo): com o valor de antes, "troca
-     para o João", havendo dois, criava a OS para o Bruno sem avisar */
+     de técnico" sem dizer qual, havendo dois, criava a OS para o de antes sem avisar */
   function fichaSolic(s, r) {
     var f = s.f, mudou = r.usina && r.usina !== f.usina, pcm = s.setor === "pcm", varios = f.ativos.length > 1;
     if (r.usina) f.usina = r.usina;
