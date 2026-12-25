@@ -63,6 +63,14 @@ def test_as_fotos_dizem_a_serie_e_o_que_e_cada_uma(cur):  # noqa: F811
     assert [x["rotulo"] for x in fotos[1]["fotos"]] == ["Plaqueta"]
 
 
+def test_a_unidade_sem_numero_legivel(cur):  # noqa: F811
+    """O App v432 (25/12/2026): a plaqueta ilegível vem com "n/a" e a foto. Conta 1, é unidade, e a tela diz por que não há número."""
+    linhas = [_l("u1", serie="TCU-1", plaqueta="p1"), _l("u2", serie="n/a", plaqueta="p2")]
+    assert contas.contado_efetivo(linhas, {}) == {"21": 2.0} and L._conta_as_linhas(linhas, {}) == (1, 0, 0)
+    f = CU.fotos_da_contagem(cur.config, linhas)[1]
+    assert f["titulo"] == "Peça: SP-CTR-1 · sem número legível" and [x["rotulo"] for x in f["fotos"]] == ["Plaqueta"]
+
+
 def test_a_avariada_resolvida_diz_avariada(cur):  # noqa: F811
     cat = {"3": {"codigo": "SP-3", "nome": "TCU", "unidade": "unidade"},
            "33": {"codigo": "SP-3-AV", "nome": "[AVARIADO] TCU", "unidade": "unidade"}}

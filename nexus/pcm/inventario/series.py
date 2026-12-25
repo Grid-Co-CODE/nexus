@@ -1,7 +1,7 @@
 """O Nº de série do almoxarifado (21/12/2026, PCM → Almoxarifado → Estoque → Nº de série, `/t/pcm/pecas/serie`).
 
-Por quê: desde o App v428 (17/12/2026) o técnico conta inversor, NCU, RSU e TCU por UNIDADE, cada uma com o número de série e a
-foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
+Por quê: desde o App v428 (17/12/2026) o técnico conta inversor, NCU, RSU e TCU por UNIDADE (e, desde o v432, 25/12/2026, toda
+peça Rank A do Fracttal), cada uma com o número de série e a foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
 Até aqui a série chegava e ficava escondida dentro de cada contagem: esta tela junta todas, uma linha por unidade.
 
 De onde vem: só das contagens do App (`leitura.ler`, as linhas com as avariadas já levadas ao -AV, sem o almoxarifado de teste).
@@ -13,6 +13,8 @@ A conta (`unidades`, pura):
   dela faria a série "mudar de peça" sem ter mudado.
 - A mesma série vista em várias contagens é UMA unidade: vale a contagem mais nova (o almoxarifado e a usina de agora), com
   quantas contagens a viram, a primeira e a última data. O reenvio da fila do App não conta duas vezes (`contas._unicas`).
+- **Sem número legível** (`sem_numero`, App v432): a unidade cuja plaqueta não se lê vem com "n/a" e a foto. Sem a série não se
+  sabe se é a mesma de outra contagem: vale só a última contagem que contou a peça em cada almoxarifado, sem alerta nenhum.
 - **Não contam**: a contagem cancelada pelo PCM; a série vazia e o "n/a" do técnico (`curadoria._dado`: "não tem").
 - A peça fora do catálogo e o genérico a identificar com série entram "na curadoria" até o PCM decidir: a peça é o que o técnico
   escreveu (ou o genérico). Decidida (`curadoria._decisoes_do_livro`, a mesma decisão da tela da Curadoria), vale a peça da
@@ -210,6 +212,34 @@ def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = 
     return out
 
 
+def sem_numero(contagens: list[dict], itens: dict | None) -> list[dict]:
+    """As unidades de plaqueta ilegível ou sem número (ver o cabeçalho), da contagem mais nova para a mais velha, com as chaves de
+    `unidades` e a `serie` vazia. Só a peça contada por unidade (`curadoria.e_unidade`): na fora do catálogo, o "n/a" quer
+    dizer que a peça não tem número. Pura."""
+    itens = {A._id(k): v for k, v in (itens or {}).items() if isinstance(v, dict)}
+    por_codigo = {str(v.get("codigo") or "").upper(): v for v in itens.values() if v.get("codigo")}
+    out, ja = [], set()                      # ja: (almoxarifado, peça) que uma contagem mais nova já contou
+    for c in sorted((c for c in contagens or [] if c.get("estado") != "cancelada"), reverse=True, key=lambda c: (
+            _quando(c.get("contada_em")), _quando(c.get("enviada_em")), str(c.get("contagem_id") or ""))):
+        contou = set()
+        for l in contas._unicas(c.get("linhas")):
+            p = _peca(l, itens)
+            if p is None or A.contado(l.get("Contado")) is None:
+                continue
+            chave = (c.get("id_almox"), p[0])
+            contou.add(chave)
+            if chave in ja or not CU.e_unidade(l) or normalizar(l.get("Número de série")):
+                continue
+            nome, dia = _nome(p[2], por_codigo), _data(c.get("contada_em"))
+            out.append({"serie": "", "chave_peca": p[0], "codigo": p[2], "nome": nome, "situacao": p[1],
+                        "id_almox": c.get("id_almox") or "", "almox": c.get("almox") or "", "usina": c.get("usina") or "",
+                        "contagem_id": c.get("contagem_id") or "", "ultima": dia, "primeira": dia, "n_contagens": 1,
+                        "alertas": [], "_linha": l,
+                        "busca": _sem_acento(" ".join((CU.SEM_NUMERO, p[2], nome, c.get("almox") or "", c.get("usina") or "")))})
+        ja |= contou
+    return out
+
+
 def kpis(us: list[dict]) -> dict:
     """Os cinco números do alto: unidades com série, peças (códigos) com série, almoxarifados com série (onde a unidade foi
     vista por último), avariadas com série e as que pedem atenção."""
@@ -241,10 +271,11 @@ def calcular(cfg) -> dict:
         raise
     _RECUSA.pop("texto", None)
     us = unidades(lidas["contagens"], lidas["itens"], decisoes)
-    return {"unidades": us, "kpis": kpis(us), "app_com_fotos": bool(lidas.get("app_com_fotos"))}
+    sem = sem_numero(lidas["contagens"], lidas["itens"])
+    return {"unidades": us + sem, "kpis": {**kpis(us), "sem_numero": len(sem)}, "app_com_fotos": bool(lidas.get("app_com_fotos"))}
 
 
-FILTROS = ("avariada", "curadoria", "atencao")
+FILTROS = ("avariada", "curadoria", "atencao", "sem_numero")
 
 
 def registrar(bp) -> None:
@@ -270,12 +301,13 @@ def registrar(bp) -> None:
         filtro = filtro if filtro in FILTROS else ""
         linhas = []
         for u in d.get("unidades") or []:
-            marcas = ([u["situacao"]] if u["situacao"] in ("avariada", "curadoria") else []) + (["atencao"] if u["alertas"] else [])
+            marcas = ([u["situacao"]] if u["situacao"] in ("avariada", "curadoria") else []) + (["atencao"] if u["alertas"] else []) \
+                + ([] if u["serie"] else ["sem_numero"])
             linhas.append({**{k: v for k, v in u.items() if not k.startswith("_")}, "filtros": "|".join(marcas),
                            "fotos": fotos(cfg, u["_linha"]) if pode else [], "oculta": bool(filtro) and filtro not in marcas})
         FL.marcar(cfg, linhas)
         f_barra = FL.barra(request.args, linhas)
         for u in linhas:
             u["oculta"] = u["oculta"] or not FL.passa(u, f_barra)
-        return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or kpis([]),
+        return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or {**kpis([]), "sem_numero": 0},
                                pode=pode, filtro=filtro, f_barra=f_barra, app_com_fotos=d.get("app_com_fotos", True))

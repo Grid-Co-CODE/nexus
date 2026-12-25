@@ -534,6 +534,7 @@ def _versao_da_foto(cfg, chave) -> str:
 _DADOS_DA_PECA = (("fabricante", "Fabricante", "Fabricante"), ("modelo", "Modelo", "Modelo"),
                   ("serie", "Número de série", "Série"))
 NAO_TEM = "não tem"
+SEM_NUMERO = "sem número legível"       # o "n/a" da peça contada por unidade: a plaqueta não se lê (App v432)
 
 
 def _dado(v) -> str:
@@ -601,7 +602,8 @@ _TITULO_DO_TIPO = {"fora_do_catalogo": "Fora do catálogo", "vazio": "Almoxarifa
                    "identificar": "Genérico a identificar", "item": "Peça"}
 
 
-# O App v428 (17/12/2026, "inversor, NCU, RSU e TCU: campo obrigatório para serial number com foto, uma foto por ativo"):
+# O App v428 (17/12/2026, "inversor, NCU, RSU e TCU: campo obrigatório para serial number com foto, uma foto por ativo") e o
+# v432 (25/12/2026, toda peça Rank A; o "n/a" é a plaqueta ilegível ou sem número, com a foto obrigatória):
 # essas peças se contam por UNIDADE, uma linha `item`/`avariado` por unidade, com Contado 1, o "Número de série", a foto da
 # PLAQUETA em "Fotos dos dados" (o rótulo serie) e a do EQUIPAMENTO, opcional, na "Foto". As contas somam as linhas da mesma
 # peça; a tela das fotos diz a série de cada unidade e o que é cada foto.
@@ -667,8 +669,9 @@ def fotos_da_contagem(cfg, linhas: list[dict]) -> list[dict]:
         titulo = _TITULO_DO_TIPO.get(tipo, "Linha do App")
         detalhe = "" if tipo == "vazio" else (_txt(l.get("Descrição")) or _txt(l.get("Código")))
         if e_unidade(l):                    # a unidade (o App v428): a série no título, e o que é cada foto
-            detalhe = f"{detalhe} · série {' '.join(_dado(l.get('Número de série')).split())}" if detalhe \
-                else f"série {' '.join(_dado(l.get('Número de série')).split())}"
+            serie = " ".join(_dado(l.get("Número de série")).split())
+            serie = SEM_NUMERO if serie == NAO_TEM else f"série {serie}"
+            detalhe = f"{detalhe} · {serie}" if detalhe else serie
             for f in fotos:
                 f["rotulo"] = _ROTULO_DA_UNIDADE.get(f["rotulo"], f["rotulo"])
         out.append({"titulo": f"{titulo}: {detalhe}" if detalhe else titulo, "fotos": fotos})

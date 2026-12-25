@@ -694,14 +694,16 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   auditadas", 68 estavam marcadas Próprio sem almoxarifado no saldo do Fracttal (a linha diz isso na nota).
 - **Nº de série** (Estoque → Nº de série, `/t/pcm/pecas/serie`, `inventario/series.py`): junta numa lista os números de
   série que o técnico manda pelo App de Campo. Desde a v428 ele conta inversor, NCU, RSU e TCU por unidade, cada uma com a
-  série e a foto da plaqueta; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
+  série e a foto da plaqueta, e desde a v432 (25/12/2026) toda peça Rank A; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
   em vez de ficarem escondidos em cada contagem. **De onde vem:** só de `leitura.ler`, sem o almoxarifado de teste e com as
   avariadas já levadas ao -AV. É só leitura: nada vai ao Fracttal nem grava no banco (pôr a peça em controle por série no
   Fracttal é a etapa seguinte, e depende da prova da entrada com série pela API). **A regra:** uma linha por unidade, que é
   a série (sem espaço nas pontas, em maiúscula) mais o código da peça boa; a avariada conta pela peça boa. A mesma série em
   várias contagens é uma unidade só, no almoxarifado e na usina da contagem mais nova, com "N contagens" e a primeira e a
   última data. A decisão da curadoria vale aqui: a peça cadastrada ou ligada a uma do catálogo passa a contar por ela, e a
-  descartada sai. Ficam de fora a contagem cancelada, a série vazia e o "n/a". A peça fora do catálogo e o genérico com série
+  descartada sai. Ficam de fora a contagem cancelada, a série vazia e o "n/a" da curadoria. **Sem número** (`sem_numero`, o
+  número do alto e o filtro): a unidade com "Plaqueta ilegível ou sem número" no App chega com "n/a" e a foto; sem série não se
+  reconhece a unidade de uma contagem para a outra, então vale só a última contagem da peça em cada almoxarifado. A peça fora do catálogo e o genérico com série
   entram "na curadoria" (o número do alto e o filtro delas: em 21/12/2026 eram as 67 de 67 do banco, e a "peça" que o
   técnico escreveu, às vezes um parágrafo, vai só com o começo). Três alertas: **em dois lugares** (a última contagem de dois almoxarifados que contaram a peça
   traz a série), **mudou de almoxarifado** (o almoxarifado antigo contou a peça de novo sem ela; a linha diz de onde veio)
@@ -1747,7 +1749,8 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   seleções com "sem": Tipo, Classificação 1 (criticidade) e Classificação 2 (Rank).
   - **Tudo sai das peças do Fracttal**, numa leitura só pela ponte (`GET /os/_nexus/inventario/classificacoes`, cópia de 1 h): as
     opções com o id e o mapa por código, de onde vem a sugestão de cada linha. **Não do catálogo do App:** a "Curva ABC" de lá
-    vem VAZIA para os Ranks ("2. Rank A"; o `_almox_curva` do App só aceita a letra sozinha, a revisão do item 3), e a Família
+    vinha VAZIA para os Ranks ("2. Rank A") quando isto foi feito; em 25/12/2026 ela já vem preenchida (A 118, B 276, C 416 de
+    890 peças), e o mapa do Fracttal continua valendo por ter também as outras seleções. A Família
     dele é só a reserva do Tipo. As parecidas são as mesmas da sigla; votam pela chave (o nível "1" junta "1.Crítico" e
     "1.Essencial"; a letra do Rank; o "1.Avariado" não vota), e a classificação sem voto vem da mais comum no Tipo sugerido. Na
     avariada, o Tipo e a Classificação 1 da peça boa, sem o Rank.
@@ -1776,7 +1779,11 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   as contas somam as linhas da mesma peça (`contas._ler`), a avariada por unidade vai ao -AV e soma do mesmo jeito, a lista
   conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e o "Fotos do técnico" põe a série no título e
   chama as fotos de "Plaqueta" e "Equipamento" (`curadoria.e_unidade`). A avariada por unidade sem o -AV no catálogo chega
-  à Curadoria como N achados de 1 (um por série). Prova: `tests/test_pcm_inventario_serie_unidade_17_12.py`.
+  à Curadoria como N achados de 1 (um por série). **App v432 (25/12/2026, pedido do PCM):** a mesma conta vale para toda peça
+  Rank A (a Classificação 2 do Fracttal), menos módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível,
+  vara de manobra); a avariada segue o rank da peça boa. Quem decide é o servidor do App (`_inv_serie_pelo_rank`), e o Nexus não
+  guarda lista de peças. A plaqueta ilegível vem com "n/a" no Número de série e a foto obrigatória: conta 1 e aparece como "sem
+  número legível". O Rank B espera a resposta do PCM. Prova: `tests/test_pcm_inventario_serie_unidade_17_12.py`.
 - **As fotos chegam pela rota assinada** `POST <raiz>/t/pcm/pecas/inventario/foto` (`fotos_app.py`, 30/10/2026; endpoint
   `torre_pcm.inventario_foto_receber`, em `auth.ROTAS_PUBLICAS`, só POST): multipart com `chave` (a mesma do livro), `ts` (segundos
   Unix), `assinatura` e o arquivo `foto`. Chave da assinatura = HMAC-SHA256(NEXUS_PESSOA_HMAC, `"nexus:pcm:fotos-inventario"`);
@@ -2031,7 +2038,8 @@ Levi (12/11/2026): **Rank A** o PCM aceita no Nexus com um clique; **B e C** o N
   antes"); o "Tentar de novo" aceita depois. O "não" do Fracttal (`Recusado`) e a resposta incerta tiram do automático; a pausa
   (429) e o login vencido não registram nada (nada foi feito) e a próxima abertura tenta. Só o `Recusado` diz "não passou".
 - **O Rank é o da peça no Fracttal** (a Classificação 2, "2. Rank A"), pelo código, no mapa da lista de peças inteira
-  (`classificacao.mapa_guardado`, a cópia de 1 h da Curadoria). A "Curva ABC" do catálogo do App vem VAZIA para os Ranks.
+  (`classificacao.mapa_guardado`, a cópia de 1 h da Curadoria). A "Curva ABC" do catálogo do App só passou a
+  trazer o Rank depois (preenchida em 25/12/2026); a regra segue pelo mapa do Fracttal.
   A peça fora do mapa, sem a Classificação 2, "1.Avariado" ou com duas Classificações 2 diferentes no mesmo código (a lista
   traz as inativas) é a curva desconhecida e vai para o PCM, como a A.
 - **O dono:** a saída leva o responsável do Fracttal de quem está na ponte (1 h na memória; o "não achei", 5 min). **Medido em

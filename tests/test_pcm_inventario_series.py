@@ -156,7 +156,7 @@ def test_o_filtro_atencao_no_endereco(app, inv, monkeypatch):
 def test_o_estado_vazio(app, inv, monkeypatch):
     _publicar(inv, _linha("C-1", "L1", "501", "3"))
     html = _pcm(app, monkeypatch).get(URL).get_data(as_text=True)
-    assert "Nenhuma unidade com número de série chegou ainda" in html and "v428" in html
+    assert "Nenhuma unidade com número de série chegou ainda" in html and "peças Rank A" in html
 
 
 def test_a_leitura_recusada_vira_frase(app, inv, monkeypatch):
@@ -225,3 +225,36 @@ def test_a_barra_de_cliente_e_usina_no_numero_de_serie(app, inv, monkeypatch):
         (tr,) = re.findall(r"<tr data-fl-linha[^>]*>", html)
         assert tr.endswith(" hidden>") == some, usina
         assert f'<option value="{usina}" data-rotulo="{usina}" selected>' in html
+
+
+# ── a unidade sem número legível (App v432, 25/12/2026) ─────────────────────────────────────────────────────────────────
+def _sem(id_linha, codigo="SP-INV-1", id_item="21", tipo="item"):
+    return _l(id_linha, "n/a", codigo, tipo, id_item, **{"Fotos dos dados": f"serie:inv{id_linha}"})
+
+
+def test_a_unidade_sem_numero_vale_a_ultima_contagem_da_peca_em_cada_almoxarifado():
+    """Sem o número não há como saber se é a mesma unidade: só vale a última contagem que contou a peça em cada almoxarifado (a
+    de antes já foi contada de novo). O reenvio não dobra; a contagem de outra peça não apaga."""
+    cs = [_c("C-1", "10", 10, _sem("a"), _sem("b")), _c("C-2", "10", 15, _sem("c"), _sem("c"), _l("d", "SN-1")),
+          _c("C-3", "10", 18, _l("e", "SN-9", "SP-TCU-1", id_item="22")), _c("C-4", "11", 12, _sem("f"))]
+    us = S.sem_numero(cs, ITENS)
+    assert [(u["contagem_id"], u["codigo"], u["id_almox"]) for u in us] == [("C-2", "SP-INV-1", "10"), ("C-4", "SP-INV-1", "11")]
+    assert all(u["serie"] == "" and u["situacao"] == "boa" and u["alertas"] == [] for u in us)
+
+
+def test_o_nao_tem_da_curadoria_e_a_cancelada_nao_sao_unidade_sem_numero():
+    """Na peça fora do catálogo o "n/a" quer dizer "a peça não tem número"; não é uma plaqueta que faltou ler."""
+    cs = [_c("C-1", "10", 10, _l("a", "n/a", "", "fora_do_catalogo", "", **{"Descrição": "Motor", "Fotos dos dados": ""})),
+          _c("C-2", "10", 12, _sem("b"), estado="cancelada"), _c("C-3", "10", 13, _l("c", ""))]
+    assert S.sem_numero(cs, ITENS) == []
+
+
+def test_a_tela_mostra_a_unidade_sem_numero(app, inv, monkeypatch):
+    _publicar(inv, _linha("C-1", "L1", "501", "1", **{"Número de série": "n/a"}),
+              _linha("C-1", "L2", "501", "1", **{"Número de série": "SN-1"}))
+    html = _pcm(app, monkeypatch).get(URL + "?filtro=sem_numero").get_data(as_text=True)
+    trs = re.findall(r"<tr data-fl-linha[^>]*>.*?</tr>", html, re.S)
+    (sem,) = [t for t in trs if "Sem número legível" in t]
+    (com,) = [t for t in trs if "SN-1" in t]
+    assert 'data-f-filtro="sem_numero"' in sem and " hidden>" not in sem.split("\n")[0] and " hidden>" in com.split("\n")[0]
+    assert "Sem número" in html and "SP-501" in sem

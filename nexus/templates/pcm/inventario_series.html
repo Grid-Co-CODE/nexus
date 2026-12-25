@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 {# PCM → Almoxarifado → Estoque → Nº de série (21/12/2026): onde caem os números de série que o técnico manda pelo App de Campo
-   (v428 em diante, inversor, NCU, RSU e TCU contados por unidade). Uma linha por UNIDADE (série + peça), na contagem mais nova
+   (contados por unidade: inversor, NCU, RSU e TCU desde a v428, toda peça Rank A desde a v432). Uma linha por UNIDADE (série + peça), na contagem mais nova
    que a viu. A conta e as regras dos alertas estão em nexus/pcm/inventario/series.py. Só leitura: nada vai ao Fracttal. A
    barra e os números do alto filtram na própria página (filtro-local.js); o endereço com ?filtro= já chega filtrado. Abaixo de 640 px a tabela vira cartões, como as outras do Almoxarifado (o data-r é o rótulo). #}
 {% from "_explica.html" import explica %}
@@ -14,12 +14,16 @@
 <p class="gc-eyebrow">PCM</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
 {% call explica('Entenda esta tela') %}
-  <p><b>De onde vem.</b> Das contagens do inventário que o técnico manda pelo App de Campo. Desde a versão 428 ele conta
-    inversor, NCU, RSU e TCU uma unidade por vez, com o número de série e a foto da plaqueta. A peça fora do catálogo e o
+  <p><b>De onde vem.</b> Das contagens do inventário que o técnico manda pelo App de Campo. Ele conta uma
+    unidade por vez, com o número de série e a foto da plaqueta, toda peça Rank A do Fracttal, além de inversor, NCU, RSU e TCU.
+    Ficam fora módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível, vara de manobra). A peça fora do catálogo e o
     genérico a identificar que trazem série também entram, como "na curadoria", até o PCM decidir a peça.</p>
   <p><b>Como se conta.</b> Cada linha é uma unidade: o número de série (sem espaço nas pontas e em maiúscula) e o código da
     peça. A mesma série vista em várias contagens é a mesma unidade, no almoxarifado e na usina da contagem mais nova. A
-    avariada conta pela peça boa. Não entram a contagem cancelada pelo PCM, a série em branco e o "n/a" do técnico.</p>
+    avariada conta pela peça boa. Não entram a contagem cancelada pelo PCM, a série em branco e a peça da
+    curadoria que não tem número.</p>
+  <p><b>Sem número.</b> O técnico marcou "Plaqueta ilegível ou sem número" e mandou a foto. Como não há série para reconhecer a
+    unidade, vale só a última contagem da peça em cada almoxarifado.</p>
   <p><b>Em dois lugares.</b> A última contagem de dois almoxarifados traz a mesma série da mesma peça: ela aparece nos dois.</p>
   <p><b>Mudou de almoxarifado.</b> A contagem mais nova traz a unidade num almoxarifado, e uma mais velha em outro, que depois
     contou a peça sem ela. A linha diz de onde ela veio.</p>
@@ -36,10 +40,9 @@
 {# os números são os filtros (22/12/2026: a faixa e os chips embaixo dela repetiam as mesmas contas) #}
 <nav class="kb-kpis alm-kpis" aria-label="Unidades com número de série" data-fl-chips="sr-f" data-fl-chave="filtro" data-fl-alterna>
   {{ kpi('filtro', 'atencao', filtro, 'Pedem atenção', k.atencao, 'série a conferir', 'critico') }}
+  {{ kpi('filtro', 'sem_numero', filtro, 'Sem número', k.sem_numero, 'plaqueta ilegível', 'alerta') }}
   {{ kpi('filtro', 'curadoria', filtro, 'Na curadoria', k.curadoria, 'peça sem código', 'alerta') }}
   {{ kpi('filtro', 'avariada', filtro, 'Avariadas', k.avariadas, 'com série', 'alerta') }}
-  <div class="kb-kpi"><span class="kb-kpi-rot">Almoxarifados</span>
-    <span class="kb-kpi-linha"><b class="kb-kpi-v">{{ k.almoxarifados }}</b><span class="kb-kpi-nota">com série</span></span></div>
 </nav>
 
 {% if linhas %}
@@ -55,7 +58,7 @@
     <tbody>
     {% for u in linhas %}
     <tr{{ linha(u, u.busca) }} data-f-filtro="{{ u.filtros }}" data-cu-grupo{% if u.oculta %} hidden{% endif %}>
-      <td data-r="Nº de série"><span class="alm-v"><span class="alm-cod sr-serie{% if u.serie|length > 24 %} sr-serie--longa{% endif %}">{{ u.serie }}</span></span></td>
+      <td data-r="Nº de série"><span class="alm-v">{% if u.serie %}<span class="alm-cod sr-serie{% if u.serie|length > 24 %} sr-serie--longa{% endif %}">{{ u.serie }}</span>{% else %}<span class="mudo">Sem número legível</span>{% endif %}</span></td>
       <td data-r="Peça"><span class="alm-v">{% if u.codigo %}<span class="alm-cod sr-serie">{{ u.codigo }}</span>{% if u.nome %}<span class="alm-det">{{ u.nome }}</span>{% endif %}{% else %}{# na curadoria a "peça" é o que o técnico escreveu, às vezes um parágrafo: aqui vai o começo, e o texto inteiro no passar do mouse #}<span title="{{ u.nome }}">{{ (u.nome or '—')|truncate(60, False, '…', 0) }}</span>{% endif %}</span></td>
       <td data-r="Almoxarifado"><span class="alm-v">{% set o = almox_nome(u.almox, u.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
       <td data-r="Situação"><span class="alm-v">
@@ -68,7 +71,7 @@
       {% if pode %}<td data-r="Fotos"><span class="alm-v sr-fotos">
         {# as que já chegaram em miniatura (a plaqueta e o equipamento); a que falta, numa palavra só para a linha toda #}
         {% set chegaram = u.fotos|selectattr('tem')|list %}
-        {% for f in chegaram %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?v={{ f.versao }}" data-cu-legenda="{{ f.rotulo }} · série {{ u.serie }}" aria-label="Ampliar a foto: {{ f.rotulo }}" title="{{ f.rotulo }}"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?mini=1&amp;v={{ f.versao }}" alt=""></button>{% endfor %}
+        {% for f in chegaram %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?v={{ f.versao }}" data-cu-legenda="{{ f.rotulo }} · {{ 'série ' ~ u.serie if u.serie else 'sem número legível' }}" aria-label="Ampliar a foto: {{ f.rotulo }}" title="{{ f.rotulo }}"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?mini=1&amp;v={{ f.versao }}" alt=""></button>{% endfor %}
         {% if not u.fotos %}<span class="mudo">sem foto</span>{% elif chegaram|length < u.fotos|length %}<span class="alm-det">{{ falta_a_foto if not chegaram else 'uma ainda não chegou' }}</span>{% endif %}
       </span></td>{% endif %}
       <td data-r="Contagem"><span class="alm-v">{% if u.contagem_id %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ u.contagem_id|urlencode }}">Abrir</a>{% else %}—{% endif %}</span></td>
@@ -80,8 +83,8 @@
   </div>
 </section>
 {% else %}
-<div class="inv-vazio"><p><b>Nenhuma unidade com número de série chegou ainda.</b> O técnico manda pelo App de Campo (v428 em
-  diante) ao contar inversor, NCU, RSU e TCU.</p></div>
+<div class="inv-vazio"><p><b>Nenhuma unidade com número de série chegou ainda.</b> O técnico manda pelo App de Campo ao
+  contar inversor, NCU, RSU, TCU e as peças Rank A.</p></div>
 {% endif %}
 {% endif %}
 {% if pode and linhas %}
