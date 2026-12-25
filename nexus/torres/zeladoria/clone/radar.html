@@ -4870,6 +4870,8 @@ function analiseUsinaInfo(usina, timeline, periodoMeses){
   /* Sem regra por cliente (hoje só a Zlcliente01 tem), tenta a meta real por usina da tabela "Zeladoria
      Contratual por Cliente" (2026-12-14) — nunca os dois juntos, pra não misturar duas fontes na mesma usina. */
   var zc = regra ? null : zcMetaUsina(usina);
+  /* A usina que mudou de dono segue com a meta do cliente de antes enquanto o novo não tiver a dele (Levi, 25/12/2026). */
+  if (!regra && !zc && usina.clienteAnterior) regra = regraCliente(usina.clienteAnterior);
   var minRocagens = regra ? (regra.minRocagens || 1) : (zc && zc.rocagens != null ? zc.rocagens : null);
   var minLavagens = regra ? (regra.minLavagens || 1) : (zc && zc.lavagens != null ? zc.lavagens : null);
   var temRegraSv = !!regra || minRocagens != null, temRegraLm = !!regra || minLavagens != null;

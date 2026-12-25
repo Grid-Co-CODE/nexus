@@ -842,7 +842,8 @@ usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código a
   - "Responsabilidade do cliente" continua só daqui, marcada no Farol Contratual, onde também se vê a ficha de cada usina. O
     endereço antigo `/t/zeladoria/usinas` leva ao Farol, e as usinas excluídas não aparecem mais na Lixeira.
 - **A meta do Farol Contratual vem da regra do cliente** (`regras_cliente_zeladoria`, `zeladoria_contratual`): a usina que muda
-  para um cliente sem linha lá fica sem meta até alguém cadastrar o que o contrato dele pede.
+  de dono segue com a regra do cliente de antes (`cliente_anterior`) enquanto o novo não tiver linha própria, que vence (Levi,
+  25/12/2026: a meta do cliente novo é a mesma do antigo). A usina que já nasce num cliente sem linha fica sem meta.
 - **As tabelas só com texto** ("USINA - CLIENTE") ligam quando ele diz uma usina e uma só: a parcela de várias usinas
   ("A + B") fica vazia de propósito, e o `cronograma_alteracoes` (histórico) não é reescrito, liga pela usina.
 - A linha que trocou de usina ganha o ID certo na volta seguinte (até uma hora).

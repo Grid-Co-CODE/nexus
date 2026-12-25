@@ -1090,3 +1090,22 @@ console.log(JSON.stringify({ sit: lista.map(andamentoSituacao), cartoes: lista.m
     assert "Executado em 04/12" in c3 and "Aguardando revisão" in c3 and ">Revisar</a>" in c3
     assert 'href="/t/zeladoria/os-campo/servico/S3" target="_top"' in c3 and "data-etapa" not in c3
     assert 'data-kb-ir="app:S3"' in r["kb"] and "font-size" not in "".join(r["cartoes"])
+
+
+def test_a_usina_que_mudou_de_dono_herda_a_meta_no_farol(html, tmp_path):
+    """25/12/2026: nove usinas mudaram de cliente e ficaram sem meta. Vale a do cliente de antes até o novo ter a dele."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+function zcMetaUsina(u){ return u.contrato || null; }
+function meta(u){ var i = analiseUsinaInfo(Object.assign({dataMobilizacao: '2026-03-10'}, u), []); return [i.minRocagens, i.minLavagens, i.lim]; }
+state = {regrasCliente: [{cliente: 'Sol Norte', periodoMeses: 12, minRocagens: 1, minLavagens: 2}]};
+var out = {herda: meta({cliente: 'VentoSul', clienteAnterior: 'Sol Norte'}), semAnterior: meta({cliente: 'VentoSul'}),
+  contrato: meta({cliente: 'VentoSul', clienteAnterior: 'Sol Norte', contrato: {rocagens: 4, lavagens: null}})};
+state.regrasCliente.push({cliente: 'VentoSul', periodoMeses: 6, minRocagens: 3, minLavagens: 3});
+out.propria = meta({cliente: 'VentoSul', clienteAnterior: 'Sol Norte'});
+console.log(JSON.stringify(out));
+""", extras=("regraCliente", "analiseAddMeses", "analiseDiasEntre", "analiseUsinaInfo"))
+    r = json.loads(saida)
+    assert r["herda"] == [1, 2, "2027-03-10"]
+    assert r["semAnterior"] == [None, None, None]
+    assert r["contrato"][:2] == [4, None]                      # a meta do contrato do cliente novo vence a herdada
+    assert r["propria"] == [3, 3, "2026-09-10"]
