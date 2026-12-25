@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/solic_pcm.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('solic_pcm.css') }}">{% endblock %}
 {# A Área PCM (a Fila do PCM e os Temas) fechada para quem não pode — quem decide é quem serve esta web (no Nexus: o
    setor PCM ou administrador, Levi, 13/10/2026: "Quem não é nenhum dos dois recebe a notificação!"). O aviso vem no
    lugar da tela, com a barra de sempre: o Painel, o Histórico e a Nova solicitação continuam ao alcance. #}

@@ -3,7 +3,9 @@
 {% block body_class %}os-form{% endblock %}
 {# HistoricoOS (steps/historico.py) na web, com os mesmos filtros e a mesma divisão de trabalho: a Visão, Criado por, Etiqueta e
    Período re-buscam no servidor (o formulário); Status, Cliente, Usina, Tipo de ativo, Tipo de tarefa e a busca por texto filtram
-   a lista já carregada (JS sobre ela, como o `_aplica` do app). O nº abre o card do detalhe; "Buscar OS pelo nº" abre direto,
+   a lista já carregada (JS sobre ela, como o `_aplica` do app) quando o período cabe no teto. Quando passa dele (`no_servidor`),
+   também re-buscam: o servidor filtra ANTES de cortar (23/12/2026, `historico_recorte.py`; Levi: "lê-se 3.000 OS [...] e aí
+   filtra a usina que a pessoa quer", e as mais antigas dela ficavam de fora). O nº abre o card do detalhe; "Buscar OS pelo nº" abre direto,
    ignorando filtros e período. O tipo de tarefa já vem na lista (27/09: antes a tela buscava de novo, em lotes de 60, o que o
    servidor já tinha).
 
@@ -123,13 +125,13 @@
               </details>
             </div>
             {{ multi('status', 'Status', 'Todos os status', status_opts, status_sel, False, None) }}
-            {{ multi('cliente', 'Cliente', 'Todos os clientes', clientes, [], True, None) }}
-            {{ multi('usina', 'Usina', 'Todas as usinas', usinas, [], True, usina_cli) }}
-            {{ multi('tipo', 'Tipo de ativo', 'Todos os tipos', tipos_ativo, [], True, None) }}
-            {{ multi('tarefa', 'Tipo de tarefa', 'Todos os tipos de tarefa', tipos_tarefa, tarefa_sel, True, None) }}
+            {{ multi('cliente', 'Cliente', 'Todos os clientes', clientes, da_tabela.cliente, True, None) }}
+            {{ multi('usina', 'Usina', 'Todas as usinas', usinas, da_tabela.usina, True, usina_cli) }}
+            {{ multi('tipo', 'Tipo de ativo', 'Todos os tipos', tipos_ativo, da_tabela.tipo, True, None) }}
+            {{ multi('tarefa', 'Tipo de tarefa', 'Todos os tipos de tarefa', tipos_tarefa, da_tabela.tarefa, True, None) }}
             {# o Responsável (o atribuído da OS) e o Solicitante (quem pediu a solicitação que gerou a OS), 12/11/2026 #}
-            {{ multi('resp', 'Responsável', 'Todos os responsáveis', responsaveis, [], True, None) }}
-            {{ multi('solicitante', 'Solicitante', 'Todos os solicitantes', solicitantes, [], True, None) }}
+            {{ multi('resp', 'Responsável', 'Todos os responsáveis', responsaveis, da_tabela.resp, True, None) }}
+            {{ multi('solicitante', 'Solicitante', 'Todos os solicitantes', solicitantes, da_tabela.solicitante, True, None) }}
           </div>
         </div>
         <div class="fl-rodape">
@@ -149,20 +151,25 @@
     <p><b>{{ linhas|length }} OS de acompanhamento no seu nome sem a etiqueta CHAMADOS.</b> Sem ela, a OS não aparece em Garantias. Abra cada uma pelo nº, ponha a etiqueta CHAMADOS e ela entra no quadro no próximo Atualizar.</p>
     <a class="fl-link" href="{{ url_sem_filtro }}">Ver todas</a>
   </div>{% endif %}
-  {% if cortadas %}<p class="hf-teto">O período tem {{ total_srv }} OS e a tela carrega até {{ teto }}: as {{ cortadas }} mais antigas ficaram de fora. Diminua o período para ver todas.</p>{% endif %}
+  {% if cortadas %}<p class="hf-teto">{% if recortada %}Com estes filtros são {{ total_srv }} OS no período e a tela carrega até {{ teto }}: as {{ cortadas }} mais antigas ficaram de fora. Filtre mais ou diminua o período.{% else %}O período tem {{ total_srv }} OS e a tela carrega as {{ teto }} mais novas. Filtre por cliente, usina ou outro campo para procurar no período inteiro.{% endif %}</p>{% endif %}
   <div class="hf-tabela">
     {# o resumo da tabela: quantas OS, e (apagado) de quando é a lista e que ela se atualiza sozinha #}
     <div class="fl-resumo">
       <span id="hint">{{ linhas|length }} OS no período {{ fmt(de + 'T03:00:00', False) }} a {{ fmt(ate + 'T03:00:00', False) }}</span>
       <span class="fl-resumo-meta">{% if lista_de %}<span title="{% if da_lista_central %}A lista central de OS do Nexus: o servidor a lê do Fracttal de poucos em poucos minutos (as novas a cada 3 min no horário de trabalho, os últimos 7 dias a cada 10 min, as antigas de madrugada), e o que o OS Creator muda entra na hora. O ↻ confere de novo que você vê o mesmo no Fracttal.{% else %}A lista se renova sozinha a cada poucos minutos; o ↻ busca no Fracttal na hora{% endif %}">Lista das {{ lista_de }}</span><span aria-hidden="true">·</span>{% endif %}<span id="lbl_auto" title="Com a aba aberta, o histórico se atualiza sozinho a cada 10 minutos.">atualiza a cada 10 min</span></span>
     </div>
+  {# a lista em páginas (Levi, 23/12/2026, o jeito das Rondas do Nexus): cabe na tela, uma linha por OS, setas e números no pé.
+     As linhas vêm todas; quem escolhe a página é o paginas-lista.js, e quem filtra segue sendo o `aplica()` #}
+  <div class="lp-caixa" data-paginas-caixa>
   <div class="os-tbl-wrap">
-    <table class="os-tbl os-hist" id="tab_hist">
+    <table class="os-tbl os-hist lp-t lp-t--{{ 'cos' if modo == 'cos' else 'geral' }}" id="tab_hist" data-paginas>
       <thead><tr>{% for rot, chave in cols %}<th class="k-{{ chave }}">{{ rot }}</th>{% endfor %}</tr></thead>
       <tbody>
       {{ linhas_html }}
       </tbody>
     </table>
+  </div>
+  <p class="lp-vazio" id="hist_vazio" hidden><b>Nenhuma OS com estes filtros.</b> Tire um filtro ou mude a busca.</p>
   </div>
   </div>
 </section>
@@ -229,7 +236,7 @@
       .then(function (h) {
         if (!h || chegou() || modal.hidden) return;
         corpo.innerHTML = h; corpo.scrollTop = 0;
-        if (window.OsCarga) window.OsCarga.esconder();
+        if (window.OsCarga) window.OsCarga.esconder(corpo.querySelector("[data-barra]"));       // a barra segue dentro do card
       })
       .catch(function () { /* o card inteiro vem de qualquer jeito */ });
   }
@@ -283,7 +290,7 @@
     b.addEventListener("click", function () {
       form.querySelector("input[name=modo]").value = b.getAttribute("data-modo");
       form.querySelectorAll("input[name=status]:checked").forEach(function (c) { c.checked = false; });   // troca de visao zera filtros locais
-      try { sessionStorage.removeItem(GUARDA); } catch (e) { /* nada guardado */ }
+      soltaLocais();
       enviar(false);                                                                     // a visão já vista volta da memória
     });
   });
@@ -379,7 +386,11 @@
             && (!no || (d.texto + " " + (d.tarefa || "").toLowerCase()).indexOf(no) >= 0);
       tr.hidden = !ok; if (ok) n++;
     });
-    hint.textContent = n + " OS exibidas" + (n !== total ? " · " + total + " carregadas" : "") + " · período " + periodo;
+    var falta = NO_SERVIDOR && textoBuscado() !== JSON.parse(servidorAplicado).busca;
+    hint.textContent = n + " OS exibidas" + (n !== total ? " · " + total + " carregadas" : "") + " · período " + periodo
+      + (falta ? " · Enter procura no período inteiro" : "");
+    var vazio = document.getElementById("hist_vazio"); if (vazio) vazio.hidden = !(total && !n);
+    if (window.PaginasLista) window.PaginasLista.refazer(document.getElementById("tab_hist"));   // filtrou: volta à página 1
   }
   document.querySelectorAll('.os-multi[data-local] input, .os-multi[data-nome="status"] input').forEach(function (c) {
     c.addEventListener("change", function () {
@@ -391,16 +402,21 @@
 
   // ── o Aplicar: acende quando o que está escolhido difere do que está aplicado; apaga se a pessoa desfaz a troca ──
   var bApl = document.getElementById("b_aplicar"), nAlt = document.getElementById("fl_nalt");
-  var LOCAIS = ["status", "cliente", "usina", "tipo", "tarefa", "resp", "solicitante"];
+  var LOCAIS = ["status", "cliente", "usina", "tipo", "tarefa", "resp", "solicitante"], DA_TABELA = LOCAIS.slice(1);
   // A lista que chegou com Status no endereço já veio CORTADA pelo servidor (ele filtra pelo status): tirar ou trocar esse status
   // só pela tabela mostraria as mesmas OS e diria que são todas. Nessa página o status conta como campo do servidor; na que veio
-  // sem status ele segue só filtrando a tabela (a regra do Aplicar).
-  var STATUS_DO_SERVIDOR = marcados("status").length > 0;
+  // sem status ele segue só filtrando a tabela (a regra do Aplicar). O mesmo vale para TODOS os filtros da tabela, e para a
+  // busca, quando o período passou do teto (NO_SERVIDOR, 23/12/2026): a tabela tem só as OS mais novas dele, ou só as do
+  // filtro de antes, e quem procura no período inteiro é o servidor.
+  var NO_SERVIDOR = {{ 'true' if no_servidor else 'false' }};
+  var STATUS_DO_SERVIDOR = NO_SERVIDOR || marcados("status").length > 0;
+  function textoBuscado() { return (document.getElementById("busca_no").value || "").trim(); }
   function doServidor() {
     var v = {};
     ["pessoa", "etiqueta"].forEach(function (n) { var s = form.querySelector("select[name=" + n + "]"); v[n] = s ? s.value : ""; });
     v.de = form.querySelector("input[name=de]").value; v.ate = form.querySelector("input[name=ate]").value;
     if (STATUS_DO_SERVIDOR) v.status = marcados("status").sort();
+    if (NO_SERVIDOR) { DA_TABELA.forEach(function (n) { v[n] = marcados(n).sort(); }); v.busca = textoBuscado(); }
     return JSON.stringify(v);
   }
   function dosLocais() { var v = {}; LOCAIS.forEach(function (n) { v[n] = marcados(n).sort(); }); return JSON.stringify(v); }
@@ -431,22 +447,23 @@
     marcaAtalho();
     return n;
   }
-  // os filtros da tabela que não vão ao servidor (Cliente, Usina, Tipos) atravessam a busca: guardados antes de mandar e
-  // remarcados ao chegar. Sem isso, o Aplicar que muda o Período e a Usina juntos perdia a Usina, e a atualização de 10 min
-  // zerava os filtros da tabela. Sem sessionStorage (aba anônima com bloqueio), eles zeram, como antes.
-  var GUARDA = "os_hist_filtros_da_tabela", DA_TABELA = ["cliente", "usina", "tipo", "tarefa", "resp", "solicitante"];
+  // os filtros da tabela (Cliente, Usina, Tipos...) vão no endereço em todo envio (23/12/2026; antes, no sessionStorage): o
+  // servidor os usa quando o período passa do teto e devolve a página com eles marcados. Sem isso, o Aplicar que muda o Período
+  // e a Usina juntos perdia a Usina, e a atualização de 10 min zerava os filtros. `filtros=1` diz que a escolha é da pessoa,
+  // mesmo vazia (a Visão COS sem ele volta aos tipos de tarefa do COS).
+  function soltaLocais() { form.querySelectorAll("input[data-da-tabela]").forEach(function (c) { c.remove(); }); }
+  function levaLocal(n, v) {
+    var c = document.createElement("input");
+    c.type = "hidden"; c.name = n; c.value = v; c.setAttribute("data-da-tabela", "");
+    form.appendChild(c);
+  }
   function guardaLocais() {
-    try { var v = {}; DA_TABELA.forEach(function (n) { v[n] = marcados(n); }); sessionStorage.setItem(GUARDA, JSON.stringify(v)); }
-    catch (e) { /* sem sessionStorage: os filtros da tabela zeram na volta */ }
+    soltaLocais();
+    DA_TABELA.forEach(function (n) { marcados(n).forEach(function (v) { levaLocal(n, v); }); });
+    levaLocal("filtros", "1");
   }
   function poeLista(n, quer) {
     document.querySelectorAll('.os-multi[data-nome="' + n + '"] input[type=checkbox]').forEach(function (c) { c.checked = quer.indexOf(c.value) >= 0; });
-  }
-  function remarcaLocais() {
-    var v = null;
-    try { v = JSON.parse(sessionStorage.getItem(GUARDA) || "null"); sessionStorage.removeItem(GUARDA); } catch (e) { v = null; }
-    if (!v) return;
-    DA_TABELA.forEach(function (n) { poeLista(n, v[n] || []); });
   }
   // ── o painel (Levi, 03/11/2026: "opção A, suspenso com um botão de aplicar no final"): o botão do período e o Filtros abrem o
   // mesmo. Fechar sem aplicar (Esc, clique fora ou o botão de novo) DESCARTA as escolhas: os campos voltam ao aplicado. ──
@@ -612,13 +629,18 @@
       return;
     }
     avisa("");
-    if (doServidor() !== servidorAplicado) { fechaPainel(false); guardaLocais(); enviar(false); return; }   // Criado por, Etiqueta ou Período
+    if (doServidor() !== servidorAplicado) { fechaPainel(false); guardaLocais(); enviar(false); return; }   // Criado por, Etiqueta, Período, ou qualquer um com o período maior que o teto
     aplica(); locaisAplicados = dosLocais();                                              // só a tabela: sem pedido
     fechaPainel(false); acende(); pintaEtiquetas();
   }
   bApl.addEventListener("click", aplicar);
+  // a busca filtra o que está na tela enquanto se digita; o Enter, com o período maior que o teto, procura nele inteiro
   var tmr; document.getElementById("busca_no").addEventListener("input", function () { clearTimeout(tmr); tmr = setTimeout(aplica, 260); });
-  document.getElementById("busca_no").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); aplica(); } });
+  document.getElementById("busca_no").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (NO_SERVIDOR && textoBuscado() !== JSON.parse(servidorAplicado).busca) aplicar(); else aplica();
+  });
   document.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") { e.preventDefault(); var b = document.getElementById("busca_no"); b.focus(); b.select(); } });
 
   // Buscar OS pelo nº: direto, ignora filtros e periodo
@@ -683,16 +705,18 @@
     var pessoa = form.querySelector("select[name=pessoa]"); if (pessoa) q.set("pessoa", pessoa.value);
     q.set("de", form.querySelector("input[name=de]").value); q.set("ate", form.querySelector("input[name=ate]").value);
     if (window.OsCarga) { var t = window.OsCarga.token(); q.set("p", t); window.OsCarga.mostrar(t); }
-    try { sessionStorage.removeItem(GUARDA); } catch (e) { /* nada guardado */ }
     location.href = "/os/historico?" + q.toString();
   });
 
   // O tipo de tarefa, o início e o gatilho chegam PRONTOS em cada linha: antes a tela buscava tudo de novo em lotes de 60,
   // um atrás do outro (34 idas ao Fracttal numa carga de 2.000 OS) — o servidor já tinha essa informação (27/09).
-  remarcaLocais();                                     // os filtros da tabela do último Aplicar (ou ↻, F5, 10 min) voltam
   cascataUsinas(); document.querySelectorAll(".os-multi:not(.fl-uni)").forEach(resumo); aplica();
   ORDEM.slice(0, 2).forEach(sincronizaUnico);
   locaisAplicados = dosLocais(); textoDoPeriodo(); acende(); pintaEtiquetas();
 })();
 </script>
+{# depois do script da tela: a 1ª conta das páginas já sai com os filtros aplicados. Se o arquivo não chegar, a lista volta a
+   ser a tabela inteira (o os.css esconde as linhas de baixo até as páginas nascerem) #}
+<script src="{{ estatico('paginas-lista.js') }}" onerror="document.documentElement.classList.add('sem-paginas')"></script>
+<script src="{{ estatico('lista.js') }}"></script>
 {% endblock %}

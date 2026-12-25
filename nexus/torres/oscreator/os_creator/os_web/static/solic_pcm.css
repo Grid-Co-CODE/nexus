@@ -251,23 +251,12 @@ body.os-form select.spc-sub-tipo:hover{color:var(--spc-tinta);border-bottom:1px 
 .spc-hist-filtros{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr)) minmax(250px,1.4fr);padding-bottom:10px}
 .spc-hist-c{display:flex;flex-direction:column;min-width:0}
 .spc-hist-c select,.spc-hist-c input[type=search]{min-width:180px}
-.spc-hist-num input{min-width:250px}
+.spc-hist-num input{width:150px}
 .spc-hist-periodo{display:flex;align-items:center;gap:6px;color:var(--spc-mudo)}
 .spc-hist-periodo input{flex:1;min-width:0}
-.spc-tbl-wrap{flex:1;overflow:auto;margin:0 16px;border:1px solid var(--spc-risco);border-radius:10px}
-.spc-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
-.spc-tbl th{position:sticky;top:0;z-index:1;text-align:left;background:var(--spc-sup);color:var(--spc-mudo);font-size:11px;font-weight:700;letter-spacing:.4px;
-  padding:8px 10px;border-bottom:1px solid var(--spc-risco);white-space:nowrap}
-.spc-tbl td{padding:7px 10px;border-bottom:1px solid var(--spc-risco);color:var(--spc-tinta);vertical-align:middle}
-.spc-tbl tr:hover td{background:var(--spc-sup)}
-.spc-tbl tr.vazio td{color:var(--spc-mudo);text-align:center;padding:18px}
-.spc-hist-ativo,.spc-hist-desc{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.spc-hist-desc{max-width:420px}
-.spc-hist-data{white-space:nowrap;color:var(--spc-mudo)}
-.spc-hist-osc{text-align:center}
 .spc-hist-n,.spc-hist-os{background:none;border:none;padding:0;color:var(--spc-verde);font:700 12.5px/1.2 inherit;cursor:pointer}
 .spc-hist-n:hover,.spc-hist-os:hover{text-decoration:underline}
-.spc-hist #hs_rodape{padding:6px 16px 12px}
+.spc-hist #hs_rodape{margin:0;padding:0 16px 8px}
 .spc-ficha-cab{display:flex;align-items:center;gap:11px;padding:15px 14px 13px 18px;border-bottom:1px solid var(--spc-risco)}
 .spc-ficha-corpo{padding:16px 18px 14px;display:flex;flex-direction:column;gap:10px;overflow:auto}
 .spc-ficha-ativo{background:var(--spc-sup);border:1px solid var(--spc-risco);border-radius:10px;padding:12px 15px;color:var(--spc-forte);font-size:16px;font-weight:600}
@@ -346,8 +335,22 @@ body.os-form select.spc-sub-tipo:hover{color:var(--spc-tinta);border-bottom:1px 
 :where(html[data-tema="claro"]) .spc-pill[style]{-webkit-text-fill-color:color-mix(in oklab,currentColor 50%,#000);-webkit-text-fill-color:oklch(from currentColor min(l,.46) c h)}
 
 /* a barra de visões do Histórico de OS no alto do Histórico de solicitações (25/11/2026): do tamanho dos botões, como lá */
-.spc-hist-visoes{align-self:flex-start;max-width:100%;overflow-x:auto}
-/* o Histórico de solicitações com tudo centralizado, menos a Usina e a Descrição (Levi, 25/11/2026: "O cabeçalho eu quero
-   centralizado. Quero todas as colunas centralizadas, exceto usina. E descrição") */
-.spc-hist .spc-tbl th,.spc-hist .spc-tbl td{text-align:center}
-.spc-hist .spc-tbl td.spc-hist-usina,.spc-hist .spc-tbl td.spc-hist-desc{text-align:left}
+/* e na mesma linha das páginas da Área PCM (23/12/2026): a lista em páginas precisa da altura */
+.spc-hist-cab{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:12px 16px 0}
+.spc-hist-cab .spc-nav{padding:0}
+.spc-hist-visoes{max-width:100%;overflow-x:auto}
+/* a tabela é a lista em páginas do Histórico de OS (23/12/2026, `.lp-*` do os.css): aqui só a margem e a largura das colunas. Tudo
+   centralizado, menos a Usina e a Descrição (Levi, 25/11/2026: "Quero todas as colunas centralizadas, exceto usina. E descrição") */
+.spc-hist{min-height:0}
+.spc-hist .lp-caixa{margin:0 16px 14px}
+.lp-t--solic td.k-usina,.lp-t--solic td.k-descricao{text-align:left}
+.lp-t--solic :is(.spc-hist-n,.spc-hist-os){font-size:12.5px;font-weight:700}
+.lp-t--solic .k-folio{width:5%}.lp-t--solic .k-quem{width:12%}.lp-t--solic .k-cliente{width:9%}.lp-t--solic .k-usina{width:12%}.lp-t--solic .k-ativo{width:9%}
+.lp-t--solic .k-descricao{width:18%}.lp-t--solic :is(.k-data,.k-os_data){width:9.4%}.lp-t--solic .k-status{width:10%}.lp-t--solic .k-os{width:6.2%}
+@media (max-width:900px){
+  .spc-hist .spc-hist-topo,.spc-hist .spc-hist-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+  .spc-hist .spc-hist-topo > .spc-flex,.spc-hist .spc-hist-topo > .spc-dica{display:none}
+  .spc-hist .spc-hist-c :is(select,input){min-width:0;width:100%}.spc-hist .spc-hist-filtros > :last-child{grid-column:1/-1}
+  .spc-hist .spc-hist-visoes{display:grid;grid-template-columns:1fr 1fr;width:100%}.spc-hist .spc-hist-visoes a{justify-content:center;text-align:center}
+  .spc-hist .spc-nav{flex-wrap:nowrap;overflow-x:auto;width:100%}.spc-hist .spc-nav a{flex:none;padding:7px 10px}
+  .lp-t--solic .spc-hist-n{font-size:15px}.lp-t--solic .spc-hist-n::after{content:"";position:absolute;inset:0;border-radius:12px}}

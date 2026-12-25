@@ -185,7 +185,7 @@ def test_as_linhas_sao_montadas_uma_vez_por_versao(fr, monkeypatch):
     monkeypatch.setattr(HS, "html_das_linhas", contar)
     for e in ("a@exemplo.invalid", "b@exemplo.invalid", "a@exemplo.invalid"):
         _hist(_cliente(e))
-    assert montadas == [("cos", "")]
+    assert montadas == [("cos",)]
 
 
 def test_a_atualizacao_automatica_usa_a_lista_guardada(fr):

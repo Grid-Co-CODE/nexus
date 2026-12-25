@@ -69,17 +69,21 @@ nesta pasta.
 
   | Tela da torre | Abre em |
   |---|---|
-  | Início | `/os/` |
+  | Início (o clique no nome da torre; não é item da lista) | `/os/` |
   | Histórico de OS | `/os/historico` |
   | Ativos Fracttal | `/os/ativos` |
   | Performance | `/os/performance` |
   | COS | `/os/cos` |
   | PCM | `/os/setor/pcm` |
   | Chamados | `/os/chamados` |
-  | Engenharia | `/os/engenharia` |
-  | Tradicional (o Criar OS do zero, desde 12/11/2026) | `/os/tradicional` |
+  | OS do zero (o Tradicional até 23/12/2026) | `/os/tradicional` |
   | Solicitação | `/os/solicitacao` |
   | Clonagem de OS | `/os/clonar` |
+
+  Em 23/12/2026 (Levi: "clicando em cima do creator já abre a tela de início [...] já mata essa abinha"; "A parte de
+  engenharia, pode tirar do início e pode tirar dessas abinhas"; "Em tradicional, troca para OS do zero"): o Início virou a
+  capa da torre (`Tela.capa`), a Engenharia saiu do menu e do Início (`/t/os/engenharia` leva ao Início; o
+  `/os/engenharia` segue de pé, sem porta) e o Tradicional ganhou o nome novo, com o mesmo id e endereço.
 
   O "Setores" virou um item por setor e entrou "Ativos Fracttal" (Levi, 04/10/2026). O Tradicional entrou em 12/11/2026
   (a sugestão de uma colega da Performance pedia o Tradicional e uma OS com várias tarefas): existia só pelo cartão do
@@ -837,7 +841,7 @@ O avatar, o nome, o perfil do Fracttal e o Sair moram no topo do Nexus (`nexus/c
 cima), o OS Creator segue com o topo: é o único lugar com o nome e o "sair". O HTML do clone não muda (o oem segue igual).
 Prova: `tests/test_sem_segundo_cabecalho_13_10.py`.
 
-## O círculo de carga tem prazo (13/10/2026)
+## A carga tem prazo (13/10/2026; o círculo é uma barra desde 23/12/2026, ver a última seção)
 
 Levi: "As vezes o OS Creator Web fica em um loop infinito, isso é por causa do fractal?". O print era o "Carregando…" do
 `carga.js` sobre o Performance, depois do clique num cartão. Não é laço: o círculo espera a página seguinte e não tinha
@@ -3463,7 +3467,7 @@ do `nexus/casca/CLAUDE.md`) e separa o clique da pessoa do que a tela pede sozin
 - **`historico.html`** (a atualização de 10 min é `form.submit()`, e um formulário não manda cabeçalho): `enviar(forcar, auto)`
   põe o campo escondido `nx_auto=1` só nesse envio e o tira em todo outro; a página carregada apaga o `nx_auto` do endereço
   (`history.replaceState`), para o recarregar do navegador ou o link copiado serem cliques;
-- **`carga.js`**, o círculo de carga, pergunta o `/os/historico/progresso` de 350 em 350 ms enquanto o Histórico busca: o
+- **`carga.js`**, a barra de carga, pergunta o `/os/historico/progresso` de 350 em 350 ms enquanto o Histórico busca: o
   `fetch` leva o cabeçalho (sem ele seria, por folga, a rota mais clicada). Desde 16/11/2026 só pergunta de novo depois de
   a pergunta anterior voltar (`perguntando`): com o servidor lento elas se empilhavam, ~600 por aba em 3 min 39 s, cada
   uma numa thread do Nexus e numa vaga do teto do OS Creator;
@@ -4047,3 +4051,36 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
   ocorrência cita todas ("Strings 5 e 16 com corrente nula em ..."). "ST 09" continua fora: não é da régua.
 - O número segue editável no card. Prova: `tests/test_oscreator_contar_strings_22_12.py`; nos 448 textos reais (o banco e as OS
   de dezembro) só mudaram os 51 com lista ou intervalo, e as 9 linhas que alguém tinha corrigido à mão batem com a conta nova.
+
+## As listas em páginas, o filtro antes do teto e a barra de 0 a 100% (23/12/2026)
+
+**As listas em páginas.** Levi, vendo as Rondas: "fez uma visão de uma lista que cabia na tela e dava para passar. Ficou bem
+melhor do que ser um scroll gigante". Valem no Histórico (todas as visões), nas Solicitações e no Investigar ativo.
+- O `static/paginas-lista.js` é a **cópia** do `nexus/static/paginas-lista.js` (a moldura não carrega os arquivos do Nexus): mudou
+  um, mude o outro (o teste compara). O estilo é a seção "a lista em páginas" do `os.css`: a caixa `.lp-caixa`, a tabela
+  `.lp-t` e a largura de cada coluna em %, somando 100 (`.lp-t--geral`, `--cos`, `--solic`, `--ativo`).
+- As linhas vêm todas no HTML. Medido com 2.000 OS: a página abre em ~0,8 s e a seta leva ~20 ms. Por isso não há página no
+  servidor. Para medir a altura, só 5 linhas aparecem (com todas eram 500 ms por clique).
+- Cor só no que pede ação: "Em Verificação" e "Reaberta (refazer)" em amarelo; o ponto amarelo ao lado do nº é a OS "a
+  conferir". O resto do texto cortado aparece ao passar o mouse (`static/lista.js`).
+- No celular cada OS é um cartão, e a moldura ocupa o que sobra da tela (`nexus.css`): antes passava 89 px e escondia as setas.
+
+**O filtro antes do teto.** Levi: "Lê-se 3.000 OS de usinas [...] e aí filtra a usina que a pessoa quer. E aí diz que não conseguiu
+pegar tudo". O período que cabe em 2.000 OS vai inteiro para a tela, e ali o filtro é na hora. O que passa disso é
+recortado no servidor antes do corte (`os_web/historico_recorte.py`): Cliente, Usina, Tipo de ativo, Tipo de tarefa,
+Responsável, Solicitante e o texto da busca (Enter). As contas são as mesmas do `aplica()` da página: mudou uma, mude a outra.
+Na lista central é de graça; ao vivo lê até 10.000 OS (`RECORTE_CAP`).
+
+**A barra de 0 a 100%.** Levi: "para todo tipo de carregamento que for demorar, tem que ter uma barra ali contando de 0 a 100%".
+É uma só, a `OsCarga.barra` do `carga.js`, usada pela janela de carga, pela aba que abre (`abas.js`), pelo card da OS e pelo
+Pedir com IA.
+- No Histórico que lê o Fracttal, o número é a conta dos pedidos (até 95%; o resto é montar a tabela).
+- Nos outros o servidor não diz quanto falta: a barra segue o **tempo que a mesma tela levou das últimas vezes** naquele
+  navegador (`osCargaTempos`; 3 s na 1ª vez). Chega a 90% nesse tempo, segue devagar até 99% e só marca 100% com a resposta.
+- Não volta para trás, não aparece no que leva menos de 250 ms, e a busca que falhou não ensina o tempo.
+- O `os.css`, o `abas.css`, o `carga.js` e o `abas.js` saem com a versão no endereço (`estatico()`): um velho com o outro novo
+  quebra a barra.
+
+Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_paginas_23_12.py`,
+`test_oscreator_historico_recorte_23_12.py` e `test_paginas_lista_js.py`; no navegador, 1440x900, 1366x640, 1920x1000 e
+390x844, nos dois temas, com OS inventadas: sem rolagem no computador e sem erro no console.

@@ -1165,7 +1165,7 @@ def instalar_contexto(app) -> None:
                            cliente=session.get("via") == "cliente" or setor_telas.em_modo_cliente())
         # a 1ª tela da área, para onde leva o clique no símbolo: a mesma nas duas barras (personaliza.agrupar muda a ordem)
         for t in menu:
-            t["primeira"] = t["telas"][0]["url"]
+            t["primeira"] = (t["capa"] or t["telas"][0])["url"]     # a capa (o OS Creator) pode vir sem nenhum item
         barra = personaliza.barra()
         if barra == "icones":
             personaliza.agrupar(menu)

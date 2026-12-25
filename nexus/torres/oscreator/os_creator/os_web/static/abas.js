@@ -149,7 +149,7 @@
     });
     window.addEventListener('pagehide', function () { enviar('saindo'); });
     // na BOLHA, na janela — o último a ouvir: o link que a própria tela já tratou (o nº da OS no Histórico abre o card
-    // ali mesmo, com preventDefault) não é tocado. O círculo do carga.js decide depois (setTimeout) e respeita o nosso.
+    // ali mesmo, com preventDefault) não é tocado. A barra do carga.js decide depois (setTimeout) e respeita o nosso.
     window.addEventListener('click', function (e) {
       if (e.defaultPrevented) return;
       const a = e.target && e.target.closest && e.target.closest('a[href]');
@@ -234,43 +234,45 @@
     }
     function carregando(v, sim) { if (v) v.aba.classList.toggle('carregando', !!sim); }
 
-    // o círculo do painel enquanto a tela não chega (o mesmo desenho do carga.js); no Histórico, com o progresso
+    // a barra de 0 a 100% do painel enquanto a tela não chega (a do carga.js, 23/12/2026); no Histórico, com o progresso
     // dos pedidos ao Fracttal (o `p=` que o carga.js sempre mandou)
-    const R = 27, C = 2 * Math.PI * R;
-    function pintarCarga(el, feito, total) {
-      const anel = el.querySelector('.carga-anel'), arco = el.querySelector('.carga-arco');
-      if (!total) { anel.classList.add('ind'); el.querySelector('.carga-pct').textContent = ''; return; }
-      anel.classList.remove('ind');
-      const f = Math.max(0, Math.min(1, feito / total));
-      arco.setAttribute('stroke-dashoffset', (C * (1 - f)).toFixed(2));
-      el.querySelector('.carga-pct').textContent = Math.round(f * 100) + '%';
-      el.querySelector('.carga-sub').textContent = feito + ' de ' + total + ' pedidos ao Fracttal';
-      el.querySelector('.carga-txt').textContent = f >= 1 ? 'Montando a tabela…' : 'Buscando as OS no Fracttal…';
-    }
     function mostrarCarga(v, a, token) {
-      esconderCarga(v);
+      tirarCarga(v);
       const el = document.createElement('div');
       el.className = 'aba-carga'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-      el.innerHTML = '<div class="carga-caixa"><svg class="carga-anel ind" viewBox="0 0 64 64" aria-hidden="true">'
-        + '<circle class="carga-trilho" cx="32" cy="32" r="' + R + '"/><circle class="carga-arco" cx="32" cy="32" r="' + R
-        + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + (C * 0.75).toFixed(2) + '"/></svg>'
-        + '<div class="carga-pct"></div><div class="carga-txt"></div><div class="carga-sub"></div></div>';
-      el.querySelector('.carga-txt').textContent = 'Abrindo ' + (a.titulo || 'a tela') + '…';
-      el.classList.add('espera');                          // 250 ms: a tela que vem rápido não pisca o círculo
+      el.innerHTML = '<div class="carga-caixa"><div class="carga-barra"></div></div>';
+      const casa = el.querySelector('.carga-barra'), nome = 'Abrindo ' + (a.titulo || 'a tela') + '…';
+      if (window.OsCarga && OsCarga.barra) v.barra = OsCarga.barra(casa, OsCarga.chave(a.url)).texto(nome); else casa.textContent = nome;
+      el.classList.add('espera');                          // 250 ms: a tela que vem rápido não pisca a barra
       v.cargaAtraso = setTimeout(function () { el.classList.remove('espera'); }, 250);
       if (token) {
+        let perguntando = false;                            // uma pergunta por vez, e fora da conta de cliques, como no carga.js
         v.cargaRelogio = setInterval(function () {
-          fetch('/os/historico/progresso?p=' + encodeURIComponent(token), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+          if (perguntando) return;
+          perguntando = true;
+          fetch('/os/historico/progresso?p=' + encodeURIComponent(token), {credentials: 'same-origin', headers: {'Accept': 'application/json', 'X-Nexus-Auto': '1'}})
             .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (j) { if (j && v.carga === el) pintarCarga(el, j.feito || 0, j.total || 0); })
-            .catch(function () { /* a tela já está chegando */ });
+            .then(function (j) { if (j && v.carga === el && v.barra) v.barra.conta(j.feito || 0, j.total || 0); })
+            .catch(function () { /* a tela já está chegando */ })
+            .then(function () { perguntando = false; });
         }, 350);
       }
       v.painel.appendChild(el); v.carga = el;
     }
-    function esconderCarga(v) {
+    function tirarCarga(v) {
       clearTimeout(v.cargaAtraso); clearInterval(v.cargaRelogio);
+      if (v.barra) { v.barra.parar(); v.barra = null; }
       if (v.carga) { v.carga.remove(); v.carga = null; }
+    }
+    // a tela chegou: a barra vai a 100% e sai (a que nem apareceu sai na hora)
+    function esconderCarga(v) {
+      const el = v.carga, b = v.barra;
+      if (b) b.chegou();
+      if (!el || !b || el.classList.contains('espera')) { tirarCarga(v); return; }
+      v.carga = v.barra = null;
+      tirarCarga(v);
+      el.classList.add('saindo');
+      setTimeout(function () { el.remove(); }, 180);
     }
 
     function carregar(a) {
@@ -375,7 +377,7 @@
       const i = abas.findIndex(function (a) { return a.id === id; }); if (i < 0) return;
       const prox = ativa === id ? vizinha(abas, id) : ativa;
       const v = vivas[id];
-      if (v) { esconderCarga(v); v.aba.remove(); v.painel.remove(); delete vivas[id]; }
+      if (v) { tirarCarga(v); v.aba.remove(); v.painel.remove(); delete vivas[id]; }
       abas.splice(i, 1);
       ativar(prox);
     }

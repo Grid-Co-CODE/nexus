@@ -78,8 +78,8 @@ GRUPOS = {
     "base": [("Cadastro", ("registro-mestre", "clientes", "equipes", "equipamentos")),
              ("Dados", ("governanca", "qualidade", "chaves-fontes")),
              ("Acesso e avisos", ("acessos", "emails-automaticos", "notificacoes", "como-usar"))],
-    "os": [("Consultar", ("inicio", "historico", "ativos")),
-           ("Abrir OS", ("performance", "cos", "pcm", "chamados", "engenharia", "tradicional", "solicitacao", "clonagem"))],
+    "os": [("Consultar", ("historico", "ativos")),
+           ("Abrir OS", ("performance", "cos", "pcm", "chamados", "tradicional", "solicitacao", "clonagem"))],
 }
 
 

@@ -15,7 +15,7 @@ import pytest
 from nexus.torres import descobrir_torres
 
 DESTINOS = {"inicio": "/os/", "historico": "/os/historico", "ativos": "/os/ativos", "performance": "/os/performance",
-            "cos": "/os/cos", "pcm": "/os/setor/pcm", "chamados": "/os/chamados", "engenharia": "/os/engenharia",
+            "cos": "/os/cos", "pcm": "/os/setor/pcm", "chamados": "/os/chamados",
             "solicitacao": "/os/solicitacao", "clonagem": "/os/clonar", "tradicional": "/os/tradicional"}
 
 

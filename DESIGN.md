@@ -175,6 +175,7 @@ tela"). Como criar a tela de uma torre (a rota, o template, o menu): `nexus/torr
   embaixo), ou as que o `data-paginas="25"` disser. As setas e os números ficam no meio e não mudam de lugar enquanto se
   clica; a conta, à direita. Nada de "1 a 13 de 423" nem "próximas 123". A linha tem de ser UMA (`table-layout: fixed`, o
   texto que sobra no mouse). As linhas vêm todas no HTML: passando de ~1.500, a página vem do servidor, com o mesmo pé.
+  O OS Creator serve uma cópia do script (`os_web/static/paginas-lista.js`, um teste compara): mudou aqui, copie para lá.
 - **Tabela de lista** (22/12/2026, Levi): cabeçalho e dados no centro da coluna, a tabela encostada na moldura do cartão e a mesma
   margem dos dois lados (14 px, a mesma entre os blocos). Exemplo vivo: PCM → Almoxarifado (`.inv-card` + `.alm-t.inv-t`).
 - **Tabela que se copia e se baixa** (`nexus/static/tabela-copiavel.js`, 09/12/2026; o jeito do Conversor da Coletas): na

@@ -1039,6 +1039,10 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   semanal), e a mais nova ganha, como sempre; quem já via o relatório na Performance continua vendo. A tela que abre por
   dentro de outra (`Tela.dentro_de`) não é item do menu, mas é marcada na matriz como qualquer tela; quem tem ela
   liberada vê a de fora sem marcá-la (`setor_telas.com_as_de_fora`, no `acesso`): o relatório liberado traz a Central.
+- **A capa da torre (23/12/2026, o Início do OS Creator).** `Tela.capa` tira o item do menu e faz do nome da torre o link dela
+  (`montar_menu`, chave `capa`; `.torre-capa` no `nexus.css`). A permissão é a da tela na matriz: quem não a tem vê a torre
+  como as outras, e quem só tem ela vê a torre sem itens. Na barra de ícones não há link dentro do símbolo: o clique segue o
+  `data-primeira`, que é o endereço da capa (`data-capa`).
 - **Tela que o administrador tem no Início (14/12/2026, a Visão gerencial).** `Tela.no_inicio` tira o item do menu e
   da busca do menu de quem vê tudo (`montar_menu` com `liberadas` None); com a tela aberta a casca acende o Início e não
   abre a torre (`torres.tela_no_inicio` -> `inicio_aceso`, `base.html`). O setor que a tem marcada segue com o item, e

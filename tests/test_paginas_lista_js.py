@@ -29,6 +29,8 @@ function el(tag) {
     getBoundingClientRect: () => ({height: 38, top: 0}), querySelector: () => null, focus() {}, scrollIntoView() {}, closest: () => null};
 }
 const linhas = Array.from({length: CENA.linhas}, () => el("tr"));
+let maior = 0;                                          // quantas linhas estavam à mostra na hora de medir a altura
+linhas.forEach(l => { l.getBoundingClientRect = () => { maior = Math.max(maior, linhas.filter(x => !x.classList.contains("pl-fora")).length); return {height: 38, top: 0}; }; });
 const corpo = {rows: linhas, getBoundingClientRect: () => ({top: CENA.topo})};
 const caixa = el("section"), tabela = el("table");
 Object.assign(tabela, {tBodies: [corpo], tHead: {offsetHeight: 36}, parentNode: el("div"), closest: () => caixa});
@@ -43,7 +45,8 @@ require(process.argv[1]);
 const pe = caixa.filhos[0];
 function ver() {
   const [nums, conta] = pe.filhos, vis = linhas.map((l, i) => l.hidden || l.classList.contains("pl-fora") ? -1 : i).filter(i => i >= 0);
-  return {de: vis[0], ate: vis[vis.length - 1], n: vis.length, conta: conta.textContent, sumiu: pe.hidden,
+  const m = maior; maior = 0;
+  return {medindo: m, de: vis[0], ate: vis[vis.length - 1], n: vis.length, conta: conta.textContent, sumiu: pe.hidden,
     casas: nums.filhos.map(b => b.html ? (b.disabled ? "x" : "s") : b.textContent).join(" "),
     pag: (nums.filhos.find(b => b.attrs["aria-current"]) || {textContent: ""}).textContent};
 }
@@ -96,3 +99,10 @@ def test_o_filtro_a_ordem_e_a_janela():
     assert p[4]["pag"] == "1" and p[6]["pag"] == "1"                                  # ordenar também
     # a janela encolheu na página 4 (da linha 39 em diante): a linha 39 continua à vista
     assert p[7]["de"] == 39 and p[8]["n"] == 6 and p[8]["de"] <= 39 <= p[8]["ate"]
+
+
+def test_para_medir_a_altura_so_cinco_linhas_aparecem():
+    """23/12/2026, o Histórico do OS Creator com 2.000 OS: mostrar todas para medir custava meio segundo por clique na seta."""
+    p = _rodar(linhas=2000, passos=[("proxima", 0), ("janela", 640)])
+    assert all(x["medindo"] <= 13 for x in p) and [x["n"] for x in p] == [13, 13, 6]
+    assert p[2]["de"] <= 13 <= p[2]["ate"]                                              # a linha que estava à vista ficou

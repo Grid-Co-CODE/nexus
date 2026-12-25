@@ -87,6 +87,7 @@ import os_central
 from flask import has_request_context, request
 from os_registro import _s, _seg
 
+from . import historico_recorte
 from . import historico_store as HS
 from . import sessao
 
@@ -524,20 +525,28 @@ def _linhas(lista, registros, local) -> list:
     return out
 
 
-def _visao_pronta(lista, chave, registros, local, cap) -> VisaoCentral:
+def _visao_pronta(lista, chave, registros, local, cap, recorte=None) -> VisaoCentral:
     """A visão desta versão da lista para esta chave, montada uma vez: as `cap` mais novas (o teto do Histórico, o mesmo de
     sempre: a tela não muda) viram linhas; o total diz quantas o período tem (o aviso do teto). Ficam só as visões da versão
     de AGORA (da lista e do catálogo de ativos), no máximo `VISOES_GUARDADAS`: a de uma versão velha nunca mais é pedida, e
-    cada uma são até 2.000 linhas e o HTML delas (o servidor anda apertado de memória)."""
+    cada uma são até 2.000 linhas e o HTML delas (o servidor anda apertado de memória).
+
+    `recorte` (23/12/2026, `historico_recorte`): os filtros da tabela. Só entram quando o período passa do teto, e aí ANTES do
+    corte: as OS antigas da usina escolhida ficavam de fora."""
+    passa = bool(cap) and len(registros) > cap and recorte is not None
     geracao = (lista.versao, id(local))
-    k = geracao + tuple(chave)
+    k = geracao + tuple(chave) + ((recorte.chave,) if passa else ())
     with _TRAVA:
         v = _VISOES.get(k)
         if v is not None and v[0] is local:
             _VISOES.move_to_end(k)
             return v[1]
+    info = {"total": len(registros), "cap": cap}
+    if passa:
+        registros, opcoes = historico_recorte.recortar(registros, recorte, lambda r: r.linha(local))
+        info.update(total=len(registros), do_periodo=info["total"], recortada=bool(recorte), opcoes=opcoes)
     corte = registros[:cap] if cap else registros
-    visao = VisaoCentral(_linhas(lista, corte, local), {"total": len(registros), "cap": cap}, lista.lido_em, lista.versao)
+    visao = VisaoCentral(_linhas(lista, corte, local), info, lista.lido_em, lista.versao)
     with _TRAVA:
         for velha in [x for x in _VISOES if x[:2] != geracao]:
             _VISOES.pop(velha, None)
@@ -585,14 +594,14 @@ def _etiqueta(id_label, campos, etiquetas):
 
 
 def historico(modo_srv, id_account, id_label, de, ate, status_ids, *, pessoa, forcar=False, cos=False, pessoal=None,
-              contas=None, etiquetas=None, cap=None):
+              contas=None, etiquetas=None, cap=None, recorte=None):
     """A visão do Histórico (e das visões dele) pela lista central, ou None: o caminho de hoje. Os filtros são os da rota (os
     mesmos do `api.list_minhas_os`); `pessoa`, quem está pedindo (`rotas._quem`); `cos`, a Visão COS (mostra mais campos);
     `pessoal`, `contas` e `etiquetas`, os catálogos da rota (guardados lá: sem pedido a mais na maioria das vezes). A ordem:
     o período é válido e a lista o cobre, tem os campos da tela, sabe quem é a pessoa e responde (`filtrar`); só então a
     conferência do período (a mesma para toda visão e filtro: 1 pedido na 1ª vez), e só com ela a lista vale, e só para o que
     ela provou. A dos 30 dias padrão, com pelo menos `LIBERA_MIN_OS` OS, libera o nº → id. Antes de tudo, a pessoa tem de ter
-    sido liberada pelo Nexus (`liberada`)."""
+    sido liberada pelo Nexus (`liberada`). `recorte`: os filtros da tabela, que valem antes do teto (`_visao_pronta`)."""
     try:
         if not liberada() or not periodo_valido(de, ate):
             return None
@@ -622,7 +631,7 @@ def historico(modo_srv, id_account, id_label, de, ate, status_ids, *, pessoa, fo
         sel = [r for r in sel if prova.serve(r)]
         quem_lista = None if visao == "todos" else tuple(sorted((pessoa_lista or {}).items()))
         return _visao_pronta(lista, (visao, quem_lista, etq, de, ate, tuple(status_ids or ())) + prova.chave(sel), sel,
-                             api._code_to_loc(), api.HISTORICO_CAP if cap is None else cap)
+                             api._code_to_loc(), api.HISTORICO_CAP if cap is None else cap, recorte)
     except Exception:                                                # noqa: BLE001 — a tela segue pelo caminho de hoje
         log.exception("lista central de OS: o Histórico não leu da lista (segue ao vivo)")
         return None

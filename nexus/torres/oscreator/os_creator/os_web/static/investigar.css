@@ -1,7 +1,10 @@
 /* O "Investigar ativo" (26/10/2026, templates/historico_ativo.html): a janela do Tempo real com o histórico de OS de um
    ativo. Usa as peças do Histórico (hf-*, os-hist, os-seg, os-multi); aqui só o cabeçalho, a barra e os avisos. */
-.iv{padding-top:6px}
-.iv-cab{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+/* 8 px entre os blocos (a página usa 14, somados às margens de cada um): com 6 linhas a lista cabe em 1366x640 */
+.iv{padding-top:6px;gap:8px}
+/* o nome e o código numa linha só (23/12/2026): a lista em páginas precisa da altura */
+.iv-cab{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.iv-aviso{flex-basis:100%}
 .iv-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--f-muted);font-weight:600}
 .iv-titulo{margin:0;font-size:20px;font-weight:600;color:#e9eef6;line-height:1.25}
 .iv-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px;color:#cfd6e4}
@@ -23,11 +26,15 @@
 /* a caixa da busca do Histórico cresce com flex-basis de 460px (pensada para a linha); na coluna da grade, isso virava
    460px de ALTURA (visto na bancada de 26/10/2026) */
 .iv-busca .hf-filtro{flex:none;height:38px;min-width:0;box-sizing:border-box}
-.iv-periodo{margin:14px 0 6px;font-size:13px;color:#cfd6e4}
+.iv-periodo{margin:0;font-size:13px;color:#cfd6e4}
 .iv-periodo b{color:#e9eef6;font-weight:600}
 .iv-nota{margin:4px 0;font-size:12px;color:var(--f-muted);line-height:1.45}
 .iv-vazio-op{display:block;padding:8px 10px;color:var(--f-muted);font-size:12.5px}
-.iv-tab td.k-tipo_tarefa{white-space:nowrap}
+/* a lista em páginas (os.css, `.lp-*`): a largura de cada coluna. A janela não rola, como o Histórico */
+.iv:has(> .lp-caixa){padding-bottom:14px}
+.lp-t--ativo .k-folio{width:6%}.lp-t--ativo .k-tipo_tarefa{width:12%}.lp-t--ativo .k-ativo{width:11%}.lp-t--ativo .k-descricao{width:24%}
+.lp-t--ativo :is(.k-data,.k-event_date,.k-data_fim){width:10.4%}.lp-t--ativo .k-status{width:9.2%}.lp-t--ativo .k-etiqueta{width:6.6%}
+@media (max-width:900px){.lp-t--ativo td.k-tipo_tarefa{display:none}}
 
 /* ── tema claro (Nexus): a regra e a paleta --osc-* estão no bloco TEMA CLARO do fim do os.css ── */
 :where(html[data-tema="claro"]) .iv-titulo,:where(html[data-tema="claro"]) .iv-periodo b{color:var(--osc-texto)}

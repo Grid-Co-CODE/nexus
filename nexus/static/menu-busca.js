@@ -81,7 +81,8 @@
       var a = li.querySelector("a");
       return {li: li, a: a, nome: a.textContent.trim(), pergunta: "", dentro: false};
     });
-    return {d: d, span: span, nome: span ? span.textContent.trim() : "", telas: telas};
+    // a torre com capa (23/12/2026, o OS Creator): o nome dela é um link, e é ele que o Enter abre
+    return {d: d, span: span, nome: span ? span.textContent.trim() : "", telas: telas, capa: d.querySelector(".torre-capa")};
   });
 
   // a pergunta de cada tela e as telas que abrem por dentro de outra (só as que a pessoa abre), pedidas uma vez, quando
@@ -188,10 +189,12 @@
       // a de dentro achada traz a de fora junto, sem destaque, para se ver onde ela abre
       var mostra = achou.map(function (x) { return x > 0; });
       t.telas.forEach(function (s, i) { if (achou[i] && s.dentro) mostra[t.telas.indexOf(s.fora)] = true; });
-      var alguma = mostra.some(Boolean);
+      var pelaCapa = t.capa && achar(ps, t.nome, "", "", "");
+      var alguma = mostra.some(Boolean) || !!pelaCapa;
       t.d.hidden = !alguma;
       if (!alguma) return;
       nAreas++;
+      if (pelaCapa) nTelas++;
       t.d.open = true;
       if (t.span) realcar(t.span, t.nome, ps);
       t.telas.forEach(function (s, i) {
@@ -217,7 +220,7 @@
   }
 
   function aVista() {
-    return [].filter.call(menu.querySelectorAll(".item-inicio, .torre:not([hidden]) li:not([hidden]) a"),
+    return [].filter.call(menu.querySelectorAll(".item-inicio, .torre:not([hidden]) .torre-capa, .torre:not([hidden]) li:not([hidden]) a"),
                           function (a) { return !a.hidden && a.offsetParent !== null; });
   }
 

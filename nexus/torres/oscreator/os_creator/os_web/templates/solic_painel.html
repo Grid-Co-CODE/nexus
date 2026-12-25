@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Painel do PCM{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/solic_pcm.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('solic_pcm.css') }}">{% endblock %}
 {# O Painel do app (`steps/solic_pcm.py::_Painel`, Levi, 13/10/2026): o kanban de três colunas — Pendentes, Em andamento e
    Finalizadas, na ordem do Fracttal —, até 40 cartões por coluna (a contagem diz o total), e a busca na própria tela. O
    cartão inteiro abre a Fila nele: pendente para analisar, das outras colunas só para ler (quem não é da Área PCM — o

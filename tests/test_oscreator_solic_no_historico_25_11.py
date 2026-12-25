@@ -27,7 +27,7 @@ def test_a_pagina_das_solicitacoes_tem_a_barra_de_volta_e_as_colunas(cli, monkey
     assert re.findall(r">([^<>]+)</a>", barra) == ["Histórico Geral", "Atribuídas a mim", "Visão COS", "Solicitações"]
     assert '<a class="on" href="/os/solicitacao/historico" aria-current="page">Solicitações</a>' in barra
     assert 'href="/os/historico?modo=criadas"' in barra
-    cab = re.findall(r"<th>([^<]+)</th>", h.split('<table class="spc-tbl">', 1)[1].split("</thead>", 1)[0])
+    cab = re.findall(r"<th[^>]*>([^<]+)</th>", h.split('id="hs_tab" data-paginas>', 1)[1].split("</thead>", 1)[0])
     assert cab == ["Nº", "Criado por", "Cliente", "Usina", "Ativo", "Descrição", "Solicitada em", "Status", "OS gerada",
                    "OS criada em"]
     linhas = {l["id"]: l for l in _dados(h, "hs_dados")["linhas"]}
@@ -75,7 +75,7 @@ def test_o_ativo_e_a_usina_vem_resumidos_e_as_colunas_centralizadas(cli):
     assert linhas[5001]["ativo"].startswith("Inversor 1.1 Marca Teste")          # o nome inteiro segue no título e na busca
     js = (WEB / "static" / "solic_hist.js").read_text(encoding="utf-8")
     assert "esc(d.ativo_resumo || d.ativo || '—')" in js and "esc(d.usina_curta || d.usina)" in js
-    assert 'class="spc-hist-usina"' in js and 'title="\' + esc(d.ativo) + \'"' in js
+    assert 'class="k-usina"' in js and 'title="\' + esc(d.ativo) + \'"' in js
     css = (WEB / "static" / "solic_pcm.css").read_text(encoding="utf-8")
-    assert ".spc-hist .spc-tbl th,.spc-hist .spc-tbl td{text-align:center}" in css
-    assert ".spc-hist .spc-tbl td.spc-hist-usina,.spc-hist .spc-tbl td.spc-hist-desc{text-align:left}" in css
+    assert "text-align:center" in re.search(r"\n\.lp-t td\{[^}]*\}", (WEB / "static" / "os.css").read_text(encoding="utf-8")).group(0)
+    assert ".lp-t--solic td.k-usina,.lp-t--solic td.k-descricao{text-align:left}" in css

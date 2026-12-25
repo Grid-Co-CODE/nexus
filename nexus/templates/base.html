@@ -374,10 +374,16 @@
     <details class="torre{% if t.prontas %} com-conteudo{% endif %}" data-torre="{{ t.id }}" {% if t.aberta %}open{% endif %}>
       {# o número vermelho do que espera a pessoa (23/12/2026, casca/personaliza.contar): na área fechada, a soma; aberta, ele
          desce para a tela, no lugar em que ficaria o ícone dela #}
-      <summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.primeira }}">
+      {# a torre com capa (`Tela.capa`, 23/12/2026, o OS Creator): o nome dela é o link da 1ª tela, e abre os itens junto. Na
+         barra de ícones o símbolo já é um atalho (o desenho dela conta com o ícone direto no summary): vai o endereço da capa #}
+      {% if t.capa and minha_barra != 'icones' %}<summary class="tem-capa" tabindex="-1" data-primeira="{{ raiz }}{{ t.primeira }}"><a class="torre-capa" href="{{ raiz }}{{ t.capa.url }}" title="{{ t.nome }}" {% if caminho == t.capa.url %}aria-current="page"{% endif %}>
+        <i class="ph ph-{{ t.icone }}"></i>
+        <span>{{ t.nome }}</span>{% if t.conta %}{{ conta_menu(t.conta) }}{% endif %}
+      </a></summary>
+      {% else %}<summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.primeira }}"{% if t.capa %} data-capa{% endif %}>
         <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-{{ t.icone }}"></i>
         <span>{{ t.nome }}</span>{% if t.conta %}{{ conta_menu(t.conta) }}{% endif %}
-      </summary>
+      </summary>{% endif %}
       <ul{% if minha_barra == 'icones' %} data-nome="{{ t.nome }}"{% endif %}>
         {% for s in t.telas %}
         <li{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
@@ -517,10 +523,13 @@
   {% endif %}
   // No trilho recolhido não há espaço para as sub-telas: o ícone leva direto à primeira tela.
   document.querySelectorAll(".torre summary").forEach(function (s) {
+    // a torre com capa (o OS Creator): o nome já é o link, no trilho e fora dele
+    if (s.classList.contains("tem-capa")) return;
     s.addEventListener("click", function (ev) {
       // na barra de ícones, sempre: o clique troca de área, e as telas dela aparecem no painel ao lado
       var procurando = s.closest(".menu").classList.contains("menu-buscando");
-      if ((raiz.classList.contains("menu-recolhido") || (raiz.dataset.barra === "icones" && !procurando)) && window.innerWidth > 820) {
+      // a área com capa (`data-capa`, o OS Creator) leva à tela dela também no celular e na busca, como na lista
+      if (s.hasAttribute("data-capa") || ((raiz.classList.contains("menu-recolhido") || (raiz.dataset.barra === "icones" && !procurando)) && window.innerWidth > 820)) {
         ev.preventDefault();
         location.href = s.dataset.primeira;
       }
@@ -543,10 +552,11 @@
     if (!noTrilho()) return;
     clearTimeout(vooRelogio);
     if (vooDe === torre && !voo.hidden) return;
-    var nome = torre.querySelector("summary span"), lista = torre.querySelector("ul");
-    var t = document.createElement("p");
+    var nome = torre.querySelector("summary span"), lista = torre.querySelector("ul"), capa = torre.querySelector(".torre-capa");
+    var t = document.createElement(capa ? "a" : "p");
     t.className = "menu-voo-t" + (torre.classList.contains("com-conteudo") ? " com-conteudo" : "");
     t.textContent = nome ? nome.textContent : "";
+    if (capa) t.setAttribute("href", capa.getAttribute("href"));
     voo.replaceChildren(t);
     var copia = lista ? voo.appendChild(lista.cloneNode(true)) : null;
     // mais de 12 telas (o COS e a Zeladoria) em duas colunas na barra de ícones, para a caixa não rolar: a 2ª começa no
@@ -570,7 +580,7 @@
     vooRelogio = setTimeout(function () { voo.hidden = true; vooDe = null; }, agora ? 0 : 150);
   }
   document.querySelectorAll(".menu .torre").forEach(function (torre) {
-    var s = torre.querySelector("summary");
+    var s = torre.querySelector(".torre-capa") || torre.querySelector("summary");
     s.removeAttribute("title");
     torre.addEventListener("mouseenter", function () { abrirVoo(torre); });
     torre.addEventListener("mouseleave", function () { fecharVoo(false); });

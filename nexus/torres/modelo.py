@@ -46,6 +46,11 @@ class Tela:
     # acende é o Início (`torres.tela_no_inicio`). O setor que a tem marcada em Base › Acessos não tem esse Início e
     # segue com o item. A tela, o endereço e a marca não mudam: o clique num cliente, no Início, abre a tela
     no_inicio: bool = False
+    # a tela que o clique no NOME da torre abre (23/12/2026, o Início do OS Creator; Levi: "clicando em cima do creator já
+    # abre a tela de início, tá certo? E aí já mata essa abinha de início aqui lateral"): sai da lista de itens, e o nome da
+    # torre no menu vira o link dela (`montar_menu`, chave `capa`). A permissão em Base › Acessos não muda; quem não a tem
+    # vê a torre como as outras (o clique só abre e fecha os itens)
+    capa: bool = False
 
 
 @dataclass

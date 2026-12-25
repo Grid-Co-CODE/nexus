@@ -16,7 +16,8 @@ import ativos_central
 import catalogos
 import catalogos_planos
 
-from . import ativo_curto, engenharia_web, lancador, lista_central, oauth_fracttal, perf_web, sessao, sso
+from . import ativo_curto, lancador, lista_central, oauth_fracttal, perf_web, sessao, sso
+from . import historico_recorte
 from . import historico_store as HS
 from markupsafe import Markup
 
@@ -356,9 +357,6 @@ def home():
     ola = lancador.saudacao(agora.hour) + (", " + nome[0] if nome else "")
     setores = [dict(s, portas=lancador.portas_vivas(s.get("portas"), _rota_existe))
                for s in lancador.portas_vivas(lancador.SETORES, _rota_existe)]
-    if engenharia_web.supervisorio():                   # 27/09: o supervisório da Engenharia ligado no .env
-        setores = [dict(s, etiqueta="", portas=[{"rotulo": "Supervisório", "href": "/os/engenharia"}])
-                   if s["chave"] == "eng" else s for s in setores]
     # casca=True: a tela inicial é a CASCA das abas abertas (28/09) — o Início mora nela, as outras telas em abas
     return render_template("home.html", conta=conta, aba="criar", selo=selo, ola=ola, consulta=lancador.CONSULTA,
                            pilulas_ativos=pilulas, setores=setores, tradicional=lancador.TRADICIONAL,
@@ -830,8 +828,11 @@ def _contas_da_pessoa() -> dict:
 
 
 def ler_lista(modo_srv, id_account, id_label, de, ate, status_ids, *, forcar=False, aviso=None, mudou=False, cos=False,
-              central=True):
+              central=True, recorte=None):
     """(a Lista ou None, as linhas, o info, o erro) do Histórico.
+
+    `recorte` (23/12/2026, `historico_recorte`): os filtros da tabela (a usina, o cliente...). Com o período maior que o teto,
+    valem antes do corte, e o `info` diz `recortada`; com ele cabendo, a lista vem inteira e quem filtra é a tela.
 
     Desde 31/10/2026 (tarefa 3.3 do canto central), da LISTA CENTRAL DE OS primeiro (`lista_central.historico`): quando ela
     cobre o período, tem os campos que a tela mostra e a pessoa passou na conferência do período (o "Todos" dela no Fracttal
@@ -854,7 +855,7 @@ def ler_lista(modo_srv, id_account, id_label, de, ate, status_ids, *, forcar=Fal
     if central:
         v = lista_central.historico(modo_srv, id_account, id_label, de, ate, status_ids, pessoa=_quem(), forcar=forcar,
                                     cos=cos, pessoal=responsaveis_fracttal, contas=_contas_do_filtro,
-                                    etiquetas=etiquetas_fracttal)
+                                    etiquetas=etiquetas_fracttal, recorte=recorte)
         if v is not None:
             return v, v.linhas, v.info, None
     forcar = forcar or mudou
@@ -866,6 +867,17 @@ def ler_lista(modo_srv, id_account, id_label, de, ate, status_ids, *, forcar=Fal
         if HS.mesma_visao(_quem(), comum, lambda: (api.list_minhas_os_pagina(
                 modo_srv, "TODOS", id_label, de, ate, status_ids, "", 1, 1) or {}).get("total") or 0):
             chave = comum
+    # o recorte só muda a leitura quando o período passa do teto: se a lista inteira dele já está guardada e coube, é ela
+    ao_vivo = recorte.sem_tarefa() if recorte else None
+    if ao_vivo:
+        inteira = HS.guardada(chave)
+        if inteira is not None and int(inteira.info.get("total") or 0) <= int(inteira.info.get("cap") or 0):
+            ao_vivo = None
+        else:
+            chave += (ao_vivo.chave,)
+
+    def _recortar(ls):
+        return historico_recorte.recortar(ls, ao_vivo)
 
     def _inteira():
         inf = {}
@@ -874,12 +886,17 @@ def ler_lista(modo_srv, id_account, id_label, de, ate, status_ids, *, forcar=Fal
                                                "gatilho")}
               for d in (g.linhas if g else []) if d.get("status_id") in api.STATUS_FECHADOS}
         return (api.list_minhas_os(modo=modo_srv, id_account=id_account, id_label=id_label, de=de, ate=ate,
-                                   status_ids=status_ids, info=inf, progresso=aviso, meta_ja=ja) or []), inf
+                                   status_ids=status_ids, info=inf, progresso=aviso, meta_ja=ja,
+                                   **({"recortar": _recortar} if ao_vivo else {})) or []), inf
 
     def _novas(desde):
         inf = {}
-        return (api.list_minhas_os(modo=modo_srv, id_account=id_account, id_label=id_label, de=desde, ate=ate,
-                                   status_ids=status_ids, info=inf) or []), inf
+        ls = api.list_minhas_os(modo=modo_srv, id_account=id_account, id_label=id_label, de=desde, ate=ate,
+                                status_ids=status_ids, info=inf) or []
+        g = HS.guardada(chave)
+        if ao_vivo and g is not None and g.info.get("recortada"):      # as novas da lista recortada passam pelo mesmo filtro
+            ls = [l for l in ls if ao_vivo.serve(l)]
+        return ls, inf
 
     jwt, email = sessao.jwt_atual(), sessao.email_atual()
 
@@ -930,8 +947,10 @@ def historico():
     """Históricos de OS com os filtros do app (steps/historico.py): três visões (Histórico Geral / Atribuídas a mim /
     Visão COS), Buscar OS pelo nº (direto, ignora filtros), Buscar (local), Limpar filtros, e a grade Criado por, Etiqueta,
     Status, Cliente, Usina, Tipo de ativo, Tipo de tarefa, Período. Como no app: Visão, Criado por, Etiqueta, Status e
-    Período valem NO SERVIDOR (re-buscam); Cliente, Usina, Tipo de ativo, Tipo de tarefa e a busca são locais (JS sobre
-    a lista carregada). O tipo de tarefa já vem na lista (`list_minhas_os` junta o meta da tarefa na mesma busca).
+    Período valem NO SERVIDOR (re-buscam). Cliente, Usina, Tipo de ativo, Tipo de tarefa, Responsável, Solicitante e a busca
+    são locais (JS sobre a lista carregada) quando o período cabe no teto; quando passa, valem no servidor, antes do corte
+    (23/12/2026, `historico_recorte`: as OS antigas da usina escolhida ficavam de fora). O tipo de tarefa já vem na lista
+    (`list_minhas_os` junta o meta da tarefa na mesma busca).
 
     "Pq não funciona como um filtro?" (Levi, 27/09): porque as três visões são três buscas DIFERENTES no Fracttal
     (criadas por mim, atribuídas a mim, a equipe inteira) e a da equipe passa do teto de 2.000 em 30 dias — filtrar as
@@ -964,17 +983,24 @@ def historico():
     status_sel = [x for x in request.args.getlist("status") if x in nome_para_id]
     status_ids = [nome_para_id[x] for x in status_sel] or None
     forcar = request.args.get("atualizar") == "1"
+    # os filtros da tabela vão no endereço (23/12/2026; até aqui atravessavam a busca no sessionStorage, sem o servidor saber).
+    # `filtros=1`: vieram da própria tela, e a lista de tipos de tarefa vazia é escolha da pessoa, e não o padrão da COS
+    da_tabela = {c: [v for v in request.args.getlist(c) if v] for c in historico_recorte.CAMPOS}
+    if modo == "cos" and not da_tabela["tarefa"] and request.args.get("filtros") != "1":
+        da_tabela["tarefa"] = list(api.TIPOS_COS)                    # a COS já vem com os tipos do COS marcados
+    recorte = historico_recorte.Recorte(da_tabela, busca, SOLICITANTE_DA_OS)
     # `mudou=1`: o card fechou depois de mudar uma OS (31/10/2026: a tela não força mais o atualizar=1; a ação já pôs a OS na
     # lista central, e no caminho de hoje a lista vem de novo, como vinha). O período inválido (o "de" depois do "até", a data
     # torta) vai ao caminho de hoje: o invertido dava 0 OS na lista e 0 no Fracttal, e a conferência "batia" (rodada 1 da 3.3)
     lista, linhas, info, erro = ler_lista(modo_srv, id_account, id_label, de, ate, status_ids, forcar=forcar,
                                           aviso=_progresso_de(request.args.get("p")),
                                           mudou=request.args.get("mudou") == "1", cos=modo == "cos",
-                                          central=lista_central.periodo_valido(de, ate))
+                                          central=lista_central.periodo_valido(de, ate), recorte=recorte)
     # o teto de 2.000 corta as OS MAIS ANTIGAS do período em silêncio — dizer, com o total do servidor e o que CHEGOU (a
     # conta é total − carregadas, antes da busca local; o teto só entra para saber se houve corte)
     total_srv, teto = int(info.get("total") or 0), int(info.get("cap") or 0)
     cortadas = max(0, total_srv - len(linhas)) if teto and total_srv > teto else 0
+    recortada = bool(info.get("recortada"))              # os filtros da tabela já valeram no servidor
     # só as OS de acompanhamento no meu nome sem a etiqueta CHAMADOS (17/12/2026): o link do número de Garantias
     # (`rotas_acomp.api_sem_etiqueta`), para a analista de chamados pôr a etiqueta e a OS entrar no quadro. Só em Atribuídas
     # a mim, que é a leitura do número; nas outras visões o pedido não vale
@@ -982,9 +1008,6 @@ def historico():
     if sem_etiqueta:
         from . import acomp_web
         linhas = [l for l in linhas if acomp_web.falta_etiqueta(l)]
-    if busca:                                            # a busca é local (JS); aqui só para quem está sem JS
-        b = busca.lower()
-        linhas = [l for l in linhas if b in " ".join(str(l.get(k) or "") for k in ("folio", "usina", "ativo", "descricao", "cliente", "status")).lower()]
     labels, pessoas, eu = [], [], None
     # etiquetas e pessoas quase não mudam: o ↻ não as busca de novo. As etiquetas vêm do catálogo (`catalogos.py`,
     # 31/10/2026); as contas e o "eu" do "Criado por", da pessoa, guardados 10 min para ela (`_contas_da_pessoa`)
@@ -998,30 +1021,39 @@ def historico():
     except Exception:                                    # noqa: BLE001 — idem
         pass
     cat = _catalogo_clientes_usinas()
-    clientes = sorted(set(cat) | {l.get("cliente") for l in linhas if l.get("cliente") and l.get("cliente") != "—"})
+    # as opções de cada lista: as das OS carregadas; do período inteiro, quando ele passou do teto (`Opcoes`); e as marcadas,
+    # que têm de estar lá para a pessoa poder tirar
+    do_periodo = info.get("opcoes") or {}
+
+    def opcoes(campo, das_linhas):
+        return set(das_linhas) | set(do_periodo.get(campo) or ()) | set(da_tabela[campo])
+    clientes = sorted(opcoes("cliente", cat) | {l.get("cliente") for l in linhas if l.get("cliente") and l.get("cliente") != "—"})
     usina_cli = {u: c for c, us in cat.items() for u in us}
     for l in linhas:
         if l.get("usina") and l.get("usina") != "—":
             usina_cli.setdefault(l["usina"], l.get("cliente") or "")
-    tipos_ativo = sorted({l.get("tipo") for l in linhas if l.get("tipo") and l.get("tipo") != "—"})
-    tarefa_sel = list(api.TIPOS_COS) if modo == "cos" else []        # a COS já vem com os tipos do COS marcados
+    for u in da_tabela["usina"]:
+        usina_cli.setdefault(u, "")
+    tipos_ativo = sorted(opcoes("tipo", (l.get("tipo") for l in linhas if l.get("tipo") and l.get("tipo") != "—")))
     # o Responsável e o Solicitante (12/11/2026, Levi: "Adição de filtros: Responsável (atribuição da OS), Solicitante (quem
     # fez a abertura da solicitação, quando a OS foi gerada por uma solicitação e não direto de OS)"): filtros da tabela,
     # como o Cliente. Quem pediu vem das solicitações do Fracttal lidas por trás no Nexus (o gancho da ponte); sem ele, vazio
     sol = SOLICITANTE_DA_OS
     for l in linhas:
         l["_solicitante"] = (sol(l.get("id")) if sol else "") or ""
-    responsaveis = sorted({str(l.get("atribuido_a") or "").strip() for l in linhas} - {"", "—"}, key=str.lower)
-    solicitantes = sorted({l["_solicitante"] for l in linhas} - {""}, key=str.lower)
+    responsaveis = sorted(opcoes("resp", (str(l.get("atribuido_a") or "").strip() for l in linhas)) - {"", "—"}, key=str.lower)
+    solicitantes = sorted(opcoes("solicitante", (l["_solicitante"] for l in linhas)) - {""}, key=str.lower)
+    tipos_tarefa = sorted(opcoes("tarefa", (t for l in linhas for t in historico_recorte.tarefas_da(l)))
+                          | (set(api.TIPOS_COS) if modo == "cos" else set()))
     preparar_linhas(lista)
     cols_v = COLS_COS if modo == "cos" else COLS
-    # as linhas da tabela montadas UMA vez por versão da lista, visão e busca (eram 2.000 linhas a cada pedido: 43 s no
+    # as linhas da tabela montadas UMA vez por versão da lista e visão (eram 2.000 linhas a cada pedido: 43 s no
     # servidor, Raio-X de 19/10/2026 às 17:15)
     # o Solicitante novo (o mapa do dia ou a leitura de 5 min mudou) refaz as linhas guardadas desta versão da lista
     if lista and sol and getattr(lista, "html", None) is not None and lista.html.get("_solicitantes") != sol.versao():
         lista.html.clear()
         lista.html["_solicitantes"] = sol.versao()
-    linhas_html = Markup(HS.html_das_linhas(lista, (modo, busca) + (("sem_etiqueta",) if sem_etiqueta else ()), lambda: render_template(
+    linhas_html = Markup(HS.html_das_linhas(lista, (modo,) + (("sem_etiqueta",) if sem_etiqueta else ()), lambda: render_template(
         "_historico_linhas.html", linhas=linhas, cols=cols_v, datas=DATAS, fmt=api.fmt_data_br))) if lista else Markup("")
     pessoa_sel = "TODOS" if id_account == "TODOS" else (str(id_account) if isinstance(id_account, int) else (str(eu) if eu is not None else ""))
     return render_template("historico.html", conta=_conta(), aba="hist", linhas=linhas, modo=modo, de=de, ate=ate, busca=busca, erro=erro,
@@ -1032,8 +1064,8 @@ def historico():
                            labels=labels, pessoas=pessoas, pessoa_sel=pessoa_sel, etiqueta_sel=str(id_label or ""),
                            status_opts=list(api.WO_STATUS.values()), status_sel=status_sel, clientes=clientes,
                            usinas=sorted(usina_cli), usina_cli=usina_cli, tipos_ativo=tipos_ativo,
-                           tipos_tarefa=sorted(set(tarefa_sel) | {t for l in linhas for t in str(l.get("tipo_tarefa") or "").split(" / ") if t}),
-                           tarefa_sel=tarefa_sel, cortadas=cortadas, total_srv=total_srv, teto=teto,
+                           tipos_tarefa=tipos_tarefa, da_tabela=da_tabela, recortada=recortada,
+                           no_servidor=recortada or cortadas > 0, cortadas=cortadas, total_srv=total_srv, teto=teto,
                            responsaveis=responsaveis, solicitantes=solicitantes, sem_etiqueta=sem_etiqueta,
                            url_sem_filtro=("/os/historico?" + urlencode([(k, v) for k, v in request.args.items(multi=True)
                                                                          if k not in ("sem_etiqueta", "p", "nx_auto")])

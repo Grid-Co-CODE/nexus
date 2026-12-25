@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Histórico de solicitações{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/solic_pcm.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('solic_pcm.css') }}">{% endblock %}
 {# O Histórico do app (`steps/historico_solic.py::HistoricoSolic`, Levi, 13/10/2026): Criado por, a busca direta pelo nº
    (ignora os filtros), a busca por qualquer campo, Exportar, Limpar filtros e ↻ (que também roda sozinho de 15 em 15
    minutos); os filtros de marcar (Cliente, Usina em cascata, Tipo de ativo, Status) e o Período, que abre nos últimos 30
@@ -11,6 +11,7 @@
 {% block conteudo %}
 <section class="spc spc-hist">
   {# a mesma barra de visões do Histórico de OS (25/11/2026): daqui se volta a ele, como de lá se chega aqui #}
+  <div class="spc-hist-cab">
   <div class="fl-seg spc-hist-visoes" role="group" aria-label="Visão">
     <a href="/os/historico?modo=criadas">Histórico Geral</a>
     <a href="/os/historico?modo=atribuidas">Atribuídas a mim</a>
@@ -18,10 +19,11 @@
     <a class="on" href="/os/solicitacao/historico" aria-current="page">Solicitações</a>
   </div>
   {% include "_solic_nav.html" %}
+  </div>
   <div class="spc-hist-topo">
     <label class="spc-hist-c"><span class="spc-rot">Criado por</span><select id="hs_pessoa" data-busca="1"></select></label>
-    <label class="spc-hist-c spc-hist-num"><span class="spc-rot">Buscar solicitação pelo nº — ignora filtros</span>
-      <input id="hs_num" type="search" inputmode="numeric" placeholder="nº e Enter" title="Digite o número da solicitação e tecle Enter — abre direto."></label>
+    <label class="spc-hist-c spc-hist-num"><span class="spc-rot">Abrir pelo nº</span>
+      <input id="hs_num" type="search" inputmode="numeric" placeholder="nº e Enter" title="Digite o número da solicitação e tecle Enter: abre direto, sem olhar os filtros."></label>
     <span class="spc-flex"></span>
     <span class="spc-dica" title="Com a página aberta, atualiza sozinho a cada 15 minutos.">&#8635; Atualiza a cada 15 min</span>
     <label class="spc-hist-c"><span class="spc-rot">Buscar</span>
@@ -42,14 +44,18 @@
     <div class="spc-hist-c"><span class="spc-rot">Período</span>
       <span class="spc-hist-periodo"><input id="hs_de" type="date" value="{{ de }}" aria-label="De"><span>até</span><input id="hs_ate" type="date" value="{{ ate }}" aria-label="Até"></span></div>
   </div>
-  <div class="spc-tbl-wrap">
-    <table class="spc-tbl">
+  <p class="spc-dica" id="hs_rodape"></p>
+  {# a lista em páginas (23/12/2026), a mesma do Histórico de OS: cabe na tela, uma linha por solicitação (os.css, `.lp-*`) #}
+  <div class="lp-caixa" data-paginas-caixa>
+  <div class="os-tbl-wrap">
+    <table class="os-tbl lp-t lp-t--solic" id="hs_tab" data-paginas>
       {# quem pediu, o ativo, a descrição, quando foi pedida, a OS gerada e quando ela foi criada (Levi, 25/11/2026) #}
-      <thead><tr><th>Nº</th><th>Criado por</th><th>Cliente</th><th>Usina</th><th>Ativo</th><th>Descrição</th><th>Solicitada em</th><th>Status</th><th>OS gerada</th><th>OS criada em</th></tr></thead>
+      <thead><tr>{% for rot, k in [("Nº", "folio"), ("Criado por", "quem"), ("Cliente", "cliente"), ("Usina", "usina"), ("Ativo", "ativo"),
+        ("Descrição", "descricao"), ("Solicitada em", "data"), ("Status", "status"), ("OS gerada", "os"), ("OS criada em", "os_data")] %}<th class="k-{{ k }}">{{ rot }}</th>{% endfor %}</tr></thead>
       <tbody id="hs_corpo"></tbody>
     </table>
   </div>
-  <p class="spc-dica" id="hs_rodape"></p>
+  </div>
 </section>
 
 {# a ficha da solicitação (SolicitacaoDialog) #}
@@ -104,5 +110,7 @@
 {% block scripts %}
 <script src="/os/static/os_acoes.js"></script>
 <script src="{{ estatico('solic_pcm.js') }}"></script>
+<script src="{{ estatico('paginas-lista.js') }}" onerror="document.documentElement.classList.add('sem-paginas')"></script>
+<script src="{{ estatico('lista.js') }}"></script>
 <script src="{{ estatico('solic_hist.js') }}"></script>
 {% endblock %}

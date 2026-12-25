@@ -67,13 +67,17 @@
       if (b) b.focus({preventScroll: true});
       if (celular()) caixa.scrollIntoView({block: "start"});
     }
-    function desenhar() {
+    // `primeira` é a linha que tem de continuar à vista (a janela mudou de tamanho). Para medir, só as 5 primeiras linhas
+    // aparecem: com as 2.000 do Histórico do OS Creator à mostra, cada clique na seta custava meio segundo (23/12/2026)
+    function desenhar(primeira) {
       var ls = linhas(), n;
-      Array.prototype.forEach.call(tab.tBodies[0].rows, function (tr) { tr.classList.remove("pl-fora"); });
+      Array.prototype.forEach.call(tab.tBodies[0].rows, function (tr) { if (tr.hidden || tr.hasAttribute("data-sem-pagina")) tr.classList.remove("pl-fora"); });
+      ls.forEach(function (tr, i) { tr.classList[i < 5 ? "remove" : "add"]("pl-fora"); });
       por = cabem(ls);
+      if (primeira >= 0) pag = Math.floor(primeira / por) + 1;
       n = Math.max(1, Math.ceil(ls.length / por));
       pag = Math.max(1, Math.min(pag, n));
-      ls.forEach(function (tr, i) { if (i < (pag - 1) * por || i >= pag * por) tr.classList.add("pl-fora"); });
+      ls.forEach(function (tr, i) { tr.classList[i < (pag - 1) * por || i >= pag * por ? "add" : "remove"]("pl-fora"); });
       pe.textContent = "";
       pe.hidden = !ls.length;
       var nums = document.createElement("div"), conta = document.createElement("span");
@@ -99,8 +103,8 @@
       corpo.style.minHeight = n > 1 && !celular() && l1 ? Math.round(tab.tHead.offsetHeight + por * l1.getBoundingClientRect().height) + "px" : "";
     }
     this.refazer = function (volta) { if (volta) pag = 1; desenhar(); };
-    // a janela mudou: a 1ª linha à vista continua à vista
-    this.medir = function () { var i = (pag - 1) * por, ls = linhas(); if (fixo) return; pag = Math.floor(i / cabem(ls)) + 1; desenhar(); };
+    // a janela mudou: a 1ª linha à vista continua à vista (medida no desenhar: na página 2 as 5 primeiras estão escondidas)
+    this.medir = function () { if (!fixo) desenhar((pag - 1) * por); };
     desenhar();
   }
 

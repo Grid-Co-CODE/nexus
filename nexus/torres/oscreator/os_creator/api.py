@@ -1374,7 +1374,7 @@ from os_detalhe import (  # noqa: E402,F401
     _form_item_resposta, _ids_atribuido, _juntos, _nome_atribuido, _personnel_nome_por_id, _solicitacao_da_os,
     _usinas_da_os, buscar_os_pai, get_os_detalhes, get_os_detalhes_por_folio, get_os_para_clonar, juntar_notas)
 from os_historico import (  # noqa: E402,F401
-    HISTORICO_CAP, RPC_WO_FORMIT, RPC_WO_TASKS, TIPOS_COS, _MetaLida, _Passos, _code_to_loc, _extrai_code,
+    HISTORICO_CAP, RECORTE_CAP, RPC_WO_FORMIT, RPC_WO_TASKS, TIPOS_COS, _MetaLida, _Passos, _code_to_loc, _extrai_code,
     _extrai_codigos, _lista_pela_metade, _meta_tarefa_por_os, _primeiro, _shape_wo_row, contar_minhas_analises,
     decodifica_gatilho, get_pessoas_contas, list_minhas_os, list_minhas_os_pagina, listar_periodo_completo,
     meta_tarefas_por_os)

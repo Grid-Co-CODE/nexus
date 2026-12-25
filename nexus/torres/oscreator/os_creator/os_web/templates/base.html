@@ -37,17 +37,19 @@
 {% endif %}
 <title>{% block titulo %}Criar OS{% endblock %} · Grid Co.</title>
 <link rel="icon" href="/os/assets/grid-icon.png">
-<link rel="stylesheet" href="/os/static/os.css">
-<link rel="stylesheet" href="/os/static/abas.css">
+{# com a versão no endereço (23/12/2026): a barra de carga trocou o carga.js e o os.css juntos, e um velho com o outro novo a quebra #}
+<link rel="stylesheet" href="{{ estatico('os.css') }}">
+<link rel="stylesheet" href="{{ estatico('abas.css') }}">
 <script src="/os/static/os_busca.js" defer></script>
-<script src="/os/static/carga.js"></script>{# sem defer: as telas usam o OsCarga já na carga #}
+<script src="{{ estatico('carga.js') }}"></script>{# sem defer: as telas usam o OsCarga já na carga #}
 {# a sessão que cai no meio da tela abre o pop-up de login, e o que está preenchido fica (24/11/2026, static/relogin.js). Sem
    defer e antes das telas: ele embrulha o fetch. Fora do login (que não tem script na tela) #}
 {% if not sem_abas %}<meta name="os-conta-email" content="{{ (conta or {}).get('email') or '' }}">
 <script src="/os/static/relogin.js"></script>{% endif %}
-{# se o carga.js não chegar, as buscas seguem sem o círculo — nenhuma tela pode parar por causa dele #}
+{# se o carga.js não chegar, as buscas seguem sem a barra — nenhuma tela pode parar por causa dele #}
 <script>window.OsCarga = window.OsCarga || {buscar: function (u, o) { return fetch(u, o); }, durante: function (p) { return p; },
-  girar: function () {}, mostrar: function () {}, esconder: function () {}, token: function () { return ""; }};</script>
+  girar: function () {}, mostrar: function () {}, esconder: function () {}, token: function () { return ""; }, chave: function () { return ""; },
+  barra: function (casa) { var b = {conta: function () {}, parar: function () {}, chegou: function () {}}; b.texto = function (t) { casa.textContent = t; return b; }; return b; }};</script>
 {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -110,6 +112,6 @@ document.getElementById("b_topo").addEventListener("click", function () {
 <template id="abas_icones">{% for s, nome in icone_secao.items() %}<span data-secao="{{ s }}">{{ icone(nome, 'currentColor', 16) }}</span>{% endfor %}<span data-secao="outra">{{ icone('doc', 'currentColor', 16) }}</span></template>
 {% endif %}
 {% block scripts %}{% endblock %}
-{% if not sem_abas %}<script src="/os/static/abas.js"></script>{% endif %}
+{% if not sem_abas %}<script src="{{ estatico('abas.js') }}"></script>{% endif %}
 </body>
 </html>

@@ -312,13 +312,13 @@ def test_criado_por_etiqueta_e_periodo_buscam_no_servidor_e_o_resto_vai_junto(cl
       caixa("usina", "%s").click();                                  // e uma da tabela, que atravessa a busca
       pag.clicar("#b_aplicar");
       return {depois, envios: pag.envios.length, pessoa: campo("pessoa"), etiqueta: campo("etiqueta"), de: campo("de"), ate: campo("ate"), atualizar: campo("atualizar"),
-              guardado: pag.sessao["os_hist_filtros_da_tabela"]};
+              usina: campo("usina"), filtros: campo("filtros")};
     }""" % USINA_SAO)
     assert r["depois"] == {"envios": 0, "aplicar": True, "nalt": "2 alterações"}
     assert r["envios"] == 1 and r["pessoa"] == ["12"] and r["etiqueta"] == ["8"]
     assert r["de"] == ["2026-10-20"] and r["ate"] == ["2026-11-03"]
     assert r["atualizar"] == [""]                                              # é a busca de um clique, e não o ↻
-    assert json.loads(r["guardado"])["usina"] == [USINA_SAO]                  # a usina atravessa a busca
+    assert r["usina"] == [USINA_SAO] and r["filtros"] == ["1"]               # a usina vai junto no endereço (23/12/2026)
 
 
 def test_periodo_sem_as_duas_datas_ou_invertido_nao_aplica_e_avisa(cli):
@@ -620,21 +620,19 @@ def test_o_limpar_do_painel_zera_os_filtros_e_espera_o_aplicar(cli):
 
 def test_limpar_tudo_faz_o_que_o_limpar_filtros_fazia(cli):
     """A navegação para o endereço limpo: mantém a visão, o Criado por e o período; sai o resto (a busca, a etiqueta, o status,
-    as listas); e o que a aba guardava das listas da tabela vai embora."""
+    as listas)."""
     r = _rodar(_pagina(cli, "pessoa=12&etiqueta=7&status=Concluída&busca=teste"), """(pag) => {
-      pag.sessao["os_hist_filtros_da_tabela"] = "{}";
       const antes = {limpar: !pag.$("#b_limpar").hidden};
       pag.clicar("#b_limpar");
-      return {antes, foiPara: pag.foiPara, guardado: "os_hist_filtros_da_tabela" in pag.sessao, painel: !pag.$("#fl_painel").hidden};
+      return {antes, foiPara: pag.foiPara, painel: !pag.$("#fl_painel").hidden};
     }""")
     assert r["antes"] == {"limpar": True}
     assert len(r["foiPara"]) == 1
     url = r["foiPara"][0]
     assert url.startswith("/os/historico?") and "modo=criadas" in url and "pessoa=12" in url
     assert "de=2026-10-04" in url and "ate=2026-11-03" in url and "p=tok" in url
-    for fora in ("etiqueta", "status", "busca", "usina", "cliente"):
+    for fora in ("etiqueta", "status", "busca", "usina", "cliente", "filtros"):
         assert fora + "=" not in url, fora
-    assert r["guardado"] is False
 
 
 def test_enter_na_data_aplica_e_nao_deixa_o_formulario_ir_pelo_botao_de_atualizar(cli):

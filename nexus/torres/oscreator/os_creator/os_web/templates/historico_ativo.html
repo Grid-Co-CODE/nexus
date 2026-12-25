@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Investigar ativo{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/investigar.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('investigar.css') }}">{% endblock %}
 {# O "Investigar ativo" do Tempo real (Levi, 26/10/2026): o histórico de OS de UM ativo, na janela por cima da tela
    (rotas_investigar.py). A lista é a do Histórico (a de "Todos" da Visão COS); o período re-lê no servidor (dentro dos 30
    dias já carregados, só recorta), e o resto é local, sobre as linhas da usina que vieram: este ativo × a usina inteira,
@@ -63,16 +63,18 @@
   {% if cortadas %}<p class="hf-teto">O período tem {{ total_srv }} OS e a lista carrega até {{ teto }}: as {{ cortadas }} mais antigas ficaram de fora, e alguma deste ativo pode estar entre elas. Diminua o período para ver todas.</p>{% endif %}
   {% if erro %}<p class="os-erro">{{ erro }}</p>{% endif %}
 
+  {# a lista em páginas (23/12/2026), a mesma do Histórico: cabe na janela, sem rolar (os.css, `.lp-*`) #}
+  <div class="lp-caixa" data-paginas-caixa>
   <div class="os-tbl-wrap">
-    <table class="os-tbl os-hist iv-tab" id="iv_tab">
+    <table class="os-tbl os-hist lp-t lp-t--ativo" id="iv_tab" data-paginas>
       <thead><tr>{% for rot, chave in cols %}<th class="k-{{ chave }}">{{ rot }}</th>{% endfor %}</tr></thead>
       <tbody>
       {% for l in linhas %}
       <tr data-id="{{ l.id }}" data-ativo="{{ '1' if l._do_ativo else '0' }}" data-status="{{ l.status }}" data-tarefa="{{ l.tipo_tarefa or '' }}" data-texto="{{ l._texto }}"{% if escopo == 'ativo' and not l._do_ativo %} hidden{% endif %}>
         {% for rot, chave in cols %}
-        {% if chave == 'folio' %}<td class="k-folio"><a class="os-folio" href="/os/os/{{ l.id }}?status={{ l.status|urlencode }}">{{ l.folio }}</a>{% if l._a_conferir %} <span class="os-ajuda" title="Uma leitura do Fracttal deveria ter trazido esta OS e não trouxe: o status pode ter mudado. Abra a OS para ver como está agora.">a conferir</span>{% endif %}</td>
-        {% elif chave == 'status' %}<td class="k-status">{% if l.status %}<span class="os-status" {% if l._status_cor %}style="color:{{ l._status_cor }};background:{{ l._status_cor }}29;border-color:{{ l._status_cor }}6b"{% endif %}>{{ l.status }}</span>{% endif %}</td>
-        {% elif chave == 'etiqueta' %}<td class="k-etiqueta">{{ l._etiqueta }}</td>
+        {% if chave == 'folio' %}<td class="k-folio"><a class="os-folio" href="/os/os/{{ l.id }}?status={{ l.status|urlencode }}">{{ l.folio }}</a>{% if l._a_conferir %}<span class="lp-conferir" role="img" aria-label="a conferir" title="Uma leitura do Fracttal deveria ter trazido esta OS e não trouxe: o status pode ter mudado. Abra a OS para ver como está agora."></span>{% endif %}</td>
+        {% elif chave == 'status' %}<td class="k-status{{ ' lp-pede' if l.status == 'Em Verificação' }}">{{ l.status or '—' }}</td>
+        {% elif chave == 'etiqueta' %}<td class="k-etiqueta">{{ l._etiqueta or '—' }}</td>
         {% elif chave == 'descricao' %}<td class="c-desc k-descricao">{{ l.descricao }}</td>
         {% elif chave == 'ativo' %}<td class="k-ativo" title="{{ l.ativo }}">{{ l._ativo_curto or l.ativo or '—' }}</td>
         {% elif chave in datas %}<td class="c-data k-{{ chave }}">{{ fmt(l[chave]) if l.get(chave) else '—' }}</td>
@@ -80,9 +82,10 @@
         {% endfor %}
       </tr>
       {% endfor %}
-      <tr class="vazio" id="iv_vazio"{% if (n_ativo if escopo == 'ativo' else n_usina) %} hidden{% endif %}><td colspan="{{ cols|length }}">Nenhuma OS {{ 'deste ativo' if escopo == 'ativo' else 'da usina' }} no período.</td></tr>
+      <tr class="vazio" data-sem-pagina id="iv_vazio"{% if (n_ativo if escopo == 'ativo' else n_usina) %} hidden{% endif %}><td colspan="{{ cols|length }}">Nenhuma OS {{ 'deste ativo' if escopo == 'ativo' else 'da usina' }} no período.</td></tr>
       </tbody>
     </table>
+  </div>
   </div>
 </section>
 
@@ -126,7 +129,7 @@
       .then(function (h) {
         if (!h || chegou() || modal.hidden) return;
         corpo.innerHTML = h; corpo.scrollTop = 0;
-        if (window.OsCarga) window.OsCarga.esconder();
+        if (window.OsCarga) window.OsCarga.esconder(corpo.querySelector("[data-barra]"));       // a barra segue dentro do card
       })
       .catch(function () { /* o card inteiro vem de qualquer jeito */ });
   }
@@ -211,6 +214,7 @@
     var quem = soAtivo ? "deste ativo" : "da usina";
     hint.textContent = n + " OS " + quem + (n !== base ? " (de " + base + ")" : "");
     vazio.hidden = n > 0;
+    if (window.PaginasLista) window.PaginasLista.refazer(document.getElementById("iv_tab"));      // filtrou: volta à página 1
     vazio.firstElementChild.textContent = base ? "Nenhuma OS " + quem + " com estes filtros." : "Nenhuma OS " + quem + " no período.";
   }
   document.querySelectorAll(".iv-seg [data-escopo]").forEach(function (b) {
@@ -232,4 +236,6 @@
   aplica();
 })();
 </script>
+<script src="{{ estatico('paginas-lista.js') }}" onerror="document.documentElement.classList.add('sem-paginas')"></script>
+<script src="{{ estatico('lista.js') }}"></script>
 {% endblock %}

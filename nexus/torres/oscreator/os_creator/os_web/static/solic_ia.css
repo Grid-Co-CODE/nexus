@@ -72,7 +72,8 @@ body.os-form .sia-perguntas .sia-r{field-sizing:content;min-width:16ch;max-width
   caret-color:var(--sia-lima);font-family:var(--sia-mono);font-size:12px;line-height:1.5}
 body.os-form .sia-perguntas .sia-r::placeholder{color:var(--sia-mudo);font-style:italic}
 body.os-form .sia-perguntas .sia-r:disabled{opacity:.5}
-.sia-pensando,.sia-seg{color:var(--sia-mudo)}
+.sia-pensando{color:var(--sia-mudo)}
+.sia-linha .carga-barra{max-width:420px}
 .sia-cursor{display:inline-block;width:7px;height:13px;margin-left:4px;vertical-align:-2px;background:var(--sia-lima);animation:sia-pisca 1s steps(1) infinite}
 @keyframes sia-pisca{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sia-cursor{animation:none}}
