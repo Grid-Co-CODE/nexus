@@ -595,9 +595,10 @@ def test_a_janela_da_conversa_da_usina_conversa_pede_a_um_setor_e_lista_as_deman
     assert "<html" not in h and "data-pu-cv" in h                                   # um pedaço de página, para a janela
     for k in ("conversa", "pedir", "demandas"):
         assert f'data-pu-seg="{k}"' in h and f'data-pu-seg-painel="{k}"' in h
-    # a conversa: o formulário de sempre, voltando à janela, com as áreas à vista
+    # os comentários: o formulário de sempre, voltando à janela; as áreas ficam no "Mencionar áreas", fechado desde
+    # 25/12/2026 (Levi: "deixar o máximo resumido"), que o @ no texto também chama
     assert 'name="voltar" value="/t/comando/conversa/usina/1/janela?aba=conversa"' in h
-    assert '<details class="ins-outras conv-areas" open>' in h
+    assert '<details class="ins-outras conv-areas">' in h
     # o Pedir a um setor: a Nova demanda com a usina fixa, voltando à janela
     pedir = h.split('data-pu-seg-painel="pedir"', 1)[1].split('data-pu-seg-painel="demandas"', 1)[0]
     assert 'action="/t/comando/caixa-de-entrada/demandas/nova?usina_jan=1"' in pedir and "data-pu-dm-nova" in pedir

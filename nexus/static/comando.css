@@ -1166,7 +1166,7 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .pt-bl .pu-diag-bt{margin:0;padding:2px 11px}
 .pt-bl .pu-diag-oslink{font-size:inherit}
 @media (max-width:1100px){.pt-blocos{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:767px){
+@media (max-width:640px){
   .pt-of{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 0}.pt-of>div:nth-child(odd){padding-left:0;border-left:0}
   .pt-cab{gap:8px}
   .pt-ia-cab{grid-template-columns:auto 1fr}.pt-ia-frase{grid-column:1/-1;grid-row:2}.pt-ia-lado{justify-content:flex-end}
@@ -1194,7 +1194,7 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 /* o robô fica por cima do canto: a página ganha o espaço dele no fim, e o último cartão nunca fica embaixo */
 .campo-nativa:has(> .pu){padding-bottom:72px}
 /* no celular o convite taparia o texto: fica só o robô */
-@media (max-width:767px){.pu ~ .cia .cia-balao{display:none}}
+@media (max-width:640px){.pu ~ .cia .cia-balao{display:none}}
 
 /* O robô da Nexus IA no canto: o Comando › Contratos (30/11/2026; a janela flutuante, 01/12/2026, no lugar da barra lateral
    que o Levi achou feia) e o prontuário da usina (25/12/2026, Levi: "um robozinho que fica ali suspenso [...] mais friendly"):
