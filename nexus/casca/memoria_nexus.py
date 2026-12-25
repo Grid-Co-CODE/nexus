@@ -81,7 +81,8 @@ def medir(app=None, teto: int = TETO, prazo_s: float = PRAZO_S, estado: dict | N
     return {"quando": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "pid": os.getpid(),
             "rss_mb": round(kb.get("VmRSS", 0) / 1024) if kb else None,
             "swap_mb": round(kb.get("VmSwap", 0) / 1024) if kb else None,
-            **med, **medida_memoria.do_alocador(alocador._libc()), "caches": med["caches"][:teto]}
+            **med, **medida_memoria.do_alocador(alocador._libc()), **medida_memoria.do_sistema(),
+            "caches": med["caches"][:teto]}
 
 
 def _anotar(app, rel: dict) -> dict:
@@ -93,9 +94,9 @@ def _anotar(app, rel: dict) -> dict:
     return e["rel"]
 
 
-def medir_e_anotar(app) -> dict:
+def medir_e_anotar(app, devolvido: dict | None = None) -> dict:
     e = app.extensions.setdefault(CHAVE, {"historico": [], "rel": None})
-    return _anotar(app, medir(app, estado=e.setdefault("estado", {})))
+    return _anotar(app, {**medir(app, estado=e.setdefault("estado", {})), **(devolvido or {})})
 
 
 def ultimo(app):
@@ -110,11 +111,12 @@ def ligar(app, intervalo_s: float = INTERVALO_S, primeira_s: float = PRIMEIRA_S)
     def laco():
         time.sleep(primeira_s)
         while True:
+            # a memória que o Python soltou volta ao sistema (malloc_trim, 03/12/2026) ANTES da medida, como na plataforma:
+            # depois dela, o "já liberado" do Raio-X somava os 10 min que o trim ainda ia devolver (25/12/2026)
+            devolvido = medida_memoria.devolver(alocador.devolve_memoria)
             try:
-                medir_e_anotar(app)
+                medir_e_anotar(app, devolvido)
             except Exception:                           # noqa: BLE001 — medir nunca derruba o Nexus
                 pass
-            # a memória que o Python soltou volta ao sistema (malloc_trim), mesmo se a medida quebrou (03/12/2026)
-            alocador.devolve_memoria()
             time.sleep(intervalo_s)
     threading.Thread(target=laco, name="nexus-memoria", daemon=True).start()

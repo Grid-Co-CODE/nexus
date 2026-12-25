@@ -411,6 +411,11 @@ def _conta(rel) -> dict | None:
     if uso is not None:
         conta["outros_mb"] = max(0, min(uso, total) - soma)
         conta["solta_mb"] = max(0, total - max(uso, soma))
+    # de que é feito o já liberado (25/12/2026; `medida_memoria.do_sistema`). None no relatório de antes
+    for campo in ("biblioteca_mb", "paginas_grandes_mb", "livre_mb", "livre_pedacos", "devolveu_mb", "apos_devolver_mb"):
+        conta[campo] = rel.get(campo)
+    livre, n = conta["livre_mb"], conta["livre_pedacos"]
+    conta["pedaco_kb"] = round(livre * 1024 / n, 1) if livre is not None and n else None
     return conta
 
 

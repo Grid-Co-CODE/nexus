@@ -512,6 +512,11 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   (a medida antiga diz a hora dela). O Raio-X diz, em cada processo, quanto as variáveis somam, quanto falta explicar e,
   no Linux (`mallinfo2`), quanto disso ainda está em uso e quanto o programa já soltou (`_conta`); o relatório de uma
   plataforma mais antiga continua abrindo, sem essa linha. Prova: `tests/test_raio_x_medida_memoria_25_12.py`.
+  **De que é feito o já liberado** (25/12/2026, à tarde): o worker guardava 1.990 MB já soltos 3 h depois de subir, mesmo
+  com o `malloc_trim` de 10 em 10 min. A linha seguinte da tela separa as causas, porque a correção de cada uma é outra:
+  bibliotecas (não há o que devolver); pedaço livre pequeno, em média abaixo de 4 KB (o trim só devolve página inteira);
+  páginas grandes do Linux (ele remonta a de 2 MB por cima do que o trim devolveu); e quanto a última devolução tirou. O
+  Nexus passou a devolver ANTES de medir, como a plataforma: medindo antes, o número somava o que o trim ainda ia tirar.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
   recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator e a pré-carga não contam. O
