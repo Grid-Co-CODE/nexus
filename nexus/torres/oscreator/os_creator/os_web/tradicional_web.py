@@ -76,7 +76,7 @@ def onde_do_ativo(assets: list, code: str) -> dict | None:
     """O cliente e a usina de um ativo pelo código, para a sugestão da Nova solicitação (24/10/2026, o "Solicitar OS" da
     OS do Quadro da equipe da Engenharia): só o ativo que a cascata mostra (com tipo, de cliente que aparece), sem
     diferença de caixa nem de espaço. None quando o catálogo não tem."""
-    alvo = " ".join(str(code or "").split()).upper()
+    alvo = " ".join(str(ativos_central.codigo_atual(str(code or "").strip())).split()).upper()
     if not alvo:
         return None
     for a in (assets or []):

@@ -775,10 +775,9 @@ def os_recentes(dias: int) -> list:
     """A marcação verde dos Ativos: da lista central de OS quando ela cobre os `dias` (31/10/2026, tarefa 3.3: nenhum pedido);
     senão a de sempre, uma para todos (`api.codigos_os_recentes`, ~17 páginas, 10 min na memória)."""
     central = lista_central.codigos_recentes(dias)
-    if central is not None:
-        return central
-    return list(_memo(("cat", "os_recentes", dias), TTL_CATALOGO, lambda: api.codigos_os_recentes(dias) or [],
-                      guardar=bool))
+    if central is None:
+        central = _memo(("cat", "os_recentes", dias), TTL_CATALOGO, lambda: api.codigos_os_recentes(dias) or [], guardar=bool)
+    return [ativos_central.codigo_atual(c) for c in central]          # a tela casa pelo código de agora
 
 
 def _em_segundo_plano(fn):

@@ -56,7 +56,7 @@ def historico_ativo():
     usina = (request.args.get("usina") or "").strip()[:160]
     nome = (request.args.get("nome") or "").strip()[:120]
     rotulo = (request.args.get("rotulo") or "").strip()[:120] or nome
-    ativo = IW.resolver(_catalogo(), codigo, usina, nome)
+    ativo = IW.resolver(_catalogo(), ativos_central.codigo_atual(codigo), usina, nome)
 
     # a lista já carregada (os 30 dias da Visão COS) quando o período cabe nela; senão, a lista daquele período
     carregada = IW.janela_carregada(de, ate, hoje)

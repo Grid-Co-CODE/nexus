@@ -18,6 +18,8 @@ import re
 import threading
 import time
 
+import ativos_central
+
 log = logging.getLogger(__name__)
 
 TTL_S = 60            # a foto muda de 10 em 10 min; 1 min de memória poupa o banco quando a equipe cria várias seguidas
@@ -52,7 +54,8 @@ def _ler() -> dict:
 
 
 def do_ativo(code) -> dict | None:
-    """O chamado em aberto do ativo ({inspecao, adm, coluna}) ou None (sem chamado, ou sem a leitura)."""
+    """O chamado em aberto do ativo ({inspecao, adm, coluna}) ou None (sem chamado, ou sem a leitura). O chamado aberto antes
+    de o Fracttal pôr o cliente no código do ativo está com o código antigo: vale do mesmo jeito (25/12/2026)."""
     c = canon(code)
     if not c:
         return None
@@ -63,7 +66,8 @@ def do_ativo(code) -> dict | None:
             except Exception as e:      # noqa: BLE001 — sem a foto, cria como antes (o recado fica no log)
                 log.warning("chamado aberto: não li a foto do Nexus (%s): %s", type(e).__name__, str(e)[:160])
                 return None
-        return _MEMO["por"].get(c)
+        por = _MEMO["por"]
+        return por.get(c) or next((por[x] for x in ativos_central.codigos_da_os(c) if x in por), None)
 
 
 def esquecer() -> None:

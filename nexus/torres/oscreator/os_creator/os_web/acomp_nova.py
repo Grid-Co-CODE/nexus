@@ -28,6 +28,7 @@ import datetime as dt
 import re
 
 import api
+import ativos_central
 import chamado_insp_spec as ci
 from chamado_garantia.acompanhamento import MARCA_NOTA, SUBTAREFA_TICKET, TETO_NOTA
 from chamado_garantia.ativos import tipo_do_ativo
@@ -105,7 +106,7 @@ def ativos_da_os(det: dict, cat: list) -> list:
     tipo, asset}]. A preventiva traz um por sistema; a corretiva, um."""
     por_code = {str(a.get("code") or "").strip(): a for a in cat or () if isinstance(a, dict) and a.get("code")}
     codes = [str(t.get("code") or "").strip() for t in det.get("tarefas") or () if isinstance(t, dict)]
-    codes = codes or [str(det.get("code") or "").strip()]
+    codes = [ativos_central.codigo_atual(c) for c in codes or [str(det.get("code") or "").strip()]]
     out, vistos = [], set()
     for c in codes:
         a = por_code.get(c)

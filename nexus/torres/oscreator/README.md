@@ -1878,6 +1878,24 @@ no nível de dentro e no endereço próprio, e os marcadores um a um; o caminho 
 sem o texto; e a revisão 3, Ruling AQ: a usina de fazenda que fechou no padrão sem passar pelo detector, também a que
 saiu, e a foto servindo de catálogo com as usinas de fazenda separadas).
 
+## O código antigo do ativo: a OS sem usina (25/12/2026)
+
+O caso: na conferência no ar de 25/12/2026, 590 das 2.000 OS do Histórico (~30%) estavam com "—" em Cliente e Usina, e o filtro
+da usina não as achava. O PCM está pondo todos os códigos no padrão cliente-usina-número (aviso de 23/12/2026, "não mudam os
+ativos, só o nome do código"), em ondas: 1.109 ativos em 16/12 e, entre 23/12 à tarde e 24/12 de manhã, 11,5 mil de 70 usinas
+(`ABC100-INVR1.1` virou `THPN-ABC100-INVR1.1`). **A OS guarda o código do dia em que nasceu**, e o catálogo só tem o de agora.
+- `ativos_central._PorCodigo` (os índices `por_codigo` e `local_por_codigo`): o `get` também atende pelo código antigo. Só quando
+  a sigla da usina (`ABC100`) é de UM cliente no catálogo; a sigla de dois clientes fica "—", nunca um chute.
+- `codigo_atual(codigo)`: o de agora. Passam por ele a marcação verde dos Ativos, o Investigar ativo aberto por um endereço
+  antigo, o Solicitar OS e o Criar OS que vêm com o ativo da OS, a administrativa que nasce da Inspeção e os outros chamados do
+  mesmo ativo. O `api._asset_by_code` (criar a OS pelo código que a plataforma manda) usa o índice e já atende os dois.
+  `codigos_da_os(codigo)`: o de agora e o antigo (as OS do Investigar ativo; a trava de "este ativo já tem chamado em aberto").
+- `in`, `[]` e os itens dos índices seguem sendo o catálogo como ele é: a conferência da leitura da noite compara por eles.
+- O cliente que MUDA na frente do código (a usina que trocou de cliente, `THPN-` virou `CGC-`) não é coberto: fica "—".
+- **Quem casa OS com ativo pelo código fora do OS Creator não passa por aqui** (Engenharia, chamados abertos do App de Campo,
+  dimensão de equipamento: o `equipamento_id` sai do código, `nexus/dados/equipamento.py`).
+Prova: `tests/test_oscreator_codigo_antigo_25_12.py`.
+
 ## Os botões "Atualizar ativos" sem esperar o Fracttal (31/10/2026, tarefa 2.3 do canto central)
 
 Os três botões (OS Creator -> Ativos, o ↻ do Criar OS e o "Recarregar o catálogo de ativos" da ficha da Fila do PCM) baixavam o

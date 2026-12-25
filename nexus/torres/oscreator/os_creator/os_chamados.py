@@ -361,7 +361,7 @@ def respostas_inspecao(id_work_order) -> dict:
     try:
         det = api.get_os_detalhes(id_work_order) or {}
         tipo_ativo = ""
-        code = det.get("code") or ""
+        code = api.ativos_central.codigo_atual(det.get("code") or "")
         if code:
             for a in api.load_assets_cached():
                 if a.get("code") == code:

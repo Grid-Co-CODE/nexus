@@ -664,7 +664,7 @@ def investigar(code, usina_curta, de, ate, conf_de, conf_ate, *, pessoa, forcar=
         if uc:
             codigos |= {c for c, v in local.items() if v and _norm(v[1]) == uc}
         achadas: dict = {}
-        for c in codigos:
+        for c in {x for c in codigos for x in api.ativos_central.codigos_da_os(c)}:
             for r in lista.por_codigo_ativo.get(c, ()):
                 if de <= r.data[:10] <= ate and prova.serve(r):
                     achadas[r.id] = r

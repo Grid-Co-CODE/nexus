@@ -320,7 +320,7 @@ def criar(r_insp) -> dict:
             _anotar(folio, "sem a equipe de chamados configurada (OS_WEB_CHAMADO_RESP_ID)")
             return {"ok": False, "erro": "sem a equipe de chamados configurada"}
         det = api.get_os_detalhes(idwo) or {}
-        code = str(r_insp.get("code") or det.get("code") or "").strip()
+        code = api.ativos_central.codigo_atual(str(r_insp.get("code") or det.get("code") or "").strip())
         asset = next((a for a in (api.load_assets_cached() or []) if str(a.get("code") or "") == code), None)
         if asset is None:
             _anotar(folio, "o ativo %s não está no catálogo" % (code or "?"))

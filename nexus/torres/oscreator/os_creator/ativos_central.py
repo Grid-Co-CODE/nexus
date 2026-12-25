@@ -62,6 +62,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -247,6 +248,40 @@ class Catalogo:
     novos_em: float = 0.0
 
 
+_COM_CLIENTE = re.compile(r"([A-Z0-9]{2,6})-([A-Z]{3}\d{3})(-.*)?")      # "THPN-ABC100-INV1.1": cliente, usina, ativo
+
+
+class _PorCodigo(dict):
+    """{código: valor} que também atende pelo código ANTIGO do ativo, sem o cliente na frente ("ABC100-INV1.1" acha
+    "THPN-ABC100-INV1.1"). Em 24/12/2026 o Fracttal passou a trazer o cliente no código dos ativos de dezenas de usinas, e a OS
+    guarda o código do dia em que nasceu: ~30% das OS do Histórico ficaram sem cliente e sem usina, fora do filtro da usina.
+    Só vale quando a sigla da usina é de UM cliente (a mesma sigla em dois não diz de quem é: fica "—", e não um chute). Só o
+    `get` atende pelo antigo; `in`, `[]` e os itens são o catálogo como ele é (a conferência do leitor compara por eles)."""
+    __slots__ = ("clientes",)
+
+    def atual(self, codigo):
+        """O código de agora do ativo; o que não é antigo volta como veio."""
+        if isinstance(codigo, str) and codigo not in self:
+            c = codigo.strip()
+            donos = self.clientes.get(c[:6], ())
+            if len(donos) == 1 and "%s-%s" % (*donos, c) in self:
+                return "%s-%s" % (*donos, c)
+        return codigo
+
+    def get(self, codigo, padrao=None):
+        return super().get(self.atual(codigo), padrao)
+
+
+def _siglas(codigos) -> dict:
+    """{sigla da usina ("ABC100"): os clientes que a têm na frente do código}."""
+    out: dict = {}
+    for c in codigos:
+        m = _COM_CLIENTE.fullmatch(c) if isinstance(c, str) else None
+        if m:
+            out.setdefault(m[2], set()).add(m[1])
+    return out
+
+
 def _ordem(r) -> tuple:
     return (str(r.get("cliente") or "").lower(), str(r.get("usina") or "").lower(), str(r.get("code") or "").lower())
 
@@ -282,7 +317,7 @@ def _indexar(copias, versao: str, fonte: str, lido_em: float, novos_em: float = 
                 r[campo] = pool.setdefault(v, v)
         copias[i] = Registro(r)
     lista = copias
-    por_id, por_codigo, local = {}, {}, {}
+    por_id, por_codigo, local = {}, _PorCodigo(), _PorCodigo()
     por_cliente: dict = {}
     por_cu: dict = {}
     n_tipo: Counter = Counter()
@@ -307,6 +342,7 @@ def _indexar(copias, versao: str, fonte: str, lido_em: float, novos_em: float = 
             if u not in curta:
                 curta[u] = usina_curta(u)
             local.setdefault(code, (cli or "", curta[u], tipo or ""))
+    por_codigo.clientes = local.clientes = _siglas(local)
     return Catalogo(
         lista=tuple(lista), por_id=MappingProxyType(por_id), por_codigo=MappingProxyType(por_codigo),
         por_cliente=MappingProxyType({k: tuple(v) for k, v in por_cliente.items()}),
@@ -744,13 +780,27 @@ def _boot_banco() -> Catalogo | None:
 
 
 def registro(codigo) -> dict | None:
-    """Uma CÓPIA do registro do ativo pelo código (igualdade exata, como o `_asset_by_code` sempre fez), pelo índice: sem
+    """Uma CÓPIA do registro do ativo pelo código (o de agora ou o antigo, sem o cliente: `_PorCodigo`), pelo índice: sem
     percorrer a lista. None se não achar (ou se não há catálogo)."""
     cat = atual()
     if cat is None or not codigo:
         return None
     r = cat.por_codigo.get(codigo)
     return dict(r) if r is not None else None
+
+
+def codigo_atual(codigo):
+    """O código de agora do ativo que a OS guardou com o código antigo, sem o cliente (`_PorCodigo`); senão, o que veio."""
+    cat = atual()
+    r = cat.por_codigo.get(codigo) if cat is not None and codigo else None
+    return r["code"] if r is not None else codigo
+
+
+def codigos_da_os(codigo) -> set:
+    """Os códigos com que as OS deste ativo podem estar: o de agora e, se só pode ser dele, o antigo, sem o cliente."""
+    m = _COM_CLIENTE.fullmatch(codigo) if isinstance(codigo, str) else None
+    antigo = m[2] + (m[3] or "") if m else ""
+    return {codigo, antigo} if antigo and codigo_atual(antigo) == codigo else {codigo}
 
 
 def recusa_vigente(cat: Catalogo | None = None) -> dict | None:

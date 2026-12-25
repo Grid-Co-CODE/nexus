@@ -22,6 +22,8 @@ import datetime as dt
 import re
 import unicodedata
 
+import ativos_central
+
 DIAS_PADRAO = 30                       # o período do Histórico (e da Visão COS): é a lista que já está carregada
 SUFIXO_INVERSOR = "INVR"               # chamado_garantia.ativos.TIPO_POR_SUFIXO: INVR → Inversor
 
@@ -113,9 +115,9 @@ def resolver(catalogo, codigo: str = "", usina: str = "", nome: str = "") -> dic
 
 
 def do_ativo(linha: dict, code: str) -> bool:
-    """A OS é deste ativo: o código dele está entre os itens dela (a OS de várias tarefas tem vários)."""
-    alvo = str(code or "").strip().upper()
-    return bool(alvo) and any(str(c or "").strip().upper() == alvo for c in (linha.get("codigos") or []))
+    """A OS é deste ativo: o código dele (o de agora ou o antigo) está entre os itens dela (a OS de várias tarefas tem vários)."""
+    alvos = {c.upper() for c in ativos_central.codigos_da_os(str(code or "").strip()) if c}
+    return any(str(c or "").strip().upper() in alvos for c in (linha.get("codigos") or []))
 
 
 def da_usina(linha: dict, usina_curta_: str) -> bool:
