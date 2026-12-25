@@ -250,7 +250,7 @@ def _cartao(html, sec):
 
 def test_o_prontuario_abre_pelo_parecer_e_pelo_painel_com_os_cartoes_fechados(tela, logado):
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)
-    assert '<h1 class="pt-nome">Altair ' in html and "Prontuário da usina" in html
+    assert '<h1 class="pt-nome">Altair</h1>' in html and "Prontuário da usina" in html
     # o parecer numa linha, antes do painel; o painel antes dos cartões
     assert html.index('class="pt-ia"') < html.index('class="pu-painel"') < html.index('id="pu-perf"')
     painel = html.split('class="pu-painel"', 1)[1].split('class="pu-faixa"', 1)[0]

@@ -273,15 +273,25 @@ e pediu o visual: "ficou legal essa parte mais enxuta. Mas eu creio que dá para
 o visual na frente, o que está mais importante na frente, e ali aprofundando abaixo [...] mesmo dando drill down, a
 informação direta ali na lata [...] E aí a pessoa consiga também clicar e já se encaminhando para aquela informação.
 Aquela informação aparecer na tela dela". Por isso a página é, de cima para baixo:
-1. **O cabeçalho** (`pt-*`, refeito em 25/12/2026, Levi: "deixar o máximo resumido, compacto, porém organizado"): o nome, o
-   estado de agora (o do COS) e, ao lado, só **cliente · MWp** ("informação demais desnecessária. O que eu manteria aqui?
-   Cliente e megawatt-pico. Só isso mesmo"). As pessoas em colunas, o papel pequeno em cima e o nome embaixo, nesta ordem:
-   Responsável O&M, Gestor do contrato, Técnicos; o Supervisor de Campo saiu. Os botões: o mês (menu), **Criar OS** e
-   **Mais** (Comentários, Relatório em PDF e, só para o administrador, o Dossiê para a IA). Os três menus fecham um ao outro
-   (`prontuario.js`); no celular a caixa do menu sobe do pé da tela, por cima do robô.
-2. **O Nexus IA Insights, num bloco só** (`section.pt-ia`; "envolve esse Nexus Insights, pelo menos por uma borda"): a
-   frase e os ofensores calculados pelo Nexus, já na página, e os três blocos por cor que a IA preenche. É a seção "Os
-   ofensores e as regras do que vai em cada lista", embaixo. Sem a performance do mês não há frase calculada, e vale o
+1. **A usina ao lado** (`comando/_topo.html`, `.pt-topo` > `.pt-cab`; 25/12/2026, o visual que o Levi escolheu entre cinco:
+   "Achei que dividiu bem"; do alto de antes, "vem o título, aí vem os botões, aí tem o Nexus e Insight. Eu acho que essa
+   visão que está me incomodando"). Numa coluna de 236 px à esquerda: o nome; o estado de agora numa linha (a bolinha do
+   COS e o motivo); **Cliente, MWp** ("O que eu manteria aqui? Cliente e megawatt-pico. Só isso mesmo"); o Responsável O&M,
+   o Gestor do contrato e os Técnicos, nesta ordem (o Supervisor de Campo saiu); e, no pé, os botões na largura da coluna:
+   **Criar OS**, o mês e **Mais** (Comentários, Relatório em PDF e, só para o administrador, o Dossiê para a IA). Os três
+   menus fecham um ao outro (`prontuario.js`) e abrem para cima, senão saem da tela do notebook; no celular a caixa sobe do
+   pé da tela, por cima do robô. Até 1180 px a coluna vira uma faixa em cima do Insights. O mês fechado
+   (`comando/usina_mes.html`) tem o mesmo alto.
+2. **O Nexus IA Insights** (`comando/_insights.html`, `section.pt-ia`), no resto da largura e sem caixa em volta:
+   - a **legenda** diz de quem é a leitura ("Faltou só a legenda dizendo que [...] o que está sendo dito é de uma IA"):
+     "Nexus IA Insights · Feito por IA hoje às 00:23, com os números do Nexus". Só aparece com o diagnóstico na tela, e
+     o resto da origem fica no passar do mouse;
+   - a **frase numa linha** (`ofensores._resumo`: a meta, o PR e a causa) e os **ofensores**, calculados pelo Nexus, já na
+     página. O detalhe do ofensor é uma linha (`ofensores.nota`; os nomes dos trackers, no passar do mouse);
+   - **o que fazer em três colunas** ("em vez desse tem que fazer, pode fazer, pendente com outros ser abas, virem tipo
+     colunas de um Kanban"): Tem que fazer, Pode fazer, Pendente com outros, um cartão por item, a cor só na linha do
+     título. A coluna vazia fica no lugar ("Nada aqui."). É da IA (`diag-ia.js`).
+   As contas e as regras: "Os ofensores e as regras do que vai em cada lista", embaixo. Sem a performance do mês não há frase calculada, e vale o
    **parecer** de antes (`prontuario.parecer`: "Pede ação agora", "Pede acompanhamento", "Em dia"; a contagem do que as
    telas donas apontam).
 3. **O painel, o visual na frente** (`prontuario.painel`), três blocos numa superfície só: a **Performance do mês** em
@@ -626,7 +636,8 @@ Montar o texto leva 0,3 a 0,8 s; a demora era das FONTES que não estavam pronta
   ou com ela vencida há mais de `DOSSIE_FONTE_VELHA_S` (1 h), a pergunta espera. Era 3,6 s (até 14 s) na frente da pergunta;
 - **o dossiê se monta antes da pergunta** pelo `dossie.md?aquecer=1` (monta e responde 204, sem o texto): o `ia.js`
   pede ao entrar na caixa de texto e de novo enquanto a pessoa digita, no máximo uma vez por minuto por caixa (o
-  `data-ia-dossie-url`, só na caixa da usina; a da carteira não tem); o clique na usina do Painel pede o mesmo; e a
+  `data-ia-dossie-url`, só na caixa da usina; a da carteira não tem); o clique na usina do Painel monta o mesmo (o
+  `/ia/insights`, que traz a frase e os ofensores); e a
   pré-carga depois de cada deploy o pede junto do prontuário da 1ª usina (`auth/pre_carga._prontuario_junto`). A
   pergunta, segundos depois, acha as fontes prontas;
 - **não mexi** nas cópias de 1 e 2 min das telas donas (as decisões da Segurança, as atribuições, a Engenharia, a série
@@ -702,8 +713,10 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
   - O balão "Dúvida sobre a usina?" convida uma vez por sessão (`nexus-robo-usina`); no celular ele não aparece, porque
     taparia o texto, e a janela toma a tela inteira.
   - O estilo (`cia-*`) mora no `comando.css` e é o MESMO do robô de Comando › Contratos: mexeu nele, olhe as duas telas.
-  - **A caixa embutida segue viva** no Painel da Visão do responsável (`?parcial=1`, sem `chat`) e no alto da lista de
-    usinas; sem `parcial`, a rota dá a página inteira.
+  - **O Painel da Visão do responsável usa o mesmo robô** (`comando/_robo.html`), com a usina clicada
+    (`NexusRobo.usina`); trocar de usina começa outra conversa.
+  - **A caixa solta da usina** (`?parcial=1`, sem `chat`) segue na rota, sem tela que a use; sem `parcial`, a rota dá a
+    página inteira. A do alto da lista de usinas é outra, a da carteira (`usinas/ia`), e segue embutida.
   - **Para todos** (Levi: "libera para todos"): a caixa, a pergunta e a demanda abrem para quem abre o prontuário (antes
     só administrador). O "Dossiê para a IA" segue só para o administrador, e o teto do mês vale para todos.
 - **O que vai para a IA:** as instruções (`INSTRUCOES`: responder só pelo dossiê, número com unidade e período, citar a
@@ -1215,10 +1228,12 @@ Levi, com o Insights da Sarandi na mão: "ele fala muito de dado, só que ele n�
 ser assim, a usina está com a meta mês 42%, em PR 80%, por causa disso, principais ofensores. Aí diz o que está parado em
 ocorrências, quais são as tarefas atrasadas, o que de string está fora, o que de tracker está parado".
 
-- **A frase e os ofensores são conta do Nexus, não texto da IA** (`ofensores.montar`): naquele dia a IA chamou uma string
+- **A frase e os ofensores são conta do Nexus, não texto da IA** (`ofensores.calcular`): naquele dia a IA chamou uma string
   fora de "inversor desligado" e disse "até ontem" com o último dado em 20/12. Vêm prontos na página (não esperam a IA),
   entram no dossiê numa linha marcada (`OF.MARCA`) e trocam a `situacao` da resposta, para o Painel, a lista do supervisor
   e o prontuário dizerem o mesmo. Sem performance no mês não há frase (24 das 146 usinas em 25/12): vale a da IA.
+- **São duas frases da mesma leitura** (`_leitura`): a da tela, numa linha (`resumo`), e a inteira (`frase`), com o quanto de
+  sol veio, o PR previsto e a maior perda, que vai para o dossiê e a IA. Mudou uma causa numa, muda na outra.
 - **Como a frase explica a meta contra o PR:** o PR já desconta o sol, a meta não. Meta baixa com PR bom = faltou sol (só se
   diz com a irradiação medida contra a prevista ATÉ o último dia com leitura); PR baixo = a usina rendeu menos. Sem leitura
   de irradiação, a frase diz desde quando.
@@ -1247,7 +1262,7 @@ sempre no mês vigente, o que fica pendente do último mês ou dia ainda aparece
 ser do mês atual, o que foi feito no ativo". E, à pergunta se o mês fechado teria diagnóstico da IA: "Sim! Com direito a
 relatório e tudo".
 
-- **O seletor de mês** é o primeiro botão do alto do prontuário (`comando/_meses.html`, um menu desde 25/12/2026; Levi:
+- **O seletor de mês** é um dos botões da coluna da usina no prontuário (`comando/_meses.html`, um menu desde 25/12/2026; Levi:
   "Essa parte de mês [...] pode ficar escondido"): do vigente até outubro de 2026
   (`PRIMEIRO_MES`, o 1º mês do banco de performance; `diagnostico_mes.meses`). Sem `mes` no endereço é o vigente, o
   prontuário de sempre, com o diagnóstico do dia. A Central da usina da Usinas 360° usa o mesmo `_prontuario.html` e não

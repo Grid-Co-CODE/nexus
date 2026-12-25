@@ -1,9 +1,11 @@
-/* O robô da Nexus IA no canto do prontuário da usina (25/12/2026, Levi: "poderia ser um robozinho que fica ali suspenso ao
+/* O robô da Nexus IA de uma usina, no canto do prontuário e do Painel da Visão do responsável (25/12/2026, Levi: "poderia ser um robozinho que fica ali suspenso ao
    lado inferior direito, que nem é na parte de comando contratos [...] ocuparia menos espaço [...] mais friendly").
 
    A janela, o balão e a conversa são os mesmos dos contratos (as classes .cia-*, em comando.css); a pergunta, a resposta e
    a Nova demanda são do comando/ia.js no modo chat. O contratos-ia.js segue com o dele: lá a janela troca de contrato e
-   abre o PDF ao lado. O pedaço (`data-cia-url`) só vem na 1ª vez que a janela abre: a página não paga por ele. */
+   abre o PDF ao lado. O pedaço (`data-cia-url`) só vem na 1ª vez que a janela abre: a página não paga por ele.
+   No Painel ele nasce escondido e o clique na usina chama `NexusRobo.usina(<url do pedaço>, <nome>)`: a conversa é de UMA
+   usina, então trocar de usina começa outra. */
 (function () {
   'use strict';
   var raiz = document.querySelector('[data-cia]');
@@ -19,10 +21,13 @@
   function carregar() {
     pronto = true;
     corpo.innerHTML = '<p class="mudo cia-lendo"><span class="ia-digita"><i></i><i></i><i></i></span> Abrindo…</p>';
-    fetch(raiz.getAttribute('data-cia-url'), {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+    var url = raiz.getAttribute('data-cia-url');
+    var vale = function () { return raiz.getAttribute('data-cia-url') === url; };      // a usina pode ter trocado no meio
+    fetch(url, {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
       .then(function (r) { if (!r.ok || (r.redirected && /\/entrar/.test(r.url))) throw new Error(r.status); return r.text(); })
-      .then(function (h) { corpo.innerHTML = h; if (!painel.hidden) focar(); })
+      .then(function (h) { if (!vale()) return; corpo.innerHTML = h; if (!painel.hidden) focar(); })
       .catch(function () {
+        if (!vale()) return;
         pronto = false;                       // abrir de novo tenta de novo
         corpo.innerHTML = '<p class="ia-r-erro cia-lendo" role="alert">Não abriu agora: minimize e abra de novo.</p>';
       });
@@ -48,9 +53,21 @@
     if (!sim) { menu(false); chama.focus(); return; }
     if (pronto) focar(); else carregar();
   }
-  try {
-    if (balao && !sessionStorage.getItem(BALAO)) setTimeout(function () { if (painel.hidden) balao.hidden = false; }, 1200);
-  } catch (e) { /* idem */ }
+  function convidar() {
+    try {
+      if (balao && !sessionStorage.getItem(BALAO)) setTimeout(function () { if (painel.hidden) balao.hidden = false; }, 1200);
+    } catch (e) { /* idem */ }
+  }
+  if (raiz.getAttribute('data-cia-url')) convidar();
+  window.NexusRobo = {usina: function (url, nome) {
+    if (raiz.getAttribute('data-cia-url') === url) return;
+    raiz.setAttribute('data-cia-url', url);
+    painel.setAttribute('aria-label', 'Nexus IA, sobre a ' + nome);
+    pronto = false;
+    corpo.innerHTML = '';
+    raiz.hidden = false;
+    if (painel.hidden) convidar(); else carregar();
+  }};
 
   chama.addEventListener('click', function () { abrir(painel.hidden); });
   raiz.addEventListener('click', function (ev) {

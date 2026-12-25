@@ -14,26 +14,32 @@
   <p class="pt-volta"><a class="cn-link" href="{{ raiz }}/t/campo/usinas"><i class="ph ph-arrow-left" aria-hidden="true"></i> Usinas</a><span>Prontuário da usina · mês fechado</span></p>
   {% for tema, e in d.erros.items() %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ nomes_tema.get(tema, tema) }} deste mês: essa parte ficou de fora, o resto da página vale.</span></div>{% endfor %}
 
-  {# o mesmo alto do prontuário (25/12/2026): o mês no menu e o Insights numa borda só, com o que fazer em blocos #}
+  {# o mesmo alto do prontuário (25/12/2026, comando/_topo.html): a usina ao lado, com o mês no menu, e o Insights em colunas #}
+  <div class="pt-topo">
   <header class="pt-cab">
     <div class="pt-id">
-      <h1 class="pt-nome">{{ d.usina }} <span class="pt-onde">{{ d.cliente or '—' }}{% if d.potencia_mwp is not none %} · {{ n(d.potencia_mwp) }} MWp{% endif %}</span></h1>
+      <h1 class="pt-nome">{{ d.usina }}</h1>
+      <dl class="pt-gente">
+        <div><dt>Cliente</dt><dd>{{ d.cliente or '—' }}{% if d.potencia_mwp is not none %}, {{ n(d.potencia_mwp) }} MWp{% endif %}</dd></div>
+      </dl>
     </div>
     <div class="pt-acoes">
       {% include "comando/_meses.html" %}
-      <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/campo/usinas/{{ d.uid }}/relatorio.pdf?mes={{ mes }}" title="O relatório da usina deste mês, em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Relatório de {{ d.mes_txt }}</a>
+      <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ raiz }}/t/campo/usinas/{{ d.uid }}/relatorio.pdf?mes={{ mes }}" title="O relatório da usina deste mês, em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Relatório do mês</a>
     </div>
   </header>
 
   {# o Nexus IA Insights do mês: um por usina por mês, guardado; a página não espera por ele (prontuario-mes.js) #}
   <section class="pt-ia" aria-labelledby="pm-diag-t" data-pm-diag="{{ raiz }}/t/campo/usinas/{{ d.uid }}/ia/diagnostico?mes={{ mes }}" data-pm-mes="{{ d.mes_txt }}">
-    <div class="pt-ia-cab">
-      <span class="pu-par-selo pt-selo"><span>Nexus IA Insights · {{ d.mes_txt }}</span></span>
-      <h2 class="pt-ia-frase" id="pm-diag-t" data-pm-frase>A IA está lendo o fechamento de {{ d.mes_txt }}…</h2>
+    <div class="pt-ia-leg">
+      <span class="pt-ia-selo"><i class="ph ph-sparkle" aria-hidden="true"></i> Nexus IA Insights</span>
+      <span class="pt-ia-de" data-pm-de></span>
     </div>
+    <h2 class="pt-ia-frase" id="pm-diag-t" data-pm-frase>A IA está lendo o fechamento de {{ d.mes_txt }}…</h2>
     <div class="pt-blocos" data-pm-corpo hidden></div>
     <p class="pu-diag-fonte" data-pm-fonte hidden></p>
   </section>
+  </div>
 
   <section class="pm-sec" aria-labelledby="pm-num-t">
     <h2 class="pm-t" id="pm-num-t">O mês em números <span class="mudo">· de {{ '%02d/%02d'|format(d.ini.day, d.ini.month) }} a {{ '%02d/%02d'|format(d.fim.day, d.fim.month) }}</span></h2>

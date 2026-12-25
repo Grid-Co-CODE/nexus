@@ -33,7 +33,7 @@ def _central(logado, args=""):
 def test_a_usina_escolhida_traz_os_numeros_da_linha_dela_na_visao(tela, logado):
     html = _central(logado, "&usina=1")
     a = _por_usina()["Altair"]
-    assert '<h1 class="pt-nome">Altair ' in html                      # (no Comando > Usinas desde 16/11/2026)
+    assert '<h1 class="pt-nome">Altair</h1>' in html                      # (no Comando > Usinas desde 16/11/2026)
     # os números são os da linha da Altair na Visão (o mesmo do Painel e da Visão geral), no painel do alto
     painel = html.split('class="pu-painel"', 1)[1].split('class="pu-faixa"', 1)[0]
     for txt in (a["perf"]["valores"]["meta"]["txt"], a["perf"]["valores"]["disp"]["txt"]):

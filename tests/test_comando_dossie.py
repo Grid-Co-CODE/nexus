@@ -57,9 +57,12 @@ def test_o_numero_do_dossie_e_o_do_prontuario(tela, logado):
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)
     # o parecer e cada ponto de atenção, com a gravidade em palavras
     assert f"- Em uma frase: {p['parecer']['frase']}" in texto and "- Parecer: Pede ação agora (crítico)" in texto
-    # desde 25/12/2026 o alto da tela diz a frase calculada (meta × PR e o porquê), a mesma que vai no dossiê
-    frase = OF.da_marca(texto)
-    assert frase and frase in re.sub(r"<[^>]+>", "", html)
+    # desde 25/12/2026 o alto da tela diz a leitura calculada (meta × PR e o porquê) numa linha, e o dossiê, a mesma leitura
+    # inteira: os números e a causa são os mesmos nos dois
+    frase, tela_txt = OF.da_marca(texto), re.sub(r"<[^>]+>", "", html)
+    assert OF.plana(p["ofensores"]["resumo"]) in tela_txt and frase == OF.plana(p["ofensores"]["frase"])
+    assert "eta do mês em 85% e PR em 80,0%, até " in frase and "eta do mês em 85% e PR em 80,0%, até " in tela_txt
+    assert "faltou sol" in frase and "faltou sol" in tela_txt
     # 9 pontos: eram 10 até 18/11/2026, com o "1 extintor vencido" contado duas vezes (a Visão e o Insight R07 com o
     # mesmo título; tests/test_comando_dossie_consertos_18_11.py)
     assert len(p["atencao"]) == 9 and f"O que pede atenção agora ({len(p['atencao'])})" in texto

@@ -336,11 +336,13 @@ def montar(usina_id: int, x: dict, cu: dict, vivos: list[dict], rel_url: str = "
     resumos["strings"] = st["resumo"] if st else {"tom": "neutro", "txt": "Sem leitura agora"}
     painel = PR.painel(u, x, itens, cos, vivos, resumos, anterior)
     # a frase e os ofensores do alto (25/12/2026): a conta não derruba a página; sem ela, vale a frase da IA
-    ofensores = {"frase": "", "celulas": [], "ult": ""}
+    ofensores = {"frase": "", "resumo": "", "celulas": [], "ult": ""}
     try:
         from ...comando import ofensores as OF
         ofensores = OF.calcular(u, x, (painel.get("perf") or {}).get("medidores"), st, cu.get("serie_ger"), hoje)
-        ofensores["html"] = OF.html(ofensores["frase"])
+        ofensores["html"] = OF.html(ofensores["resumo"])
+        for c in ofensores["celulas"]:
+            c["nota"] = OF.nota(c, ofensores["ult"])
     except Exception:           # noqa: BLE001
         _log.exception("prontuário: os ofensores não saíram")
     return {

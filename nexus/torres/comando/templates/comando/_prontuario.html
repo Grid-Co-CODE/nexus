@@ -43,67 +43,8 @@
   {% for f, e in cu.erros.items() %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ e }}: essa parte ficou de fora, o resto da página vale.</span></div>{% endfor %}
   {% if p.avisos %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ p.avisos|join(', ') }}: essas partes ficaram de fora, o resto da página vale.</span></div>{% endif %}
 
-  {# o alto compacto (25/12/2026, o mockup aprovado; Levi: "deixar o máximo resumido, compacto, porém organizado"): do nome,
-     só o cliente e a potência ("Cliente e megabyte pico. Só isso mesmo"); quem atende, sem o Supervisor de Campo e na
-     ordem dele (o responsável, o gestor, os técnicos); e três botões, com o mês e o que se usa pouco dentro de menus #}
-  <header class="pt-cab">
-    <div class="pt-id">
-      <h1 class="pt-nome">{{ x.usina }} <span class="cn-pill cn-{{ x.estado_tom }}">{{ x.estado_rot }}</span>{% if x.detalhe %}<span class="pu-motivo">{{ x.detalhe }}</span>{% endif %}<span class="pt-onde">{{ x.cliente or '—' }}{% if x.mwp is not none %} · {{ ('%.1f'|format(x.mwp))|replace('.', ',') }} MWp{% endif %}</span></h1>
-      <dl class="pt-gente" aria-label="Quem atende a usina">
-        {% set resp = u.responsavel if u.responsavel != sem_responsavel else '' %}
-        <div><dt>Responsável O&amp;M</dt><dd{% if not resp %} class="mudo"{% endif %}>{{ resp or 'sem responsável' }}</dd></div>
-        <div><dt>Gestor do contrato</dt><dd{% if not cu.pessoas.gestor %} class="mudo"{% endif %}>{{ cu.pessoas.gestor or '—' }}</dd></div>
-        <div><dt>{{ 'Técnico' if cu.pessoas.tecnicos|length == 1 else 'Técnicos' }}</dt><dd{% if not cu.pessoas.tecnicos %} class="mudo"{% endif %}>{{ cu.pessoas.tecnicos|join(', ') or 'nenhum no PCM' }}</dd></div>
-      </dl>
-    </div>
-    <div class="pt-acoes">
-      {% include "comando/_meses.html" %}
-      {% if p.pode.os %}
-      <details class="pu-menu pt-criar">
-        <summary class="gc-btn gc-btn--ui gc-btn--primario" title="Criar uma OS para esta usina, pelas formas do OS Creator"><i class="ph ph-plus" aria-hidden="true"></i> Criar OS <i class="ph ph-caret-down pu-menu-seta" aria-hidden="true"></i></summary>
-        <div class="pu-menu-caixa">
-          {# o clique abre a tela de criação na janela por cima (prontuario.js); o botão do meio e o Ctrl, numa aba #}
-          {% for o in p.criar_os %}<a data-pu-criar="{{ o.url }}" href="{{ raiz }}{{ o.url }}"><b>{{ o.rot }}</b><span>{{ o.sub }}</span></a>{% endfor %}
-        </div>
-      </details>
-      {% endif %}
-      {# o Mais, depois do Criar OS: os comentários (a conversa da usina e o Pedir a um setor), o relatório e, só para o
-         administrador, o dossiê que a IA lê. Os comentários e o dossiê abrem na janela por cima (prontuario.js); o href
-         fica para o botão do meio #}
-      {% if p.pode.conversa or p.rel_url or p.admin %}
-      <details class="pu-menu pt-mais" data-pu-mais-menu>
-        <summary class="gc-btn gc-btn--ui gc-btn--contorno">Mais{% if p.pode.conversa and p.conversa.n %} <b class="cu-n" title="{{ p.conversa.n }} {{ 'comentário' if p.conversa.n == 1 else 'comentários' }}">{{ p.conversa.n }}</b>{% endif %} <i class="ph ph-caret-down pu-menu-seta" aria-hidden="true"></i></summary>
-        <div class="pu-menu-caixa">
-          {% if p.pode.conversa %}<a data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Comentários · {{ x.usina }}" data-pu-jan-antes href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}"><b>Comentários{% if p.conversa.n %} ({{ p.conversa.n }}){% endif %}</b><span>falar sobre a usina ou pedir a um setor</span></a>{% endif %}
-          {% if p.rel_url %}<button type="button" data-pu-rel aria-haspopup="dialog"><b>Relatório em PDF</b><span>escolher o mês e os temas</span></button>{% endif %}
-          {% if p.admin %}<a data-pu-jan="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie?parcial=1" data-pu-jan-t="Dossiê para a IA · {{ x.usina }}" href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie"><b>Dossiê para a IA</b><span>o texto que a IA lê, só para o administrador</span></a>{% endif %}
-        </div>
-      </details>
-      {% endif %}
-    </div>
-  </header>
-
-  {# o Nexus IA Insights (25/12/2026, o mockup aprovado): uma borda só em volta de tudo ("parecer um bloco só"). A frase e
-     os ofensores são CONTA do Nexus (comando/ofensores.py; Levi: "a usina está com a meta mês 42%, em PR 80%, por causa
-     disso, principais ofensores"), prontos com a página. O que fazer é da IA, um por dia, em três blocos por cor, e entra
-     por trás (diag-ia.js). Sem a performance do mês não há frase calculada: vale a da IA e, antes dela, o parecer #}
-  {% set of = p.ofensores %}
-  <section class="pt-ia" aria-labelledby="pu-par-t" data-pu-diag="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/ia/diagnostico" data-pu-diag-usina="{{ x.usina_id }}" data-pu-diag-nome="{{ x.usina }}">
-    <div class="pt-ia-cab pu-parecer--{{ p.parecer.nivel }}">
-      <span class="pu-par-selo"><i class="pu-ponto pu-ponto--{{ p.parecer.nivel }}" aria-hidden="true"></i><span data-pu-diag-selo>{{ 'Nexus IA Insights' if of.frase else p.parecer.titulo }}</span></span>
-      <h2 class="pt-ia-frase" id="pu-par-t" data-pu-diag-frase{% if of.frase %} data-pu-diag-calc{% endif %}>{{ of.html if of.frase else p.parecer.frase }}</h2>
-      <div class="pt-ia-lado"><span data-pu-diag-hora></span><button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true"{% if not of.celulas %} hidden{% endif %}><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button></div>
-    </div>
-    <div class="pt-dobra" data-pu-diag-dobra>
-      {% if of.celulas %}
-      <dl class="pt-of" aria-label="Principais ofensores">
-        {% for c in of.celulas %}<div><dt>{{ c.rot }}</dt><dd><a href="#pu-{{ c.abre }}" data-pu-abre="{{ c.abre }}">{{ c.valor }}</a>{% if c.sub or c.perda %}<span>{{ c.sub }}{{ '; ' if c.sub and c.perda }}{{ c.perda }}</span>{% endif %}</dd></div>{% endfor %}
-      </dl>
-      {% endif %}
-      <div class="pt-blocos" data-pu-diag-corpo></div>
-    </div>
-    <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
-  </section>
+  {# o alto: a usina ao lado e o Nexus IA Insights, o mesmo pedaço do Painel da Visão do responsável #}
+  {% include "comando/_topo.html" %}
 
   {# o painel, o visual na frente (Levi, 12/11/2026: "os KPIs principais de performance, meta, OS, pendências [...] de
      uma forma mais visual [...] o que está mais importante na frente, e ali aprofundando abaixo"): a Performance do mês
@@ -485,20 +426,5 @@
 {# o desenho do Nexus IA Insights, o mesmo do Painel da Visão do responsável (29/11/2026) #}
 <script src="{{ url_for('static', filename='comando/diag-ia.js') }}" defer></script>
 <script src="{{ url_for('static', filename='comando/prontuario.js') }}" defer></script>
-{# o robô da Nexus IA no canto (25/12/2026, Levi: "poderia ser um robozinho que fica ali suspenso ao lado inferior direito,
-   que nem é na parte de comando contratos [...] ocuparia menos espaço, eu acho que ficaria mais friendly"). A janela é a
-   mesma dos contratos (as classes .cia-*, em comando.css); o conteúdo vem na 1ª vez que abre (`?chat=1`) #}
-<div class="cia" data-cia data-cia-url="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/ia?parcial=1&amp;chat=1">
-  <div class="cia-balao" data-cia-balao hidden>
-    <button type="button" class="cia-balao-t" data-cia-abrir-balao><i class="ph ph-chat-circle-dots" aria-hidden="true"></i> Dúvida sobre a usina?</button>
-    <button type="button" class="cia-balao-x" data-cia-dispensar aria-label="Dispensar"><i class="ph ph-x" aria-hidden="true"></i></button>
-  </div>
-  <button type="button" class="cia-chama" data-cia-abrir aria-controls="cia-painel" aria-expanded="false" aria-label="Perguntar à Nexus IA" title="Pergunte à Nexus IA">
-    <span class="cia-robo"><i class="ph ph-robot" data-cia-ico aria-hidden="true"></i></span>
-  </button>
-  <section class="cia-janela" id="cia-painel" data-cia-painel hidden role="dialog" aria-label="Nexus IA, sobre a {{ x.usina }}">
-    <div class="cia-corpo" data-cia-corpo></div>
-  </section>
-</div>
-<script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
-<script src="{{ url_for('static', filename='comando/robo-ia.js') }}" defer></script>
+{# o robô da Nexus IA no canto, o mesmo do Painel da Visão do responsável #}
+{% with robo_usina=x.usina_id, robo_nome=x.usina %}{% include "comando/_robo.html" %}{% endwith %}

@@ -8,9 +8,11 @@
    prontuário); `ctx.fora` = o Painel: o cartão, o card da OS e a janela do Fazer abrem o prontuário da usina noutra aba,
    já no lugar (#pu-<cartão>, ?os=, ?jan=), e a seção abre aberta só com `data-pu-diag-aberto`; `ctx.cardOs` = a página
    tem o card da OS (oscreator/card_os_abrir.html), e o "Ver OS" o abre ali mesmo.
-   `ctx.blocos` = o prontuário desde 25/12/2026 (o mockup aprovado pelo Levi): três blocos por cor, cada item com a ação em
-   cima e o detalhe embaixo, e o número da OS no texto já é o link. A frase é a calculada pelo Nexus (`data-pu-diag-calc`),
-   que já vem na página, e o recolher leva junto os ofensores (`data-pu-diag-dobra`). */
+   O desenho é um só nas duas telas desde 25/12/2026 (o mockup aprovado pelo Levi; no Painel, "tem que aparecer no mesmo
+   estilo também"; o pedaço é o comando/_topo.html): três colunas, um cartão por item, com a ação em cima, o detalhe
+   embaixo e o botão no pé, e o número da OS no texto já é o link. A frase é a calculada pelo Nexus
+   (`data-pu-diag-calc`) e o recolher leva junto os ofensores (`data-pu-diag-dobra`). No prontuário os dois já vêm na página; no Painel, os blocos entram na hora
+   (o guardado do dia) e a frase com os ofensores logo depois, pelo `NexusDiag.completar(el, html)`. */
 (function () {
   'use strict';
 
@@ -141,7 +143,7 @@
 
   var LISTAS_DIAG = [['tem_que_fazer', 'Tem que fazer', 'critico'], ['pode_fazer', 'Pode fazer', 'ok'],
                      ['pendente', 'Pendente com outros', 'alerta']];
-  // ── os blocos do prontuário (25/12/2026) ───────────────────────────────────────────────────────────────────────────
+  // ── os três blocos (25/12/2026) ───────────────────────────────────────────────────────────────────────────
   // a ação e o detalhe saem do próprio item: a 1ª vírgula, dois-pontos ou ponto e vírgula fora dos parênteses, depois de
   // 12 letras (o texto antigo, de antes do pedido "a ação primeiro e, depois de dois-pontos, o detalhe", também parte)
   function partir(t) {
@@ -150,7 +152,8 @@
     for (var i = 0; i < t.length - 1; i++) {
       if (t[i] === '(') fundo++;
       else if (t[i] === ')') fundo--;
-      else if (!fundo && i > 12 && /[,:;]/.test(t[i]) && t[i + 1] === ' ') {
+      // a vírgula entre dois números é da lista ("OS 21043, 21045 e 21046"), não do detalhe
+      else if (!fundo && i > 12 && /[,:;]/.test(t[i]) && t[i + 1] === ' ' && !(/\d/.test(t[i - 1]) && /\d/.test(t[i + 2] || ''))) {
         var r = t.slice(i + 2).trim().replace(/^que /, '').replace(/\.$/, '');
         return [t.slice(0, i), r.charAt(0).toUpperCase() + r.slice(1)];
       }
@@ -163,13 +166,15 @@
       return 'OS ' + ns.replace(/\d{4,6}/g, function (n) { return osFrase(el, n, tipo, n); });
     });
   }
-  // `listas` = [[chave, título, tom]]; `botoes(lista, item)` = o que vai à direita (nada no mês fechado)
+  // `listas` = [[chave, título, tom]]; `botoes(lista, item)` = os botões do cartão (nenhum no mês fechado). As três colunas
+  // ficam sempre no lugar, como num Kanban: a vazia diz que está vazia
   function blocos(el, d, listas, botoes) {
     el._nxCtx = el._nxCtx || {};
+    if (!listas.some(function (l) { return (d[l[0]] || []).length; })) return '';
     return listas.map(function (l) {
-      var itens = d[l[0]] || [];
-      if (!itens.length) return '';
-      return '<section class="pt-bl pt-bl--' + l[2] + '"><h3>' + l[1] + '<b>' + itens.length + '</b></h3><ul>' + itens.map(function (x) {
+      var itens = d[l[0]] || [], cab = '<section class="pt-bl pt-bl--' + l[2] + '"><h3>' + l[1] + '<b>' + itens.length + '</b></h3>';
+      if (!itens.length) return cab + '<p class="pt-bl-vazio">Nada aqui.</p></section>';
+      return cab + '<ul>' + itens.map(function (x) {
         var p = partir(x.texto), det = p[1], b = botoes ? botoes(l[0], x) : '';
         if (x.os && String(x.texto).indexOf(x.os) < 0) det += (det ? ' · ' : '') + 'OS ' + x.os;
         return '<li><b>' + comOs(el, p[0], x.os_tipo) + '</b>' + (det ? '<span>' + comOs(el, det, x.os_tipo) + '</span>' : '') +
@@ -199,24 +204,11 @@
   function desenharDiag(el, j) {
     var frase = el.querySelector('[data-pu-diag-frase]'), corpo = el.querySelector('[data-pu-diag-corpo]');
     var fonte = el.querySelector('[data-pu-diag-fonte]'), bt = el.querySelector('[data-pu-diag-alterna]');
-    var d = j.diag, emBlocos = !!el._nxCtx.blocos;
+    var d = j.diag;
     if (d) {
       // a frase calculada já está na página, e com o dado de agora: a guardada de madrugada não a troca
-      if (!frase.hasAttribute('data-pu-diag-calc')) {
-        frase.innerHTML = fraseClicavel(d, el);
-        frase.classList.add('pu-par-t--ia');
-      }
-      // o selo diz de quem é a leitura, na cor do nível do parecer (14/11/2026, Levi: "mude o nome de 'Pede ação agora'
-      // para Nexus IA Insights"); sem a IA, fica o título do parecer
-      el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights';
-      corpo.innerHTML = emBlocos ? blocos(el, d, LISTAS_DIAG, function (lista, x) { return botaoDiag(el, j, lista, x).trim(); })
-        : LISTAS_DIAG.map(function (l) {
-        var itens = d[l[0]] || [];
-        if (!itens.length) return '';
-        return '<div class="pu-diag-col pu-diag-col--' + l[2] + '"><h3>' + l[1] + '</h3><ul>' + itens.map(function (x) {
-          return '<li>' + escD(x.texto) + osDiag(el, x.os, x.os_tipo) + botaoDiag(el, j, l[0], x) + '</li>';
-        }).join('') + '</ul></div>';
-      }).join('');
+      if (!frase.hasAttribute('data-pu-diag-calc')) frase.innerHTML = fraseClicavel(d, el);
+      corpo.innerHTML = blocos(el, d, LISTAS_DIAG, function (lista, x) { return botaoDiag(el, j, lista, x).trim(); });
     } else {
       corpo.innerHTML = '<p class="pu-diag-texto">' + escD(j.texto) + '</p>';
     }
@@ -227,10 +219,12 @@
       (j.sem_mudanca_desde ? ' O dossiê da usina não mudou desde ' + j.sem_mudanca_desde + ': o diagnóstico é o daquele dia.' : '') +
       // o que a conferência do Nexus não achou no dossiê (18/11/2026: o número de desligamentos)
       (j.conferir && j.conferir.length ? ' A conferir: ' + j.conferir.join('; ') + '.' : '');
-    // no prontuário, a origem é a hora ao lado do Recolher, e o resto fica no passar do mouse (Levi: sem recado no pé)
+    // a legenda diz que é de uma IA, de quando, e de quem são os números (25/12/2026, Levi: "faltou só a legenda dizendo que
+    // [...] o que está sendo dito é de uma IA"); o resto fica no passar do mouse (sem recado no pé)
     var hora = el.querySelector('[data-pu-diag-hora]');
     if (hora) {
-      hora.textContent = (!j.data || j.data === hoje() ? 'hoje' : j.data) + (j.hora ? ', ' + j.hora : '');
+      hora.textContent = 'Feito por IA ' + (!j.data || j.data === hoje() ? 'hoje' : 'em ' + j.data) + (j.hora ? ' às ' + j.hora : '') +
+        ', com os números do Nexus';
       hora.title = origem;
       fonte.hidden = true;
     } else {
@@ -243,8 +237,42 @@
     }
   }
   // sem a IA no Painel não há parecer por baixo: a frase diz o que houve (no prontuário, o parecer da página fica)
+  // (com a frase calculada na tela, ela fica, e o recado vai para o pé do bloco)
   function semDiag(el, texto) {
-    if (el._nxCtx.fora) el.querySelector('[data-pu-diag-frase]').textContent = texto;
+    if (!el._nxCtx.fora) return;
+    var frase = el.querySelector('[data-pu-diag-frase]'), fonte = el.querySelector('[data-pu-diag-fonte]');
+    el._nxAviso = texto;
+    if (!frase.hasAttribute('data-pu-diag-calc')) { frase.textContent = texto; return; }
+    fonte.textContent = texto;
+    fonte.hidden = false;
+  }
+  // no Painel, o cartão que explica o número está no prontuário da usina: o link abre lá, já no lugar
+  function linksFora(el) {
+    if (!el._nxCtx.fora) return;
+    el.querySelectorAll('a[data-pu-abre]').forEach(function (a) {
+      a.href = prontuarioDe(el) + '#pu-' + a.getAttribute('data-pu-abre');
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.removeAttribute('data-pu-abre');
+    });
+  }
+  // o Painel: `html` é o mesmo alto (`/ia/insights`), que chega depois das colunas: a usina ao lado, a frase e os ofensores
+  function completar(el, html) {
+    var caixa = document.createElement('div');
+    caixa.innerHTML = html;
+    var n = caixa.querySelector('[data-pu-diag]');
+    if (!n) return;
+    var frase = n.querySelector('[data-pu-diag-calc]'), of = n.querySelector('.pt-of'), bt = el.querySelector('[data-pu-diag-alterna]');
+    var topo = el.closest('.pt-topo'), id = caixa.querySelector('.pt-id');
+    if (topo && id) topo.querySelector('.pt-id').replaceWith(id);
+    if (frase) el.querySelector('[data-pu-diag-frase]').replaceWith(frase);
+    if (of) {
+      var dobra = el.querySelector('[data-pu-diag-dobra]');
+      dobra.insertBefore(of, dobra.firstChild);
+      if (bt.hidden) { bt.hidden = false; recolher(el, recolhidoDe(el)); }
+    }
+    linksFora(el);
+    if (frase && el._nxAviso) semDiag(el, el._nxAviso);
   }
   function carregarDiag(el, vez) {
     var fonte = el.querySelector('[data-pu-diag-fonte]'), fora = el._nxCtx.fora;
@@ -257,7 +285,6 @@
           // 40 segundos para uma resposta após eu abrir a usina"); sem ele, o parecer de sempre e o aviso
           if (j.anterior && (j.anterior.estado === 'pronto' || j.anterior.estado === 'texto')) {
             if (!el._puAnterior) { el._puAnterior = true; desenharDiag(el, j.anterior); }
-            if (j.anterior.diag) el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights · de ' + (j.anterior.data || 'antes');
             fonte.textContent = 'Este é o diagnóstico de ' + (j.anterior.data || 'antes') + (j.anterior.hora ? ', das ' + j.anterior.hora : '') +
               '. O de hoje está sendo feito e entra aqui sozinho.';
           } else {
@@ -274,7 +301,6 @@
         if (j.estado === 'sem_hoje') {
           if (j.anterior && (j.anterior.estado === 'pronto' || j.anterior.estado === 'texto')) {
             desenharDiag(el, j.anterior);
-            if (j.anterior.diag) el.querySelector('[data-pu-diag-selo]').textContent = 'Nexus IA Insights · de ' + (j.anterior.data || 'antes');
             fonte.textContent = 'Este é o diagnóstico de ' + (j.anterior.data || 'antes') + (j.anterior.hora ? ', das ' + j.anterior.hora : '') +
               '. O de hoje sai no lote da madrugada ou quando alguém abre o prontuário da usina.';
             fonte.hidden = false;
@@ -324,5 +350,5 @@
     if (el.querySelector('[data-pu-diag-dobra]') && !bt.hidden) recolher(el, recolhidoDe(el));
     carregarDiag(el, 0);
   }
-  window.NexusDiag = {ligar: ligar, botoesDoItem: botoesDoItem, blocos: blocos};
+  window.NexusDiag = {ligar: ligar, completar: completar, botoesDoItem: botoesDoItem, blocos: blocos};
 })();

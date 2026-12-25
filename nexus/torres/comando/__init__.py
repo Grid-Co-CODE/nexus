@@ -853,6 +853,18 @@ def usina_ia_perguntar_fluxo(usina_id):
     return resp
 
 
+@bp_usinas.route("/<int:usina_id>/ia/insights")
+def usina_ia_insights(usina_id):
+    """O alto da usina (ela ao lado, a frase calculada e os ofensores), para o Painel da Visão do responsável pôr na usina
+    clicada (25/12/2026, Levi: "essa visão aí do prontuário de insights ofensores tem que aparecer também ali na visão do
+    responsável"): o mesmo pedaço e a mesma conta do prontuário. Monta o dossiê junto, como o `dossie.md?aquecer=1` que o
+    clique pedia antes: a pergunta ao robô, segundos depois, já acha as fontes prontas."""
+    ctx, _d = _dossie(usina_id)
+    resp = current_app.response_class(render_template("comando/_topo.html", no_painel=True, **ctx))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @bp_usinas.route("/<int:usina_id>/ia/diagnostico")
 def usina_ia_diagnostico(usina_id):
     """O diagnóstico do dia da IA, no lugar do parecer do prontuário (14/11/2026, Levi: "Sempre que a pessoa for abrir o

@@ -52,6 +52,57 @@ def test_pr_bom_e_meta_baixa_com_pouco_sol_a_causa_e_o_sol_ate_o_ultimo_dia_com_
         "28% da meta.")
 
 
+def test_a_frase_da_tela_e_a_mesma_leitura_numa_linha():
+    """O visual que o Levi escolheu ("usina ao lado"): a meta, o PR e a causa. O quanto de sol veio, a perda e o previsto
+    são das células logo embaixo, e a frase inteira continua indo para a IA."""
+    def r(**k):
+        return OF.plana(_conta(**k)["resumo"])
+    sol = _serie(ipoa=[8.6] * 20)
+    ini = "Meta do mês em 42% e PR em 80,1%, até 20/12: "
+    assert r() == ini + ("o PR está bom, e a meta está baixa porque faltou sol. Desde 11/12, sem leitura de irradiação, a "
+                         "geração caiu de 56% para 28% da meta.")
+    assert r(serie=_serie(ipoa=[4.0] * 20), med=_med(pr=("60,0%", "critico"))) == (
+        "Meta do mês em 42% e PR em 60,0%, até 20/12: faltou sol e a usina rendeu menos que o previsto.")
+    assert r(serie=sol, med=_med(pr=("60,0%", "critico"))).endswith(": não foi falta de sol, a usina rendeu menos que o previsto.")
+    assert r(serie=sol, med=_med(meta=("101%", "ok"))).endswith("até 20/12: os dois dentro do esperado.")
+    assert r(serie=sol, med=_med(meta=("101%", "ok"), pr=("60,0%", "alerta"))).endswith(
+        ": a meta está em dia, mas a usina rendeu menos que o previsto.")
+    assert "o que segura a meta é a disponibilidade em 83,0% (46,0 h paradas)." in r(
+        serie=sol, med=_med(meta=("85%", "critico"), disp=("83,0%", "critico")))
+    # 94% da meta com 99,0% de disponibilidade: um ponto parado não explica os seis que faltam
+    assert "disponibilidade" not in r(serie=sol, med=_med(meta=("94%", "alerta"), disp=("99,0%", "alerta")))
+    assert r(serie=sol) == ini + "o PR está bom e não foi falta de sol."
+    assert "não dá para dizer se faltou sol." in r(serie=_serie(ipoa=[]), med=_med(pr=("—", "neutro")))
+    assert "**42%**" in _conta()["resumo"] and "**faltou sol**" in _conta()["resumo"]
+    # a geração que subiu no trecho sem irradiação não muda nada para quem lê: não entra (a frase da IA a diz)
+    subiu = dict(ger=[10.0] * 10 + [30.0] * 10)
+    assert "Desde" not in r(serie=_serie(**subiu)) and "subiu" in OF.plana(_conta(serie=_serie(**subiu))["frase"])
+
+
+def test_o_pr_negativo_vai_para_a_conferencia():
+    """25/12/2026, lendo a frase das 147 usinas: uma tinha PR de -7497,2%, e a tela dizia que ela "rendeu menos"."""
+    r = _conta(u={"meta": {"prod_kwh": 300000, "meta_kwh": 590000, "atingimento": 51, "pr": -7497.2, "pr_meta": 78,
+                           "ipoa": None, "ipoa_meta": 80, "dias_cob": 24}}, med=_med(pr=("-7497,2%", "critico")))
+    assert "em conferência pela Performance: PR de -7.497,2% é impossível" in OF.plana(r["resumo"]) and "rendeu" not in r["resumo"]
+
+
+def test_a_nota_da_celula_e_uma_linha_e_a_os_e_clicavel():
+    r = _conta(x={"os_cos": [{"grupo": "critico", "motivo": "Inversor em falha", "ha": "há 3 dias", "os": "20494"}],
+                  "estado": "critico"})
+    assert "MWh perdidos no mês" in OF.nota(_cel(r, "trackers")) and "TRK" not in OF.nota(_cel(r, "trackers"))
+    assert OF.nota({"chave": "sol", "sub": "até 20/12", "perda": ""}, "20/12") == ""        # o dia já está na frase
+    assert OF.nota({"chave": "sol", "sub": "até 10/12, depois sem leitura", "perda": ""}, "20/12") == "até 10/12, depois sem leitura"
+    cos = str(OF.nota(_cel(r, "cos")))
+    assert 'data-pu-os="20494"' in cos and "OS <button" in cos and "Inversor em falha" in cos
+    # a linha que não cabe fica só com a perda; a que cabe diz o inversor
+    st = {"chave": "strings", "sub": "Inversor 2.8", "perda": "1,1 MWh perdido no mês"}
+    assert OF.nota(st) == "Inversor 2.8; 1,1 MWh perdido no mês"
+    assert OF.nota(dict(st, sub="Inversor 2.4, Inversor 2.8, Inversor 2.2 e mais 5")) == "1,1 MWh perdido no mês"
+    assert OF.nota({"chave": "sol", "sub": "em 14 dias com leitura, até 21/12, depois sem leitura", "perda": ""}) == (
+        "até 21/12, depois sem leitura")
+    assert "&lt;b&gt;" in str(OF.nota({"chave": "cos", "sub": "<b>x</b>", "perda": ""}))
+
+
 def test_o_que_pesa_na_frase_abre_a_performance_e_o_resto_sai_escapado():
     h = str(OF.html("A **meta em 42%** < 97% & só"))
     assert h == 'A <a href="#pu-perf" data-pu-abre="perf">meta em 42%</a> &lt; 97% &amp; só'
@@ -109,7 +160,7 @@ def test_sem_nenhuma_leitura_de_irradiacao_nao_se_diz_que_faltou_sol():
 
 
 def test_o_sol_veio_o_pr_esta_bom_e_a_meta_esta_baixa_aponta_a_disponibilidade_quando_ela_caiu():
-    t = OF.plana(_conta(serie=_serie(ipoa=[8.6] * 20), med=_med(disp=("83,0%", "critico")))["frase"])
+    t = OF.plana(_conta(serie=_serie(ipoa=[8.6] * 20), med=_med(meta=("85%", "critico"), disp=("83,0%", "critico")))["frase"])
     assert "não foi falta de sol" in t and "disponibilidade em 83,0% (46,0 h paradas)" in t
 
 

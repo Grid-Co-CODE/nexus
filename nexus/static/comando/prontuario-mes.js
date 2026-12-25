@@ -23,10 +23,13 @@
       corpo.innerHTML = '<p class="pu-diag-texto">' + esc(j.texto) + '</p>';
     }
     corpo.hidden = !corpo.innerHTML;
-    fonte.textContent = 'Diagnóstico da IA sobre ' + mes + ', feito em ' + (j.data || '') + (j.hora ? ' às ' + j.hora : '') +
+    // a legenda do prontuário (diag-ia.js): de quem é a leitura e de quando à vista, o resto no passar do mouse
+    var de = el.querySelector('[data-pm-de]');
+    de.textContent = 'Feito por IA' + (j.data ? ' em ' + j.data : '') + (j.hora ? ' às ' + j.hora : '') + ', com o fechamento do mês';
+    de.title = 'Diagnóstico da IA sobre ' + mes + ', feito em ' + (j.data || '') + (j.hora ? ' às ' + j.hora : '') +
       (j.rotulo ? ' pelo ' + j.rotulo : '') + ', com os números do fechamento do mês. É um por mês: quem abrir vê este mesmo.' +
       (j.troca ? ' ' + j.troca : '') + (j.conferir && j.conferir.length ? ' A conferir: ' + j.conferir.join('; ') + '.' : '');
-    fonte.hidden = false;
+    fonte.hidden = true;
   }
   function carregar(vez) {
     fetch(el.getAttribute('data-pm-diag'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})

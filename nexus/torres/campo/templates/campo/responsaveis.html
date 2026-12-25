@@ -187,23 +187,11 @@
     </div>
     <div class="pn-ia-alvo" data-pn-ia-alvo></div>
     <template id="pn-ia-modelo">
-      <section class="pu-parecer pu-parecer--neutro pu-diag pn-ia-usina" data-pu-diag-aberto>
-        <div class="pu-diag-linha">
-          <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
-          <a class="pn-ia-nome" target="_blank" rel="noopener"></a>
-          {# o dia a dia da meta da usina (29/11/2026, Levi: "A parte do dia a dia não deve ficar aparecendo nas usinas
-             ordenadas pela performance [...] para ver o dia a dia a pessoa tem que clicar"): aqui, no Insights dela #}
-          <button type="button" class="pn-pront cr-abre" data-pn-ia-meta>Dia a dia da meta</button>
-          <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico de hoje…</p>
-          <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
-        </div>
-        <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
-        <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
-      </section>
+      {# o mesmo pedaço do prontuário, vazio: o script põe a usina clicada (25/12/2026) #}
+      {% with x=none, p=none, no_painel=True %}{% include "comando/_topo.html" %}{% endwith %}
     </template>
   </section>
   <script src="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
-  <script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
   <script>
   (function () {
     var alvo = document.querySelector('[data-pn-ia-alvo]'), linha = document.querySelector('.pn-ia');
@@ -214,31 +202,29 @@
     function carregar(bt) {
       var id = bt.getAttribute('data-pn-ia-usina'), nome = bt.getAttribute('data-pn-ia-nome');
       document.querySelectorAll('[data-pn-ia-usina]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === bt)); });
-      var el = modelo.content.firstElementChild.cloneNode(true);
+      var topo = modelo.content.firstElementChild.cloneNode(true), el = topo.querySelector('.pt-ia');
       el.setAttribute('data-pu-diag', nexusRota('/t/campo/usinas/' + id + '/ia/diagnostico'));
       el.setAttribute('data-pu-diag-usina', id);
       el.setAttribute('data-pu-diag-nome', nome);
-      var meta = el.querySelector('[data-pn-ia-meta]');
+      var meta = topo.querySelector('[data-pn-ia-meta]');
       meta.setAttribute('data-cr-painel', nexusRota('/t/campo/responsaveis/usina/' + id + '/meta'));
       meta.title = nome + ': ver o dia a dia da meta';
-      var a = el.querySelector('.pn-ia-nome');
+      var a = topo.querySelector('.pn-ia-nome');
       a.href = nexusRota('/t/campo/usinas/' + id); a.textContent = nome;
       alvo.innerHTML = '';
-      alvo.appendChild(el);
+      alvo.appendChild(topo);
       NexusDiag.ligar(el, {fora: true, cardOs: true});
-      // a conversa com a IA sobre a usina, embaixo do Insights (29/11/2026, Levi: "senti falta do chat, de eu conseguir
-      // perguntar para IA coisas específicas ali da usina"): a caixa embutida (no prontuário, desde 25/12/2026, ela é a janela do robô), com o comando/ia.js
-      var chat = document.createElement('div');
-      chat.className = 'pn-ia-chat';
-      alvo.appendChild(chat);
-      fetch(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
-        .then(function (r) { return r.ok ? r.text() : ''; })
-        .then(function (h) { chat.innerHTML = h; })
-        .catch(function () { /* fica sem a conversa; o Insights vale */ });
-      // o dossiê da usina já pedido por trás (29/11/2026, Levi: "Tá dizendo aí que a IA demorou 4 segundos para
-      // responder, só que na verdade demorou uns 40"): a pergunta monta o mesmo dossiê, e com as fontes frias isso leva
-      // de 4 a 24 s; pedido no clique, fica pronto enquanto ele lê o Insights
-      fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'}).catch(function () { /* só aquece */ });
+      // a coluna da usina, a frase calculada e os ofensores, o mesmo alto do prontuário (25/12/2026, Levi: "tem que aparecer no mesmo estilo
+      // também"). O pedido monta o dossiê junto (29/11/2026, Levi: "Tá dizendo aí que a IA demorou 4 segundos para responder,
+      // só que na verdade demorou uns 40": com as fontes frias, montar leva de 4 a 24 s): fica pronto para a pergunta ao
+      // robô enquanto ele lê
+      fetch(nexusRota('/t/campo/usinas/' + id + '/ia/insights'), {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+        .then(function (r) { return r.ok && !(r.redirected && /\/entrar/.test(r.url)) ? r.text() : ''; })
+        .then(function (h) { if (h) NexusDiag.completar(el, h); })
+        .catch(function () { /* fica sem os ofensores; o que fazer vale */ });
+      // a conversa com a IA sobre a usina é o robô do canto, como no prontuário (25/12/2026, Levi: "até o pergunte para IA
+      // também tem que estar do mesmo jeito"; antes, uma caixa embaixo do Insights)
+      if (window.NexusRobo) NexusRobo.usina(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1&chat=1', nome);
       var dos = document.querySelector('[data-pn-dossie]');
       if (dos) {
         dos.href = nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?baixar=1';
@@ -253,7 +239,7 @@
     });
     // o card da OS abre aqui mesmo (o mesmo do prontuário, oscreator/card_os_abrir.html)
     document.addEventListener('click', function (ev) {
-      var b = ev.target.closest('.pn-ia [data-pu-os]');
+      var b = ev.target.closest('.pn-ia [data-pu-os], .cia [data-pu-os]');
       if (!b || !window.NexusOsCard) return;
       ev.preventDefault();
       NexusOsCard.abrirFolio(b.getAttribute('data-pu-os'), {folio: b.getAttribute('data-pu-os'), status: ''});
@@ -635,6 +621,8 @@
   </dialog>
 </div>
 {% include "oscreator/card_os_abrir.html" %}
+{# o robô da Nexus IA, fora da página a 80% (o tamanho do prontuário); aparece com a usina clicada #}
+{% if modo == 'painel' and painel and insights_ia %}{% include "comando/_robo.html" %}{% endif %}
 <script>
 // o número das PT no cabeçalho do Painel abre a lista delas na janela (29/10/2026); a PT da lista abre a decisão na
 // mesma janela, pelo `data-cr-painel` de sempre

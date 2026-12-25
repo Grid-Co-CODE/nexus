@@ -1090,16 +1090,25 @@ tem que clicar"). Só no Painel de UM
 responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta.
 **Com o Insights vêm a conversa com a IA e o dossiê** (29/11/2026, Levi: "senti falta do chat, de eu conseguir perguntar
 para IA coisas específicas ali da usina. E também conseguir baixar o dossiê [...] ao lado esquerdo de exportar
-relatório"): embaixo do Insights, a caixa embutida do Nexus IA (no prontuário, desde 25/12/2026, ela é a janela do robô; o pedaço `/t/campo/usinas/<id>/ia?parcial=1` e
-o `comando/ia.js`, por delegação); e o "Baixar dossiê" à esquerda do "Exportar relatório", apagado até o clique numa
-usina, que passa a baixar o `dossie.md` dela. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
+relatório"). A conversa é o **robô do canto, o mesmo do prontuário** (`comando/_robo.html` e `robo-ia.js`; 25/12/2026,
+Levi: "até o pergunte para IA também tem que estar do mesmo jeito"; até então, uma caixa embaixo do Insights): nasce
+escondido, o clique na usina diz de qual ele fala (`NexusRobo.usina`), e trocar de usina começa outra conversa. Ele fica
+fora do `.pn-pagina` para não encolher com os 80% da tela. O "Baixar dossiê" fica à esquerda do "Exportar relatório",
+apagado até o clique numa usina, que passa a baixar o `dossie.md` dela.
+**É o mesmo alto do prontuário** (25/12/2026, Levi: "Essa visão aí do prontuário de insights ofensores tem que aparecer
+também ali na visão do responsável [...] no mesmo estilo também"): o pedaço `comando/_topo.html` com `no_painel`, a usina
+ao lado e o Insights com a frase, os ofensores e as três colunas. Mexeu nele, muda nas duas telas; aqui o único botão da
+coluna é o Dia a dia da meta. No clique ele entra só com o nome, as três colunas chegam na hora
+(`/t/campo/usinas/<id>/ia/diagnostico`, o guardado do dia) e a coluna da usina, a frase e os ofensores logo depois
+(`/ia/insights`, `NexusDiag.completar`): com as fontes frias, a conta leva de 4 a 24 s. O desenho é do
 `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights). O que se faz abre o prontuário da usina
-noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
+noutra aba, já no lugar: o cartão (`#pu-<cartão>`, também o do ofensor) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
 própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). A rota tem também o **só ler**
 (`?ler=1`: o de hoje ou o último, sem nunca mandar a IA fazer), para tela que mostre muitas usinas de uma vez. Prova:
 `test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_a_usina_escolhida_carrega_o_insights_de_hoje`,
-`test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
-O clique na usina também **monta o dossiê dela por trás** (`dossie.md?aquecer=1`, 204 sem o texto), para a pergunta à IA
+`test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel`, `test_a_frase_e_os_ofensores_da_usina_clicada_sao_os_do_prontuario`
+e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
+O clique na usina também **monta o dossiê dela por trás** (é o que o `/ia/insights` faz antes da conta), para a pergunta à IA
 achar as fontes prontas (29/11/2026, "já era para ele vir montado"; a regra em `nexus/comando/CLAUDE.md`, "O dossiê pronto
 quando a pessoa pergunta").
 

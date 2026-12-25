@@ -9,7 +9,8 @@ Quem escreve é a conta, e não a IA: no texto da IA do dia do pedido, uma strin
 número ia "até ontem" com o último dado de cinco dias antes. A IA escreve só as três listas (o que fazer); a frase dela
 fica para o dia sem a performance do mês (`diagnostico.situacao_do_nexus`).
 
-- `calcular` devolve a frase (o que pesa entre `**`) e as células. Aqui não se lê fonte nenhuma: entram a linha da Visão
+- `calcular` devolve a frase (o que pesa entre `**`), a versão curta dela, que é a da tela, e as células. Aqui não se lê
+  fonte nenhuma: entram a linha da Visão
   do responsável (`u`), a da lista de usinas (`x`), os medidores do painel, as strings e os trackers
   (`prontuario.strings_trackers`) e o dia a dia do mês (`responsaveis.serie_diaria`).
 - Baixo e bom são os da Visão (a cor de cada medidor). A única régua daqui é a do sol (`SOL_OK`).
@@ -28,6 +29,7 @@ CAUDA_MIN = 2             # dias gerando sem irradiação medida para a frase fa
 MUDOU = 5.0               # pontos da meta entre antes e depois para dizer que a geração caiu ou subiu
 PERDA_MIN = 1.0           # % da meta do período: perda menor que isto não explica a meta
 IGUAL, PERTO = 1.0, 3.0   # pontos de PR abaixo do previsto: menos de 1 é o previsto (72,9% contra 73,0%); até 3, "um pouco menos"
+NOTA_MAX = 45             # letras do detalhe da célula: mais que isto passa de duas linhas na coluna dela
 NOMES = 3                 # quantos trackers ou inversores a célula diz pelo nome
 _BAIXO = ("critico", "alerta")
 SEM_LEITURA = "Sem leitura"
@@ -64,6 +66,19 @@ def _mwh(kwh) -> str:
 def _e_mais(nomes: list[str]) -> str:
     resto = len(nomes) - NOMES
     return ", ".join(nomes[:NOMES]) + (f" e mais {resto}" if resto > 0 else "")
+
+
+def nota(c: dict, ult: str = ""):
+    """O que vai embaixo do número da célula, com a OS já clicável. Curto, e o texto inteiro fica no passar do mouse: do
+    tracker, e do inversor quando a linha não cabe (`NOTA_MAX`), só a perda; do sol, nada quando a leitura vai até o dia
+    que a frase já diz, e sem a conta dos dias com leitura."""
+    from markupsafe import Markup, escape
+    sub = re.sub(r"^em \d+ dias com leitura, ", "", c["sub"]) if c["chave"] == "sol" else c["sub"]
+    t = "; ".join(p for p in (sub, c["perda"]) if p and p != f"até {ult}")
+    if c["perda"] and (c["chave"] == "trackers" or len(t) > NOTA_MAX):
+        t = c["perda"]
+    return Markup("").join(Markup('OS <button type="button" class="pu-diag-oslink" data-pu-os="{0}" title="Abrir o card da OS {0}">{0}</button>')
+                           .format(p) if i % 2 else escape(p) for i, p in enumerate(re.split(r"OS (\d{4,6})", t)))
 
 
 # ── o sol e a geração do mês ─────────────────────────────────────────────────────────────────────────────────────────
@@ -112,19 +127,72 @@ def _faltou(s: dict) -> bool:
     return s["pct"] is not None and round(s["pct"]) < SOL_OK
 
 
+def _numero(t) -> float | None:
+    """ "77,4%" ou "previsto 77,4%" -> 77.4 """
+    return _float(re.sub(r"[^\d,.-]", "", str(t or "")).replace(".", "").replace(",", ".") or None)
+
+
 def _abaixo_do_previsto(pr: dict) -> float | None:
     """Quantos pontos o PR está abaixo do previsto; None sem um dos dois."""
-    v = [_float(re.sub(r"[^\d,.-]", "", str(pr.get(k) or "")).replace(".", "").replace(",", ".") or None) for k in ("txt", "sub")]
+    v = [_numero(pr.get(k)) for k in ("txt", "sub")]
     return v[1] - v[0] if None not in v else None
+
+
+def _segura(meta: dict, disp: dict) -> bool:
+    """A disponibilidade só leva a culpa quando explica pelo menos metade do que falta na meta (25/12/2026: uma usina com
+    94% da meta e 99,0% de disponibilidade lia "o que segura a meta é a disponibilidade")."""
+    m, d = _numero(meta.get("txt")), _numero(disp.get("txt"))
+    return disp.get("cls") in _BAIXO and None not in (m, d) and 100 - d >= (100 - m) / 2
 
 
 def _maiuscula(t: str) -> str:
     return t[:1].upper() + t[1:]
 
 
-def _frase(med: dict, s: dict, st: dict | None, conferencia: str, hoje: date) -> str:
+def _leitura(med: dict) -> tuple:
+    """(meta, pr, disp, tem_meta, tem_pr, meta_baixa, pr_baixo, menos): o que a frase inteira e a curta perguntam."""
     meta, pr, disp = med.get("meta") or {}, med.get("pr") or {}, med.get("disp") or {}
     tem_meta, tem_pr = (str(m.get("txt") or "—") != "—" for m in (meta, pr))
+    dif = _abaixo_do_previsto(pr) if tem_pr else None
+    return (meta, pr, disp, tem_meta, tem_pr, meta.get("cls") in _BAIXO, pr.get("cls") in _BAIXO and (dif is None or dif >= IGUAL),
+            "um pouco menos" if dif is not None and dif < PERTO else "menos")
+
+
+def _resumo(med: dict, s: dict, conferencia: str, hoje: date) -> str:
+    """A frase da tela, numa linha (25/12/2026, o visual que o Levi escolheu, a "usina ao lado"): a meta, o PR e a causa.
+    O quanto de sol veio e a maior perda são das células logo embaixo dela; a frase inteira (`_frase`) vai para a IA."""
+    meta, pr, disp, tem_meta, tem_pr, meta_baixa, pr_baixo, menos = _leitura(med)
+    if not s["ult"] or not (tem_meta or tem_pr):
+        return ""
+    cab = (f"Meta do mês em **{meta['txt']}**" if tem_meta else "Meta do mês sem dado") + " e " + \
+        (f"PR em **{pr['txt']}**" if tem_pr else "PR sem dado") + f", até {_dm(s['ult'], hoje)}"
+    if conferencia:
+        return f"{cab}. O número está em conferência pela Performance: {conferencia}."
+    rendeu = f"**a usina rendeu {menos}** que o previsto"
+    if s["pct"] is None and meta_baixa:
+        causa = (f"{rendeu}, e " if pr_baixo else "") + "o mês está sem leitura de irradiação, então não dá para dizer se faltou sol"
+    elif meta_baixa and _faltou(s):
+        causa = f"**faltou sol** e {rendeu}" if pr_baixo else ("o PR está bom, e a meta está baixa porque " if tem_pr else "") + "**faltou sol**"
+    elif meta_baixa and pr_baixo:
+        causa = f"não foi falta de sol, {rendeu}"
+    elif meta_baixa:
+        causa = ("o PR está bom e " if tem_pr else "") + "não foi falta de sol"
+        if _segura(meta, disp):
+            causa += f"; o que segura a meta é a **disponibilidade em {disp['txt']}**" + (f" ({disp['sub']})" if disp.get("sub") else "")
+    elif pr_baixo:
+        causa = ("a meta está em dia, mas " if tem_meta else "") + rendeu
+    else:
+        causa = "os dois dentro do esperado" if tem_meta and tem_pr else ""
+    out = f"{cab}: {causa}." if causa else f"{cab}."
+    # o trecho sem leitura de irradiação só entra quando a geração caiu com a meta baixa: é o que pede atenção
+    a, d = s["antes"], s["depois"]
+    if meta_baixa and s["cauda"] >= CAUDA_MIN and None not in (a, d) and a - d >= MUDOU:
+        out += f" Desde {_dm(s['desde'], hoje)}, sem leitura de irradiação, a geração caiu de {_pct(a)} para {_pct(d)} da meta."
+    return out
+
+
+def _frase(med: dict, s: dict, st: dict | None, conferencia: str, hoje: date) -> str:
+    meta, pr, disp, tem_meta, tem_pr, meta_baixa, pr_baixo, menos = _leitura(med)
     if not s["ult"] or not (tem_meta or tem_pr):
         return ""
     partes = [f"**meta do mês em {meta['txt']}**" if tem_meta else "meta do mês sem dado",
@@ -132,9 +200,7 @@ def _frase(med: dict, s: dict, st: dict | None, conferencia: str, hoje: date) ->
     out = f"A usina está com {' e '.join(partes)}, até {_dm(s['ult'], hoje)}. "
     if conferencia:
         return out + f"O número está em conferência pela Performance: {conferencia}."
-    dif = _abaixo_do_previsto(pr) if tem_pr else None
-    meta_baixa, pr_baixo = meta.get("cls") in _BAIXO, pr.get("cls") in _BAIXO and (dif is None or dif >= IGUAL)
-    faltou, menos = _faltou(s), "um pouco menos" if dif is not None and dif < PERTO else "menos"
+    faltou = _faltou(s)
     previsto = str(pr.get("sub") or "").replace("previsto ", "")
     era = f"o PR previsto era {previsto}" if previsto else ""
     if s["pct"] is None:
@@ -158,7 +224,7 @@ def _frase(med: dict, s: dict, st: dict | None, conferencia: str, hoje: date) ->
     elif meta_baixa:
         out += f"O PR está bom e não foi falta de sol: {_quanto_sol(s, hoje)}." if tem_pr else \
             f"Não foi falta de sol: {_quanto_sol(s, hoje)}."
-        if disp.get("cls") in _BAIXO:
+        if _segura(meta, disp):
             out += f" O que segura a meta é a **disponibilidade em {disp['txt']}**" + \
                    (f" ({disp['sub']})." if disp.get("sub") else ".")
         else:
@@ -247,8 +313,8 @@ def _c_os(u: dict, x: dict) -> dict:
 
 def calcular(u: dict | None, x: dict | None, medidores: list[dict] | None, st: dict | None, serie: list[dict] | None,
              hoje: date) -> dict:
-    """{"frase": com `**` no que pesa ("" = sem a performance do mês), "celulas": [{chave, rot, valor, sub, perda, abre}]},
-    `abre` = o cartão do prontuário que a célula abre."""
+    """{"frase": com `**` no que pesa ("" = sem a performance do mês), "resumo": a mesma numa linha, para a tela,
+    "celulas": [{chave, rot, valor, sub, perda, abre}]}, `abre` = o cartão do prontuário que a célula abre."""
     from . import qualidade_dado as QD
     u, x = u or {}, x or {}
     s = sol(serie)
@@ -257,7 +323,7 @@ def calcular(u: dict | None, x: dict | None, medidores: list[dict] | None, st: d
     conferencia = re.sub(r"\s*\(.*?\)", "", falhas[0]["titulo"]) if falhas else ""
     med = {m.get("chave"): m for m in medidores or []}
     celulas = [_c_sol(s, (med.get("meta") or {}).get("cls") in _BAIXO, conferencia, hoje), _c_trackers(x, st), _c_strings(st), _c_cos(x), _c_os(u, x)]
-    return {"frase": _frase(med, s, st, conferencia, hoje),
+    return {"frase": _frase(med, s, st, conferencia, hoje), "resumo": _resumo(med, s, conferencia, hoje),
             "celulas": [c for c in celulas if c], "ult": _dm(s["ult"], hoje) if s["ult"] else ""}
 
 

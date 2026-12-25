@@ -198,8 +198,8 @@ def test_registro_do_mes_e_o_teto(tmp_path):
 # ── a tela ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_caixa_vem_embutida_e_para_todos(tela, logado):
     """16/11/2026, Levi: "libera para todos" (era só administrador); e o retorno do time: "Tem que ser a caixa de texto
-    para a IA sem abrir uma janela". A caixa embutida segue no Painel da Visão do responsável; no prontuário ela virou a
-    janela do robô (25/12/2026, `test_comando_prontuario_topo_25_12.py`)."""
+    para a IA sem abrir uma janela". Desde 25/12/2026 ela é a janela do robô no prontuário e no Painel da Visão do
+    responsável (`test_comando_prontuario_topo_25_12.py`, `test_campo_painel_responsavel.py`); a rota solta segue viva."""
     p = logado.get("/t/campo/usinas/1").get_data(as_text=True)
     assert "data-pu-ia=" not in p and "/static/comando/ia.js" in p
     h = logado.get("/t/campo/usinas/1/ia?parcial=1").get_data(as_text=True)

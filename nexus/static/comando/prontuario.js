@@ -12,7 +12,7 @@
   // O desenho mora em comando/diag-ia.js desde 29/11/2026, o mesmo do Painel da Visão do responsável (Levi: "uma não
   // anula a outra, elas vão coexistir trazendo o mesmo resultado"). Sem a IA (sem chave, teto, erro), fica o parecer
   var diagEl = raiz.querySelector('[data-pu-diag]');
-  if (diagEl && window.fetch && window.NexusDiag) NexusDiag.ligar(diagEl, {chave: 'nexus.pu-diag.recolhido', blocos: true});
+  if (diagEl && window.fetch && window.NexusDiag) NexusDiag.ligar(diagEl, {chave: 'nexus.pu-diag.recolhido'});
 
   // o número, a barra e a pendência do alto levam ao cartão deles: ele abre, os outros fecham (a página não vira uma
   // parede de texto), fica marcado e sobe para a vista (Levi, 12/11/2026: "clicar e já se encaminhando para aquela

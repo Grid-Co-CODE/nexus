@@ -1,0 +1,30 @@
+{# O Nexus IA Insights da usina, num pedaço só (25/12/2026): o alto do prontuário e o Painel da Visão do responsável (Levi:
+   "essa visão aí do prontuário de insights ofensores tem que aparecer também ali na visão do responsável [...] quando a
+   pessoa clica na usina, tem que aparecer no mesmo estilo também"). Vem pelo comando/_topo.html.
+
+   A legenda diz de quem é (Levi: "Faltou só a legenda dizendo que aquilo era [...] o que está sendo dito é de uma IA").
+   A frase e os ofensores são CONTA do Nexus (comando/ofensores.py; Levi: "a usina está com a meta mês 42%, em PR 80%, por
+   causa disso, principais ofensores"), prontos com o pedaço. O que fazer é da IA, um por dia, em três colunas ("em vez
+   desse tem que fazer, pode fazer, pendente com outros ser abas, virem tipo colunas de um Kanban"), e entra por trás
+   (diag-ia.js). Sem a performance do mês não há frase calculada: vale a da IA e, antes dela, o parecer.
+
+   Pede `x` (a usina) e `p` (`prontuario_dados.contexto`). Sem a usina (o molde que o Painel copia no clique), sai vazio: a
+   frase e os ofensores entram pelo `NexusDiag.completar`, com este mesmo pedaço vindo de `/t/campo/usinas/<id>/ia/insights`. #}
+{% set of = p.ofensores if p is defined and p else {} %}
+<section class="pt-ia" aria-labelledby="pu-par-t"{% if x %} data-pu-diag="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/ia/diagnostico" data-pu-diag-usina="{{ x.usina_id }}" data-pu-diag-nome="{{ x.usina }}"{% else %} data-pu-diag-aberto{% endif %}>
+  <div class="pt-ia-leg">
+    <span class="pt-ia-selo"><i class="ph ph-sparkle" aria-hidden="true"></i> Nexus IA Insights</span>
+    <span class="pt-ia-de" data-pu-diag-hora></span>
+    <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true"{% if not of.celulas %} hidden{% endif %}><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
+  </div>
+  <h2 class="pt-ia-frase" id="pu-par-t" data-pu-diag-frase{% if of.frase %} data-pu-diag-calc{% endif %}>{% if of.frase %}{{ of.html }}{% elif x %}{{ p.parecer.titulo }}: {{ p.parecer.frase }}{% else %}Abrindo o Insights de hoje…{% endif %}</h2>
+  <div class="pt-dobra" data-pu-diag-dobra>
+    {% if of.celulas %}
+    <dl class="pt-of" aria-label="Principais ofensores">
+      {% for c in of.celulas %}<div title="{{ [c.valor, c.sub, c.perda]|select|join('; ') }}"><dt>{{ c.rot }}</dt><dd><a href="#pu-{{ c.abre }}" data-pu-abre="{{ c.abre }}">{{ c.valor }}</a>{% if c.nota %}<span>{{ c.nota }}</span>{% endif %}</dd></div>{% endfor %}
+    </dl>
+    {% endif %}
+    <div class="pt-blocos" data-pu-diag-corpo></div>
+  </div>
+  <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
+</section>

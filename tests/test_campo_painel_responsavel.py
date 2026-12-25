@@ -306,7 +306,8 @@ def test_o_nexus_ia_insights_de_cada_usina_no_painel(tela, logado):
     E aí o cara vai lá, clica e carrega o insight"; na 2ª (o campo para digitar a usina): "eu não quero essa barra de
     pesquisar [...] ele vai clicar na usina e usinas abaixo da performance, que não é usinas abaixo da performance, né?
     É todas as usinas [...] renomear [...] para usinas ordenadas pela performance". Uma linha, sem campo: o clique na
-    usina do quadro da Performance carrega o Insights dela embaixo da linha (o mesmo do prontuário); o dia a dia da meta,
+    usina do quadro da Performance carrega o Insights dela embaixo da linha (o mesmo pedaço do prontuário, vazio até lá:
+    25/12/2026, "tem que aparecer no mesmo estilo também"); o dia a dia da meta,
     que era o clique da linha, vira um botão ao lado do Ver prontuário. O Painel de todos não traz a linha."""
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
     i, f = html.index('<section class="pn-ia"'), html.index('<div class="pn-topo">')
@@ -323,6 +324,9 @@ def test_o_nexus_ia_insights_de_cada_usina_no_painel(tela, logado):
     assert "Dia a dia da meta" not in perf and "/meta\"" not in perf
     assert 'data-pn-ia-meta' in sec and "'/t/campo/responsaveis/usina/' + id + '/meta'" in html
     assert '<template id="pn-ia-modelo">' in sec and "comando/diag-ia.js" in html and "comando.css" in html
+    assert 'class="pt-ia"' in sec and "data-pu-diag-corpo" in sec and "data-pu-diag-calc" not in sec and "pt-of" not in sec
+    # o molde é o alto do prontuário (comando/_topo.html), sem a usina: a coluna dela só tem o nome, que o clique põe
+    assert 'class="pt-topo"' in sec and "pt-gente" not in sec and "pt-criar" not in sec
     todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
     assert 'class="pn-ia"' not in todos and "data-pn-ia-usina" not in todos
 
@@ -354,22 +358,46 @@ def test_a_usina_escolhida_carrega_o_insights_de_hoje():
 
 def test_a_conversa_com_a_ia_e_o_dossie_no_painel(tela, logado):
     """29/11/2026, Levi: "Eu senti falta do chat, de eu conseguir perguntar para IA coisas específicas ali da usina. E
-    também conseguir baixar o dossiê [...] pode deixar esse dossiê ao lado esquerdo de exportar relatório". A usina
-    clicada traz, embaixo do Insights, a mesma caixa do Nexus IA do prontuário (o pedaço `/ia?parcial=1` e o ia.js); e o
-    "Baixar dossiê" fica à esquerda do "Exportar relatório", apagado até a usina ser escolhida (baixa o dossiê dela)."""
+    também conseguir baixar o dossiê [...] pode deixar esse dossiê ao lado esquerdo de exportar relatório". Desde
+    25/12/2026 a conversa é o robô do canto, o mesmo do prontuário ("até o pergunte para IA também tem que estar do mesmo
+    jeito"): nasce escondido, sem usina, e o clique na usina diz de qual ele fala. O "Baixar dossiê" fica à esquerda do
+    "Exportar relatório", apagado até a usina ser escolhida (baixa o dossiê dela)."""
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe").get_data(as_text=True)
-    assert "comando/ia.js" in html and "'/ia') + '?parcial=1'" in html
+    assert html.count("comando/ia.js") == 1 and html.count("comando/robo-ia.js") == 1 and html.count("data-cia-painel") == 1
+    robo = html[html.index('<div class="cia cia--usina"'):]
+    assert robo[:robo.index(">")].endswith("data-cia hidden") and "data-cia-url" not in robo[:robo.index("</section>")]
+    assert "NexusRobo.usina(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1&chat=1', nome)" in html
     i_dos, i_rel = html.index("data-pn-dossie"), html.index("data-pn-rel")
     assert i_dos < i_rel                                                  # à esquerda do Exportar relatório
     bt = html[html.rindex("<", 0, i_dos):html.index(">", i_dos)]
     assert 'aria-disabled="true"' in bt and "Clique numa usina para baixar o dossiê dela" in bt
     assert "'/dossie.md') + '?baixar=1'" in html
     todos = logado.get("/t/campo/responsaveis?modo=painel&responsavel=*").get_data(as_text=True)
-    assert "data-pn-dossie" not in todos and "comando/ia.js" not in todos
+    assert "data-pn-dossie" not in todos and "comando/ia.js" not in todos and "data-cia" not in todos
+
+
+def test_a_frase_e_os_ofensores_da_usina_clicada_sao_os_do_prontuario(tela, logado):
+    """25/12/2026, Levi: "Essa visão aí do prontuário de insights ofensores tem que aparecer também ali na visão do
+    responsável [...] quando a pessoa clica na usina, tem que aparecer no mesmo estilo também". O Painel pede o pedaço
+    pronto (`/ia/insights`), que é o do prontuário, com a mesma conta: igual, letra por letra."""
+    import re as _re
+    r = logado.get("/t/campo/usinas/1/ia/insights")
+    ped = r.get_data(as_text=True)
+    assert r.status_code == 200 and "<html" not in ped.lower() and r.headers["Cache-Control"] == "no-store"
+    pront = logado.get("/t/campo/usinas/1").get_data(as_text=True)
+    def bloco(h):
+        return _re.sub(r"\s+", " ", h[h.index('<section class="pt-ia"'):h.index("</section>", h.index('<section class="pt-ia"'))])
+    assert bloco(ped) == bloco(pront) and 'class="pt-of"' in ped
+    # e a coluna da usina também: o estado e quem atende; os botões do Painel são outros (o Dia a dia da meta)
+    def coluna(h):
+        return _re.sub(r"\s+", " ", h[h.index('<p class="pt-estado"'):h.index("</dl>", h.index('<dl class="pt-gente"'))])
+    assert coluna(ped) == coluna(pront) and "data-pn-ia-meta" in ped and "pt-criar" not in ped
+    assert logado.get("/t/campo/usinas/999999/ia/insights").status_code == 404
 
 
 def test_o_clique_na_usina_ja_aquece_o_dossie_e_o_cartao_diz_o_tempo_todo():
-    """29/11/2026, Levi, perguntando "quais equipamentos mais dão problema" da Saturnino 1 no Painel: "Tá dizendo aí que a
+    """(Desde 25/12/2026 quem monta o dossiê no clique é o pedido da frase e dos ofensores, `/ia/insights`.)
+    29/11/2026, Levi, perguntando "quais equipamentos mais dão problema" da Saturnino 1 no Painel: "Tá dizendo aí que a
     IA demorou 4 segundos para responder, só que na verdade demorou uns 40". Os 4 s eram só da IA; o resto foi o Nexus
     montar o dossiê da usina com as fontes frias (medido: 4,3 s a 23,8 s frio, 0,6 s quente). O clique na usina já pede o
     dossiê por trás (as fontes ficam quentes enquanto ele lê o Insights), e o cartão da resposta diz o tempo inteiro, do
@@ -377,6 +405,9 @@ def test_o_clique_na_usina_ja_aquece_o_dossie_e_o_cartao_diz_o_tempo_todo():
     from pathlib import Path
     raiz = Path(__file__).resolve().parents[1]
     tpl = (raiz / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
-    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'})" in tpl
+    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/ia/insights')," in tpl and "NexusDiag.completar(el, h)" in tpl
+    rota = (raiz / "nexus" / "torres" / "comando" / "__init__.py").read_text(encoding="utf-8")
+    corpo = rota[rota.index("def usina_ia_insights("):]
+    assert "_dossie(usina_id)" in corpo[:corpo.index("@bp_usinas.route")]
     js = (raiz / "nexus" / "static" / "comando" / "ia.js").read_text(encoding="utf-8")
     assert "r.total_ms = total" in js and "' s no total ('" in js and "' s da IA)'" in js

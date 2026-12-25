@@ -1,5 +1,6 @@
-"""O alto novo do prontuário da usina e o robô da Nexus IA (25/12/2026, Levi: "deixar o máximo resumido, compacto, porém
-organizado"; "o que eu manteria aqui? Cliente e megawatt-pico"; "poderia ser um robozinho que fica ali suspenso ao lado
+"""O alto do prontuário da usina, a "usina ao lado", e o robô da Nexus IA (25/12/2026, Levi: "deixar o máximo resumido,
+compacto, porém organizado"; "o que eu manteria aqui? Cliente e megawatt-pico"; dos cinco esboços, "gostei dessa versão
+usina ao lado [...] Faltou só a legenda dizendo que aquilo era [...] de uma IA"; "poderia ser um robozinho que fica ali suspenso ao lado
 inferior direito, que nem é na parte de Comando, Contratos")."""
 from __future__ import annotations
 
@@ -20,17 +21,17 @@ def _alto(logado, url="/t/campo/usinas/1") -> str:
 
 def test_o_alto_so_tem_cliente_e_potencia_e_as_pessoas_na_ordem_dele(tela, logado):
     cab = _alto(logado).split("</header>", 1)[0]
-    onde = re.search(r'class="pt-onde"[^>]*>([^<]*)<', cab).group(1).strip()
-    assert onde.split(" · ")[0] == "Thopen" and len(onde.split(" · ")) <= 2      # cliente · MWp (a bancada não tem potência)
-    papeis = re.findall(r"<dt>([^<]+)</dt>", cab)
-    assert papeis and papeis == [p for p in ("Responsável O&amp;M", "Gestor do contrato", "Técnicos") if p in papeis]
+    assert "<div><dt>Cliente</dt><dd>Thopen</dd></div>" in cab                   # com a potência, "Thopen, 6,7 MWp"
+    assert re.findall(r"<dt>([^<]+)</dt>", cab)[:3] == ["Cliente", "Responsável O&amp;M", "Gestor do contrato"]
+    assert re.findall(r"<dt>([^<]+)</dt>", cab)[3:] in (["Técnicos"], ["Técnico"])
+    assert re.search(r'class="pt-estado" title="[^"]+, pelo COS"><i class="pu-ponto pu-ponto--\w+"', cab)
     assert "Supervisor de Campo" not in cab
 
 
-def test_os_botoes_mes_criar_os_e_mais_nesta_ordem(tela, logado):
+def test_os_botoes_criar_os_mes_e_mais_nesta_ordem(tela, logado):
     cab = _alto(logado).split("</header>", 1)[0]
     acoes = cab.split('class="pt-acoes"', 1)[1]
-    assert acoes.index("pt-mes") < acoes.index("pt-criar") < acoes.index("pt-mais")
+    assert acoes.index("pt-criar") < acoes.index("pt-mes") < acoes.index("pt-mais")
     mais = acoes.split("pt-mais", 1)[1]
     # comentários, relatório e dossiê ficam guardados no Mais, e a palavra "Conversa" saiu da tela
     assert mais.index("Comentários") < mais.index("Relatório em PDF") < mais.index("Dossiê para a IA")
@@ -55,6 +56,18 @@ def test_o_insights_e_um_bloco_so_com_os_ofensores_ja_na_pagina(tela, logado):
         assert rot in ia, rot
 
 
+def test_a_legenda_diz_que_e_ia_e_o_que_fazer_vem_em_colunas(tela, logado):
+    """A legenda (de quem é a leitura, e de quando) fica à vista, e não no passar do mouse; as três colunas ficam sempre no
+    lugar, como num Kanban, inclusive a vazia."""
+    ia = logado.get("/t/campo/usinas/1").get_data(as_text=True).split('class="pt-ia"', 1)[1].split("</section>", 1)[0]
+    leg = ia.split('class="pt-ia-leg"', 1)[1].split("<h2", 1)[0]
+    assert "Nexus IA Insights" in leg and "data-pu-diag-hora" in leg and "Recolher" in leg
+    js = (CSS / "comando/diag-ia.js").read_text(encoding="utf-8")
+    assert "'Feito por IA '" in js and "', com os números do Nexus'" in js and "pt-bl-vazio" in js
+    css = (CSS / "comando.css").read_text(encoding="utf-8")
+    assert re.search(r"\.pt-blocos\{[^}]*repeat\(3,minmax\(0,1fr\)\)", css)
+
+
 def test_o_robo_no_lugar_da_caixa_embutida(tela, logado):
     html = logado.get("/t/campo/usinas/1").get_data(as_text=True)
     assert 'data-cia-url="/t/campo/usinas/1/ia?parcial=1&amp;chat=1"' in html and "comando/robo-ia.js" in html
@@ -64,7 +77,7 @@ def test_o_robo_no_lugar_da_caixa_embutida(tela, logado):
     assert "<html" not in jan.lower() and 'data-ia-url="/t/campo/usinas/1/ia/perguntar"' in jan
     assert 'data-ia-lendo="Lendo o dossiê da usina"' in jan and "Pergunte sobre a Altair" in jan
     assert jan.count("data-ia-sugestao") == 3 and "Pensar mais" in jan and "Nova conversa" in jan
-    # a caixa embutida segue igual no Painel da Visão do responsável
+    # sem o `chat`, a rota segue dando a caixa solta (nenhuma tela a usa desde 25/12/2026; o Painel também é o robô)
     emb = logado.get("/t/campo/usinas/1/ia?parcial=1").get_data(as_text=True)
     assert 'class="ia ia--embutida"' in emb and "data-cia-menu" not in emb
 
@@ -79,7 +92,8 @@ def test_o_mes_fechado_tem_o_mesmo_alto(tela, logado):
     outro = re.search(r'class="pt-mes-op" href="(/t/campo/usinas/1\?mes=\d{4}-\d{2})"', html)
     if outro:                                       # a bancada pode não ter mês fechado: o do vigente vale assim mesmo
         m = logado.get(outro.group(1)).get_data(as_text=True)
-        assert 'class="pt-cab"' in m and 'class="pt-ia"' in m and "data-cia " not in m
+        assert 'class="pt-topo"' in m and 'class="pt-cab"' in m and 'class="pt-ia"' in m and "data-cia " not in m
+        assert "data-pm-de></span>" in m                          # "Feito por IA" só quando o diagnóstico sai
 
 
 def test_o_estilo_do_robo_mora_num_lugar_so():
