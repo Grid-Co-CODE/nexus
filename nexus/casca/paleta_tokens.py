@@ -45,9 +45,9 @@ def _bloco(css: str, seletor: str) -> dict:
 
 # o nome de cada cor para quem não programa (25/12/2026, quando a vista passou a ser de todos); o do CSS vem embaixo
 ROTULOS = {
-    "fundo": "Fundo da página", "superficie": "Cartão", "superficie-2": "Cartão com o mouse", "superficie-3": "Tom mais fundo",
-    "barra": "Barra do alto", "linha": "Linha", "linha-forte": "Contorno", "tinta": "Texto principal", "tinta-2": "Texto de apoio",
-    "mudo": "Texto discreto", "fraco": "Texto mais fraco", "verde": "Botão principal", "verde-hover": "Botão com o mouse",
+    "fundo": "Fundo da página", "superficie": "Cartão", "superficie-2": "Cartão ao passar o mouse", "superficie-3": "Área de apoio",
+    "barra": "Barra superior", "linha": "Linha", "linha-forte": "Contorno", "tinta": "Texto principal", "tinta-2": "Texto de apoio",
+    "mudo": "Texto discreto", "fraco": "Texto de menor destaque", "verde": "Botão principal", "verde-hover": "Botão ao passar o mouse",
     "verde-suave": "Fundo da tela aberta", "verde-texto": "Link e menu", "sobre-verde": "Texto do botão", "foco": "Contorno do foco",
     "faixa-verde": "Faixa de destaque", "ok": "Em dia", "alerta": "Atenção", "severo": "Severo", "critico": "Crítico", "erro": "Erro",
     "info": "Informação", "semcom": "Sem comunicação", "laranja": "Laranja", "fogo-nasa": "Foco de calor",

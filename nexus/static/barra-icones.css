@@ -61,13 +61,21 @@
   html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li a:hover{color:var(--tinta)}
   html[data-barra] .menu:not(.menu-buscando,.menu-procura) .torre li a[aria-current="page"]{color:var(--tinta);font-weight:600}
 }
-/* tela baixa: tudo cabe sem rolar; na mais baixa, só o símbolo (o nome vem na caixa do mouse e no painel) */
+/* tela baixa: a coluna aperta, e o nome fica SEMPRE. Até 25/12/2026 a mais baixa mostrava só o símbolo, e o notebook do Levi
+   (1536 x 864, uns 700 px de página a 100%) caía nela: "tem que aparecer mesmo com a tela menor". Se nem assim couber, rola. */
 @media (min-width:821px) and (max-height:860px){
   html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){gap:0;padding:1px 0}
   html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>i{height:26px;font-size:19px;line-height:26px}
 }
 @media (min-width:821px) and (max-height:720px){
-  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>span:not(.sr-only){position:absolute;width:1px;height:1px;
-    overflow:hidden;clip-path:inset(50%)}
-  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){padding:2px 0}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura){padding-top:4px;padding-bottom:4px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca{margin-bottom:0}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) .menu-busca-campo{height:26px}
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary){line-height:12px;
+    padding:clamp(1px,calc(1px + (100vh - 614px)/30),4px) 0}   /* a sobra da altura se reparte entre as 14 áreas (28 respiros); sem sobra, 1 px */
+  html[data-barra] .menu:not(.menu-buscando,.menu-procura) :is(.item-inicio,.torre summary)>i{width:44px;height:22px;border-radius:8px;font-size:17px;line-height:22px}
+}
+@media (min-width:821px) and (max-height:620px){
+  html[data-barra].menu-recolhido .menu:not(.menu-buscando,.menu-procura){padding-left:0;padding-right:0;scrollbar-width:thin}
+  html[data-barra].menu-recolhido .menu:not(.menu-buscando,.menu-procura)::-webkit-scrollbar{display:block}
 }

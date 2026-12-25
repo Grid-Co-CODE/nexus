@@ -73,14 +73,14 @@
 {% set a = amostra(menu) %}
 <p class="gc-eyebrow">Sua conta</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Personalização</h1>
-  {% call explica('Como vale') %}<p><b>Para quem.</b> Só para você, neste navegador. Noutro computador, escolha de novo.</p>
-  <p><b>Claro e escuro.</b> Cada paleta tem os dois, pelo botão Tema da sua conta.</p>
-  <p><b>O que não muda.</b> As cores de alerta são as mesmas em todas. O OS Creator e a Zeladoria seguem nas cores da Grid.</p>{% endcall %}</div>
-<p class="lead">Clique para escolher. Vale só para você, neste navegador.</p>
+  {% call explica('Como vale') %}<p><b>Onde vale.</b> As preferências ficam salvas neste navegador. Em outro computador, selecione-as novamente.</p>
+  <p><b>Claro e escuro.</b> Todas as paletas têm as duas versões. A troca é feita em Tema, no menu da conta.</p>
+  <p><b>O que não muda.</b> As cores de alerta são iguais em todas as paletas. O OS Creator e a Zeladoria mantêm as cores da Grid.</p>{% endcall %}</div>
+<p class="lead">Defina a barra lateral e as cores do Nexus neste navegador.</p>
 {% macro corpo() %}<span class="ps-corpo"><i class="ps-tit"></i><span class="ps-cx"><i></i><i class="ps-bt"></i></span><span class="ps-cx"><i></i><i class="ps-bt"></i></span></span>{% endmacro %}
 <form method="post" action="{{ raiz }}/t/base/personalizacao">
   <h2 class="ui-kicker" id="ps-barra">Barra lateral</h2>
-  <p class="mudo ps-cel">No celular, o menu é sempre a lista.</p>
+  <p class="mudo ps-cel">No celular, o menu é exibido em lista.</p>
   <div class="ps-grade ps-grade--barra" role="group" aria-labelledby="ps-barra">
     {% for id, nome, sub in barras %}
     <button class="ps-op" name="barra" value="{{ id }}" aria-pressed="{{ 'true' if id == minha_barra else 'false' }}">

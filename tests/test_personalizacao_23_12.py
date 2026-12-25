@@ -57,7 +57,7 @@ def test_a_barra_lateral_mostra_as_duas_amostras_com_as_areas_da_pessoa(logado):
     pag = logado.get(PAGINA).get_data(as_text=True)
     form = pag[pag.index('<form method="post" action="' + PAGINA):pag.index("</form>", pag.index('id="ps-paleta"'))]
     sempre, alternativo = form[:form.index('value="icones"')], form[form.index('value="icones"'):form.index('id="ps-paleta"')]
-    assert "Visual de sempre" in sempre and "Visual alternativo" in alternativo
+    assert "Visual padrão" in sempre and "Visual alternativo" in alternativo
     for amostra, simbolo in ((sempre, "ph ph-"), (alternativo, "ph-duotone ph-")):
         assert amostra.count(simbolo) == 6 and "Comando" in amostra and "COS" in amostra
     assert 'class="ps-vg">' in alternativo and 'class="ps-vg">' not in sempre            # só a alternativa mostra os grupos
@@ -212,3 +212,15 @@ def test_nenhum_fundo_lilas():
         for nome in ("fundo", "superficie", "superficie-2", "superficie-3", "barra"):
             (r, g, b), _a = PT._rgb(t[nome])
             assert not (r > g + 4 and b > g + 4), (paleta, tema, nome)
+
+
+def test_a_legenda_da_barra_aparece_em_toda_altura_de_tela():
+    """25/12/2026: abaixo de 720 px de altura a folha escondia o nome da área, e o notebook do Levi a 100% caía nela: "só
+    aparece os símbolos [...] tem que aparecer mesmo com a tela menor"."""
+    import re
+    from pathlib import Path
+    css = (Path(__file__).resolve().parents[1] / "nexus/static/barra-icones.css").read_text(encoding="utf-8")
+    baixas = re.split(r"@media \(min-width:821px\) and \(max-height:\d+px\)", re.sub(r"/\*.*?\*/", "", css, flags=re.S))[1:]
+    assert len(baixas) >= 2
+    for bloco in baixas:
+        assert ">span" not in bloco and "clip-path" not in bloco and "display:none" not in bloco

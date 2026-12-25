@@ -1272,8 +1272,9 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
 - **Onde se guarda:** nos cookies `nexus_barra` e `nexus_paleta` (1 ano, como o tema), e não no banco: é gosto, por navegador.
   Quem não escolheu nada não recebe nenhum CSS a mais. No template, `minha_barra` e `minha_paleta` (há telas com uma macro
   `barra` e uma variável `paleta` delas).
-- **A amostra de cada barra** sai com as áreas da própria pessoa (`personaliza.amostra`) e se chama "Visual de sempre" e
-  "Visual alternativo": no desenho de tracinhos, com o nome "Ícones", o Levi não reconheceu a opção (25/12/2026).
+- **A amostra de cada barra** sai com as áreas da própria pessoa (`personaliza.amostra`) e se chama "Visual padrão" e
+  "Visual alternativo": no desenho de tracinhos, com o nome "Ícones", o Levi não reconheceu a opção (25/12/2026). Os textos
+  daqui são os de uma plataforma profissional, sem coloquial ("de sempre", "é a de sempre"): pedido dele no mesmo dia.
 - **As cores de cada paleta** abrem pelos três pontos do cartão, para todos (25/12/2026, Levi: "a pessoa clica em três pontos
   de cada tema e vê a paleta"): um link para `/t/base/paleta?p=...`, que o script abre por cima da página. A Paleta Nexus saiu
   do menu da conta. O nome de cada cor para quem não programa é o `ROTULOS` do `paleta_tokens.py`.
@@ -1281,6 +1282,8 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
   clique (`t.primeira`). O servidor só reordena em grupos (`personaliza.GRUPOS`, `data-grupo` no 1º `<li>` de cada um);
   **tela nova de torre com grupos entra num deles**, senão cai em "Outras" e o teste acusa. Nasce recolhida e guarda o `[`
   à parte (`nexus.menu.icones`). Durante a busca e no celular ela é a lista.
+  **O nome embaixo do símbolo aparece em toda altura de tela** (25/12/2026): na tela baixa a coluna aperta e, abaixo de uns
+  620 px, rola; antes a legenda sumia no notebook a 100%.
 - **Paletas** (`static/paletas.css`): Grid, Fria, Quente, Dark, Cyberpunk e Indie, cada uma no escuro e no claro. Trocam só
   fundo, texto e destaque; **o semáforo e as séries não mudam**, e nenhum destaque é âmbar, laranja vivo ou vermelho.
   Token novo de fundo ou de destaque no `nexus.css` entra também nos blocos daqui. O OS Creator e a Zeladoria (molduras com

@@ -19,15 +19,15 @@ COOKIE_BARRA = "nexus_barra"
 COOKIE_PALETA = "nexus_paleta"
 
 BARRAS = (
-    ("lista", "Visual de sempre", "As áreas numa lista, que abre para baixo."),
-    ("icones", "Visual alternativo", "As áreas numa coluna de símbolos. Passe o mouse e as telas aparecem ao lado, em grupos."),
+    ("lista", "Visual padrão", "Áreas em lista, com as telas abaixo de cada uma."),
+    ("icones", "Visual alternativo", "Áreas em coluna, com ícone e legenda. As telas são exibidas ao lado, em grupos."),
 )
 # as cores de cada uma: static/paletas.css (só fundo, texto e destaque; o semáforo é o mesmo em todas)
 PALETAS = (
-    ("grid", "Grid", "O navy e o verde da Grid. É a de sempre."),
+    ("grid", "Grid", "Azul-marinho com o verde da Grid. Paleta padrão."),
     ("fria", "Fria", "Tons de azul-petróleo e gelo."),
     ("quente", "Quente", "Tons de café e areia, com o verde da Grid."),
-    ("dark", "Dark", "Cinza neutro no lugar do navy, com o verde da Grid."),
+    ("dark", "Dark", "Cinza neutro, com o verde da Grid."),
     ("cyberpunk", "Cyberpunk", "Ciano neon nas linhas e nos botões."),
     ("indie", "Indie", "Tons de pinho e pêssego."),
 )
