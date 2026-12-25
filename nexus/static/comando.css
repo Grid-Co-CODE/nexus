@@ -1269,6 +1269,10 @@ a.ins-titulo:hover{color:var(--verde-texto)}
 .cia-rolo .ia:has(.ia-turno) .ia-sugestoes { display: none; }
 .cia-rolo .ia-sugestao { font-size: 12.5px; padding: 5px 12px; }
 .cia-rolo .ia-turno { padding-top: 0; border-top: 0; gap: 8px; }
+.cia-rolo .ia-turno, .cia-rolo .ia-respostas { grid-template-columns: minmax(0, 1fr); }
+/* o "Baixar relatório de ..." é mais largo que a janela: numa linha só, ele esticava a conversa e cortava o texto à direita
+   (25/12/2026, na 1ª resposta de verdade do robô) */
+.cia-rolo .ia-rel-oferta { max-width: 100%; height: auto; min-height: 36px; padding-top: 7px; padding-bottom: 7px; white-space: normal; text-align: left; }
 .cia-rolo .ia-pergunta { max-width: 85%; border-radius: 14px 14px 4px 14px; background: var(--verde-suave); color: var(--tinta); font-size: 13.5px; }
 .cia-rolo .ia-respostas { justify-items: start; }
 .cia-rolo .ia-r { max-width: 92%; padding: 10px 12px; border: 0; border-radius: 14px 14px 14px 4px; background: var(--superficie-2); }

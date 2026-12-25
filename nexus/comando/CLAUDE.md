@@ -789,8 +789,8 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
   não está no dossiê é cálculo da IA ou invenção, e é por ali que se confere).
 - **Teto e registro:** `NEXUS_IA_TETO_USD` (**padrão US$ 30** desde 25/12/2026, Levi: "Aumenta o gasto, se você puder, para
   $30 por mês ali no geral"; era 12, de 19/11) por mês. Só os pagos somam (a grátis custa 0), então é o teto do Claude. A
-  conta de 25/12, pelo registro: o Haiku da noite, US$ 7,5 a 8 por mês; a pergunta no Sonnet, US$ 0,03 a 0,04 cada (71 no
-  mês), uns US$ 3. **Passou, o pago para e as
+  conta de 25/12, pelo registro: o Haiku da noite, US$ 7,5 a 8 por mês; a pergunta no Sonnet, US$ 0,054 na 1ª de verdade (12,2 s,
+  1.278 tokens de saída); com umas 80 por mês, uns US$ 4. **Passou, o pago para e as
   grátis respondem** (`pago_liberado`, `perguntar`): a pergunta não é recusada, o Claude não vem marcado, e a resposta diz
   que o teto foi atingido. É uma conta estimada pelos tokens (preço da tabela); o limite garantido é o da conta da
   Anthropic (crédito pré-pago, sem recarga automática). Cada

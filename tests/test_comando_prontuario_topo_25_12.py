@@ -88,5 +88,7 @@ def test_o_estilo_do_robo_mora_num_lugar_so():
     com, con = ((CSS / f).read_text(encoding="utf-8") for f in ("comando.css", "contratos.css"))
     for c in (".cia-chama {", ".cia-janela {", ".cia-rolo {", ".cia-balao {"):
         assert c in com and not re.search(rf"^{re.escape(c)}", con, re.M), c
+    # o botão "Baixar relatório de ..." quebra a linha dentro da janela, em vez de esticar a conversa
+    assert re.search(r"\.cia-rolo \.ia-rel-oferta \{[^}]*white-space: normal", com)
     contratos = (RAIZ / "torres/comando/templates/comando/contratos.html").read_text(encoding="utf-8")
     assert "filename='comando.css'" in contratos
