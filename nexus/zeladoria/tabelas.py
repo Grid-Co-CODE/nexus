@@ -64,6 +64,10 @@ COLUNA_USINA_MESTRE = "usina_mestre_id"
 for _aba in ("usinas", "ordens_servico", "contrato_os", "servicos_zeladoria", "rota_equipe", "danos_modulos",
              "criticidade_rondas", "cotacoes", "periodos", "fila_prioridade", "gastos_equipe", "financeiro_parcelas"):
     COLUNAS_NOVAS.setdefault(_aba, []).append((COLUNA_USINA_MESTRE, "bigint"))
+# 25/12/2026: o cliente que a usina tinha antes de o Registro mestre dizer outro. Quem escreve a usina pelo texto (cotação,
+# período, a OS e a ronda do Fracttal: "Cliente - Usina - UF") segue com o antigo, e a usina se acha pelos dois
+COLUNA_CLIENTE_ANTERIOR = "cliente_anterior"
+COLUNAS_NOVAS["usinas"].append((COLUNA_CLIENTE_ANTERIOR, "text"))
 
 # as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O
 # nome entra também na tupla do livro (`_APP` ou `HISTORICO`); aqui vão a chave e as colunas, na ordem. Ao ler, a tabela

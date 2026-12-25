@@ -1,5 +1,11 @@
 """O ID do Registro mestre na usina das tabelas da Zeladoria (24/12/2026, `nexus/zeladoria/usinas_mestre.py`). Estado
 montado à mão, com o gravador de verdade; nomes fictícios."""
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from nexus.cadastro.cifra import Cofre, gerar_chave
@@ -29,10 +35,11 @@ BASE = {"id": "text", "usina_id": "text", "usina": "text", "ufv": "text"}
 TIPOS = {"usinas": {"id": "text", "usina": "text", "cliente": "text", "codigo": "text", "cidade": "text", "uf": "text",
                     "capacidade_mwp": "numeric", "excluido": "boolean"},
          **{a: dict(BASE) for a in usinas_mestre.LIGACOES},
-         "cronograma_alteracoes": {"id": "text", "usina_id": "text"}}
+         "cronograma_alteracoes": {"id": "text", "usina_id": "text"},
+         "log": {"id": "bigint", "em": "date", "quem": "text", "acao": "text", "alvo": "text", "obs": "text"}}
 for _a, _cols in T.COLUNAS_NOVAS.items():
     if _a in TIPOS:
-        TIPOS[_a].update({c: t for c, t in _cols if c == T.COLUNA_USINA_MESTRE})
+        TIPOS[_a].update({c: t for c, t in _cols if c in (T.COLUNA_USINA_MESTRE, T.COLUNA_CLIENTE_ANTERIOR)})
 
 
 def _gravador(tmp_path, **abas):
@@ -56,6 +63,8 @@ def _volta(g, cadastro=CADASTRO):
     (_u("A", "Jatobá 1 e 2", cidade="Jatobá"), 12),                      # escrito igual, e o motor não casa
     (_u("A", "Aroeira", codigo="ven-aro100", cidade="Aroeira"), 13),     # o código, mesmo com o cliente diferente
     (_u("A", "Aroeira", cidade="Aroeira"), None),                        # nome igual em outro cliente, sem código
+    (_u("A", "Aroeira", codigo="ARO100", cidade="Aroeira"), 13),         # o nome e o código sem a sigla do cliente
+    (_u("A", "Aroeira Nova", codigo="ARO100", cidade="Aroeira"), None),  # só o código sem a sigla não basta
     (_u("A", "Quimera 1", codigo="SOL-QUI200"), None),                   # o código diz uma, o nome diz outra
     (_u("A", "Ipê Amarelo", cidade="Outra"), None),
 ])
@@ -100,6 +109,41 @@ def test_o_nome_de_duas_usinas_so_liga_com_o_cliente(tmp_path):
                   periodos=[{"id": "p1", "usina": "Cedro"}, {"id": "p2", "usina": "CEDRO - VENTOSUL"}])
     _volta(g)
     assert _ids(g, "periodos") == {"p1": None, "p2": 15}
+
+
+def test_a_usina_que_mudou_de_cliente_segue_o_registro_mestre_e_nao_solta_o_texto_antigo(tmp_path):
+    g = _gravador(tmp_path, usinas=[_u("USN-1", "Aroeira", codigo="VEN-ARO100", cidade="Aroeira"), _u("USN-2", "Quimera 1", "SOL NORTE")],
+                  cotacoes=[{"id": "c1", "usina": "AROEIRA - SOL NORTE"}, {"id": "c2", "usina": "Aroeira - VentoSul"}],
+                  criticidade_rondas=[{"id": "k1", "usina_id": None, "usina": "Sol Norte - Aroeira - SP"}])
+    r = _volta(g)
+    a, b = g.estado["abas"]["usinas"]
+    assert (a["cliente"], a["cliente_anterior"], a["usina_mestre_id"]) == ("VentoSul", "Sol Norte", 13)
+    assert b["cliente"] == "SOL NORTE" and not b.get("cliente_anterior")       # a grafia é da volta dos clientes
+    assert [x["obs"] for x in g.estado["abas"]["log"]] == ["Aroeira: Sol Norte → VentoSul"] and len(r["clientes"]) == 1
+    r = _volta(g)                                                            # a 2ª volta: nada solta, nada se grava
+    assert r["linhas"] == 0 and not r["clientes"] and g.estado["versao"] == 1
+    assert _ids(g, "cotacoes") == {"c1": 13, "c2": 13} and _ids(g, "criticidade_rondas") == {"k1": 13}
+    assert g.estado["abas"]["cotacoes"][0]["usina"] == "AROEIRA - SOL NORTE"  # o texto de quem escreveu não muda
+
+
+def test_o_app_acha_a_usina_pelo_cliente_de_antes():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("sem node nesta máquina")
+    html = (Path(__file__).resolve().parents[1] / "nexus/torres/zeladoria/clone/radar.html").read_text(encoding="utf-8")
+    ini = html.index("var _cacheRender = null;")
+    js = html[ini:html.index("function usinasFiltradas(){", ini)]
+    js = re.sub(r"var CLIENTE_ALIAS = \{[^}]*\}", "var CLIENTE_ALIAS = {}", js) + '''
+var US = [{id:"1", usina:"Aroeira 4", cliente:"VentoSul", clienteAnterior:"Sol Norte"}, {id:"2", usina:"Aroeira 3", cliente:"VentoSul", clienteAnterior:"Sol Norte"},
+          {id:"3", usina:"Cedro", cliente:"Sol Norte"}, {id:"4", usina:"Cedro", cliente:"VentoSul"}, {id:"5", usina:"Ipê", cliente:"VentoSul", clienteAnterior:"Sol Norte"}];
+function usinasAtivas(){ return US; } function usinaById(id){ return US.find(function(u){ return u.id === id; }); }
+var i = function(u){ return u ? u.id : null; };
+console.log(JSON.stringify([i(usinaPorNome("AROEIRA 4 - SOL NORTE")), i(usinaPorNome("Aroeira 3 - VentoSul")), i(usinaPorNome("CEDRO - SOL NORTE")),
+  i(usinaPorNome("Cedro")), i(usinaDaCriticidade({usina:"Sol Norte - Ipê 1- SP"})), i(usinaDaCriticidade({usina:"Sol Norte - Aroeira 4 - SP"})),
+  i(usinaDaCriticidade({usina:"Outro - Ipê - SP"}))]));'''
+    r = subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert json.loads(r.stdout) == ["1", "2", "3", None, "5", "1", None]
 
 
 def test_a_linha_que_trocou_de_usina_troca_de_id(tmp_path):

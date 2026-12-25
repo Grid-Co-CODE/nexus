@@ -839,16 +839,24 @@ depois da do cliente, só onde a gravação está ligada) grava o ID do Registro
 usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código antigo não muda e o app segue lendo por ele.
 - **Para cruzar com outro setor, use `usina_mestre_id`**, nunca o `usina_id` daqui.
 - **Como casa:** o mesmo código; o nome escrito igual no mesmo cliente; o motor do cadastro. Código e nome que discordam =
-  sem par. O nome igual em outro cliente não casa sem o código. Quem ficou sem par se liga acertando o código na aba Usinas.
+  sem par. O nome igual em outro cliente só casa com o código junto, inteiro ou sem a sigla do cliente ("CGU100" e
+  "THPN-CGU100"). Quem ficou sem par se liga acertando o código na aba Usinas.
+- **O cliente da usina também é o do Registro mestre** (25/12/2026; o Levi, sobre as 9 usinas que em dezembro foram para a
+  CGC: "Vale CGC"). A volta troca o `cliente` da usina ligada, guarda o de antes em `cliente_anterior` e deixa uma linha no
+  `log`. A cotação, o período e o Fracttal seguem escrevendo com o cliente antigo ("Cliente - Usina - UF"): por isso a usina se
+  acha pelos DOIS nomes, aqui (`_Textos`) e no app (`usinaEDoCliente`, `usinaCompativelCliente`); comparar só com `u.cliente`
+  solta a cotação e a ronda da usina que mudou. Trocar o cliente na aba Usinas não dura: a troca é no Registro mestre.
+- **A meta do Farol Contratual vem da regra do cliente** (`regras_cliente_zeladoria`, `zeladoria_contratual`): a usina que muda
+  para um cliente sem linha lá fica sem meta até alguém cadastrar o que o contrato dele pede.
 - **As tabelas só com texto** ("USINA - CLIENTE") ligam quando ele diz uma usina e uma só: a parcela de várias usinas
   ("A + B") fica vazia de propósito, e o `cronograma_alteracoes` (histórico) não é reescrito, liga pela usina.
 - A linha que trocou de usina ganha o ID certo na volta seguinte (até uma hora).
 - A conferência diária das ligações (`nexus/dados/conferencia.py`) confere essa coluna, e só ela, nas tabelas daqui.
 
 **Como provar.** `tests/test_zeladoria_usinas_mestre.py`. O ensaio com o dado real, sem gravar (24/12/2026, `usinas_mestre.ligar`
-sobre o banco): 257 das 258 usinas ativas ligadas (136 pelo código, 119 pelo nome, 2 pelo motor), nenhum ID repetido, e a 2ª
+sobre o banco; refeito em 25/12): as 258 usinas ativas ligadas, 9 com o cliente trocado, nenhum ID repetido, e a 2ª
 volta não troca nada. Todas as OS, contratos, serviços e rotas ligam; cotações 166 de 177, períodos 73 de 74, fila 29 de 31,
-gastos 547 de 574 (27 sem usina), parcelas 266 de 418 (37 sem usina, 89 com várias), criticidade 76 de 144 (o resto está
+gastos 547 de 574 (27 sem usina), parcelas 266 de 418 (37 sem usina, 89 com várias), criticidade 77 de 144 (o resto está
 escrito como no Fracttal, com o "1" que a usina daqui não leva). **No ar**, depois de subir: o log diz "o ID do Registro mestre em N linhas", e a aba Usinas mostra
 Supervisor e Técnico nas usinas que saíam com "—" por estarem com outro cliente no cadastro.
 

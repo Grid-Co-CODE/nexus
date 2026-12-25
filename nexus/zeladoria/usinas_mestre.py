@@ -12,9 +12,14 @@ antigo (`usina_id`, `usina`, `ufv`) não muda: o app da Zeladoria continua lendo
 Como a usina casa (`casar`), da prova mais forte à mais fraca:
 1. o mesmo código (o "THPN-PHS300" que os dois lados têm);
 2. o mesmo nome, escrito igual, dentro do mesmo cliente (o motor não casa o "1 e 2" com ele mesmo);
-3. o motor do cadastro (`cadastro/casamento.py`: nome, cidade, UF e potência, dentro do mesmo cliente).
+3. o motor do cadastro (`cadastro/casamento.py`: nome, cidade, UF e potência, dentro do mesmo cliente);
+4. o nome escrito igual e o código igual menos a sigla do cliente na frente ("CGU100" e "THPN-CGU100"), em qualquer cliente.
 Código e nome apontando para usinas diferentes = sem par: ligação errada é pior que ligação faltando. O nome igual em outro
 cliente também não casa sem o código.
+
+O cliente da usina ligada é o do Registro mestre (25/12/2026, o Levi sobre as usinas que mudaram de dono: "Vale CGC"): a volta
+troca a coluna `cliente` da usina e guarda o nome de antes em `cliente_anterior`, porque a cotação, o período e o Fracttal
+continuam escrevendo a usina com o cliente antigo; aqui e no app (`usinaEDoCliente`) ela se acha pelos dois nomes.
 
 As tabelas (`LIGACOES`): a que tem o código da Zeladoria vai por ele; a que só tem o texto ("USINA - CLIENTE") vai pelo
 texto, e só quando ele diz uma usina e uma só (a parcela de "A + B + C" fica vazia). Texto que casa com duas = vazio.
@@ -28,12 +33,16 @@ from __future__ import annotations
 import re
 import threading
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 
 from ..cadastro import casamento
 from . import tabelas as T
 
 SISTEMA = {"status": "aprovado", "papel": "HEAD", "email": "nexus:usinas-do-registro-mestre"}
 COLUNA = T.COLUNA_USINA_MESTRE
+ANTERIOR = T.COLUNA_CLIENTE_ANTERIOR
+ACAO = "cliente-da-usina-pelo-registro-mestre"
+_BRT = timezone(timedelta(hours=-3))
 # {tabela: (a coluna com o código da Zeladoria ou None, a coluna com o texto ou None)}
 LIGACOES = {
     "ordens_servico": ("usina_id", None), "contrato_os": ("usina_id", None), "servicos_zeladoria": ("usina_id", None),
@@ -68,12 +77,17 @@ class Cadastro:
     def __init__(self, usinas, clientes):
         nomes = {_id(c.get("cliente_id")): c.get("nome") or "" for c in clientes or []}
         self.ids, self._codigo, self._nome, self._do_cliente = set(), {}, {}, {}
+        self.cliente, self._nome_e_codigo = {}, {}
         for u in usinas or []:
             uid = _id(u.get("usina_id"))
             if uid is None or _excluida(u):
                 continue
             cli = _norm(nomes.get(_id(u.get("cliente_id"))))
             self.ids.add(uid)
+            self.cliente[uid] = str(nomes.get(_id(u.get("cliente_id"))) or "").strip()
+            sem_sigla = _norm(u.get("codigo")).split("-")[-1].strip()
+            if sem_sigla:
+                self._nome_e_codigo.setdefault((_norm(u.get("nome")), sem_sigla), set()).add(uid)
             if _norm(u.get("codigo")):
                 self._codigo.setdefault(_norm(u["codigo"]), set()).add(uid)
             self._nome.setdefault((cli, _norm(u.get("nome"))), set()).add(uid)
@@ -100,22 +114,28 @@ class Cadastro:
             if por_nome and por_nome != por_codigo:
                 return None
             return next(iter(por_codigo)), "código"
-        return (next(iter(por_nome)), como) if por_nome else None
+        if por_nome:
+            return next(iter(por_nome)), como
+        juntos = self._nome_e_codigo.get((nome, codigo.split("-")[-1].strip()), set()) if nome and codigo else set()
+        return (next(iter(juntos)), "nome e código sem a sigla") if len(juntos) == 1 else None
 
 
 class _Textos:
     """O texto de uma tabela -> a usina da Zeladoria, quando ele diz uma usina e uma só: "Usina - Cliente" (o rótulo que o
-    app grava), "Cliente - Usina" (o do financeiro; com " - UF" no fim, o da criticidade) ou o nome sozinho, se só uma usina ativa o tem."""
+    app grava), "Cliente - Usina" (o do financeiro; com " - UF" no fim, o da criticidade) ou o nome sozinho, se só uma usina
+    ativa o tem. O cliente vale o de agora, o de antes e o do Registro mestre."""
 
-    def __init__(self, usinas: list, par: dict):
+    def __init__(self, usinas: list, par: dict, cliente: dict):
         self._por = {}
         for u in usinas:
-            nome, cli = _norm(u.get("usina")), _norm(u.get("cliente"))
+            nome = _norm(u.get("usina"))
             if not nome:
                 continue
-            uid = str(u.get("id"))
-            for texto in {nome, f"{nome} - {cli}", f"{cli} - {nome}", f"ufv {nome}"}:
-                self._por.setdefault(texto, set()).add(uid)
+            textos = {nome, f"ufv {nome}"}
+            for cli in {_norm(u.get("cliente")), _norm(u.get(ANTERIOR)), _norm(cliente.get(par.get(str(u.get("id")))))} - {""}:
+                textos |= {f"{nome} - {cli}", f"{cli} - {nome}"}
+            for texto in textos:
+                self._por.setdefault(texto, set()).add(str(u.get("id")))
         self._par = par
 
     def mestre(self, texto) -> int | None:
@@ -127,8 +147,8 @@ class _Textos:
 
 def ligar(abas: dict, usinas_cadastro, clientes_cadastro, chaves: dict | None = None) -> tuple[dict, dict]:
     """O ensaio, sem gravar: ({aba: [{chave, usina_mestre_id}]} só do que muda, o resumo). O resumo: `usinas` (ativas),
-    `ligadas`, `sem_par` [id da Zeladoria], `repetidas` [ID do Registro mestre com duas usinas ativas aqui] e `tabelas`
-    {aba: {"linhas", "ligadas"}}."""
+    `ligadas`, `sem_par` [id da Zeladoria], `repetidas` [ID do Registro mestre com duas usinas ativas aqui], `clientes`
+    [(id, usina, de, para)] e `tabelas` {aba: {"linhas", "ligadas"}}."""
     cad = Cadastro(usinas_cadastro, clientes_cadastro)
     usinas = [u for u in abas.get("usinas") or [] if not _excluida(u)]
     par, mudou, tabelas = {}, {}, {}
@@ -145,10 +165,20 @@ def ligar(abas: dict, usinas_cadastro, clientes_cadastro, chaves: dict | None = 
             mudou.setdefault(aba, []).append({chave: linha.get(chave), COLUNA: novo})
         return novo
 
+    clientes = []
     for u in usinas:
         r = cad.casar(u)
         par[str(u.get("id"))] = anotar("usinas", u, r[0] if r else None, guarda_o_antigo=True)
-    textos = _Textos(usinas, par)
+        # só com o par achado AGORA: o que ficou de antes pode ser de uma linha que virou outra usina
+        novo, atual = cad.cliente.get(r[0]) if r else None, str(u.get("cliente") or "").strip()
+        if novo and _norm(novo) != _norm(atual):
+            clientes.append((u.get("id"), u.get("usina"), atual, novo))
+            chave = (chaves or {}).get("usinas") or "id"
+            linhas = mudou.setdefault("usinas", [])
+            if not linhas or linhas[-1].get(chave) != u.get(chave):
+                linhas.append({chave: u.get(chave)})
+            linhas[-1].update({"cliente": novo, **({ANTERIOR: atual} if atual else {})})
+    textos = _Textos(usinas, par, cad.cliente)
     for aba, (col_id, col_texto) in LIGACOES.items():
         for l in abas.get(aba) or []:
             codigo = str(l.get(col_id) or "") if col_id else ""
@@ -157,7 +187,7 @@ def ligar(abas: dict, usinas_cadastro, clientes_cadastro, chaves: dict | None = 
     vezes = Counter(v for v in par.values() if v is not None)
     return mudou, {"usinas": len(usinas), "ligadas": sum(vezes.values()),
                    "sem_par": sorted(k for k, v in par.items() if v is None),
-                   "repetidas": sorted(v for v, n in vezes.items() if n > 1), "tabelas": tabelas}
+                   "repetidas": sorted(v for v, n in vezes.items() if n > 1), "clientes": clientes, "tabelas": tabelas}
 
 
 def sincronizar(g, usinas_cadastro, clientes_cadastro) -> dict:
@@ -170,9 +200,14 @@ def sincronizar(g, usinas_cadastro, clientes_cadastro) -> dict:
     try:
         with g._trava:
             mudou, resumo = ligar(g.estado["abas"], usinas_cadastro, clientes_cadastro, g.estado.get("chaves"))
-            if mudou:
-                g.aplicar([{"op": "upsert", "view": f"rf_{aba}", "linhas": ls} for aba, ls in mudou.items()],
-                          SISTEMA, g.estado["versao"], interno=True)
+            ops = [{"op": "upsert", "view": f"rf_{aba}", "linhas": ls} for aba, ls in mudou.items()]
+            if resumo["clientes"] and "log" in g.estado["abas"]:
+                hoje = datetime.now(_BRT).date().isoformat()
+                ops.append({"op": "insert", "view": "rf_log", "linhas": [
+                    {"em": hoje, "quem": SISTEMA["email"], "acao": ACAO, "alvo": str(uid),
+                     "obs": f"{usina}: {de or 'sem cliente'} → {para}"} for uid, usina, de, para in resumo["clientes"]]})
+            if ops:
+                g.aplicar(ops, SISTEMA, g.estado["versao"], interno=True)
             return {"linhas": sum(len(ls) for ls in mudou.values()), **resumo}
     finally:
         _UMA_VEZ.release()

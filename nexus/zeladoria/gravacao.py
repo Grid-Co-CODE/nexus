@@ -679,6 +679,8 @@ def uma_volta_das_usinas(g: Gravador) -> dict:
     if r["linhas"]:
         log.info("zeladoria: o ID do Registro mestre em %s linhas (%s de %s usinas ligadas)", r["linhas"], r["ligadas"],
                  r["usinas"])
+    for uid, usina, de, para in r.get("clientes") or []:
+        log.info("zeladoria: o cliente da usina pelo Registro mestre: %s %r, %r -> %r", uid, usina, de, para)
     if r.get("sem_par") or r.get("repetidas"):
         log.info("zeladoria: usinas sem par no Registro mestre: %s; ID repetido: %s", r["sem_par"], r["repetidas"])
     return r

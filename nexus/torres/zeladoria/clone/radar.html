@@ -2162,9 +2162,9 @@ function usinaPorNomeCalc(nome){
   var partes = String(nome).split(/\s+-\s+/).map(function(x){ return x.trim(); }).filter(Boolean);
   if (partes.length >= 2) {
     var cli = partes[partes.length - 1], nm = partes.slice(0, -1).join(' - ');
-    var porCliente = ativas.filter(function(u){ return clientesCompativeis(u.cliente, cli) && semAcentoLower(u.usina) === semAcentoLower(nm); });
+    var porCliente = ativas.filter(function(u){ return usinaCompativelCliente(u, cli) && semAcentoLower(u.usina) === semAcentoLower(nm); });
     if (porCliente.length === 1) return porCliente[0];
-    if (ativas.some(function(u){ return clientesCompativeis(u.cliente, cli); })) { var sc = casarUsinaSolto(cli, nm, ativas); if (sc) return sc; }
+    if (ativas.some(function(u){ return usinaCompativelCliente(u, cli); })) { var sc = casarUsinaSolto(cli, nm, ativas); if (sc) return sc; }
   }
   return partes.length >= 3 ? null : casarUsinaSolto(null, nome, ativas);
 }
@@ -2203,6 +2203,10 @@ var CLIENTE_ALIAS = { ZLTRECHO01 };
 var ROMANOS = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6 };
 function clienteNorm(s){ var c = semAcentoLower(s); return CLIENTE_ALIAS[c] || c; }
 function clientesCompativeis(a, b){ a = clienteNorm(a); b = clienteNorm(b); return !!a && !!b && (a === b || a.indexOf(b) === 0 || b.indexOf(a) === 0); }
+/* 25/12/2026: a usina que mudou de cliente no Registro mestre guarda o de antes (`clienteAnterior`, só o servidor grava).
+   Cotação, período, ronda e OS do Fracttal seguem escritos com o antigo: a usina se acha pelos dois. */
+function usinaEDoCliente(u, cliente){ var c = semAcentoLower(cliente); return semAcentoLower(u.cliente) === c || (!!u.clienteAnterior && semAcentoLower(u.clienteAnterior) === c); }
+function usinaCompativelCliente(u, cliente){ return clientesCompativeis(u.cliente, cliente) || clientesCompativeis(u.clienteAnterior, cliente); }
 function chaveNomeUsina(nome){
   var s = semAcentoLower(nome).replace(/\([^)]*\)/g, ' ').replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
   var nums = [];
@@ -2234,7 +2238,7 @@ function casarUsinaSolto(cliente, nome, ativas){
   var k = cliente + '|' + nome + '|' + ativas.length;
   if (k in _cacheCasamentoSolto) { var id = _cacheCasamentoSolto[k]; return id ? ativas.find(function(u){ return u.id === id; }) || null : null; }
   var r = chaveNomeUsina(nome), achada = null;
-  var doCliente = ativas.filter(function(u){ return cliente == null || clientesCompativeis(u.cliente, cliente); }).map(function(u){ return { u: u, k: chaveNomeUsina(u.usina) }; });
+  var doCliente = ativas.filter(function(u){ return cliente == null || usinaCompativelCliente(u, cliente); }).map(function(u){ return { u: u, k: chaveNomeUsina(u.usina) }; });
   var tentativas = [
     function(x){ return x.k.base === r.base; },
     function(x){ return r.base.length >= 8 && x.k.base.length >= 8 && distancia1(x.k.base, r.base); },
@@ -2258,10 +2262,10 @@ function usinaDaCriticidade(c){
   if (partes.length >= 3) {
     var cliente = partes[0];
     var nome = partes.slice(1, partes.length - 1).join(' - ');
-    var porClienteNome = ativas.filter(function(u){ return semAcentoLower(u.cliente) === semAcentoLower(cliente) && semAcentoLower(u.usina) === semAcentoLower(nome); });
+    var porClienteNome = ativas.filter(function(u){ return usinaEDoCliente(u, cliente) && semAcentoLower(u.usina) === semAcentoLower(nome); });
     if (porClienteNome.length === 1) return porClienteNome[0];
     var nomeSemNumero = nome.replace(/\s+\d+$/, '').trim();
-    var porClienteNomeSemNumero = ativas.filter(function(u){ return semAcentoLower(u.cliente) === semAcentoLower(cliente) && !/\s\d+$/.test((u.usina||'').trim()) && semAcentoLower(u.usina) === semAcentoLower(nomeSemNumero); });
+    var porClienteNomeSemNumero = ativas.filter(function(u){ return usinaEDoCliente(u, cliente) && !/\s\d+$/.test((u.usina||'').trim()) && semAcentoLower(u.usina) === semAcentoLower(nomeSemNumero); });
     if (porClienteNomeSemNumero.length === 1) return porClienteNomeSemNumero[0];
     var solta = casarUsinaSolto(cliente, nome, ativas);
     if (solta) return solta;
@@ -17673,7 +17677,7 @@ function prioridadeParaLinha(p){
     concluido: !!p.concluido, concluido_em:p.concluidoEm||null, excluido: !!p.excluido, excluido_em:p.excluidoEm||null, excluido_por:p.excluidoPor||null };
 }
 function linhaParaUsina(r){
-  return { id:r.id, usina:r.usina, codigo:r.codigo, status:r.status, cliente:r.cliente,
+  return { id:r.id, usina:r.usina, codigo:r.codigo, status:r.status, cliente:r.cliente, clienteAnterior:r.cliente_anterior||null,
     areaHa: r.area_ha==null?null:Number(r.area_ha), capacidadeMwp: r.capacidade_mwp==null?null:Number(r.capacidade_mwp),
     numeroModulos: r.numero_modulos==null?null:Number(r.numero_modulos), fabricanteModulos:r.fabricante_modulos,
     numeroInversores: r.numero_inversores==null?null:Number(r.numero_inversores), cidade:r.cidade, uf:r.uf,
@@ -19994,7 +19998,7 @@ function candidatosUsina(codigo, nome, cliente){
   }
   var alvo = semAcentoLower(nome);
   var porNome = ativas.filter(function(u){ return semAcentoLower(u.usina) === alvo; });
-  if (cliente && String(cliente).trim()) return porNome.filter(function(u){ return semAcentoLower(u.cliente) === semAcentoLower(cliente); });
+  if (cliente && String(cliente).trim()) return porNome.filter(function(u){ return usinaEDoCliente(u, cliente); });
   return porNome;
 }
 function usinaExistente(codigo, nome, cliente){ var l = candidatosUsina(codigo, nome, cliente); return l.length === 1 ? l[0] : null; }
@@ -20075,7 +20079,7 @@ function onArquivoUsinasSelecionado(ev){
           var original = function(x){ return livre(x) && x.id !== idPlanilha; };
           var ativasImp = (state.usinas || []).filter(livre);
           var porCodigoImp = obj.codigo ? ativasImp.filter(function(u){ return u.codigo && semAcentoLower(u.codigo) === semAcentoLower(obj.codigo); }) : [];
-          var porNomeImp = ativasImp.filter(function(u){ return semAcentoLower(u.usina) === semAcentoLower(obj.usina) && (!obj.cliente || semAcentoLower(u.cliente) === semAcentoLower(obj.cliente)); });
+          var porNomeImp = ativasImp.filter(function(u){ return semAcentoLower(u.usina) === semAcentoLower(obj.usina) && (!obj.cliente || usinaEDoCliente(u, obj.cliente)); });
           var jaVista = idPlanilha ? usinaPorIdPlanilha(idPlanilha) : null;
           var oCod = porCodigoImp.filter(original), oNome = porNomeImp.filter(original);
           var existente = (livre(jaVista) ? jaVista : null)
