@@ -9,7 +9,7 @@
    que a viu. A conta e as regras dos alertas estão em nexus/pcm/inventario/series.py. Só leitura: nada vai ao Fracttal. A
    barra e os números do alto filtram na própria página (filtro-local.js); o endereço com ?filtro= já chega filtrado. Abaixo de 640 px a tabela vira cartões, como as outras do Almoxarifado (o data-r é o rótulo). #}
 {% from "_explica.html" import explica %}
-{% from "pcm/_almox_filtro.html" import kpi, barra, linha %}
+{% from "pcm/_almox_filtro.html" import kpi, linha %}
 <div class="pg alm inv">
 <p class="gc-eyebrow">PCM</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Almoxarifado</h1>
@@ -22,6 +22,10 @@
     peça. A mesma série vista em várias contagens é a mesma unidade, no almoxarifado e na usina da contagem mais nova. A
     avariada conta pela peça boa. Não entram a contagem cancelada pelo PCM, a série em branco e a peça da
     curadoria que não tem número.</p>
+  <p><b>Tipo de equipamento.</b> É a palavra com que o nome da peça começa no catálogo (Inversor, TCU, Unidut, SmartLogger). O
+    que não começa por nenhum dos tipos conhecidos fica em "Sem tipo".</p>
+  <p><b>Código fora do catálogo.</b> O PCM cadastrou a peça pela Curadoria, mas o catálogo do Fracttal que o App lê não a traz
+    hoje. A tela mostra o que o técnico escreveu na contagem.</p>
   <p><b>Sem número.</b> O técnico marcou "Plaqueta ilegível ou sem número" e mandou a foto. Como não há série para reconhecer a
     unidade, vale só a última contagem da peça em cada almoxarifado.</p>
   <p><b>Em dois lugares.</b> A última contagem de dois almoxarifados traz a mesma série da mesma peça: ela aparece nos dois.</p>
@@ -46,7 +50,24 @@
 </nav>
 
 {% if linhas %}
-{{ barra('sr-f', f_barra, 'Série, peça, código ou usina') }}
+{# os filtros no padrão do Histórico de OS (static/filtros-os.js), a pedido do Levi (25/12/2026): a busca, o botão Filtros e uma
+   etiqueta por filtro aplicado. Quem filtra continua sendo o filtro-local.js, na própria página #}
+{% macro lista(nome, rotulo, todos, opcoes, valor, rotulos={}) %}
+  <label><span class="gc-rotulo">{{ rotulo }}</span>
+    <select class="gc-campo" name="{{ nome }}" data-fl>
+      <option value="">{{ todos }}</option>
+      {% for v in opcoes %}<option value="{{ v }}" data-rotulo="{{ rotulos.get(v, v) }}"{% if v == valor %} selected{% endif %}>{{ rotulos.get(v, v) }}</option>{% endfor %}
+    </select></label>
+{% endmacro %}
+<form class="sr-filtros" method="get" id="sr-f" data-filtro-local data-fo="local">
+  <label><span class="gc-rotulo">Buscar</span>
+    <input class="gc-campo" type="search" name="busca" autocomplete="off" placeholder="Série, peça, código ou usina" data-fl-texto="contem"></label>
+  {{ lista('tipo', 'Tipo de equipamento', 'Todos', tipos, tipo) }}
+  {{ lista('cliente', 'Cliente', 'Todos', f_barra.clientes, f_barra.cliente) }}
+  {{ lista('usina', 'Usina', 'Todas', f_barra.usinas, f_barra.usina) }}
+  {{ lista('filtro', 'Situação', 'Todas', filtros, filtro, filtros) }}
+  <a href="?" data-fl-limpar data-fo-some hidden>Limpar</a>
+</form>
 <section class="inv-card sr-card">
   <div class="inv-card-cab">
     <h3>Unidades (<span data-fl-conta="sr-f">{{ linhas|rejectattr('oculta')|list|length }}</span>)</h3>
@@ -57,9 +78,9 @@
     <thead><tr><th data-ord>Nº de série</th><th data-ord>Peça</th><th data-ord>Almoxarifado</th><th data-ord>Situação</th><th data-ord="desc">Vista em</th>{% if pode %}<th>Fotos</th>{% endif %}<th>Contagem</th></tr></thead>
     <tbody>
     {% for u in linhas %}
-    <tr{{ linha(u, u.busca) }} data-f-filtro="{{ u.filtros }}" data-cu-grupo{% if u.oculta %} hidden{% endif %}>
+    <tr{{ linha(u, u.busca) }} data-f-filtro="{{ u.filtros }}" data-f-tipo="{{ u.tipo }}" data-cu-grupo{% if u.oculta %} hidden{% endif %}>
       <td data-r="Nº de série"><span class="alm-v">{% if u.serie %}<span class="alm-cod sr-serie{% if u.serie|length > 24 %} sr-serie--longa{% endif %}">{{ u.serie }}</span>{% else %}<span class="mudo">Sem número legível</span>{% endif %}</span></td>
-      <td data-r="Peça"><span class="alm-v">{% if u.codigo %}<span class="alm-cod sr-serie">{{ u.codigo }}</span>{% if u.nome %}<span class="alm-det">{{ u.nome }}</span>{% endif %}{% else %}{# na curadoria a "peça" é o que o técnico escreveu, às vezes um parágrafo: aqui vai o começo, e o texto inteiro no passar do mouse #}<span title="{{ u.nome }}">{{ (u.nome or '—')|truncate(60, False, '…', 0) }}</span>{% endif %}</span></td>
+      <td data-r="Peça"><span class="alm-v">{% if u.codigo %}<span class="alm-cod sr-serie">{{ u.codigo }}</span>{% if u.nome %}<span class="alm-det" title="{{ u.nome }}">{{ u.nome|truncate(90, False, '…', 0) }}</span>{% endif %}{% if u.fora %}<span class="alm-det sr-fora" title="O catálogo do App não tem este código: o cadastro saiu do Fracttal ou ainda não chegou. O nome é o que o técnico escreveu.">Código fora do catálogo</span>{% endif %}{% else %}{# na curadoria a "peça" é o que o técnico escreveu, às vezes um parágrafo: aqui vai o começo, e o texto inteiro no passar do mouse #}<span title="{{ u.nome }}">{{ (u.nome or '—')|truncate(60, False, '…', 0) }}</span>{% endif %}</span></td>
       <td data-r="Almoxarifado"><span class="alm-v">{% set o = almox_nome(u.almox, u.usina) %}{{ o.nome }}{% if o.det %}<span class="alm-det">{{ o.det }}</span>{% endif %}</span></td>
       <td data-r="Situação"><span class="alm-v">
         {% if u.situacao == 'avariada' %}<span class="inv-selo inv-selo--alerta">Avariada</span>
@@ -74,7 +95,7 @@
         {% for f in chegaram %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?v={{ f.versao }}" data-cu-legenda="{{ f.rotulo }} · {{ 'série ' ~ u.serie if u.serie else 'sem número legível' }}" aria-label="Ampliar a foto: {{ f.rotulo }}" title="{{ f.rotulo }}"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ f.foto_id }}.jpg?mini=1&amp;v={{ f.versao }}" alt=""></button>{% endfor %}
         {% if not u.fotos %}<span class="mudo">sem foto</span>{% elif chegaram|length < u.fotos|length %}<span class="alm-det">{{ falta_a_foto if not chegaram else 'uma ainda não chegou' }}</span>{% endif %}
       </span></td>{% endif %}
-      <td data-r="Contagem"><span class="alm-v">{% if u.contagem_id %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ u.contagem_id|urlencode }}">Abrir</a>{% else %}—{% endif %}</span></td>
+      <td data-r="Contagem"><span class="alm-v">{% if u.contagem_id %}<a class="inv-abrir" href="{{ raiz }}/t/pcm/pecas/inventario/{{ u.contagem_id|urlencode }}?linha={{ u.linha|urlencode }}#contagem">Abrir</a>{% else %}—{% endif %}</span></td>
     </tr>
     {% endfor %}
     <tr data-fl-vazio="sr-f"{% if linhas|rejectattr('oculta')|list %} hidden{% endif %}><td colspan="{{ 7 if pode else 6 }}" class="mudo">Nenhuma unidade com esses filtros.</td></tr>
@@ -88,25 +109,10 @@
 {% endif %}
 {% endif %}
 {% if pode and linhas %}
-{# a caixa da foto, a mesma da Curadoria (pcm-fotos.js): o <img> nasce sem src, e a foto inteira só é pedida ao abrir; as setas
-   passam entre as fotos da mesma unidade (a linha, [data-cu-grupo]) #}
-<dialog class="cu-caixa" id="cu-caixa" aria-labelledby="cu-caixa-legenda">
-  <div class="cu-caixa-in">
-    <figure class="cu-caixa-fig">
-      <img class="cu-caixa-img" id="cu-caixa-img" alt="">
-      <figcaption class="cu-caixa-legenda" id="cu-caixa-legenda"></figcaption>
-    </figure>
-    <div class="cu-caixa-acoes">
-      <button type="button" class="cu-caixa-bt" data-cu-anterior aria-label="Foto anterior da mesma unidade">Anterior</button>
-      <span class="cu-caixa-conta" id="cu-caixa-conta" aria-live="polite"></span>
-      <button type="button" class="cu-caixa-bt" data-cu-proxima aria-label="Próxima foto da mesma unidade">Próxima</button>
-      <button type="button" class="cu-caixa-bt" data-cu-fechar aria-label="Fechar a foto" autofocus>Fechar</button>
-    </div>
-  </div>
-</dialog>
+{% with da_mesma = "da mesma unidade" %}{% include "pcm/_foto_caixa.html" %}{% endwith %}
 {% endif %}
 </div>
 {% if linhas %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>
+<script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
 <script src="{{ url_for('static', filename='pcm-ordenar.js') }}"></script>{% endif %}
-{% if pode and linhas %}<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>{% endif %}
 {% endblock %}

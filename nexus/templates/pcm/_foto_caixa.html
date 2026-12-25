@@ -1,0 +1,25 @@
+{# A caixa que amplia a foto do Almoxarifado, uma só para a página (30/10/2026; num arquivo só desde 25/12/2026): a Curadoria, a
+   contagem e o Nº de série. O <img> nasce sem src: a foto inteira só é pedida ao abrir. As setas passam pelas fotos do mesmo
+   [data-cu-grupo], e o zoom é o do anexo do OS Creator (static/foto-zoom.js): clique, roda, pinça, arrastar e os botões.
+   `da_mesma`: de quem são as fotos da fila, para quem ouve a tela. #}
+<dialog class="cu-caixa" id="cu-caixa" aria-labelledby="cu-caixa-legenda">
+  <div class="cu-caixa-in">
+    <figure class="cu-caixa-fig">
+      <div class="cu-caixa-palco"><img class="cu-caixa-img" id="cu-caixa-img" alt="" draggable="false"></div>
+      <figcaption class="cu-caixa-legenda" id="cu-caixa-legenda"></figcaption>
+    </figure>
+    <div class="cu-caixa-acoes">
+      <button type="button" class="cu-caixa-bt" data-cu-anterior aria-label="Foto anterior {{ da_mesma }}">Anterior</button>
+      <span class="cu-caixa-conta" id="cu-caixa-conta" aria-live="polite"></span>
+      <button type="button" class="cu-caixa-bt" data-cu-proxima aria-label="Próxima foto {{ da_mesma }}">Próxima</button>
+      <span class="cu-caixa-zoom" role="group" aria-label="Zoom da foto">
+        <button type="button" class="cu-caixa-bt" data-z="menos" title="Afastar (tecla -)" aria-label="Afastar">−</button>
+        <button type="button" class="cu-caixa-bt" data-z="ajustar" title="Voltar à foto inteira (tecla 0)" aria-label="Voltar à foto inteira">100%</button>
+        <button type="button" class="cu-caixa-bt" data-z="mais" title="Aproximar (tecla +)" aria-label="Aproximar">+</button>
+      </span>
+      <button type="button" class="cu-caixa-bt" data-cu-fechar aria-label="Fechar a foto" autofocus>Fechar</button>
+    </div>
+  </div>
+</dialog>
+<script src="{{ url_for('static', filename='foto-zoom.js') }}"></script>
+<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>

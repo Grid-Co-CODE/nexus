@@ -32,6 +32,7 @@ Os alertas (só eles ganham selo):
 """
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import timedelta, timezone
 
@@ -40,6 +41,7 @@ from . import avariados, contas
 from . import curadoria as CU
 from . import estoque as E
 from .leitura import _quando
+from .tipo_equipamento import SEM_TIPO, tipo_da_peca
 
 CHAVE = ("pcm_inventario_series",)
 _BRT = timezone(timedelta(hours=-3))
@@ -115,8 +117,21 @@ def _peca(l: dict, itens: dict, dec: dict | None = None) -> tuple[str, str, str]
     return None
 
 
-def _nome(cod: str, itens_por_codigo: dict) -> str:
-    return (itens_por_codigo.get(cod.upper()) or {}).get("nome", "")
+def _identidade(l: dict, situacao: str, rotulo: str, por_codigo: dict) -> dict:
+    """`codigo`, `nome`, `tipo` (o de equipamento, "" sem) e `fora` (o código não está no catálogo de hoje) da unidade.
+
+    25/12/2026, o caso da série que aparecia só com um código: a peça foi cadastrada pela Curadoria e depois saiu do catálogo
+    (18 das 69 unidades estavam assim), e a tela perdia o nome sem dizer nada. Sem o nome do catálogo vale o da avariada do
+    mesmo código (o "-AV" sem a boa) e, sem ela, o que o técnico escreveu, com `fora` para a tela dizer por quê. O genérico a
+    identificar traz o código dele: a tela mostra o nome, e não o código no lugar do nome."""
+    meta = por_codigo.get(rotulo.upper())
+    if situacao == "curadoria":
+        codigo, nome = (rotulo, meta.get("nome") or "") if meta else ("", rotulo)
+        return {"codigo": codigo, "nome": nome, "fora": False, "tipo": tipo_da_peca(nome, l.get("Descrição"))}
+    da_av = (por_codigo.get(rotulo.upper() + avariados.SUFIXO) or {}).get("nome") or ""
+    nome = (meta or {}).get("nome") or re.sub(r"^\[AVARIAD[OA]\]\s*", "", da_av, flags=re.I)
+    fora = bool(por_codigo) and not meta and not da_av
+    return {"codigo": rotulo, "nome": nome or CU.escrito(l), "fora": fora, "tipo": tipo_da_peca(nome, l.get("Descrição"))}
 
 
 def _juntar_na_peca(vistas: dict, cobre: list[set]) -> None:
@@ -139,7 +154,7 @@ def _juntar_na_peca(vistas: dict, cobre: list[set]) -> None:
 
 def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = None) -> list[dict]:
     """Uma por unidade com série (ver o cabeçalho), da vista por último para a vista primeiro. Cada uma: `serie`, `codigo`,
-    `nome`, `situacao` (boa, avariada ou curadoria), `id_almox`, `almox`, `usina`, `contagem_id` (a mais nova), `ultima` e
+    `nome`, `tipo` e `fora` (`_identidade`), `situacao` (boa, avariada ou curadoria), `id_almox`, `almox`, `usina`, `contagem_id` (a mais nova), `ultima` e
     `primeira` (as datas), `n_contagens`, `alertas` (`[{"tipo", "rotulo", "selo", "det"}]`), `busca` (o texto da busca, sem
     acento) e `_linha` (a linha do App da contagem mais nova, para as fotos). Pura: as contagens são as da `leitura.ler`, e
     `decisoes`, as do livro da curadoria (`curadoria._decisoes_do_livro`: `{(contagem_id, ID da linha): decisão}`)."""
@@ -188,8 +203,7 @@ def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = 
         veio = [n for a, n in almoxes.items() if a not in agora and a != c.get("id_almox")]
         if veio:
             alertas.append({"tipo": "mudou", "det": "veio de " + ", ".join(veio)})
-        out.append({"serie": chave[0], "chave_peca": chave[1], "codigo": "" if situacao == "curadoria" else rotulo,
-                    "nome": rotulo if situacao == "curadoria" else _nome(rotulo, por_codigo), "situacao": situacao,
+        out.append({"serie": chave[0], "chave_peca": chave[1], **_identidade(l, situacao, rotulo, por_codigo), "situacao": situacao,
                     "id_almox": c.get("id_almox") or "", "almox": c.get("almox") or "", "usina": c.get("usina") or "",
                     "contagem_id": c.get("contagem_id") or "", "ultima": _data(c.get("contada_em")),
                     "primeira": _data(vs[0][1].get("contada_em")), "n_contagens": len(vs), "alertas": alertas, "_linha": l,
@@ -207,7 +221,7 @@ def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = 
         u["alertas"].sort(key=lambda a: list(ROTULO).index(a["tipo"]))
         for a in u["alertas"]:
             a.update(rotulo=ROTULO[a["tipo"]], selo=SELO[a["tipo"]])
-        u["busca"] = _sem_acento(" ".join((u["serie"], u["codigo"], u["nome"], u["almox"], u["usina"])))
+        u["busca"] = _sem_acento(" ".join(filter(None, (u["serie"], u["codigo"], u["nome"], u["tipo"], u["almox"], u["usina"]))))
     out.sort(key=lambda u: (-u["_ordem"], u["serie"]))
     return out
 
@@ -230,12 +244,13 @@ def sem_numero(contagens: list[dict], itens: dict | None) -> list[dict]:
             contou.add(chave)
             if chave in ja or not CU.e_unidade(l) or normalizar(l.get("Número de série")):
                 continue
-            nome, dia = _nome(p[2], por_codigo), _data(c.get("contada_em"))
-            out.append({"serie": "", "chave_peca": p[0], "codigo": p[2], "nome": nome, "situacao": p[1],
+            quem, dia = _identidade(l, p[1], p[2], por_codigo), _data(c.get("contada_em"))
+            out.append({"serie": "", "chave_peca": p[0], **quem, "situacao": p[1],
                         "id_almox": c.get("id_almox") or "", "almox": c.get("almox") or "", "usina": c.get("usina") or "",
                         "contagem_id": c.get("contagem_id") or "", "ultima": dia, "primeira": dia, "n_contagens": 1,
                         "alertas": [], "_linha": l,
-                        "busca": _sem_acento(" ".join((CU.SEM_NUMERO, p[2], nome, c.get("almox") or "", c.get("usina") or "")))})
+                        "busca": _sem_acento(" ".join(filter(None, (CU.SEM_NUMERO, p[2], quem["nome"], quem["tipo"], c.get("almox"),
+                                                                         c.get("usina")))))})
         ja |= contou
     return out
 
@@ -275,7 +290,13 @@ def calcular(cfg) -> dict:
     return {"unidades": us + sem, "kpis": {**kpis(us), "sem_numero": len(sem)}, "app_com_fotos": bool(lidas.get("app_com_fotos"))}
 
 
-FILTROS = ("avariada", "curadoria", "atencao", "sem_numero")
+# o filtro Situação, na ordem do painel; os quatro números do alto são atalhos das mesmas escolhas
+FILTROS = {"atencao": "Pede atenção", "sem_numero": "Sem número", "curadoria": "Na curadoria", "avariada": "Avariada", "boa": "Boa"}
+
+
+def linha_do_app(u: dict) -> str:
+    """O "ID da linha" do App da unidade: o "Abrir" leva a ele, e a contagem abre na peça."""
+    return CU._txt((u.get("_linha") or {}).get("ID da linha"))
 
 
 def registrar(bp) -> None:
@@ -301,13 +322,17 @@ def registrar(bp) -> None:
         filtro = filtro if filtro in FILTROS else ""
         linhas = []
         for u in d.get("unidades") or []:
-            marcas = ([u["situacao"]] if u["situacao"] in ("avariada", "curadoria") else []) + (["atencao"] if u["alertas"] else []) \
+            marcas = [u["situacao"]] + (["atencao"] if u["alertas"] else []) \
                 + ([] if u["serie"] else ["sem_numero"])
             linhas.append({**{k: v for k, v in u.items() if not k.startswith("_")}, "filtros": "|".join(marcas),
+                           "tipo": u["tipo"] or SEM_TIPO, "linha": linha_do_app(u),
                            "fotos": fotos(cfg, u["_linha"]) if pode else [], "oculta": bool(filtro) and filtro not in marcas})
+        # os tipos das unidades que existem, com o "Sem tipo" no fim; o do endereço entra mesmo sem nenhuma, como a usina
+        tipo = str(request.args.get("tipo") or "").strip()[:FL.MAX]
+        tipos = sorted(({u["tipo"] for u in linhas} | {tipo}) - {""}, key=lambda t: (t == SEM_TIPO, _sem_acento(t)))
         FL.marcar(cfg, linhas)
         f_barra = FL.barra(request.args, linhas)
         for u in linhas:
-            u["oculta"] = u["oculta"] or not FL.passa(u, f_barra)
+            u["oculta"] = u["oculta"] or not FL.passa(u, f_barra) or bool(tipo and u["tipo"] != tipo)
         return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or {**kpis([]), "sem_numero": 0},
-                               pode=pode, filtro=filtro, f_barra=f_barra, app_com_fotos=d.get("app_com_fotos", True))
+                               pode=pode, filtro=filtro, filtros=FILTROS, f_barra=f_barra, tipo=tipo, tipos=tipos, app_com_fotos=d.get("app_com_fotos", True))

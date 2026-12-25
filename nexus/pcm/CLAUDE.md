@@ -668,7 +668,9 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   diz os dela (`data-f-cliente`, `data-f-usina`); a contagem, a peça da curadoria, o evento e a série, que só trazem o
   almoxarifado, ganham os dois da conta do Andamento (`almox_filtro.marcar`). O valor do endereço que a parte não tem continua
   na lista, para o filtro não sumir calado; o que não existe (`?ver=`, `?situacao=`, `?familia=`) é ignorado. O filtro NÃO muda
-  a Minha fila nem os números do alto, que são de todos.
+  a Minha fila nem os números do alto, que são de todos. **O Nº de série é a exceção** (Levi, 25/12/2026: "Eu quero os filtros
+  no padrão do histórico de OS do OS Creator"): a barra dele é a do `filtros-os.js` (busca, botão Filtros, etiquetas com ×), e
+  quem filtra segue sendo o `filtro-local.js`.
 - **Os números do alto, no molde de Chamados → Garantias** (Levi, 22/12/2026: "Compacto e direto!"; a macro `kpi`): **quatro**
   por parte, numa faixa baixa, o rótulo em cima e, ao lado do número, uma nota de até quatro palavras. Clicar filtra a lista, e
   clicar de novo volta a todas (`data-fl-alterna`). O total não vira número: está no título da lista, "Contagens recebidas (123)".
@@ -709,7 +711,21 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   traz a série), **mudou de almoxarifado** (o almoxarifado antigo contou a peça de novo sem ela; a linha diz de onde veio)
   e **em peças diferentes** (a mesma série em dois códigos, fora a curadoria). A conta fica na cópia de 5 min
   (`visao._ler`); as fotos (plaqueta e equipamento, pela rota da curadoria) só aparecem para quem `pode_programar`.
-  Provar: `tests/test_pcm_inventario_series.py`.
+  **Os filtros** (25/12/2026): Tipo de equipamento, Cliente, Usina e Situação; os quatro números do alto são atalhos da
+  Situação (o chip e a `<select>` da mesma chave andam juntos no `filtro-local.js`). **Tipo de equipamento**
+  (`inventario/tipo_equipamento.py`): a palavra com que o nome da peça começa, pela lista `TIPOS`; o meio do nome não vale
+  ("Tampa da caixa do inversor" não é inversor), nada se grava, e o que não casa fica "Sem tipo". Tipo novo é uma linha lá.
+  **A peça sem nome:** a que a Curadoria cadastrou e o catálogo do App não traz mais aparecia só com o código (18 de 69 em
+  25/12/2026); agora vale o que o técnico escreveu, com "Código fora do catálogo". A tela não liga o
+  código velho a um novo parecido: quem sabe é o PCM. **O Abrir** leva a `?linha=<ID da linha>#contagem`: a contagem abre na
+  etapa Contagem, na peça. Provar: `tests/test_pcm_inventario_series.py`.
+- **As fotos na contagem** (25/12/2026; Levi: "quando vai para a contagem, não tem a foto do item"): cada foto na linha da peça
+  dela (`curadoria.fotos_nas_pecas`); as que não são de peça (almoxarifado vazio, achado descartado) ficam em "Outras fotos do
+  técnico". O App só fotografa a peça fora do catálogo, a contada por unidade, o almoxarifado vazio e o cadastro errado: a do
+  catálogo contada por quantidade não tem foto em lugar nenhum. **A caixa que amplia** é uma só (`pcm/_foto_caixa.html` +
+  `pcm-fotos.js`) para a Curadoria, a contagem e o Nº de série, com o zoom do `foto-zoom.js`.
+- **Abrir uma contagem não espera o banco** (25/12/2026): a rota lê dentro de `fato_inventario.copia_pronta()`, em que a cópia
+  vencida (até 30 min) vale na hora e se renova por trás. Só para mostrar: quem decide ou grava lê com `forcar`.
 - Ficou fora (o plano de 21/12): o destino da avariada, a busca por sigla e tipo no Catálogo, o saldo na Requisição e o Excel.
 - Provar: `tests/test_pcm_inventario_telas.py` (`test_os_quatro_grupos_e_a_fila_na_entrada`,
   `test_as_partes_do_inventario_ficam_juntas`, `test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes`,
@@ -1768,8 +1784,8 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   `Foto` ou em "Fotos dos dados"; o nome nunca é caminho) e a miniatura de 160 px em `mini/<nome>.jpg`, servidas em
   `.../curadoria/foto/<nome>.jpg` (`?mini=1`, a miniatura) atrás do login, só para quem `pode_programar`. Sem a foto, a tela diz
   "sem foto". **Onde aparecem** (01/12/2026, "as fotos que o técnico tira na hora de fazer inventário não estão
-  aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, no
-  cartão "Fotos do técnico" (`curadoria.fotos_da_contagem`, uma entrada por linha do App com foto, só para quem revisa). Até
+  aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, na
+  linha de cada peça (`curadoria.fotos_nas_pecas`, sobre a `curadoria.fotos_da_contagem`, só para quem revisa). Até
   ali a contagem gravada não mostrava foto em tela nenhuma. Prova: `tests/test_pcm_inventario_fotos_contagem_01_12.py`.
 - **A peça contada por UNIDADE** (App v428, 17/12/2026, a reunião do inventário: "inversor, NCU, RSU e TCU: campo obrigatório
   para serial number com foto, uma foto por ativo"). O App marca a peça pelo nome e pelo código (o nome começa com TCU/RSU/NCU e
@@ -1777,7 +1793,7 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   manda **uma linha `item` (ou `avariado`) por unidade**: Contado 1, o "Número de série" (obrigatório, sem repetir na peça), a
   foto da PLAQUETA em "Fotos dos dados" (`serie:`) e a do EQUIPAMENTO, opcional, na "Foto". O contrato do livro não mudou:
   as contas somam as linhas da mesma peça (`contas._ler`), a avariada por unidade vai ao -AV e soma do mesmo jeito, a lista
-  conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e o "Fotos do técnico" põe a série no título e
+  conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e a legenda da foto traz a série e
   chama as fotos de "Plaqueta" e "Equipamento" (`curadoria.e_unidade`). A avariada por unidade sem o -AV no catálogo chega
   à Curadoria como N achados de 1 (um por série). **App v432 (25/12/2026, pedido do PCM):** a mesma conta vale para toda peça
   Rank A (a Classificação 2 do Fracttal), menos módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível,

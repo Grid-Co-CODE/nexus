@@ -115,23 +115,27 @@ def registrar(bp) -> None:
     def inventario_contagem(contagem_id):
         """A contagem aberta, SEM o Fracttal: o login dele não chega a `/t/pcm` (o cookie vale só em /os). O Sistema, o Δ e os seis
         grupos a página busca na ponte (`ponte_os.lote`)."""
-        try:
-            ctx = R.montar(current_app.config, contagem_id, pode_programar())
-        except F.Recusada as ex:
-            return render_template("pcm/inventario_contagem.html", erro=str(ex), c=None, a_revisar=None)
-        if ctx is None:
-            abort(404)
-        # o botão "Gravar N alterações" e a assinatura do lote vêm no pedaço da ponte (`ponte_os.lote`), junto do Sistema que
-        # eles conferem; aqui fica o andamento da gravação, que não depende do Fracttal (o controle no disco), e a etapa
-        # Auditoria: os eventos do livro só desta contagem (o `?tipo=` e o `?busca=` já chegam filtrados, como na Auditoria geral)
-        a = request.args
-        auditoria = R.montar_auditoria(current_app.config, pode_programar(), str(a.get("tipo") or ""),
-                                       str(a.get("busca") or ""), contagem_id=contagem_id)
-        # as fotos do técnico (01/12/2026): só para quem revisa, como na Curadoria (a rota da foto é 403 para os outros)
         from . import curadoria as CU
-        fotos_tecnico = CU.fotos_da_contagem(current_app.config, ctx["c"].get("linhas")) if pode_programar() else []
+        from . import leitura
+        cfg, pode, a = current_app.config, pode_programar(), request.args
+        with F.copia_pronta():                   # só mostra: a cópia do livro vale na hora e se renova por trás (25/12/2026)
+            try:
+                ctx = R.montar(cfg, contagem_id, pode)
+            except F.Recusada as ex:
+                return render_template("pcm/inventario_contagem.html", erro=str(ex), c=None, a_revisar=None)
+            if ctx is None:
+                abort(404)
+            # o botão "Gravar N alterações" e a assinatura do lote vêm no pedaço da ponte (`ponte_os.lote`), junto do Sistema que
+            # eles conferem; aqui fica o andamento da gravação, que não depende do Fracttal (o controle no disco), e a etapa
+            # Auditoria: os eventos do livro só desta contagem (o `?tipo=` e o `?busca=` já chegam filtrados, como na Auditoria geral)
+            auditoria = R.montar_auditoria(cfg, pode, str(a.get("tipo") or ""), str(a.get("busca") or ""), contagem_id=contagem_id)
+            # as fotos do técnico (01/12/2026), cada uma na peça dela (25/12): só para quem revisa, como na Curadoria (a rota da
+            # foto é 403 para os outros)
+            linhas = ctx["c"].get("linhas")
+            fotos = CU.fotos_da_contagem(cfg, linhas) if pode else []
+            sobra = CU.fotos_nas_pecas(ctx["itens"], linhas, leitura.curadoria_da(cfg, contagem_id), fotos, a.get("linha") or "")
         return render_template("pcm/inventario_contagem.html", erro="", a_revisar=None, auditoria=auditoria, **ctx,
-                               fotos_tecnico=fotos_tecnico, **_da_gravacao(contagem_id))
+                               fotos_tecnico=sobra, com_fotos=bool(fotos), **_da_gravacao(contagem_id))
 
     @bp.route("/pecas/inventario/<contagem_id>/estado.json", endpoint="inventario_estado")
     def inventario_estado(contagem_id):

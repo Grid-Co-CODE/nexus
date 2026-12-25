@@ -80,14 +80,21 @@ def _por_codigo(itens: dict) -> dict[str, list[str]]:
     return out
 
 
-def resolver(linhas: list[dict], itens: dict[str, dict] | None) -> list[dict]:
+def indice(itens: dict[str, dict] | None) -> tuple[dict, dict]:
+    """(o catálogo pelo ID, os IDs de cada código): o que o `resolver` consulta. Quem resolve várias contagens monta UMA vez e
+    passa (`leitura.ler`): montado em cada uma (890 peças × 126 contagens), era a maior parte do tempo de abrir uma contagem
+    (25/12/2026, o "Abrir" que demorava)."""
+    catalogo = {_id(k): v for k, v in (itens or {}).items() if isinstance(v, dict)}
+    return catalogo, _por_codigo(catalogo)
+
+
+def resolver(linhas: list[dict], itens: dict[str, dict] | None, pronto: tuple[dict, dict] | None = None) -> list[dict]:
     """As linhas de UMA contagem com as avariadas levadas ao `-AV` (ver o cabeçalho). `itens`: `{id_item: {codigo, nome,
     unidade}}`, o catálogo do App como a `leitura` o monta; None é o catálogo que NÃO se leu agora (a avariada fica marcada
     `_sem_catalogo`), e {} o lido e vazio. Devolve cópias, na mesma ordem; as linhas que não são `avariado` saem iguais (cópias
-    também)."""
+    também). `pronto`: o `indice` deste mesmo catálogo, de quem resolve várias."""
     sem_catalogo = itens is None
-    catalogo = {_id(k): v for k, v in (itens or {}).items() if isinstance(v, dict)}
-    por_codigo = _por_codigo(catalogo)
+    catalogo, por_codigo = pronto or indice(itens)
     out = []
     for l in linhas or []:
         if not isinstance(l, dict):

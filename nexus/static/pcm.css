@@ -1887,9 +1887,15 @@ details.inv-card:not([open])>summary{border-bottom:0}
   color:var(--foto-tinta)}
 .cu-caixa::backdrop{background:transparent}
 .cu-caixa-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;
-  min-height:100%;padding:24px 16px}
-.cu-caixa-fig{display:grid;justify-items:center;gap:8px;max-width:min(1100px,100%);margin:0}
-.cu-caixa-img{display:block;max-width:100%;max-height:calc(100vh - 170px);border-radius:8px;object-fit:contain}
+  height:100%;padding:24px 16px}
+.cu-caixa-fig{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-height:0;width:100%;margin:0}
+/* o palco do zoom (foto-zoom.js): a foto aproximada se arrasta dentro dele, e o dedo não rola a página */
+.cu-caixa-palco{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
+.cu-caixa-img{display:block;max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;cursor:zoom-in;user-select:none}
+.cu-caixa-palco.perto .cu-caixa-img{cursor:zoom-out;border-radius:0}.cu-caixa-palco.arrastando .cu-caixa-img{cursor:grabbing}
+.cu-caixa-zoom{display:inline-flex;gap:8px;margin:0 8px}
+.cu-caixa-zoom [data-z="ajustar"]{width:68px;padding:0;font-variant-numeric:tabular-nums}
+.cu-caixa-bt:disabled{opacity:.4;cursor:default}
 .cu-caixa-img:not([src]){display:none}
 .cu-caixa-legenda{max-width:640px;color:var(--foto-legenda);font:13px var(--font-sans);text-align:center;overflow-wrap:anywhere}
 .cu-caixa-acoes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
@@ -1903,7 +1909,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
   .cu-card{flex-direction:column}
   .cu-foto{width:100%}
   .cu-sem-foto{width:100%;height:64px}
-  .cu-caixa-img{max-height:calc(100vh - 190px)}
 }
 
 /* ── O topo, os filtros, o cartão e as colunas do Quadro (27/10/2026, Levi, num protótipo em quatro rodadas) ──────────
@@ -2199,6 +2204,8 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .q-c-eq{font-size:11.5px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* as fotos do técnico na tela da contagem (01/12/2026): uma linha por achado, com as miniaturas da Curadoria */
+/* a peça de onde a pessoa veio (o Abrir do Nº de série) */
+.inv-alvo{background:var(--superficie-2)}
 .inv-fotos-lista{list-style:none;margin:0;padding:12px 16px;display:grid;gap:12px}
 .inv-fotos-l{display:grid;gap:6px}
 .inv-fotos-t{margin:0;font-size:13px;color:var(--tinta-2)}
@@ -2382,12 +2389,16 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 
 /* PCM → Almoxarifado → Estoque → Nº de série (21/12/2026, pcm/inventario_series.html): o cartão da lista, a série e o código sem partir no hífen e as
    miniaturas das fotos lado a lado */
+.sr-filtros{margin-top:16px}
 .sr-card{margin-top:16px}
+.sr-fora{color:var(--alerta)}
 .sr-serie{white-space:nowrap}
 /* o que o técnico digitou no campo da série com 30 e tantos caracteres (o caso de 21/12/2026: 39) alargava a tabela além do
    cartão; a série comprida quebra, a de tamanho normal segue inteira */
 .sr-serie--longa{display:inline-block;max-width:24ch;white-space:normal;overflow-wrap:anywhere}
-.sr-fotos{display:flex;flex-wrap:wrap;gap:6px}
+.sr-fotos{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+@media (min-width:641px){.sr-card .sr-fotos{flex-wrap:nowrap}}
+@media (min-width:901px){.inv-contado .sr-fotos{min-width:178px}}   /* as quatro de uma peça numa linha */
 .sr-fotos .alm-det{white-space:nowrap}
 /* no celular a linha vira cartão: a série comprida (20 e tantos caracteres) inteira alargava a tabela além da tela e
    cortava a direita de todos os cartões; ali ela quebra onde couber */

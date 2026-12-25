@@ -17,7 +17,8 @@
                    do B na lista e somava a falta dos dois).
    Os chips:       [data-fl-chips="X"] com <a data-fl-chip="valor"> (data-fl-chave diz a chave; "" = todas); o 1º <b> de
                    cada um recebe a conta (a faixa de números do almoxarifado é uma fila de chips assim). Com
-                   data-fl-alterna, clicar de novo no escolhido volta a todas (a fila sem o chip "todas").
+                   data-fl-alterna, clicar de novo no escolhido volta a todas (a fila sem o chip "todas"). Com uma <select>
+                   da mesma chave no formulário, o chip é um atalho dela: a escolha aparece nos dois (25/12/2026).
    Todas:          [data-fl-seg="X"] com <a data-fl-todas="0|1">.
    As contas:      [data-fl-conta="grupo"] (as linhas visíveis do grupo); [data-fl-vazio="grupo"] (sem nenhuma).
    As longas:      data-fl-limite="60" no grupo: só as 60 primeiras das que passam, e um "Mostrar mais" embaixo (22/12/2026: a
@@ -42,7 +43,8 @@
     var estado = {};
     selects.forEach(function (s) { estado[s.name] = s.value; });
     textos.forEach(function (t) { estado[t.name] = t.value; });
-    if (chaveChip) estado[chaveChip] = url.searchParams.get(chaveChip) || "";
+    var listaChip = selects.filter(function (s) { return s.name === chaveChip; })[0];
+    if (chaveChip && !listaChip) estado[chaveChip] = url.searchParams.get(chaveChip) || "";
     estado.todas = seg ? url.searchParams.get("todas") === "1" : true;
 
     function grupos() { return Array.prototype.slice.call(document.querySelectorAll('[data-fl-grupo="' + id + '"]')); }
@@ -53,7 +55,7 @@
       return v === null ? null : v.split("|");
     }
     var ks = selects.map(function (s) { return s.name; });
-    if (chaveChip) ks.push(chaveChip);
+    if (chaveChip && !listaChip) ks.push(chaveChip);
     function serve(el, menos) {
       return ks.every(function (k) {
         if (k === menos || !estado[k]) return true;
@@ -210,7 +212,13 @@
         if (!a) return;
         ev.preventDefault();
         var v = a.getAttribute("data-fl-chip");
-        estado[chaveChip] = chips.hasAttribute("data-fl-alterna") && v === estado[chaveChip] ? "" : v;
+        v = chips.hasAttribute("data-fl-alterna") && v === estado[chaveChip] ? "" : v;
+        if (listaChip) {
+          listaChip.value = v;
+          listaChip.dispatchEvent(new Event("change", {bubbles: true}));
+          return;
+        }
+        estado[chaveChip] = v;
         mudou();
       });
     }

@@ -5,8 +5,13 @@ por unidade) caem num lugar só, em vez de ficarem escondidos dentro de cada con
 contagem mais nova que a viu, e três alertas: em dois lugares, mudou de almoxarifado e em peças diferentes. Só leitura.
 Dado de mentira: séries, códigos, usinas e almoxarifados inventados, sem nome de gente.
 """
+import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
+import pytest
 from test_campo_visao import banco  # noqa: F401  (banco é fixture)
 from test_pcm_inventario_leitura import _iso, _linha, _publicar, inv  # noqa: F401  (inv é fixture)
 from test_pcm_inventario_telas import _pcm
@@ -17,8 +22,10 @@ from nexus.dados import almoxarifado as A
 from nexus.dados import fato_inventario as F
 from nexus.pcm.inventario import leitura as L
 from nexus.pcm.inventario import series as S
+from nexus.pcm.inventario.tipo_equipamento import tipo_da_peca
 
 URL = "/t/pcm/pecas/serie"
+RAIZ = Path(__file__).resolve().parents[1] / "nexus"
 
 
 # ── a conta, pura ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -150,7 +157,7 @@ def test_o_filtro_atencao_no_endereco(app, inv, monkeypatch):
     (ok,) = [t for t in trs if "SN-OK-1" in t]
     (dois,) = [t for t in trs if "SN-DOIS-1" in t]
     assert escondida.match(ok) and not escondida.match(dois)
-    assert 'data-f-filtro="atencao"' in dois and "Em dois lugares" in dois
+    assert 'data-f-filtro="boa|atencao"' in dois and "Em dois lugares" in dois
 
 
 def test_o_estado_vazio(app, inv, monkeypatch):
@@ -256,5 +263,86 @@ def test_a_tela_mostra_a_unidade_sem_numero(app, inv, monkeypatch):
     trs = re.findall(r"<tr data-fl-linha[^>]*>.*?</tr>", html, re.S)
     (sem,) = [t for t in trs if "Sem número legível" in t]
     (com,) = [t for t in trs if "SN-1" in t]
-    assert 'data-f-filtro="sem_numero"' in sem and " hidden>" not in sem.split("\n")[0] and " hidden>" in com.split("\n")[0]
+    assert 'data-f-filtro="boa|sem_numero"' in sem and " hidden>" not in sem.split("\n")[0] and " hidden>" in com.split("\n")[0]
     assert "Sem número" in html and "SP-501" in sem
+
+
+# ── 25/12/2026: o tipo de equipamento, a peça que saiu do catálogo e os filtros no padrão do Histórico de OS ───────────
+@pytest.mark.parametrize("nome, tipo", [
+    ("Inversor Exemplo SG-250", "Inversor"), ("[AVARIADO] Inversor Exemplo", "Inversor"), ("INVERSOR AVARIADO", "Inversor"),
+    ("TCU Exemplo T1A", "TCU"), ("Unidute reto 1\" galvanizado", "Unidut"), ("Unidut Reto 2\"", "Unidut"),
+    ("Espuma Expansiva de Poliuretano", "Espuma expansiva"), ("Smart Logger 3000", "SmartLogger"), ("Logger 1000B", "SmartLogger"),
+    ("MÓDULOS FOTOVOLTAICA", "Módulo fotovoltaico"), ("Mini módulo da RSU", "Mini módulo"), ("Porta fusível 63", "Porta-fusível"),
+    ("Cabo UTP Cat 6", "Cabo de rede"), ("Cabo PP 3 x 2,5", "Cabo"),
+    # o meio do nome não vale: a peça PARA o inversor não é inversor, e nada é adivinhado
+    ("Tampa da caixa do inversor", ""), ("Fusível para inversor", "Fusível"), ("Suporte Antena TCU", ""), ("Tcuzinho", ""), ("", ""),
+    (None, "")])
+def test_o_tipo_e_a_palavra_com_que_o_nome_comeca(nome, tipo):
+    assert tipo_da_peca(nome) == tipo
+
+
+def test_o_tipo_cai_no_que_o_tecnico_escreveu():
+    assert tipo_da_peca("", "Medidor de Energia") == "Medidor de energia" and tipo_da_peca("DMX 500", "Disjuntor") == "Disjuntor"
+
+
+def test_a_peca_que_saiu_do_catalogo_traz_o_que_o_tecnico_escreveu():
+    """O caso de 25/12/2026: a peça que a Curadoria cadastrou e que o catálogo não traz mais aparecia só com o código (18 das 69
+    unidades). Vale o que o técnico escreveu, com a marca; o "-AV" sem a boa empresta o nome."""
+    l = _l("a", "SN-1", codigo="", tipo="fora_do_catalogo", id_item="",
+           **{"Descrição": "Medidor de Energia", "Fabricante": "Fabricante Exemplo", "Modelo": "n/a"})
+    dec = {("C-1", "a"): {"decisao": "cadastrar", "id_item": "900", "codigo_criado": "SP-SEN-9"}}
+    (u,) = S.unidades([_c("C-1", "10", 10, l)], ITENS, dec)
+    assert (u["codigo"], u["nome"], u["fora"], u["tipo"]) == (
+        "SP-SEN-9", "Medidor de Energia · Fabricante Exemplo", True, "Medidor de energia")
+    assert "medidor de energia" in u["busca"]
+    so_av = {"33": ITENS["33"]}
+    (u,) = S.unidades([_c("C-1", "10", 10, _l("a", "SN-1", id_item="99"))], so_av)
+    assert (u["codigo"], u["nome"], u["fora"], u["tipo"]) == ("SP-INV-1", "Inversor de teste", False, "Inversor")
+    (u,) = S.unidades([_c("C-1", "10", 10, _l("a", "SN-1", id_item="99"))], {})        # o catálogo não se leu: não acusa a peça
+    assert u["fora"] is False
+
+
+def test_o_generico_a_identificar_traz_o_nome_do_catalogo():
+    (u,) = S.unidades([_c("C-1", "10", 10, _l("a", "SN-1", tipo="identificar"))], ITENS)
+    assert (u["codigo"], u["nome"], u["situacao"], u["tipo"]) == ("SP-INV-1", "Inversor de teste", "curadoria", "Inversor")
+
+
+def test_os_filtros_no_padrao_do_historico_com_o_tipo_de_equipamento(app, inv, monkeypatch):
+    _publicar(inv, _linha("C-1", "L1", "", "1", tipo="fora_do_catalogo", **{"Número de série": "SN-A", "Descrição": "Inversor X"}),
+              _linha("C-1", "L2", "", "1", tipo="fora_do_catalogo", **{"Número de série": "SN-B", "Descrição": "Coisa sem nome"}))
+    html = _pcm(app, monkeypatch).get(URL, query_string={"tipo": "Inversor"}).get_data(as_text=True)
+    form = re.search(r'<form[^>]*id="sr-f".*?</form>', html, re.S).group(0)
+    assert 'data-fo="local"' in form and "data-filtro-local" in form
+    assert re.findall(r'<select[^>]*name="(\w+)"', form) == ["tipo", "cliente", "usina", "filtro"]
+    assert '<option value="Inversor" data-rotulo="Inversor" selected>' in form and 'value="Sem tipo"' in form
+    assert html.index("/static/filtro-local.js") < html.index("/static/filtros-os.js")
+    trs = {("SN-A" if "SN-A" in t else "SN-B"): t for t in re.findall(r"<tr data-fl-linha[^>]*>.*?</tr>", html, re.S)}
+    cab = {k: t.split("\n")[0] for k, t in trs.items()}
+    assert 'data-f-tipo="Inversor"' in cab["SN-A"] and " hidden>" not in cab["SN-A"]
+    assert 'data-f-tipo="Sem tipo"' in cab["SN-B"] and " hidden>" in cab["SN-B"]
+    # o Abrir leva à peça, na etapa em que ela está
+    assert 'href="/t/pcm/pecas/inventario/C-1?linha=L1#contagem"' in trs["SN-A"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem node nesta máquina")
+def test_o_numero_do_alto_e_atalho_da_lista_situacao():
+    """Clicar em "Avariadas" escolhe Avariada na lista Situação (e a etiqueta aparece); clicar de novo volta a todas."""
+    r = subprocess.run(["node", "-e", r"""
+      const fs = require('fs'), nada = () => {}, ouve = {};
+      const sel = {name: 'filtro', value: '', options: [], closest: () => null, addEventListener: (t, f) => { ouve.sel = f; },
+                   dispatchEvent: () => ouve.sel()};
+      const chip = {getAttribute: () => 'avariada', closest: () => chip};
+      const chips = {getAttribute: () => 'filtro', hasAttribute: () => true, querySelectorAll: () => [],
+                     addEventListener: (t, f) => { ouve.chip = f; }};
+      const form = {id: 'x', addEventListener: nada, querySelector: () => null,
+                    querySelectorAll: (s) => s.startsWith('select') ? [sel] : []};
+      global.window = {}; global.location = {href: 'http://x/', hash: ''}; global.history = {replaceState: (a, b, u) => { ouve.url = u; }};
+      global.CustomEvent = global.Event = class { constructor() {} };
+      global.document = {addEventListener: nada, dispatchEvent: nada, querySelectorAll: (s) => s.startsWith('form') ? [form] : [],
+                         querySelector: (s) => s.startsWith('[data-fl-chips') ? chips : null};
+      new Function(fs.readFileSync(process.argv[1], 'utf8'))();
+      const out = [];
+      for (let i = 0; i < 2; i++) { ouve.chip({target: chip, preventDefault: nada}); out.push([sel.value, ouve.url]); }
+      console.log(JSON.stringify(out));""", str(RAIZ / "static/filtro-local.js")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout) == [["avariada", "/?filtro=avariada"], ["", "/"]]
