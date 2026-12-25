@@ -503,9 +503,15 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   na máquina nova (16 GB) o Raio-X das 12:05 mostrou o Nexus com 682 MB na memória e 1.917 MB no swap, e a página não
   dizia de quê. A mesma conta da plataforma, por amostra, das variáveis dos módulos do Nexus (e do clone do OS Creator)
   e das extensões do app (medidas uma a uma; o app do Flask nunca como um bloco só), a cada 10 min numa thread
-  (`nexus-memoria`, ligada no servir.py e no app.py; a 1ª 90 s depois de subir), com teto de 3 s (a medida segura as
-  outras threads: o GIL). O Raio-X só mostra a última, sem medir nada ao abrir, na seção "Dentro do Nexus" (a mesma macro
-  `dentro`). Prova: `tests/test_raio_x_dentro_do_nexus_24_10.py`.
+  (`nexus-memoria`, ligada no servir.py e no app.py; a 1ª 90 s depois de subir), com teto de 5 s de processador. O Raio-X só mostra a última, sem medir nada ao abrir, na seção "Dentro do Nexus" (a mesma macro
+  `dentro`). Prova: `tests/test_raio_x_dentro_do_nexus_24_10.py`. **A conta certa e o que falta explicar**
+  (`casca/medida_memoria.py`, 25/12/2026, o mesmo arquivo da plataforma: mudou num, leve ao outro): a conta antiga media só
+  os 10 primeiros itens de um dicionário grande (`visao._LIVROS`, 338 MB numa cópia local, saía com 1,7), o teto de
+  relógio contava a espera pelas outras threads e o que não coubesse ficava de fora para sempre. Agora os itens que
+  parecem maiores são medidos um a um, o teto é de processador (`time.thread_time`) e o que faltou abre a passada seguinte
+  (a medida antiga diz a hora dela). O Raio-X diz, em cada processo, quanto as variáveis somam, quanto falta explicar e,
+  no Linux (`mallinfo2`), quanto disso ainda está em uso e quanto o programa já soltou (`_conta`); o relatório de uma
+  plataforma mais antiga continua abrindo, sem essa linha. Prova: `tests/test_raio_x_medida_memoria_25_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
   recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator e a pré-carga não contam. O

@@ -150,18 +150,21 @@
   {% if rel.atrasado %}<p class="cad-pe">O relatório do {{ quem }} não respondeu em {{ "%g"|format(prazo) }} s.{% if w %} Abaixo, o lido às {{ rel.anterior_quando }}.{% endif %}</p>{% endif %}
   {% if w %}
   <p class="cad-pe">Relatório das {{ w.quando }} (há {{ w.idade_min }} min): o {{ quem }} ocupa {{ w.rss_mb }} MB{% if w.swap_mb %} e {{ w.swap_mb }} MB no swap{% endif %}{% if w.antes_quando %}; às {{ w.antes_quando }}, {{ w.rss_antes_mb }} MB{% if w.swap_antes_mb %} e {{ w.swap_antes_mb }} MB no swap{% endif %}{% endif %}.{% if w.velho %} <strong class="rx-tom--alerta">O {{ quem }} não anota há {{ w.idade_min }} min (anota a cada 10): pode estar parado.</strong>{% endif %}</p>
+  {# quanto do total as variáveis explicam (25/12/2026): a página mostrava 0,8 de 4,3 GB sem dizer que faltava o resto #}
+  {% if w.conta %}<p class="cad-pe">Dos {{ w.conta.total_mb }} MB (memória e swap), as {{ w.conta.variaveis }} variáveis medidas somam <strong>{{ w.conta.soma_mb }} MB</strong>. Sem explicação: <strong>{{ w.conta.resto_mb }} MB</strong>{% if w.conta.outros_mb is not none %}, sendo {{ w.conta.outros_mb }} MB em uso fora delas e {{ w.conta.solta_mb }} MB já liberados pelo programa ou de bibliotecas{% endif %}.</p>{% endif %}
+  {% if w.parcial %}<p class="cad-pe"><strong class="rx-tom--alerta">Medida incompleta: {% if w.conta and w.conta.faltam %}faltam {{ w.conta.faltam }} variáveis, e a próxima passada começa por elas{% elif w.conta %}a variável marcada com “mais de” passou sozinha do limite de tempo{% else %}parou no limite de tempo, e faltam variáveis{% endif %}.</strong></p>{% endif %}
   {% set agora_max = w.caches|map(attribute='mb')|max if w.caches else 0 %}
   {% set antes_max = w.caches|rejectattr('antes_mb', 'none')|map(attribute='antes_mb')|max if w.caches|rejectattr('antes_mb', 'none')|list else 0 %}
   {% set escala = [agora_max or 0, antes_max or 0]|max %}
   <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-tabela">
     <thead><tr><th>Variável</th><th class="rx-col-barra">Agora e antes</th><th>Agora</th><th>{% if w.antes_quando %}Às {{ w.antes_quando }}{% else %}1 h antes{% endif %}</th><th>Itens</th></tr></thead>
     <tbody>{% for c in w.caches %}
-      <tr><td><span class="gc-dado">{{ c.nome }}</span></td>
+      <tr><td><span class="gc-dado">{{ c.nome }}</span>{% if c.medida_as %} <span class="rx-medida-as">medida às {{ c.medida_as }}</span>{% endif %}</td>
         <td class="rx-col-barra"><span class="rx-par" aria-hidden="true"><span class="rx-barra rx-barra--larga"><i style="width:{{ (c.mb * 100 / escala)|round|int if escala else 0 }}%"></i></span>{% if c.antes_mb is not none %}<span class="rx-barra rx-barra--larga rx-barra--antes"><i style="width:{{ (c.antes_mb * 100 / escala)|round|int if escala else 0 }}%"></i></span>{% endif %}</span></td>
-        <td class="gc-num">{{ c.mb|round|int }} MB</td><td class="gc-num">{% if c.antes_mb is not none %}{{ c.antes_mb|round|int }} MB{% else %}—{% endif %}</td><td class="gc-num">{{ c.itens if c.itens is defined and c.itens is not none else "—" }}</td></tr>
+        <td class="gc-num">{% if c.ao_menos %}mais de {% endif %}{{ c.mb|round|int }} MB</td><td class="gc-num">{% if c.antes_mb is not none %}{{ c.antes_mb|round|int }} MB{% else %}—{% endif %}</td><td class="gc-num">{{ c.itens if c.itens is defined and c.itens is not none else "—" }}</td></tr>
     {% endfor %}</tbody>
   </table></div>
-  <p class="cad-pe">{{ origem }} A variável que cresce de uma coluna para a outra é a que está enchendo a máquina.{% if w.parcial %} Este relatório parou no teto de tempo: faltam variáveis.{% endif %}</p>
+  <p class="cad-pe">{{ origem }} A variável que cresce de uma coluna para a outra é a que está enchendo a máquina.</p>
   {% endif %}
 </section>
 {% endmacro %}

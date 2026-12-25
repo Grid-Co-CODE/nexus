@@ -385,8 +385,33 @@ def _resumir(rel, agora: datetime | None = None):
     return {"quando": quando.strftime("%H:%M"), "idade_min": idade, "velho": idade > WORKER_VELHO_MIN,
             "rss_mb": rel.get("rss_mb"), "swap_mb": rel.get("swap_mb"), "parcial": bool(rel.get("parcial")),
             "antes_quando": antes_q.strftime("%H:%M") if antes_q else None,
-            "rss_antes_mb": antes.get("rss_mb"), "swap_antes_mb": antes.get("swap_mb"),
-            "caches": [dict(c, antes_mb=ant.get(c.get("nome"))) for c in (rel.get("caches") or [])[:10]]}
+            "rss_antes_mb": antes.get("rss_mb"), "swap_antes_mb": antes.get("swap_mb"), "conta": _conta(rel),
+            "caches": [dict(c, antes_mb=ant.get(c.get("nome")), medida_as=_hora(c.get("medida_em")))
+                       for c in (rel.get("caches") or [])[:10]]}
+
+
+def _hora(quando):
+    try:
+        return datetime.fromisoformat(quando).strftime("%H:%M")
+    except (ValueError, TypeError):
+        return None
+
+
+def _conta(rel) -> dict | None:
+    """Do que o processo ocupa (memória e swap), quanto as variáveis medidas explicam e quanto falta (25/12/2026: a
+    página mostrava 0,8 de 4,3 GB sem dizer que faltava o resto). `em_uso_mb` vem do alocador do Linux: separa o que o
+    programa ainda usa do que ele já soltou. None no relatório de antes (a plataforma sobe separada do Nexus)."""
+    soma, rss = rel.get("soma_mb"), rel.get("rss_mb")
+    if soma is None or not rss:
+        return None
+    total = rss + (rel.get("swap_mb") or 0)
+    conta = {"total_mb": total, "soma_mb": soma, "variaveis": rel.get("variaveis"), "faltam": rel.get("faltam") or 0,
+             "resto_mb": max(0, total - soma), "outros_mb": None, "solta_mb": None}
+    uso = rel.get("em_uso_mb")
+    if uso is not None:
+        conta["outros_mb"] = max(0, min(uso, total) - soma)
+        conta["solta_mb"] = max(0, total - max(uso, soma))
+    return conta
 
 
 def _worker_plataforma(prazo_s: float = PRAZO_MEMORIA_S):
