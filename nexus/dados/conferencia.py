@@ -9,7 +9,8 @@ equipamento que a dimensão não tem. Aqui a mesma conferência roda sozinha, um
 
 O que é conferido, tabela a tabela, lendo o banco PÁGINA A PÁGINA (a memória não cresce com a tabela; o Nexus é um
 processo só e o servidor anda apertado):
-- toda aba `fato_*` dos livros do Nexus (`nexus_*`) e as dimensões que apontam para outra (`TABELAS_FIXAS`); do livro de
+- toda aba `fato_*` dos livros do Nexus (`nexus_*`), as dimensões que apontam para outra (`TABELAS_FIXAS`) e as tabelas da
+  Zeladoria com a usina do Registro mestre; do livro de
   uma família por período (`nexus_geracao_inversor_AAAA_MM`), só o mais novo; a posição das pessoas
   (`nexus_equipe_pontos_*`) não é lida;
 - cada coluna de ID (`alvo_da_coluna`): quantas linhas têm o ID e quantas apontam para um ID que a dimensão não tem (o
@@ -26,6 +27,7 @@ import socket
 import time
 from datetime import datetime, timedelta, timezone
 
+from ..zeladoria import tabelas as zeladoria
 from . import catalogo, livros
 
 log = logging.getLogger("nexus.dados")
@@ -53,6 +55,9 @@ TABELAS_FIXAS = (("cadastro_nexus", "usinas", "usina_id"), ("cadastro_nexus", "p
                  ("nexus_estrutura_usina", "dim_supervisorio", None), ("nexus_estrutura_usina", "dim_cabine", None),
                  ("nexus_estrutura_usina", "dim_inversor", None),
                  ("nexus_dimensoes", "usinas_historico", None), ("nexus_dimensoes", "pessoas_historico", None))
+# as tabelas da Zeladoria têm IDs próprios dela (`usina_id`, `equipe_id` do sistema antigo): só a coluna do Registro mestre
+# é conferida (24/12/2026, `nexus/zeladoria/usinas_mestre.py`)
+LIVRO_ZELADORIA, COLUNA_ZELADORIA = zeladoria.LIVRO_APP, zeladoria.COLUNA_USINA_MESTRE
 NAO_LER = ("nexus_equipe_pontos",)              # a posição de cada pessoa (LGPD): não se lê para contar
 FORA_DO_CALENDARIO = (99991231, 19000101)       # o vigente e o início presumido do histórico
 _FAMILIA = re.compile(r"_\d{4}_\d{2}(_\d{2})?$")
@@ -83,7 +88,7 @@ def alvo_da_coluna(coluna: str) -> str | None:
         return None
     if c.startswith("data_id") or c in ("valido_de_id", "valido_ate_id"):
         return "data"
-    if c == "usina_id" or c.startswith("usina_id_"):
+    if c in ("usina_id", COLUNA_ZELADORIA) or c.startswith("usina_id_"):
         return "usina"
     if "pessoa_id" in c:
         return "pessoa"
@@ -119,7 +124,9 @@ def tabelas_a_conferir(abas: dict) -> list[tuple]:
             out.append((livro, aba, None))
         elif novo.get((fam, aba), "") < livro:
             novo[(fam, aba)] = livro
-    return out + [(livro, aba, None) for (_fam, aba), livro in sorted(novo.items())]
+    out += [(livro, aba, None) for (_fam, aba), livro in sorted(novo.items())]
+    return out + [(LIVRO_ZELADORIA, aba, None) for aba, cols in sorted(zeladoria.COLUNAS_NOVAS.items())
+                  if (LIVRO_ZELADORIA, aba) in abas and any(c == COLUNA_ZELADORIA for c, _t in cols)]
 
 
 def _paginas(base, sessao, sid):
@@ -144,16 +151,16 @@ def ids_da_dimensao(base, sessao, abas: dict, alvo: str) -> set | None:
     return out
 
 
-def conferir_tabela(paginas, dims: dict, chave=(), propria: str | None = None) -> dict:
+def conferir_tabela(paginas, dims: dict, chave=(), propria: str | None = None, so: str | None = None) -> dict:
     """{"linhas", "colunas": {coluna: {alvo, preenchido, orfaos, distintos}}, "repetidas"} de uma tabela lida em páginas
     (listas de dicionários). `dims` = {alvo: conjunto de IDs, ou None = dimensão fora do banco}. `repetidas` = None
-    quando o fato não tem chave no catálogo ou a tabela não traz as colunas dela."""
+    quando o fato não tem chave no catálogo ou a tabela não traz as colunas dela. `so` = a única coluna a conferir."""
     cols, n, vistos, repetidas, orf = None, 0, set(), 0, {}
     tem_chave = False
     for pg in paginas:
         for x in pg:
             if cols is None:
-                cols = {c: alvo_da_coluna(c) for c in x if c != propria}
+                cols = {c: alvo_da_coluna(c) for c in x if c != propria and so in (None, c)}
                 cols = {c: {"alvo": a, "preenchido": 0, "orfaos": 0} for c, a in cols.items()
                         if a and dims.get(a) is not None}
                 orf = {c: set() for c in cols}
@@ -192,7 +199,8 @@ def conferir(base, sessao, agora: datetime | None = None) -> tuple[list[list], d
         nome, f = f"{livro} · {aba}", fato_da_tabela(livro, aba)
         fid = f.id if f else None
         try:
-            t = conferir_tabela(_paginas(base, sessao, abas[(livro, aba)]["id"]), dims, f.chave if f else (), propria)
+            t = conferir_tabela(_paginas(base, sessao, abas[(livro, aba)]["id"]), dims, f.chave if f else (), propria,
+                                COLUNA_ZELADORIA if livro == LIVRO_ZELADORIA else None)
         except Exception as e:      # noqa: BLE001 — uma tabela que não lê não para a conferência das outras (regra 13)
             log.warning("conferência das ligações: %s não foi lida (%s)", nome, type(e).__name__)
             linhas.append([nome, fid, None, None, None, None, None, None, None, type(e).__name__, iso])

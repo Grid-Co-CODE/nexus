@@ -106,7 +106,8 @@ def test_as_colunas_novas_das_parcelas_gravam_e_voltam(logado, gravando, app):
     assert r.status_code == 200, r.get_json()
     gravacao.do_app(app.config).persistir()
     est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
-    assert list(est["tipos"]["financeiro_parcelas"])[-3:] == ["valor_pago_parcial", "novo_prazo_financeiro", "pagamentos_parciais"]
+    assert list(est["tipos"]["financeiro_parcelas"])[-4:] == ["valor_pago_parcial", "novo_prazo_financeiro",
+                                                              "pagamentos_parciais", "usina_mestre_id"]
     assert est["tipos"]["financeiro_parcelas"]["valor_pago_parcial"] == "numeric"
     assert est["tipos"]["financeiro_parcelas"]["novo_prazo_financeiro"] == "date"
     assert est["tipos"]["financeiro_parcelas"]["pagamentos_parciais"] == "jsonb"

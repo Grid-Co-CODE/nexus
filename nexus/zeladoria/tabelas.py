@@ -58,6 +58,12 @@ COLUNAS_NOVAS = {
     "financeiro_parcelas": [("valor_pago_parcial", "numeric"), ("novo_prazo_financeiro", "date"),
                             ("pagamentos_parciais", "jsonb")],
 }
+# 24/12/2026: o `usina_id` do Registro mestre em cada tabela que cita UMA usina, ao lado do código próprio da Zeladoria, que
+# fica. Número, em claro: é o que liga a zeladoria ao resto do Nexus. Quem grava é a volta do servidor (`usinas_mestre.py`)
+COLUNA_USINA_MESTRE = "usina_mestre_id"
+for _aba in ("usinas", "ordens_servico", "contrato_os", "servicos_zeladoria", "rota_equipe", "danos_modulos",
+             "criticidade_rondas", "cotacoes", "periodos", "fila_prioridade", "gastos_equipe", "financeiro_parcelas"):
+    COLUNAS_NOVAS.setdefault(_aba, []).append((COLUNA_USINA_MESTRE, "bigint"))
 
 # as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O
 # nome entra também na tupla do livro (`_APP` ou `HISTORICO`); aqui vão a chave e as colunas, na ordem. Ao ler, a tabela

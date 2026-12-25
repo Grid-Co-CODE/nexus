@@ -788,9 +788,8 @@ verdade já existe mais perto, no próprio cadastro central do Nexus). Em `pesso
 resposta de `GET /api/cadastro/pessoas`: nada grava na Zeladoria nem no cadastro, e os três campos que já existem
 aqui (Responsável O&M, Técnico O&M, o telefone deles) continuam exatamente como estavam, editáveis à mão — a pedido
 dele, "garanta que nada se perca ou se quebre".
-- **O casamento é a "etapa 6 do desenho" de baixo, só que ainda sem gravar o ID**: a usina da Zeladoria é achada no
-  cadastro pelo mesmo motor que liga o BD_Thopen sem código (`nexus/cadastro/casamento.py`: nome, cidade, UF e
-  potência, dentro do mesmo cliente) — a cada pedido, não guardado. Sem certeza, a usina fica sem par (as três
+- **O casamento é o de `nexus/zeladoria/usinas_mestre.py`** (código, nome igual, motor do cadastro; a seção "A usina pelo
+  Registro mestre", abaixo), refeito a cada pedido sobre o cadastro de agora. Sem certeza, a usina fica sem par (as três
   colunas saem com "—"), nunca um palpite.
 - **A pessoa (nome e telefone) vem do cadastro central** (`gestor_contrato_id`, `responsavel_om_id`, `tecnico_om_id`
   da usina lá), decifrada na hora pela `NEXUS_CHAVE_CADASTRO`; sem ela, a usina casa mas a pessoa não vem.
@@ -832,6 +831,27 @@ contratual, 25 nos documentos, 15 no financeiro), 62 linhas de "Vários" ficam; 
 Contratos passam a ligar (de 0 para 6, 1, 7, 2 e 1 linhas) e a 2ª volta não troca nada. **No ar**, depois de subir: a
 aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o registro da Zeladoria mostra as trocas.
 
+## A usina pelo Registro mestre (24/12/2026; `nexus/zeladoria/usinas_mestre.py`)
+
+**O caso.** O Radar tem código próprio para cada usina (`USN-131`), que não é o `usina_id` do Registro mestre: quem cruzava a
+zeladoria com o resto do Nexus pela usina não achava nenhuma. A volta de hora em hora (`gravacao.uma_volta_das_usinas`,
+depois da do cliente, só onde a gravação está ligada) grava o ID do Registro mestre na coluna nova **`usina_mestre_id`** das
+usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código antigo não muda e o app segue lendo por ele.
+- **Para cruzar com outro setor, use `usina_mestre_id`**, nunca o `usina_id` daqui.
+- **Como casa:** o mesmo código; o nome escrito igual no mesmo cliente; o motor do cadastro. Código e nome que discordam =
+  sem par. O nome igual em outro cliente não casa sem o código. Quem ficou sem par se liga acertando o código na aba Usinas.
+- **As tabelas só com texto** ("USINA - CLIENTE") ligam quando ele diz uma usina e uma só: a parcela de várias usinas
+  ("A + B") fica vazia de propósito, e o `cronograma_alteracoes` (histórico) não é reescrito, liga pela usina.
+- A linha que trocou de usina ganha o ID certo na volta seguinte (até uma hora).
+- A conferência diária das ligações (`nexus/dados/conferencia.py`) confere essa coluna, e só ela, nas tabelas daqui.
+
+**Como provar.** `tests/test_zeladoria_usinas_mestre.py`. O ensaio com o dado real, sem gravar (24/12/2026, `usinas_mestre.ligar`
+sobre o banco): 257 das 258 usinas ativas ligadas (136 pelo código, 119 pelo nome, 2 pelo motor), nenhum ID repetido, e a 2ª
+volta não troca nada. Todas as OS, contratos, serviços e rotas ligam; cotações 166 de 177, períodos 73 de 74, fila 29 de 31,
+gastos 547 de 574 (27 sem usina), parcelas 266 de 418 (37 sem usina, 89 com várias), criticidade 76 de 144 (o resto está
+escrito como no Fracttal, com o "1" que a usina daqui não leva). **No ar**, depois de subir: o log diz "o ID do Registro mestre em N linhas", e a aba Usinas mostra
+Supervisor e Técnico nas usinas que saíam com "—" por estarem com outro cliente no cadastro.
+
 ## O que falta
 
 - **O fornecedor da OS fora do cadastro** (16/12/2026): a OS antiga casa com a conta da empresa pelo nome sem acento,
@@ -841,9 +861,9 @@ aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o regi
   33 das 131 OS em campo (o "SOLAR" a menos, a razão antiga entre parênteses, o MEI só com o primeiro nome). Ficam
   21, das equipes próprias escritas de vários jeitos e do "TERCEIRO": as equipes próprias não usam o link. Falta:
   90 das 131 sem telefone (só tira o botão do WhatsApp; o link se copia) e nenhuma empresa com conta ainda.
-- **Usinas ligadas ao cadastro por ID** (a etapa 6 do desenho, de verdade): hoje o casamento com o cadastro central
-  (acima) é por nome/cidade/UF a cada pedido, só para mostrar Supervisor/Técnico; ligar pelo ID de vez (gravado)
-  é o que falta, e destravaria outras contas que anos pedem casar a mesma usina duas vezes.
+- **A usina do SSO pelo Registro mestre:** na integração, na APR, na vistoria e no diário o terceiro digita a usina, e ela vai
+  cifrada: escolher de uma lista do Registro mestre e gravar o ID. As rondas (`fracttal_rondas`) já têm a usina por ID no
+  `nexus_fatos · fato_ronda`.
 - **O endereço antigo:** `zeladoria.gridco.com.br` ainda serve o Radar, que não entra mais. Quem cuida da hospedagem dele
   (o HEAD da zeladoria) troca a página por um redirecionamento para `app.gridco.com.br/t/zeladoria/visao-geral`.
 - **Pessoa nova do time:** o administrador põe o setor Zeladoria em Base → Acessos, e ela entra direto, sem a aprovação

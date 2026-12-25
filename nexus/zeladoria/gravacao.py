@@ -670,6 +670,20 @@ def uma_volta_dos_clientes(g: Gravador) -> dict:
     return r
 
 
+def uma_volta_das_usinas(g: Gravador) -> dict:
+    """O ID do Registro mestre na usina de cada tabela (`usinas_mestre`, 24/12/2026). A leitura que falha ou vem vazia não
+    muda nada."""
+    from . import usinas_mestre
+    r = usinas_mestre.sincronizar(g, livros.ler(g.base, g.sessao, "cadastro_nexus", "usinas"),
+                                  livros.ler(g.base, g.sessao, "cadastro_nexus", "clientes"))
+    if r["linhas"]:
+        log.info("zeladoria: o ID do Registro mestre em %s linhas (%s de %s usinas ligadas)", r["linhas"], r["ligadas"],
+                 r["usinas"])
+    if r.get("sem_par") or r.get("repetidas"):
+        log.info("zeladoria: usinas sem par no Registro mestre: %s; ID repetido: %s", r["sem_par"], r["repetidas"])
+    return r
+
+
 def uma_volta_dos_fornecedores(g: Gravador) -> dict:
     """O fornecedor das OS com o nome do cadastro de Fornecedores (`fornecedores_das_os`, 16/12/2026): sem isso, a OS
     escrita com o nome curto não aparece no link da empresa."""
@@ -683,8 +697,8 @@ def uma_volta_dos_fornecedores(g: Gravador) -> dict:
 
 
 def _ligar_clientes(g: Gravador) -> None:
-    """A volta do cliente pelo Registro mestre e do fornecedor das OS pelo cadastro, no servidor com a gravação ligada:
-    a base da Zeladoria não volta a ter nomenclatura própria de cliente nem de fornecedor."""
+    """A volta do cliente e da usina pelo Registro mestre e do fornecedor das OS pelo cadastro, no servidor com a gravação
+    ligada: a base da Zeladoria não volta a ter nomenclatura própria de cliente nem de fornecedor."""
     def laco():
         time.sleep(90)                                  # a subida termina antes
         while True:
@@ -692,6 +706,10 @@ def _ligar_clientes(g: Gravador) -> None:
                 uma_volta_dos_clientes(g)
             except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
                 log.exception("zeladoria: a volta do cliente pelo Registro mestre falhou")
+            try:                                        # depois do cliente: a usina casa dentro do cliente
+                uma_volta_das_usinas(g)
+            except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo
+                log.exception("zeladoria: a volta da usina pelo Registro mestre falhou")
             try:
                 uma_volta_dos_fornecedores(g)
             except Exception:  # noqa: BLE001 — a volta seguinte tenta de novo

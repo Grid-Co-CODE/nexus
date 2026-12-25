@@ -1,0 +1,178 @@
+"""A usina das tabelas da Zeladoria com o ID do Registro mestre (24/12/2026).
+
+A Zeladoria nasceu noutro sistema (o Radar, no Supabase) e veio com o código dela para cada usina ("USN-131"), que não é o
+`usina_id` do Registro mestre. Cruzar a zeladoria com o resto do Nexus pela usina não achava nada; o cliente já tinha sido
+acertado em 14/12 (`clientes_mestre.py`), e a aba Usinas casava a usina a cada pedido, sem guardar (`pessoas_cadastro.py`).
+O Levi, 24/12/2026, sobre levar a zeladoria ao Registro mestre: "Pode começar".
+
+O que este módulo faz: uma volta do servidor (só onde a gravação está ligada, `gravacao._ligar_clientes`) que grava o
+`usina_id` do Registro mestre na coluna NOVA `usina_mestre_id` das usinas e das tabelas que citam UMA usina. O código
+antigo (`usina_id`, `usina`, `ufv`) não muda: o app da Zeladoria continua lendo por ele.
+
+Como a usina casa (`casar`), da prova mais forte à mais fraca:
+1. o mesmo código (o "THPN-PHS300" que os dois lados têm);
+2. o mesmo nome, escrito igual, dentro do mesmo cliente (o motor não casa o "1 e 2" com ele mesmo);
+3. o motor do cadastro (`cadastro/casamento.py`: nome, cidade, UF e potência, dentro do mesmo cliente).
+Código e nome apontando para usinas diferentes = sem par: ligação errada é pior que ligação faltando. O nome igual em outro
+cliente também não casa sem o código.
+
+As tabelas (`LIGACOES`): a que tem o código da Zeladoria vai por ele; a que só tem o texto ("USINA - CLIENTE") vai pelo
+texto, e só quando ele diz uma usina e uma só (a parcela de "A + B + C" fica vazia). Texto que casa com duas = vazio.
+O histórico (`tabelas.HISTORICO`) não é reescrito: ele liga pela usina.
+- O par da usina que já estava gravado e a volta não achou de novo (alguém mudou o nome) fica, enquanto ela existir no
+  cadastro.
+- Sem o cadastro lido (banco fora) a volta não faz nada. Só vai ao banco a linha que mudou.
+"""
+from __future__ import annotations
+
+import re
+import threading
+from collections import Counter
+
+from ..cadastro import casamento
+from . import tabelas as T
+
+SISTEMA = {"status": "aprovado", "papel": "HEAD", "email": "nexus:usinas-do-registro-mestre"}
+COLUNA = T.COLUNA_USINA_MESTRE
+# {tabela: (a coluna com o código da Zeladoria ou None, a coluna com o texto ou None)}
+LIGACOES = {
+    "ordens_servico": ("usina_id", None), "contrato_os": ("usina_id", None), "servicos_zeladoria": ("usina_id", None),
+    "rota_equipe": ("usina_id", None), "danos_modulos": ("usina_id", None),
+    "criticidade_rondas": ("usina_id", "usina"),
+    "cotacoes": (None, "usina"), "periodos": (None, "usina"), "fila_prioridade": (None, "usina"),
+    "gastos_equipe": (None, "usina"), "financeiro_parcelas": (None, "ufv"),
+}
+_UMA_VEZ = threading.Lock()
+
+
+def _norm(s) -> str:
+    return re.sub(r"\s+", " ", casamento._ascii(s))
+
+
+def _id(v) -> int | None:
+    """O ID como a API devolve (93, 93.0, "93") num inteiro; o resto = None."""
+    try:
+        n = float(str(v).strip())
+        return int(n) if n.is_integer() else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _excluida(u: dict) -> bool:
+    return str(u.get("excluido") or "").strip().lower() in ("sim", "true", "1")
+
+
+class Cadastro:
+    """As usinas do Registro mestre que não estão excluídas, prontas para casar."""
+
+    def __init__(self, usinas, clientes):
+        nomes = {_id(c.get("cliente_id")): c.get("nome") or "" for c in clientes or []}
+        self.ids, self._codigo, self._nome, self._do_cliente = set(), {}, {}, {}
+        for u in usinas or []:
+            uid = _id(u.get("usina_id"))
+            if uid is None or _excluida(u):
+                continue
+            cli = _norm(nomes.get(_id(u.get("cliente_id"))))
+            self.ids.add(uid)
+            if _norm(u.get("codigo")):
+                self._codigo.setdefault(_norm(u["codigo"]), set()).add(uid)
+            self._nome.setdefault((cli, _norm(u.get("nome"))), set()).add(uid)
+            self._do_cliente.setdefault(cli, []).append(
+                {"id": uid, "nome": u.get("nome") or "", "cidade": u.get("cidade") or "", "uf": u.get("uf") or "",
+                 "mwp": u.get("potencia_contratual") or u.get("potencia_real")})
+
+    def __bool__(self) -> bool:
+        return bool(self.ids)
+
+    def casar(self, u: dict) -> tuple[int, str] | None:
+        """(usina_id do Registro mestre, por que casou) de uma usina da Zeladoria, ou None."""
+        cli, codigo, nome = _norm(u.get("cliente")), _norm(u.get("codigo")), _norm(u.get("usina"))
+        por_codigo = self._codigo.get(codigo, set()) if codigo else set()
+        por_nome = self._nome.get((cli, nome), set()) if nome else set()
+        if len(por_nome) != 1:
+            r = casamento.casar({"nomes": [u.get("usina") or ""], "cidade": u.get("cidade"), "uf": u.get("uf"),
+                                 "mwp": u.get("capacidade_mwp") or u.get("potencia_real_mwp")},
+                                self._do_cliente.get(cli, []))
+            por_nome, como = (set(r[0]), r[1]) if r and len(r[0]) == 1 else (set(), "")
+        else:
+            como = "nome"
+        if len(por_codigo) == 1:
+            if por_nome and por_nome != por_codigo:
+                return None
+            return next(iter(por_codigo)), "código"
+        return (next(iter(por_nome)), como) if por_nome else None
+
+
+class _Textos:
+    """O texto de uma tabela -> a usina da Zeladoria, quando ele diz uma usina e uma só: "Usina - Cliente" (o rótulo que o
+    app grava), "Cliente - Usina" (o do financeiro; com " - UF" no fim, o da criticidade) ou o nome sozinho, se só uma usina ativa o tem."""
+
+    def __init__(self, usinas: list, par: dict):
+        self._por = {}
+        for u in usinas:
+            nome, cli = _norm(u.get("usina")), _norm(u.get("cliente"))
+            if not nome:
+                continue
+            uid = str(u.get("id"))
+            for texto in {nome, f"{nome} - {cli}", f"{cli} - {nome}", f"ufv {nome}"}:
+                self._por.setdefault(texto, set()).add(uid)
+        self._par = par
+
+    def mestre(self, texto) -> int | None:
+        t = _norm(texto)
+        # a criticidade leva a classificação do Fracttal: "Cliente - Usina - UF"
+        achadas = self._por.get(t) or self._por.get(re.sub(r"\s*-\s*[a-z]{2}$", "", t)) or ()
+        return self._par.get(next(iter(achadas))) if len(achadas) == 1 else None
+
+
+def ligar(abas: dict, usinas_cadastro, clientes_cadastro, chaves: dict | None = None) -> tuple[dict, dict]:
+    """O ensaio, sem gravar: ({aba: [{chave, usina_mestre_id}]} só do que muda, o resumo). O resumo: `usinas` (ativas),
+    `ligadas`, `sem_par` [id da Zeladoria], `repetidas` [ID do Registro mestre com duas usinas ativas aqui] e `tabelas`
+    {aba: {"linhas", "ligadas"}}."""
+    cad = Cadastro(usinas_cadastro, clientes_cadastro)
+    usinas = [u for u in abas.get("usinas") or [] if not _excluida(u)]
+    par, mudou, tabelas = {}, {}, {}
+
+    def anotar(aba, linha, novo, guarda_o_antigo=False):
+        velho = _id(linha.get(COLUNA))
+        if novo is None and guarda_o_antigo and velho in cad.ids:
+            novo = velho
+        t = tabelas.setdefault(aba, {"linhas": 0, "ligadas": 0})
+        t["linhas"] += 1
+        t["ligadas"] += novo is not None
+        if novo != velho:
+            chave = (chaves or {}).get(aba) or "id"
+            mudou.setdefault(aba, []).append({chave: linha.get(chave), COLUNA: novo})
+        return novo
+
+    for u in usinas:
+        r = cad.casar(u)
+        par[str(u.get("id"))] = anotar("usinas", u, r[0] if r else None, guarda_o_antigo=True)
+    textos = _Textos(usinas, par)
+    for aba, (col_id, col_texto) in LIGACOES.items():
+        for l in abas.get(aba) or []:
+            codigo = str(l.get(col_id) or "") if col_id else ""
+            # aqui o par antigo NÃO fica: a linha pode ter trocado de usina, e o ID velho seria o da usina errada
+            anotar(aba, l, par.get(codigo) if codigo else textos.mestre(l.get(col_texto)) if col_texto else None)
+    vezes = Counter(v for v in par.values() if v is not None)
+    return mudou, {"usinas": len(usinas), "ligadas": sum(vezes.values()),
+                   "sem_par": sorted(k for k, v in par.items() if v is None),
+                   "repetidas": sorted(v for v, n in vezes.items() if n > 1), "tabelas": tabelas}
+
+
+def sincronizar(g, usinas_cadastro, clientes_cadastro) -> dict:
+    """Uma volta: grava, num salvamento só, o ID que mudou. A trava do gravador fica presa entre ler e gravar.
+    {"linhas", ...o resumo do `ligar`} ou {"linhas": 0, "sem_cadastro" | "ocupado": True}."""
+    if not Cadastro(usinas_cadastro, clientes_cadastro):
+        return {"linhas": 0, "sem_cadastro": True}
+    if not _UMA_VEZ.acquire(blocking=False):
+        return {"linhas": 0, "ocupado": True}
+    try:
+        with g._trava:
+            mudou, resumo = ligar(g.estado["abas"], usinas_cadastro, clientes_cadastro, g.estado.get("chaves"))
+            if mudou:
+                g.aplicar([{"op": "upsert", "view": f"rf_{aba}", "linhas": ls} for aba, ls in mudou.items()],
+                          SISTEMA, g.estado["versao"], interno=True)
+            return {"linhas": sum(len(ls) for ls in mudou.values()), **resumo}
+    finally:
+        _UMA_VEZ.release()
