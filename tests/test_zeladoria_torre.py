@@ -67,9 +67,9 @@ def _entrar_como(cliente, email):
 def test_cada_tela_abre_o_clone(logado, copiado):
     from nexus.torres.zeladoria import ABAS, TORRE
     # as 18 abas do Radar viraram 15 telas em 10/12/2026 (Rodadas, Aprovação e os dois Históricos juntos em Cotações e
-    # Serviços); as telas do Nexus da OS pelo link (06/12/2026) têm a view própria e não abrem o clone
+    # Serviços) e 14 em 25/12/2026 (a aba Usinas saiu: o Registro mestre manda); as telas do Nexus da OS pelo link (06/12/2026) têm a view própria e não abrem o clone
     do_clone = [t for t in TORRE.telas if t.id not in ("os-campo", "seguranca-os")]
-    assert len(do_clone) == 15 and set(ABAS) == {t.id for t in do_clone}
+    assert len(do_clone) == 14 and set(ABAS) == {t.id for t in do_clone}
     for tela in do_clone:
         html = logado.get(f"/t/zeladoria/{tela.id}").get_data(as_text=True)
         assert f'/t/zeladoria/app?aba={ABAS[tela.id]}"' in html and "<iframe" in html, tela.id
@@ -217,7 +217,8 @@ def test_as_telas_que_viraram_subaba_levam_a_nova(logado, copiado):
     endereço salvo leva à tela nova, na sub-aba dela; a sub-aba que não existe não passa para o clone."""
     for antiga, nova in (("rodadas", "/t/zeladoria/cotacoes?sub=abertas"), ("aprovacao", "/t/zeladoria/cotacoes"),
                          ("andamento", "/t/zeladoria/servicos?sub=andamento"),
-                         ("historico", "/t/zeladoria/servicos?sub=feitos")):
+                         ("historico", "/t/zeladoria/servicos?sub=feitos"),
+                         ("usinas", "/t/zeladoria/farol-contratual")):
         r = logado.get(f"/t/zeladoria/{antiga}")
         assert r.status_code == 308 and r.headers["Location"].endswith(nova), antiga
     html = logado.get("/t/zeladoria/servicos?sub=feitos").get_data(as_text=True)

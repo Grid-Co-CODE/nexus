@@ -69,7 +69,7 @@ GRUPOS = {
                     ("Analisar", ("analise-das-usinas", "analise-de-inversores", "gerencial")),
                     ("Conferir", ("validacao", "limitacoes", "monitor-ronda", "comentarios")),
                     ("Equipe", ("equipe",))],
-    "zeladoria": [("Acompanhar", ("visao-geral", "usinas", "criticidade", "prioridades", "farol-contratual")),
+    "zeladoria": [("Acompanhar", ("visao-geral", "criticidade", "prioridades", "farol-contratual")),
                   ("Serviço", ("cotacoes", "servicos", "planejamento", "seguranca-os", "danos")),
                   ("Fornecedores", ("fornecedores", "contratos", "documentacao", "financeiro")),
                   ("Ajustes", ("usuarios", "lixeira"))],

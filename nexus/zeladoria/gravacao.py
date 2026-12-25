@@ -671,16 +671,16 @@ def uma_volta_dos_clientes(g: Gravador) -> dict:
 
 
 def uma_volta_das_usinas(g: Gravador) -> dict:
-    """O ID do Registro mestre na usina de cada tabela (`usinas_mestre`, 24/12/2026). A leitura que falha ou vem vazia não
+    """A ficha da usina e o ID dela em cada tabela, pelo Registro mestre (`usinas_mestre`, 24 e 25/12/2026). A leitura que falha ou vem vazia não
     muda nada."""
     from . import usinas_mestre
-    r = usinas_mestre.sincronizar(g, livros.ler(g.base, g.sessao, "cadastro_nexus", "usinas"),
-                                  livros.ler(g.base, g.sessao, "cadastro_nexus", "clientes"))
+    r = usinas_mestre.sincronizar(g, *(livros.ler(g.base, g.sessao, "cadastro_nexus", aba)
+                                       for aba in ("usinas", "clientes", "pessoas")))
     if r["linhas"]:
-        log.info("zeladoria: o ID do Registro mestre em %s linhas (%s de %s usinas ligadas)", r["linhas"], r["ligadas"],
-                 r["usinas"])
-    for uid, usina, de, para in r.get("clientes") or []:
-        log.info("zeladoria: o cliente da usina pelo Registro mestre: %s %r, %r -> %r", uid, usina, de, para)
+        log.info("zeladoria: as usinas pelo Registro mestre: %s linhas, %s de %s ligadas, %s novas; dados que mudaram: %s",
+                 r["linhas"], r["ligadas"], r["usinas"], len(r["novas"]), r["fichas"])
+    for uid, usina, de, para in [*(r.get("clientes") or []), *(r.get("nomes") or [])]:
+        log.info("zeladoria: a usina pelo Registro mestre: %s %r, %r -> %r", uid, usina, de, para)
     if r.get("sem_par") or r.get("repetidas"):
         log.info("zeladoria: usinas sem par no Registro mestre: %s; ID repetido: %s", r["sem_par"], r["repetidas"])
     return r

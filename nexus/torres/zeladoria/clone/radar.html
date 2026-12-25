@@ -1639,8 +1639,7 @@ var SIMULACAO_ESCOPOS = {
 var ui = { tab: (window.ZELADORIA_ABA || 'overview'), fornChip:'todos', fornBusca:'', fornEstado:'todos', fornUsina:'todos', cotChip:'todas', cotBusca:'', lixTipo:'todos',
   fornSubAba:'fornecedores', colabBusca:'', colabExpandido:null,
   docBusca:'', docResp:'todos', docEstado:'todos', docServico:'todos', docStatusGeral:'todos', docSubAba:'terceirizados',
-  histUsina:'todos', histMes:'todos', histExpandido:null, usinaBusca:'',
-  usinaCidade:'todos', usinaUf:'todos', usinaCliente:'todos', usinaResponsavel:'todos',
+  histUsina:'todos', histMes:'todos', histExpandido:null,
   rodadasGrupoAberto:true, rodadasGrupoFechado:false, rodadaExpandida:null, cotExpandida:null,
   prioridadesConcluidasAberto:false, prioridadeEditandoPosicao:null, aprovacaoObsAberta:null, simAprovConfig:null, simAprovEditandoId:null,
   aprovacaoUsina:'', aprovacaoServico:'todos', aprovacaoUsinaSel:'todos', prioridadeUsina:'', rodadaUsina:'', andamentoUsina:'',
@@ -1677,22 +1676,7 @@ var editingEtapaCotId = null;
 var editingEtapaChave = null;
 var viewingAvaliacoesFornId = null;
 var editingPrioridadeId = null;
-var editingUsinaId = null;
-var usinaExtraTemp = [];
 var sheetJsCarregando = false;
-var USINA_HEADER_MAP = {
-  'ID':'_idPlanilha',
-  'USINA':'usina', 'CÓDIGO':'codigo', 'STATUS':'status', 'CLIENTE':'cliente',
-  'CAPACIDADE INSTALADA (MWp)':'capacidadeMwp', 'ÁREA INSTALADA (ha)':'areaHa',
-  'CIDADE':'cidade', 'UF':'uf', 'Nº INVERSORES':'numeroInversores',
-  'NÚMERO MÓDULOS':'numeroModulos', 'FABRICANTE MÓDULOS':'fabricanteModulos',
-  'CONCESSIONÁRIA':'concessionaria', 'Base Equipe':'baseEquipe', 'CLUSTER':'cluster',
-  'REGIÃO':'regiao', 'RESPONSÁVEL O&M':'responsavelOM', 'Técnico O&M':'tecnicoOM',
-  'Eletricista O&M':'eletricistaOM', 'Mantenedor O&M':'mantenedorOM',
-  'Contato Técnico':'contatoTecnico', 'Contato Eletricista':'contatoEletricista', 'Contato Mantenedor':'contatoMantenedor',
-  'Maps':'mapsLink'
-};
-var USINA_CAMPOS_NUMERICOS = ['areaHa','capacidadeMwp','numeroInversores','numeroModulos'];
 var AVALIACAO_OPCOES = ['Ótimo','Bom','Regular','Ruim'];
 /* Rodada 9, item 3 — só estes 9 valores de "Investimento" da planilha semanal de PCM contam
    como zeladoria (o resto da planilha é de outras áreas: manutenção elétrica, EPI, etc.).
@@ -2148,8 +2132,20 @@ function usinaById(id){ return (state.usinas || []).find(function(u){ return u.i
 var _cacheRender = null;
 function usinaPorNome(nome){
   if (!nome) return null;
-  if (_cacheRender) { var ck = 'u|' + nome; if (Object.prototype.hasOwnProperty.call(_cacheRender, ck)) return _cacheRender[ck]; return (_cacheRender[ck] = usinaPorNomeCalc(nome)); }
-  return usinaPorNomeCalc(nome);
+  if (_cacheRender) { var ck = 'u|' + nome; if (Object.prototype.hasOwnProperty.call(_cacheRender, ck)) return _cacheRender[ck]; return (_cacheRender[ck] = usinaPorNomeCalc(nome) || usinaPeloNomeAnterior(nome)); }
+  return usinaPorNomeCalc(nome) || usinaPeloNomeAnterior(nome);
+}
+/* 25/12/2026: a usina que mudou de nome no Registro mestre guarda o de antes (`nomeAnterior`): o texto antigo ("Nome",
+   "Nome - Cliente", "Cliente - Nome", "Cliente - Nome - UF") ainda acha a usina, só quando sobra uma. */
+function usinaPeloNomeAnterior(texto){
+  var alvo = semAcentoLower(texto), semUf = alvo.replace(/\s*-\s*[a-z]{2}$/, '');
+  var l = usinasAtivas().filter(function(u){
+    if (!u.nomeAnterior) return false;
+    var n = semAcentoLower(u.nomeAnterior), f = [n];
+    [u.cliente, u.clienteAnterior].filter(Boolean).forEach(function(c){ c = semAcentoLower(c); f.push(n + ' - ' + c, c + ' - ' + n); });
+    return f.indexOf(alvo) !== -1 || f.indexOf(semUf) !== -1;
+  });
+  return l.length === 1 ? l[0] : null;
 }
 function usinaPorNomeCalc(nome){
   if (!nome) return null;
@@ -2283,20 +2279,6 @@ function usinaPorRotulo(texto){
   var alvo = texto.trim().toLowerCase();
   var direta = usinasAtivas().find(function(u){ return rotuloUsina(u).trim().toLowerCase() === alvo; });
   return direta || usinaPorNome(texto);
-}
-function usinasFiltradas(){
-  var termo = (ui.usinaBusca || '').trim().toLowerCase();
-  var lista = usinasAtivas();
-  if (termo) {
-    lista = lista.filter(function(u){
-      return [u.usina, u.codigo, u.cliente, u.cidade, u.uf, u.responsavelOM].filter(Boolean).join(' ').toLowerCase().indexOf(termo) !== -1;
-    });
-  }
-  if (ui.usinaCidade !== 'todos') lista = lista.filter(function(u){ return u.cidade === ui.usinaCidade; });
-  if (ui.usinaUf !== 'todos') lista = lista.filter(function(u){ return u.uf === ui.usinaUf; });
-  if (ui.usinaCliente !== 'todos') lista = lista.filter(function(u){ return u.cliente === ui.usinaCliente; });
-  if (ui.usinaResponsavel !== 'todos') lista = lista.filter(function(u){ return u.responsavelOM === ui.usinaResponsavel; });
-  return lista;
 }
 
 /* ---------- lixeira (exclusão reversível) genérica ---------- */
@@ -4367,76 +4349,6 @@ function prioridadesConcluidasHtml(concluidas){
   return html;
 }
 
-/* ---------- render: dados gerais das usinas ---------- */
-/* Supervisor de contrato, Supervisor de Campo e Técnico vindos do cadastro central do Nexus (08/12/2026): só MOSTRA
-   ao lado do que já existe aqui — não grava nada, não troca Responsável O&M/Técnico O&M, que seguem editáveis à mão
-   como sempre. A usina sem par confiável no cadastro fica com "—" nas três colunas. */
-var _pessoasCadastroUsinas = null, _pessoasCadastroCarregando = false;
-function carregarPessoasCadastroUsinas(){
-  if (_pessoasCadastroUsinas || _pessoasCadastroCarregando || !window.ZELADORIA || !window.ZELADORIA.api) return;
-  _pessoasCadastroCarregando = true;
-  fetch(window.ZELADORIA.api + '/cadastro/pessoas', { credentials: 'same-origin' }).then(function(r){ return r.json(); })
-    .then(function(corpo){ _pessoasCadastroUsinas = (corpo && corpo.pessoas) || {}; render(); })
-    .catch(function(){ _pessoasCadastroUsinas = {}; render(); });
-}
-function pessoaCadastroHtml(info){
-  if (!info) return '<span class="cell-muted">—</span>';
-  return esc(info.nome) + (info.telefone ? '<div class="cell-muted" style="font-size:10.5px;">' + esc(info.telefone) + '</div>' : '');
-}
-function renderUsinas(){
-  carregarPessoasCadastroUsinas();
-  var todos = usinasAtivas();
-  var list = usinasFiltradas();
-  var html = '<div class="cell-muted" style="font-size:12.5px;margin-bottom:14px;">Planilha-mestre de usinas — edite aqui ou importe a planilha "DADOS GERAIS DAS NOSSAS USINAS" (.xlsx). Selecionar a usina em uma nova cotação já puxa a área instalada automaticamente daqui.</div>';
-  var cidadesSetU = {}, ufsSetU = {}, clientesSetU = {}, responsaveisSetU = {};
-  todos.forEach(function(u){
-    if (u.cidade) cidadesSetU[u.cidade] = true;
-    if (u.uf) ufsSetU[u.uf] = true;
-    if (u.cliente) clientesSetU[u.cliente] = true;
-    if (u.responsavelOM) responsaveisSetU[u.responsavelOM] = true;
-  });
-  var cidadesListU = Object.keys(cidadesSetU).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
-  var ufsListU = Object.keys(ufsSetU).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
-  var clientesListU = Object.keys(clientesSetU).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
-  var responsaveisListU = Object.keys(responsaveisSetU).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
-  html += '<div class="chiprow" style="align-items:center;">';
-  html += '<input type="text" class="search-box" id="flt-usina-busca" placeholder="Buscar usina, código, cliente, cidade, responsável…" value="' + esc(ui.usinaBusca) + '">';
-  html += selectFiltro('flt-usina-cidade', ['todos'].concat(cidadesListU), ui.usinaCidade, {todos:'Cidade (todas)'});
-  html += selectFiltro('flt-usina-uf', ['todos'].concat(ufsListU), ui.usinaUf, {todos:'Estado (todos)'});
-  html += selectFiltro('flt-usina-cliente', ['todos'].concat(clientesListU), ui.usinaCliente, {todos:'Cliente (todos)'});
-  html += selectFiltro('flt-usina-responsavel', ['todos'].concat(responsaveisListU), ui.usinaResponsavel, {todos:'Responsável O&M (todos)'});
-  if (ui.usinaBusca || ui.usinaCidade !== 'todos' || ui.usinaUf !== 'todos' || ui.usinaCliente !== 'todos' || ui.usinaResponsavel !== 'todos') html += '<button class="btn btn-ghost btn-sm" id="btn-limpar-filtro-usina">Limpar filtros</button>';
-  html += '</div>';
-  html += '<div class="table-wrap"><div class="table-toolbar"><span class="count">' + list.length + ' <span class="n">de ' + todos.length + ' usinas</span></span></div>';
-  html += '<table><thead><tr><th>Usina</th><th>Código</th><th>Cliente</th><th>Cidade/UF</th><th>Área (ha)</th><th>Nº módulos</th><th>Potência</th><th>Maps</th><th>Responsável O&amp;M</th><th>Técnico O&amp;M</th>' +
-    '<th title="Do cadastro central do Nexus, pela usina casada por nome/cidade/UF/potência — só para conferência, não editável aqui.">Supervisor de contrato (cadastro)</th>' +
-    '<th title="Do cadastro central do Nexus — só para conferência, não editável aqui.">Supervisor de Campo (cadastro)</th>' +
-    '<th title="Do cadastro central do Nexus — só para conferência, não editável aqui.">Técnico (cadastro)</th><th></th></tr></thead><tbody>';
-  if (list.length === 0) {
-    html += '<tr><td colspan="14"><div class="empty-note">' + (todos.length === 0 ? 'Nenhuma usina cadastrada ainda. Importe a planilha ou cadastre uma nova.' : 'Nenhuma usina encontrada com esse filtro.') + '</div></td></tr>';
-  }
-  list.forEach(function(u){
-    html += '<tr>';
-    html += '<td>' + esc(u.usina) + '</td>';
-    html += '<td class="cell-muted mono" style="font-size:11.5px;">' + esc(u.codigo || '—') + '</td>';
-    html += '<td>' + esc(u.cliente || '—') + '</td>';
-    html += '<td class="cell-muted">' + (u.cidade ? (esc(u.cidade) + (u.uf ? '/' + esc(u.uf) : '')) : '—') + '</td>';
-    html += '<td class="mono">' + (u.areaHa != null ? u.areaHa.toLocaleString('pt-BR') + ' ha' : '—') + '</td>';
-    html += '<td class="mono">' + (u.numeroModulos != null ? u.numeroModulos.toLocaleString('pt-BR') : '—') + '</td>';
-    html += '<td class="mono">' + (u.capacidadeMwp != null ? u.capacidadeMwp.toLocaleString('pt-BR') + ' MWp' : '—') + '</td>';
-    html += '<td>' + (u.mapsLink ? linkSeguroHtml(u.mapsLink, 'Abrir', 'Abrir no Google Maps') : '<span class="cell-muted">—</span>') + '</td>';
-    html += '<td>' + esc(u.responsavelOM || '—') + '</td>';
-    html += '<td>' + esc(u.tecnicoOM || '—') + '</td>';
-    var pc = _pessoasCadastroUsinas ? _pessoasCadastroUsinas[String(u.id)] : null;
-    html += '<td>' + (pc ? pessoaCadastroHtml(pc.supervisorContrato) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
-    html += '<td>' + (pc ? pessoaCadastroHtml(pc.supervisorCampo) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
-    html += '<td>' + (pc ? pessoaCadastroHtml(pc.tecnico) : '<span class="cell-muted">' + (_pessoasCadastroUsinas ? '—' : 'carregando…') + '</span>') + '</td>';
-    html += '<td style="white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-editar-usina="' + u.id + '" title="Editar">Editar</button> <button class="btn btn-ghost btn-sm" data-excluir-usina="' + u.id + '" title="Remover">Excluir</button></td>';
-    html += '</tr>';
-  });
-  html += '</tbody></table></div>';
-  return html;
-}
 
 /* ---------- render: rodadas de cotação ---------- */
 /* Reorganização pedida pelo Analista (rodada 8): a aba tava "muito poluída" — um card cheio
@@ -5343,7 +5255,7 @@ function temMetaPropriaDoMes(mesKey){
 }
 /* Rodada 10: carimbo de "última importação" pras 3 abas alimentadas por planilha semanal
    (Criticidade, Usinas, Financeiro) — guardado no mesmo config chave/valor que já existe
-   (rf_config), sem tabela nova. `chave` é 'criticidade'|'usinas'|'financeiro'. */
+   (rf_config), sem tabela nova. `chave` é 'criticidade'|'financeiro'. */
 function marcarImportado(chave){
   if (!state.config) state.config = {};
   state.config[chave + '_importado_em'] = new Date().toISOString();
@@ -8109,7 +8021,7 @@ function renderCriticidade(){
     html += '</tr>';
   });
   html += '</tbody></table></div>';
-  html += '<p style="font-size:11.5px;color:var(--ink-muted);margin:10px 0 0;">Linhas com vêm do Fracttal (fonte oficial de vegetação, sujidade e data da última ronda) e não são editáveis aqui; as demais (só da planilha) continuam editáveis. Marcar "Serviço recente" tira a usina dos rankings acima, sem excluí-la da lista. Supervisor, técnico, cidade e estado vêm da aba Usinas, casados automaticamente pelo nome (a planilha de rondas traz "Cliente - Usina - UF"). Quando o nome não bate certinho com o cadastro (erro de digitação, apelido diferente…), a coluna Supervisor mostra "— Vincular usina —": escolha a usina certa uma vez e o vínculo fica salvo, mesmo reimportando a planilha depois. "Última ronda" é calculada no momento da importação (hoje da planilha menos "Dias sem ronda") e só muda numa próxima importação.</p>';
+  html += '<p style="font-size:11.5px;color:var(--ink-muted);margin:10px 0 0;">Linhas com vêm do Fracttal (fonte oficial de vegetação, sujidade e data da última ronda) e não são editáveis aqui; as demais (só da planilha) continuam editáveis. Marcar "Serviço recente" tira a usina dos rankings acima, sem excluí-la da lista. Supervisor, técnico, cidade e estado vêm do Registro mestre do Nexus, casados automaticamente pelo nome (a planilha de rondas traz "Cliente - Usina - UF"). Quando o nome não bate certinho com o cadastro (erro de digitação, apelido diferente…), a coluna Supervisor mostra "— Vincular usina —": escolha a usina certa uma vez e o vínculo fica salvo, mesmo reimportando a planilha depois. "Última ronda" é calculada no momento da importação (hoje da planilha menos "Dias sem ronda") e só muda numa próxima importação.</p>';
   return html;
 }
 
@@ -8883,7 +8795,6 @@ function lixeiraItens(){
   (state.contratoOS||[]).filter(function(o){return o.excluido;}).forEach(function(o){ out.push({tipo:'contratoos', id:o.id, label:o.id + ' · ' + usinaNomeDaOS(o) + ' · ' + (o.servico||'') + ' · ' + fornecedorDaOS(o), excluidoEm:o.excluidoEm, excluidoPor:o.excluidoPor}); });
   (state.contratos||[]).filter(function(c){return c.excluido;}).forEach(function(c){ out.push({tipo:'contrato', id:c.id, label:c.id + ' · ' + (c.nome||'—') + ' · ' + (c.fornecedorNome||'—'), excluidoEm:c.excluidoEm, excluidoPor:c.excluidoPor}); });
   (state.ordensServico||[]).filter(function(o){return o.excluido;}).forEach(function(o){ out.push({tipo:'ordemservico', id:o.id, label:'OS ' + o.numero + ' · ' + (o.usinaTexto || '—') + ' · ' + (o.servico || '') + ' · ' + (o.fornecedor || ''), excluidoEm:o.excluidoEm, excluidoPor:o.excluidoPor}); });
-  (state.usinas||[]).filter(function(u){return u.excluido;}).forEach(function(u){ out.push({tipo:'usina', id:u.id, label:rotuloUsina(u) + (u.codigo ? ' · ' + u.codigo : '') + ' · ' + u.id, excluidoEm:u.excluidoEm, excluidoPor:u.excluidoPor}); });
   (state.danos||[]).filter(function(d){return d.excluido;}).forEach(function(d){ out.push({tipo:'danomodulo', id:d.id, label:d.id + ' · ' + (d.usinaNome||'—') + ' · ' + (d.fornecedorNome||'—') + ' · ' + (d.quantidade||0) + ' módulo(s)', excluidoEm:d.excluidoEm, excluidoPor:d.excluidoPor}); });
   state.fornecedores.forEach(function(f){ (f.documentos||[]).filter(function(d){return d.excluido;}).forEach(function(d){ out.push({tipo:'documento', id:d.id, fornId:f.id, label:esc(f.empresa) + ' · ' + d.tipo, excluidoEm:d.excluidoEm, excluidoPor:d.excluidoPor}); }); });
   /* Os seis tipos que a tela já mandava "para a lixeira" e que não apareciam aqui, sem como restaurar (07/12/2026): o
@@ -16346,7 +16257,6 @@ function acoesPerfil(p, voceMesmo){
    própria — virou um modo de visualização dentro de Cotações (ver renderCotacoes). */
 var TABS = [
   {id:'overview', label:'Visão Geral', ico:'◆', group:'overview'},
-  {id:'usinas', label:'Usinas', ico:'', group:'cadastro'},
   {id:'fornecedores', label:'Fornecedores', ico:'▤', group:'cadastro'},
   {id:'criticidade', label:'Criticidade', ico:'', group:'fluxo'},
   {id:'prioridades', label:'Prioridades', ico:'', group:'fluxo'},
@@ -16394,14 +16304,13 @@ function renderShell(){
   var k = kpis();
   var urgentCot = k.aguardandoAnalista + k.aguardandoHead;
   var pendentesAcesso = (perfisLista || []).filter(function(p){ return p.status === 'pendente'; }).length;
-  var counts = { overview:'', aprovacao: urgentCot, prioridades: filaPrioridadeAtiva().length, usinas: usinasAtivas().length, fornecedores: fornecedoresAtivos().length, cotacoes: cotacoesComRank().length, rodadas: periodosAtivos().length, historico: k.fechadas, andamento: andamentosAtivos().length, financeiro: financeiroAtivos().length, criticidade: criticidadeCriticas().length, documentacao: '', lixeira: k.lixeiraCount, usuarios: pendentesAcesso, analiseServicos: '', danos: danosAtivos().filter(function(d){ return !danoEncerrado(d); }).length, contratos: contratosAtivos().length, planejamento: '' };
+  var counts = { overview:'', aprovacao: urgentCot, prioridades: filaPrioridadeAtiva().length, fornecedores: fornecedoresAtivos().length, cotacoes: cotacoesComRank().length, rodadas: periodosAtivos().length, historico: k.fechadas, andamento: andamentosAtivos().length, financeiro: financeiroAtivos().length, criticidade: criticidadeCriticas().length, documentacao: '', lixeira: k.lixeiraCount, usuarios: pendentesAcesso, analiseServicos: '', danos: danosAtivos().filter(function(d){ return !danoEncerrado(d); }).length, contratos: contratosAtivos().length, planejamento: '' };
   var urgent = { aprovacao: urgentCot, lixeira: 0, usuarios: pendentesAcesso };
-  var titles = { overview:'Visão Geral', aprovacao:'Fila de Aprovação', prioridades:'Prioridades', usinas:'Dados Gerais das Usinas', fornecedores:'Fornecedores', cotacoes:'Histórico de Cotações e Comparativos', rodadas:'Rodadas de Cotação', historico:'Histórico de Serviços Finalizados', andamento:'Serviços em Andamento', financeiro:'Financeiro', criticidade:'Criticidade — Vegetação e Sujidade', documentacao:'Documentação', lixeira:'Lixeira', usuarios:'Usuários', analiseServicos:'Farol Contratual', danos:'Controle de Danos — Módulos Danificados', contratos:'Contratos Anuais de Zeladoria', planejamento:'Planejamento — Cronograma de Zeladoria' };
+  var titles = { overview:'Visão Geral', aprovacao:'Fila de Aprovação', prioridades:'Prioridades', fornecedores:'Fornecedores', cotacoes:'Histórico de Cotações e Comparativos', rodadas:'Rodadas de Cotação', historico:'Histórico de Serviços Finalizados', andamento:'Serviços em Andamento', financeiro:'Financeiro', criticidade:'Criticidade — Vegetação e Sujidade', documentacao:'Documentação', lixeira:'Lixeira', usuarios:'Usuários', analiseServicos:'Farol Contratual', danos:'Controle de Danos — Módulos Danificados', contratos:'Contratos Anuais de Zeladoria', planejamento:'Planejamento — Cronograma de Zeladoria' };
   var subs = {
     overview: 'Panorama de cotações, fornecedores e documentação',
     aprovacao: 'O que está aguardando o Analista da Zeladoria, e o que está aguardando o Head da Zeladoria escolher',
     prioridades: 'O que o Head decidiu que devemos cotar a seguir, em ordem',
-    usinas: 'Planilha-mestre de usinas — área, módulos, responsáveis e demais dados, editável e importável de Excel. Alimenta a seleção de usina em Cotações.',
     fornecedores: 'Cadastro de fornecedores de roçagem, limpeza de módulos e poda química',
     cotacoes: 'Lance, filtre e acompanhe o ranking de cada cotação — alterne pra "Comparativo" pra ver o mesmo recorte em barra, lado a lado por usina + serviço',
     rodadas: 'Janelas de tempo por usina + serviço, para não misturar cotações de épocas diferentes',
@@ -16422,7 +16331,6 @@ function renderShell(){
     cotacoes: '<button class="btn btn-primary" id="btn-nova-cot">+ Nova cotação</button>',
     aprovacao: '<button class="btn btn-ghost" id="btn-exportar-aprovacao" title="Exportar (.csv) as cotações que estão na Fila de Aprovação agora, com os filtros atuais">Exportar (.csv)</button><button class="btn btn-ghost" id="btn-simular-aprovacao" title="Simular o impacto de uma ou mais cotações no orçamento mensal antes de aprovar de verdade">Simular impacto</button><button class="btn btn-primary" id="btn-nova-cot">+ Nova cotação</button>',
     prioridades: '<button class="btn btn-primary" id="btn-nova-prioridade">+ Nova prioridade</button>',
-    usinas: '<button class="btn btn-ghost" id="btn-exportar-usinas">Exportar planilha (.xlsx)</button><button class="btn btn-ghost" id="btn-importar-usinas">Importar planilha (.xlsx)</button><input type="file" id="usinas-import-file" accept=".xlsx" style="display:none;"><button class="btn btn-primary" id="btn-nova-usina">+ Nova usina</button>',
     rodadas: '<button class="btn btn-primary" id="btn-nova-rodada">+ Nova rodada</button>',
     planejamento: '<button class="btn btn-ghost" id="btn-importar-cronograma-contratos" title="Resumo Zeladoria (.xlsx, aba Cronograma) ou Cronograma executivo (.html)">Importar cronograma (.xlsx / .html)</button><input type="file" id="cronograma-contratos-file" accept=".xlsx,.html,.htm" style="display:none;">',
     contratos: '<button class="btn btn-ghost" id="btn-importar-escopo-contratos" title="Resumo Zeladoria — aba Valores por Usina">Importar escopo (.xlsx)</button><input type="file" id="escopo-contratos-file" accept=".xlsx" style="display:none;"><button class="btn btn-primary" id="btn-novo-contrato">+ Novo contrato</button>',
@@ -16466,7 +16374,7 @@ function renderShell(){
   /* o Farol e os Contratos (12/12/2026) entram no desenho de Cotações e Serviços: a letra que não encolhe com o zoom */
   var telaZel = ui.familia ? 'zel-fam zel-' + ui.familia : ({ analiseServicos: 'zel-fam zel-tela-farol', contratos: 'zel-fam zel-tela-contratos', financeiro: 'zel-fam zel-tela-financeiro' }[ui.tab] || '');
   html += '<main' + (telaZel ? ' class="' + esc(telaZel) + '"' : '') + '>';
-  var importadoTag = ['criticidade','usinas','financeiro'].indexOf(ui.tab) !== -1 ? importadoBadgeHtml(ui.tab) : '';
+  var importadoTag = ['criticidade','financeiro'].indexOf(ui.tab) !== -1 ? importadoBadgeHtml(ui.tab) : '';
   var abaSoLeitura = !podeEditarAba(ui.tab);
   /* Cotações e Serviços (10/12/2026): o título é o da tela do Nexus, a explicação vai no "!" amarelo, e as sub-abas
      vêm logo abaixo */
@@ -16490,7 +16398,6 @@ function renderShell(){
       else if (t.id === 'overview') html += renderOverview();
       else if (t.id === 'aprovacao') html += renderAprovacao();
       else if (t.id === 'prioridades') html += renderPrioridades();
-      else if (t.id === 'usinas') html += renderUsinas();
       else if (t.id === 'fornecedores') html += renderFornecedores();
       else if (t.id === 'cotacoes') html += renderCotacoes();
       else if (t.id === 'rodadas') html += renderRodadas();
@@ -16518,7 +16425,6 @@ function renderShell(){
   html += modalPrioridade();
   html += modalAvaliacao();
   html += modalAvaliacoesForn();
-  html += modalUsina();
   html += modalEtapa();
   html += modalDocumento();
   html += modalTiposDocumento();
@@ -16776,41 +16682,6 @@ function modalAvaliacoesForn(){
   html += '<div class="modal-actions"><button class="btn btn-ghost" data-close="overlay-avaliacoes-forn">Fechar</button></div>';
   html += '</div></div></div>';
   return html;
-}
-function usinaExtraRowHtml(key, value){
-  return '<div class="usina-extra-row" style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">' +
-    '<input type="text" class="usina-extra-key" placeholder="Campo" value="' + esc(key||'') + '" style="flex:1;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;">' +
-    '<input type="text" class="usina-extra-val" placeholder="Valor" value="' + esc(value==null?'':String(value)) + '" style="flex:1.4;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;">' +
-    '<button type="button" class="btn btn-ghost btn-sm" data-usina-extra-remover title="Remover">Excluir</button>' +
-  '</div>';
-}
-function modalUsina(){
-  var editando = !!editingUsinaId;
-  var u = editando ? usinaById(editingUsinaId) : null;
-  var extraRows = (u && u.dadosExtra) ? Object.keys(u.dadosExtra).map(function(k){ return usinaExtraRowHtml(k, u.dadosExtra[k]); }).join('') : '';
-  return '<div class="overlay" id="overlay-usina"><div class="modal" style="max-width:640px;">' +
-    '<div class="modal-head"><h3>' + (editando ? 'Editar usina' : 'Nova usina') + '</h3><button class="modal-close" data-close="overlay-usina">&times;</button></div>' +
-    '<div class="modal-body">' +
-      '<div class="field-row">' + field('us-usina','Usina *','text') + field('us-codigo','Código','text') + '</div>' +
-      '<div class="field-row">' + field('us-cliente','Cliente','text') + field('us-status','Status','text') + '</div>' +
-      '<div class="field-row">' + field('us-area','Área instalada (ha)','number') + field('us-modulos','Nº de módulos','number') + '</div>' +
-      '<div class="field-row">' + field('us-capacidade','Capacidade instalada (MWp)','number') + field('us-fabmodulos','Fabricante dos módulos','text') + '</div>' +
-      '<div class="field-row">' + field('us-inversores','Nº de inversores','number') + field('us-concessionaria','Concessionária','text') + '</div>' +
-      '<div class="field-row">' + field('us-cidade','Cidade','text') + field('us-uf','UF','text') + '</div>' +
-      '<div class="field-row">' + field('us-regiao','Região','text') + field('us-cluster','Cluster','text') + '</div>' +
-      '<div class="field-row">' + field('us-baseequipe','Base da equipe','text') + field('us-responsavel','Responsável O&M (supervisor)','text') + '</div>' +
-      '<div class="field-row">' + field('us-tecnico','Técnico O&M','text') + field('us-eletricista','Eletricista O&M','text') + '</div>' +
-      '<div class="field-row">' + field('us-mantenedor','Mantenedor O&M','text') + field('us-maps','Link do Maps','text') + '</div>' +
-      '<div class="field-row">' + field('us-contatotecnico','Contato técnico','text') + field('us-contatoeletricista','Contato eletricista','text') + '</div>' +
-      field('us-contatomantenedor','Contato mantenedor','text') +
-      field('us-obs','Observações','textarea') +
-      '<div class="field">' +
-        '<label>Outros dados da planilha (mantidos aqui, sem campo dedicado acima)</label>' +
-        '<div id="usina-extra-rows">' + extraRows + '</div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" id="btn-add-extra-usina" style="margin-top:4px;">+ Adicionar campo</button>' +
-      '</div>' +
-      '<div class="modal-actions"><button class="btn btn-ghost" data-close="overlay-usina">Cancelar</button><button class="btn btn-primary" id="btn-salvar-usina">' + (editando ? 'Salvar alterações' : 'Salvar usina') + '</button></div>' +
-    '</div></div></div>';
 }
 function modalDocumento(){
   var editando = !!editingDocId;
@@ -17677,7 +17548,7 @@ function prioridadeParaLinha(p){
     concluido: !!p.concluido, concluido_em:p.concluidoEm||null, excluido: !!p.excluido, excluido_em:p.excluidoEm||null, excluido_por:p.excluidoPor||null };
 }
 function linhaParaUsina(r){
-  return { id:r.id, usina:r.usina, codigo:r.codigo, status:r.status, cliente:r.cliente, clienteAnterior:r.cliente_anterior||null,
+  return { id:r.id, usina:r.usina, codigo:r.codigo, status:r.status, cliente:r.cliente, clienteAnterior:r.cliente_anterior||null, nomeAnterior:r.nome_anterior||null,
     areaHa: r.area_ha==null?null:Number(r.area_ha), capacidadeMwp: r.capacidade_mwp==null?null:Number(r.capacidade_mwp),
     numeroModulos: r.numero_modulos==null?null:Number(r.numero_modulos), fabricanteModulos:r.fabricante_modulos,
     numeroInversores: r.numero_inversores==null?null:Number(r.numero_inversores), cidade:r.cidade, uf:r.uf,
@@ -18576,32 +18447,6 @@ function bindEvents(){
   app.querySelectorAll('[data-pri-descer]').forEach(function(b){ b.addEventListener('click', function(){ moverPrioridade(b.getAttribute('data-pri-descer'), 1); }); });
   app.querySelectorAll('[data-pri-concluir]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-pri-concluir'); pedirConfirmacao('Marcar este ciclo como concluído e tirar da fila de prioridades?', function(){ concluirPrioridade(id); }); }); });
 
-  var btnNovaUsina = document.getElementById('btn-nova-usina'); if (btnNovaUsina) btnNovaUsina.addEventListener('click', function(){ openNovaUsina(); });
-  var salvarUsina = document.getElementById('btn-salvar-usina'); if (salvarUsina) salvarUsina.addEventListener('click', onSalvarUsina);
-  app.querySelectorAll('[data-editar-usina]').forEach(function(b){ b.addEventListener('click', function(){ openEditarUsina(b.getAttribute('data-editar-usina')); }); });
-  app.querySelectorAll('[data-excluir-usina]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-excluir-usina'); pedirConfirmacao('Remover esta usina da lista? Cotações e fornecedores que já citam o nome dela continuam normalmente — só o autopreenchimento de área deixa de encontrá-la.', function(){ removerUsina(id); }); }); });
-  var btnAddExtraUsina = document.getElementById('btn-add-extra-usina');
-  if (btnAddExtraUsina) btnAddExtraUsina.addEventListener('click', function(){
-    var container = document.getElementById('usina-extra-rows');
-    if (!container) return;
-    var div = document.createElement('div');
-    div.className = 'usina-extra-row';
-    div.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:6px;';
-    div.innerHTML = '<input type="text" class="usina-extra-key" placeholder="Campo" style="flex:1;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;">' +
-      '<input type="text" class="usina-extra-val" placeholder="Valor" style="flex:1.4;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;">' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-usina-extra-remover title="Remover">Excluir</button>';
-    container.appendChild(div);
-  });
-  var usinaExtraContainer = document.getElementById('usina-extra-rows');
-  if (usinaExtraContainer) usinaExtraContainer.addEventListener('click', function(ev){
-    var btn = ev.target.closest && ev.target.closest('[data-usina-extra-remover]');
-    if (!btn) return;
-    var row = btn.closest('.usina-extra-row');
-    if (row) row.remove();
-  });
-  var btnExportarUsinas = document.getElementById('btn-exportar-usinas'); if (btnExportarUsinas) btnExportarUsinas.addEventListener('click', exportarUsinasPlanilha);
-  var btnImportarUsinas = document.getElementById('btn-importar-usinas'); if (btnImportarUsinas) btnImportarUsinas.addEventListener('click', iniciarImportacaoUsinas);
-  var usinasImportFile = document.getElementById('usinas-import-file'); if (usinasImportFile) usinasImportFile.addEventListener('change', onArquivoUsinasSelecionado);
   var btnImportarFinanceiro = document.getElementById('btn-importar-financeiro'); if (btnImportarFinanceiro) btnImportarFinanceiro.addEventListener('click', iniciarImportacaoFinanceiro);
   var financeiroImportFile = document.getElementById('financeiro-import-file'); if (financeiroImportFile) financeiroImportFile.addEventListener('change', onArquivoFinanceiroSelecionado);
   var finMetaMensal = document.getElementById('fin-meta-mensal'); if (finMetaMensal) finMetaMensal.addEventListener('change', function(){
@@ -18844,12 +18689,6 @@ function bindEvents(){
     ui.critSupervisor = (v === 'todos' || ui.critSupervisor === v) ? 'todos' : v;
     render();
   }); });
-  var fUsinaBusca = document.getElementById('flt-usina-busca'); if (fUsinaBusca) fUsinaBusca.addEventListener('input', function(){ ui.usinaBusca = fUsinaBusca.value; renderAdiado(); });
-  var fUsinaCidade = document.getElementById('flt-usina-cidade'); if (fUsinaCidade) fUsinaCidade.addEventListener('change', function(){ ui.usinaCidade = fUsinaCidade.value; render(); });
-  var fUsinaUf = document.getElementById('flt-usina-uf'); if (fUsinaUf) fUsinaUf.addEventListener('change', function(){ ui.usinaUf = fUsinaUf.value; render(); });
-  var fUsinaCliente = document.getElementById('flt-usina-cliente'); if (fUsinaCliente) fUsinaCliente.addEventListener('change', function(){ ui.usinaCliente = fUsinaCliente.value; render(); });
-  var fUsinaResponsavel = document.getElementById('flt-usina-responsavel'); if (fUsinaResponsavel) fUsinaResponsavel.addEventListener('change', function(){ ui.usinaResponsavel = fUsinaResponsavel.value; render(); });
-  var btnLimparFiltroUsina = document.getElementById('btn-limpar-filtro-usina'); if (btnLimparFiltroUsina) btnLimparFiltroUsina.addEventListener('click', function(){ ui.usinaBusca=''; ui.usinaCidade='todos'; ui.usinaUf='todos'; ui.usinaCliente='todos'; ui.usinaResponsavel='todos'; render(); });
   var fAprovacaoUsina = document.getElementById('flt-aprovacao-usina'); if (fAprovacaoUsina) fAprovacaoUsina.addEventListener('input', function(){ ui.aprovacaoUsina = fAprovacaoUsina.value; renderAdiado(); });
   var btnLimparAprovacao = document.getElementById('btn-limpar-filtro-aprovacao'); if (btnLimparAprovacao) btnLimparAprovacao.addEventListener('click', function(){ ui.aprovacaoUsina=''; ui.aprovacaoServico='todos'; ui.aprovacaoUsinaSel='todos'; render(); });
   var fPrioridadeUsina = document.getElementById('flt-prioridade-usina'); if (fPrioridadeUsina) fPrioridadeUsina.addEventListener('input', function(){ ui.prioridadeUsina = fPrioridadeUsina.value; renderAdiado(); });
@@ -19871,94 +19710,6 @@ function removerPrioridade(id){
   showToast('Prioridade removida da fila.');
   persist();
 }
-function openNovaUsina(){ editingUsinaId = null; render(); document.getElementById('overlay-usina').classList.add('open'); }
-function openEditarUsina(id){
-  var u = usinaById(id); if (!u) return;
-  editingUsinaId = id; render();
-  document.getElementById('us-usina').value = u.usina || '';
-  document.getElementById('us-codigo').value = u.codigo || '';
-  document.getElementById('us-cliente').value = u.cliente || '';
-  document.getElementById('us-status').value = u.status || '';
-  document.getElementById('us-area').value = u.areaHa != null ? u.areaHa : '';
-  document.getElementById('us-modulos').value = u.numeroModulos != null ? u.numeroModulos : '';
-  document.getElementById('us-capacidade').value = u.capacidadeMwp != null ? u.capacidadeMwp : '';
-  document.getElementById('us-fabmodulos').value = u.fabricanteModulos || '';
-  document.getElementById('us-inversores').value = u.numeroInversores != null ? u.numeroInversores : '';
-  document.getElementById('us-concessionaria').value = u.concessionaria || '';
-  document.getElementById('us-cidade').value = u.cidade || '';
-  document.getElementById('us-uf').value = u.uf || '';
-  document.getElementById('us-regiao').value = u.regiao || '';
-  document.getElementById('us-cluster').value = u.cluster || '';
-  document.getElementById('us-baseequipe').value = u.baseEquipe || '';
-  document.getElementById('us-responsavel').value = u.responsavelOM || '';
-  document.getElementById('us-tecnico').value = u.tecnicoOM || '';
-  document.getElementById('us-eletricista').value = u.eletricistaOM || '';
-  document.getElementById('us-mantenedor').value = u.mantenedorOM || '';
-  document.getElementById('us-maps').value = u.mapsLink || '';
-  document.getElementById('us-contatotecnico').value = u.contatoTecnico || '';
-  document.getElementById('us-contatoeletricista').value = u.contatoEletricista || '';
-  document.getElementById('us-contatomantenedor').value = u.contatoMantenedor || '';
-  document.getElementById('us-obs').value = u.obs || '';
-  document.getElementById('overlay-usina').classList.add('open');
-}
-function lerNumeroCampo(id){
-  var el = document.getElementById(id); if (!el) return null;
-  var v = el.value;
-  if (v === '' || v == null) return null;
-  var n = parseFloat(v);
-  return isNaN(n) ? null : n;
-}
-function lerExtrasUsinaDoDom(){
-  var extra = {};
-  document.querySelectorAll('#usina-extra-rows .usina-extra-row').forEach(function(row){
-    var kEl = row.querySelector('.usina-extra-key'), vEl = row.querySelector('.usina-extra-val');
-    var k = kEl ? kEl.value.trim() : '';
-    var v = vEl ? vEl.value.trim() : '';
-    if (k) extra[k] = v;
-  });
-  return extra;
-}
-function onSalvarUsina(){
-  var nome = document.getElementById('us-usina').value.trim();
-  if (!nome) { showToast('Preencha o nome da usina.'); return; }
-  var dados = {
-    usina: nome, codigo: document.getElementById('us-codigo').value.trim() || null,
-    cliente: document.getElementById('us-cliente').value.trim() || null,
-    status: document.getElementById('us-status').value.trim() || null,
-    areaHa: lerNumeroCampo('us-area'), numeroModulos: lerNumeroCampo('us-modulos'),
-    capacidadeMwp: lerNumeroCampo('us-capacidade'), fabricanteModulos: document.getElementById('us-fabmodulos').value.trim() || null,
-    numeroInversores: lerNumeroCampo('us-inversores'), concessionaria: document.getElementById('us-concessionaria').value.trim() || null,
-    cidade: document.getElementById('us-cidade').value.trim() || null, uf: document.getElementById('us-uf').value.trim() || null,
-    regiao: document.getElementById('us-regiao').value.trim() || null, cluster: document.getElementById('us-cluster').value.trim() || null,
-    baseEquipe: document.getElementById('us-baseequipe').value.trim() || null, responsavelOM: document.getElementById('us-responsavel').value.trim() || null,
-    tecnicoOM: document.getElementById('us-tecnico').value.trim() || null, eletricistaOM: document.getElementById('us-eletricista').value.trim() || null,
-    mantenedorOM: document.getElementById('us-mantenedor').value.trim() || null, contatoTecnico: document.getElementById('us-contatotecnico').value.trim() || null,
-    contatoEletricista: document.getElementById('us-contatoeletricista').value.trim() || null, contatoMantenedor: document.getElementById('us-contatomantenedor').value.trim() || null,
-    mapsLink: document.getElementById('us-maps').value.trim() || null, obs: document.getElementById('us-obs').value.trim() || null,
-    dadosExtra: lerExtrasUsinaDoDom()
-  };
-  if (editingUsinaId) {
-    var u = usinaById(editingUsinaId);
-    if (u) Object.assign(u, dados);
-    showToast('Usina atualizada.');
-    editingUsinaId = null;
-  } else {
-    if (!state.usinas) state.usinas = [];
-    var nums = state.usinas.map(function(x){ return parseInt((x.id||'USN-0').replace('USN-',''),10) || 0; });
-    var nextId = 'USN-' + String((nums.length?Math.max.apply(null,nums):0)+1).padStart(3,'0');
-    dados.id = nextId; dados.excluido = false;
-    state.usinas.push(dados);
-    showToast('Usina ' + nextId + ' cadastrada.');
-  }
-  document.getElementById('overlay-usina').classList.remove('open');
-  persist();
-}
-function removerUsina(id){
-  var u = usinaById(id); if (!u) return;
-  softDelete(u);
-  showToast('Usina removida.');
-  persist();
-}
 
 /* ---------- importação da planilha de usinas (.xlsx via SheetJS, carregado sob demanda) ---------- */
 function carregarSheetJS(callback){
@@ -19984,185 +19735,8 @@ function normalizarValorCelula(v){
   if (v instanceof Date) return v.toISOString().slice(0,10);
   return v;
 }
-/* Casa uma linha importada com uma usina já cadastrada: por código primeiro (chave real da
-   planilha), senão por nome só quando o nome não é ambíguo (evita juntar duas usinas reais
-   diferentes que por acaso têm o mesmo nome — casos assim existem na planilha real). */
-/* Usina já cadastrada para uma linha da planilha: código → nome + cliente (quando a linha traz
-   cliente, só casa com o MESMO cliente — duas "Linhares 1" de clientes diferentes não se
-   misturam) → nome único (linha sem cliente). Sem acento/caixa. */
-function candidatosUsina(codigo, nome, cliente){
-  var ativas = (state.usinas || []).filter(function(u){ return !u.excluido; });
-  if (codigo && String(codigo).trim()) {
-    var porCodigo = ativas.filter(function(u){ return u.codigo && semAcentoLower(u.codigo) === semAcentoLower(codigo); });
-    if (porCodigo.length) return porCodigo;
-  }
-  var alvo = semAcentoLower(nome);
-  var porNome = ativas.filter(function(u){ return semAcentoLower(u.usina) === alvo; });
-  if (cliente && String(cliente).trim()) return porNome.filter(function(u){ return usinaEDoCliente(u, cliente); });
-  return porNome;
-}
-function usinaExistente(codigo, nome, cliente){ var l = candidatosUsina(codigo, nome, cliente); return l.length === 1 ? l[0] : null; }
-/* ID da coluna "ID" da planilha já visto numa importação anterior (guardado em dadosExtra). */
-function usinaPorIdPlanilha(idPlanilha){
-  return (state.usinas || []).find(function(u){ return !u.excluido && u.dadosExtra && String(u.dadosExtra.ID_PLANILHA || '') === idPlanilha; }) || null;
-}
-function iniciarImportacaoUsinas(){
-  var input = document.getElementById('usinas-import-file');
-  if (input) input.click();
-}
-function onArquivoUsinasSelecionado(ev){
-  var file = ev.target.files && ev.target.files[0];
-  if (!file) return;
-  carregarSheetJS(function(){
-    var reader = new FileReader();
-    reader.onload = function(e){
-      try {
-        var data = new Uint8Array(e.target.result);
-        var wb = XLSX.read(data, {type:'array', cellDates:true});
-        var sheetName = wb.SheetNames.find(function(n){ return n.trim().toUpperCase() === 'DADOS USINAS'; }) || wb.SheetNames[0];
-        var ws = wb.Sheets[sheetName];
-        var rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
-        if (!rows.length) { showToast('Planilha vazia ou aba não encontrada.'); ev.target.value = ''; return; }
-        var headers = rows[0].map(function(h){ return (h==null?'':String(h)).trim(); });
-        if (!state.usinas) state.usinas = [];
-        var nums = state.usinas.map(function(x){ return parseInt((x.id||'USN-0').replace('USN-',''),10) || 0; });
-        var proximoNum = nums.length ? Math.max.apply(null, nums) : 0;
-        var novos = 0, atualizados = 0, usadasNestaImportacao = {};
-        for (var i = 1; i < rows.length; i++) {
-          var row = rows[i];
-          if (!row || row.every(function(v){ return v == null || v === ''; })) continue;
-          var obj = {}, extra = {};
-          headers.forEach(function(h, idx){
-            if (!h) return;
-            var val = normalizarValorCelula(row[idx] === undefined ? null : row[idx]);
-            var campo = USINA_HEADER_MAP[h];
-            if (campo) obj[campo] = val;
-            else if (val !== null && val !== '') extra[h] = val;
-          });
-          /* Potência (MWp): "POTÊNCIA REAL (MWp)" manda quando presente e preenchida na planilha
-             (pedido pontual, 2026-09), senão cai pra "CAPACIDADE INSTALADA (MWp)" — as duas NÃO
-             são mapeadas pelo `USINA_HEADER_MAP` genérico de propósito (ambas mexeriam no mesmo
-             campo `obj.capacidadeMwp`, e uma célula vazia da que rodasse por último apagaria o
-             valor bom da outra sem querer). Lookup direto pelas DUAS colunas por índice, decide
-             aqui mesmo, sem depender da ordem das colunas na planilha. */
-          var idxPotenciaReal = headers.indexOf('POTÊNCIA REAL (MWp)');
-          var idxCapacidadeInstalada = headers.indexOf('CAPACIDADE INSTALADA (MWp)');
-          var valPotenciaReal = idxPotenciaReal === -1 ? null : normalizarValorCelula(row[idxPotenciaReal] === undefined ? null : row[idxPotenciaReal]);
-          var valCapacidadeInstalada = idxCapacidadeInstalada === -1 ? null : normalizarValorCelula(row[idxCapacidadeInstalada] === undefined ? null : row[idxCapacidadeInstalada]);
-          if (idxPotenciaReal !== -1 || idxCapacidadeInstalada !== -1) {
-            obj.capacidadeMwp = (valPotenciaReal !== null && valPotenciaReal !== '') ? valPotenciaReal : valCapacidadeInstalada;
-          }
-          if (obj.usina == null || String(obj.usina).trim() === '') continue;
-          obj.usina = String(obj.usina).trim();
-          if (obj.codigo != null) obj.codigo = String(obj.codigo).trim();
-          var idPlanilha = obj._idPlanilha != null ? String(obj._idPlanilha).trim() : '';
-          delete obj._idPlanilha;
-          USINA_CAMPOS_NUMERICOS.forEach(function(k){
-            if (obj[k] != null && obj[k] !== '') { var n = Number(obj[k]); obj[k] = isNaN(n) ? null : n; }
-            else obj[k] = null;
-          });
-          /* Casamento prioritário pela coluna ID da planilha (chave estável — resolve inclusive
-             usinas com nome igual, tipo duas "Linhares 1" de clientes diferentes). Com ID
-             presente na linha, essa é a ÚNICA fonte de verdade (não cai para código/nome, que
-             poderia casar errado duas linhas novas do mesmo lote que só se diferenciam pelo
-             cliente). Sem ID na linha, cai para código/nome como antes (retrocompatível com
-             planilhas sem essa coluna). */
-          /* 2026-10-08: com ID na planilha que ainda não existe aqui (ex.: planilha nova com
-             "UFV-001" enquanto o cadastro é "USN-…"), CAI para código → nome + cliente em vez de
-             criar outra usina — antes isso duplicou as 256 usinas. Atualiza no lugar, guarda o ID
-             da planilha (dadosExtra.ID_PLANILHA) e célula vazia não apaga o que já existe. */
-          /* Candidatas: a do ID da planilha, a que guardou esse ID antes e as de mesmo código /
-             nome + cliente. Havendo cópia (ex.: "UFV-002" criada por engano ao lado da "USN-003"),
-             fica com a ORIGINAL (id diferente do ID da planilha) — a cópia sobra e sai no
-             "substituir" abaixo. */
-          var livre = function(x){ return x && !x.excluido && !usadasNestaImportacao[x.id]; };
-          var original = function(x){ return livre(x) && x.id !== idPlanilha; };
-          var ativasImp = (state.usinas || []).filter(livre);
-          var porCodigoImp = obj.codigo ? ativasImp.filter(function(u){ return u.codigo && semAcentoLower(u.codigo) === semAcentoLower(obj.codigo); }) : [];
-          var porNomeImp = ativasImp.filter(function(u){ return semAcentoLower(u.usina) === semAcentoLower(obj.usina) && (!obj.cliente || usinaEDoCliente(u, obj.cliente)); });
-          var jaVista = idPlanilha ? usinaPorIdPlanilha(idPlanilha) : null;
-          var oCod = porCodigoImp.filter(original), oNome = porNomeImp.filter(original);
-          var existente = (livre(jaVista) ? jaVista : null)
-            || (oCod.length === 1 ? oCod[0] : null)
-            || (oNome.length === 1 ? oNome[0] : null)
-            || (idPlanilha && livre(usinaById(idPlanilha)) ? usinaById(idPlanilha) : null)
-            || (porCodigoImp.length === 1 ? porCodigoImp[0] : null)
-            || (porNomeImp.length === 1 ? porNomeImp[0] : null);
-          if (existente) {
-            Object.keys(obj).forEach(function(k){ if (obj[k] === null || obj[k] === '' || obj[k] === undefined) delete obj[k]; });
-            Object.assign(existente, obj, { dadosExtra: Object.assign({}, existente.dadosExtra||{}, extra, idPlanilha && idPlanilha !== existente.id ? { ID_PLANILHA: idPlanilha } : {}) });
-            usadasNestaImportacao[existente.id] = true;
-            atualizados++;
-          } else {
-            if (idPlanilha) {
-              obj.id = idPlanilha;
-            } else {
-              proximoNum++;
-              obj.id = 'USN-' + String(proximoNum).padStart(3,'0');
-            }
-            obj.dadosExtra = extra;
-            obj.excluido = false;
-            state.usinas.push(obj);
-            usadasNestaImportacao[obj.id] = true;
-            novos++;
-          }
-        }
-        if (novos === 0 && atualizados === 0) {
-          showToast('Nenhuma linha com nome de usina foi encontrada nessa planilha.');
-        } else {
-          showToast('Planilha importada: ' + novos + ' usina(s) nova(s), ' + atualizados + ' atualizada(s).');
-          marcarImportado('usinas');
-          persist();
-          /* Substituir (2026-10-08): o que está no cadastro e NÃO veio na planilha (inclusive cópias
-             criadas por engano) vai pra Lixeira se confirmar — dá pra restaurar de lá. Mantém o id
-             das que ficaram, então rondas, contratos, rota, Farol etc. continuam ligados. */
-          var fora = (state.usinas || []).filter(function(u){ return !u.excluido && !usadasNestaImportacao[u.id]; });
-          if (fora.length) {
-            pedirConfirmacao('A planilha tem ' + (novos + atualizados) + ' usina(s). ' + fora.length + ' usina(s) do cadastro NÃO estão nela (ex.: ' + fora.slice(0, 4).map(function(u){ return rotuloUsina(u) + ' [' + u.id + ']'; }).join(', ') + (fora.length > 4 ? '…' : '') + '). Mandar essas ' + fora.length + ' para a Lixeira, pra o cadastro ficar igual à planilha? (Dá pra restaurar pela Lixeira.)', function(){
-              var agora = new Date().toISOString(), quem = whoami();
-              fora.forEach(function(u){ u.excluido = true; u.excluidoEm = agora; u.excluidoPor = quem; });
-              state.log.push({ em: hoje(), quem: quem, acao: 'importar-usinas-substituir', alvo: fora.length + ' usina(s) fora da planilha → Lixeira' });
-              showToast(fora.length + ' usina(s) fora da planilha foram para a Lixeira.');
-              persist();
-            }, { titulo: 'Substituir pelo conteúdo da planilha?', rotulo: 'Mandar ' + fora.length + ' para a Lixeira' });
-          }
-        }
-      } catch (err) {
-        showToast('Não foi possível ler essa planilha. Confira se é um arquivo .xlsx válido.');
-      }
-      ev.target.value = '';
-    };
-    reader.readAsArrayBuffer(file);
-  });
-}
-/* Exportar planilha das usinas (mesmas colunas do Importar, na mesma ordem — a coluna ID
-   sai com o id já cadastrado (ex.: USN-003), então reimportar esse mesmo arquivo depois
-   atualiza as usinas no lugar em vez de duplicar). */
-function exportarUsinasPlanilha(){
-  var linhas = usinasAtivas();
-  if (!linhas.length) { showToast('Nenhuma usina para exportar.'); return; }
-  carregarSheetJS(function(){
-    var cab = Object.keys(USINA_HEADER_MAP);
-    var corpo = linhas.map(function(u){
-      return cab.map(function(h){
-        var campo = USINA_HEADER_MAP[h];
-        if (campo === '_idPlanilha') return u.id || '';
-        var v = u[campo];
-        return v == null ? '' : v;
-      });
-    });
-    var ws = XLSX.utils.aoa_to_sheet([cab].concat(corpo));
-    ws['!cols'] = cab.map(function(){ return { wch: 18 }; });
-    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: corpo.length, c: cab.length - 1 } }) };
-    var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'DADOS USINAS');
-    var arquivo = 'usinas_' + hoje() + '.xlsx';
-    XLSX.writeFile(wb, arquivo);
-    showToast('Planilha baixada: ' + arquivo);
-  });
-}
 /* ---------- importação da planilha semanal de Financeiro (.xlsx, aba BD_Financeiro) ----------
-   Mesmo mecanismo de import da aba Usinas (SheetJS sob demanda). Só entram linhas cujo
+   SheetJS sob demanda. Só entram linhas cujo
    "Investimento" bate exatamente com ZELADORIA_INVESTIMENTOS — o resto da planilha (outras
    áreas) é ignorado. Reimportar a mesma planilha não duplica: a chave sintética (cliente + ufv
    + investimento + parcela + nº de parcelas) casa a linha com a já existente e atualiza no
@@ -20460,7 +20034,7 @@ function garantirHistorico(c){ if (!c.historicoValor) c.historicoValor = [{ data
    cliente, supervisor/responsável O&M, técnico O&M) assim que a usina é reconhecida no
    campo — sem precisar digitar de novo. Só a área fica num campo editável de verdade (é o
    valor da cotação em si); o resto aparece como referência num quadro read-only — corrigir
-   esses dados é sempre lá na aba "Usinas", nunca aqui dentro da cotação. */
+   esses dados é no Registro mestre do Nexus, nunca aqui dentro da cotação. */
 function atualizarInfoUsinaCotacao(){
   var ncUsinaEl = document.getElementById('nc-usina');
   var box = document.getElementById('nc-usina-info');

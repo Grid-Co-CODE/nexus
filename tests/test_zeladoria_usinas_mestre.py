@@ -11,6 +11,7 @@ import pytest
 from nexus.cadastro.cifra import Cofre, gerar_chave
 from nexus.dados import conferencia
 from nexus.zeladoria import gravacao, usinas_mestre
+from nexus.torres import zeladoria as Z
 from nexus.zeladoria import tabelas as T
 
 CLIENTES = [{"cliente_id": 1, "nome": "Sol Norte"}, {"cliente_id": 2, "nome": "VentoSul"}]
@@ -39,7 +40,7 @@ TIPOS = {"usinas": {"id": "text", "usina": "text", "cliente": "text", "codigo": 
          "log": {"id": "bigint", "em": "date", "quem": "text", "acao": "text", "alvo": "text", "obs": "text"}}
 for _a, _cols in T.COLUNAS_NOVAS.items():
     if _a in TIPOS:
-        TIPOS[_a].update({c: t for c, t in _cols if c in (T.COLUNA_USINA_MESTRE, T.COLUNA_CLIENTE_ANTERIOR)})
+        TIPOS[_a].update({c: t for c, t in _cols if c in (T.COLUNA_USINA_MESTRE, T.COLUNA_CLIENTE_ANTERIOR, T.COLUNA_NOME_ANTERIOR)})
 
 
 def _gravador(tmp_path, **abas):
@@ -132,18 +133,87 @@ def test_o_app_acha_a_usina_pelo_cliente_de_antes():
         pytest.skip("sem node nesta máquina")
     html = (Path(__file__).resolve().parents[1] / "nexus/torres/zeladoria/clone/radar.html").read_text(encoding="utf-8")
     ini = html.index("var _cacheRender = null;")
-    js = html[ini:html.index("function usinasFiltradas(){", ini)]
+    js = html[ini:html.index("\n}\n", html.index("function usinaPorRotulo(", ini)) + 3]
     js = re.sub(r"var CLIENTE_ALIAS = \{[^}]*\}", "var CLIENTE_ALIAS = {}", js) + '''
 var US = [{id:"1", usina:"Aroeira 4", cliente:"VentoSul", clienteAnterior:"Sol Norte"}, {id:"2", usina:"Aroeira 3", cliente:"VentoSul", clienteAnterior:"Sol Norte"},
-          {id:"3", usina:"Cedro", cliente:"Sol Norte"}, {id:"4", usina:"Cedro", cliente:"VentoSul"}, {id:"5", usina:"Ipê", cliente:"VentoSul", clienteAnterior:"Sol Norte"}];
+          {id:"3", usina:"Cedro", cliente:"Sol Norte"}, {id:"4", usina:"Cedro", cliente:"VentoSul"}, {id:"5", usina:"Ipê", cliente:"VentoSul", clienteAnterior:"Sol Norte"},
+          {id:"6", usina:"Lagoa 1 e 2", cliente:"Sol Norte", nomeAnterior:"Brejo Grande"}];
 function usinasAtivas(){ return US; } function usinaById(id){ return US.find(function(u){ return u.id === id; }); }
 var i = function(u){ return u ? u.id : null; };
 console.log(JSON.stringify([i(usinaPorNome("AROEIRA 4 - SOL NORTE")), i(usinaPorNome("Aroeira 3 - VentoSul")), i(usinaPorNome("CEDRO - SOL NORTE")),
   i(usinaPorNome("Cedro")), i(usinaDaCriticidade({usina:"Sol Norte - Ipê 1- SP"})), i(usinaDaCriticidade({usina:"Sol Norte - Aroeira 4 - SP"})),
-  i(usinaDaCriticidade({usina:"Outro - Ipê - SP"}))]));'''
+  i(usinaDaCriticidade({usina:"Outro - Ipê - SP"})), i(usinaPorNome("Brejo Grande - Sol Norte")),
+  i(usinaDaCriticidade({usina:"Sol Norte - Brejo Grande - SP"})), i(usinaPorNome("Lagoa 1 e 2"))]));'''
     r = subprocess.run([node, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode == 0, r.stderr[-800:]
-    assert json.loads(r.stdout) == ["1", "2", "3", None, "5", "1", None]
+    assert json.loads(r.stdout) == ["1", "2", "3", None, "5", "1", None, "6", "6", "6"]
+
+
+def _com_ficha(tmp_path, usinas, **abas):
+    """Um gravador com as colunas da ficha, e o cadastro com o pacote cifrado das usinas e das pessoas."""
+    g = _gravador(tmp_path, usinas=usinas, **abas)
+    g.estado["tipos"] = {**g.estado["tipos"], "usinas": {
+        **g.estado["tipos"]["usinas"], "status": "text", "data_mobilizacao": "date", "numero_modulos": "integer",
+        "receita_mensal": "numeric", "maps_link": "text", "contato_tecnico": "text", "responsavel_om": "text",
+        "tecnico_om": "text", "responsabilidade_cliente": "boolean"}}
+    cifra = lambda aba, i, d: g.cofre.cifrar(json.dumps(d), f"banco/{aba}/{i}")      # noqa: E731
+    cadastro = [{**u, "status": "OPERAÇÃO", "potencia_real": 3.0} for u in CADASTRO[:2]]
+    cadastro[0].update(data_mobilizacao="2026-09-01", n_modulos=5000.0, responsavel_om_id=7, tecnico_om_id=None,
+                       sensivel_cifrado=cifra("usinas", 10, {"receita_mensal": 10.5, "maps": "https://mapa.exemplo.test/a"}))
+    pessoas = [{"pessoa_id": 7, "sensivel_cifrado": cifra("pessoas", 7, {"nome": "Fulana Teste de Souza"})}]
+    return g, cadastro, pessoas
+
+
+def test_a_ficha_da_usina_vem_do_registro_mestre(tmp_path):
+    g, cadastro, pessoas = _com_ficha(tmp_path, [_u(
+        "USN-7", "Quimera 1", status="A MOBILIZAR", responsavel_om="Antigo", tecnico_om="Saiu", contato_tecnico="0",
+        responsabilidade_cliente=True), _u("USN-8", "Quimera 2", status="OPERAÇÃO", cidade="Pinhal", numero_modulos=10)])
+    r = usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)
+    a, b = g.estado["abas"]["usinas"]
+    assert (a["status"], a["data_mobilizacao"], a["numero_modulos"], a["receita_mensal"]) == ("OPERAÇÃO", "2026-09-01", 5000, 10.5)
+    assert (a["responsavel_om"], a["tecnico_om"], a["contato_tecnico"]) == ("Fulana Souza", None, None)   # sem técnico hoje
+    assert a["responsabilidade_cliente"] is True and a["maps_link"].endswith("/a")
+    assert b["numero_modulos"] == 10                                          # vazio lá não apaga o dado daqui
+    assert r["novas"] == [] and "Fulana" not in str(g.estado["abas"]["log"])   # o registro não leva nome de pessoa
+    assert usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)["linhas"] == 0
+
+
+def test_a_pessoa_que_nao_abre_nao_vira_sem_supervisor(tmp_path):
+    g, cadastro, _p = _com_ficha(tmp_path, [_u("USN-7", "Quimera 1", responsavel_om="Fulana Souza")])
+    usinas_mestre.sincronizar(g, cadastro, CLIENTES, [{"pessoa_id": 7, "sensivel_cifrado": "estragado"}])
+    assert g.estado["abas"]["usinas"][0]["responsavel_om"] == "Fulana Souza"
+
+
+def test_a_usina_nova_do_registro_mestre_nasce_e_a_que_pode_ser_copia_nao(tmp_path):
+    g, cadastro, pessoas = _com_ficha(tmp_path, [_u("USN-7", "Quimera 1"), _u("USN-041", "Velha", excluido=True)],
+                                      periodos=[{"id": "p1", "usina": "Quimera 2 - Sol Norte"}])
+    r = usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)
+    nova = g.estado["abas"]["usinas"][-1]
+    assert r["novas"] == [("USN-042", "Quimera 2")] and (nova["cliente"], nova["excluido"], nova["status"]) == ("Sol Norte", False, "OPERAÇÃO")
+    assert _ids(g, "periodos") == {"p1": 11} and usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)["linhas"] == 0
+    g, cadastro, pessoas = _com_ficha(tmp_path / "b", [_u("USN-7", "Quimera 1"), _u("USN-8", "Quimera 2", "VentoSul", cidade="Outra")])
+    assert usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)["novas"] == []
+
+
+def test_a_usina_que_mudou_de_nome_guarda_o_de_antes(tmp_path):
+    g, cadastro, pessoas = _com_ficha(tmp_path, [_u("USN-7", "Brejo", codigo="SOL-QUI100"), _u("USN-8", "Quimera 2")],
+                                      cotacoes=[{"id": "c1", "usina": "BREJO - SOL NORTE"}])
+    usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)
+    a = g.estado["abas"]["usinas"][0]
+    assert (a["usina"], a["nome_anterior"]) == ("Quimera 1", "Brejo") and _ids(g, "cotacoes") == {"c1": 10}
+    assert usinas_mestre.sincronizar(g, cadastro, CLIENTES, pessoas)["linhas"] == 0
+
+
+def test_sem_as_pessoas_lidas_a_ficha_fica_como_esta(tmp_path):
+    g, cadastro, _p = _com_ficha(tmp_path, [_u("USN-7", "Quimera 1", status="A MOBILIZAR")])
+    usinas_mestre.sincronizar(g, cadastro, CLIENTES, [])
+    assert g.estado["abas"]["usinas"][0]["status"] == "A MOBILIZAR" and _ids(g, "usinas") == {"USN-7": 10}
+
+
+def test_a_aba_usinas_saiu_e_o_endereco_antigo_leva_ao_farol():
+    assert "usinas" not in [t.id for t in Z.TORRE.telas] and Z.TELAS_QUE_VIRARAM_SUBABA["usinas"] == ("farol-contratual", None)
+    html = (Path(__file__).resolve().parents[1] / "nexus/torres/zeladoria/clone/radar.html").read_text(encoding="utf-8")
+    assert "{id:'usinas'" not in html and "btn-importar-usinas" not in html
 
 
 def test_a_linha_que_trocou_de_usina_troca_de_id(tmp_path):
@@ -174,7 +244,7 @@ def test_a_usina_excluida_da_zeladoria_nao_liga(tmp_path):
 
 def test_a_volta_do_servidor_le_o_registro_mestre_e_com_ele_vazio_nao_grava(tmp_path, monkeypatch):
     g = _gravador(tmp_path, usinas=[_u("USN-1", "Quimera 1")])
-    banco = {"usinas": [], "clientes": CLIENTES}
+    banco = {"usinas": [], "clientes": CLIENTES, "pessoas": []}
     monkeypatch.setattr(gravacao.livros, "ler", lambda base, s, livro, aba=None: banco[aba])
     assert gravacao.uma_volta_das_usinas(g) == {"linhas": 0, "sem_cadastro": True} and g.estado["versao"] == 0
     banco["usinas"] = CADASTRO

@@ -266,7 +266,7 @@ def em_andamento(abas_sso: dict, hoje: date) -> list[dict]:
 
 @bp.route("/api/servicos-app")
 def api_servicos_app():
-    """Só leitura, como o `/api/cadastro/pessoas`: o SSO fora do ar deixa Em andamento sem os serviços do App, com o
+    """Só leitura: o SSO fora do ar deixa Em andamento sem os serviços do App, com o
     aviso, e não derruba a tela."""
     _radar, sso, erro_radar, aviso_sso = _ler()
     if erro_radar:

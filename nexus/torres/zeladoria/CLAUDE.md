@@ -780,22 +780,6 @@ Levi: autonomia, sem pedir a cada mudança): `AUTONOMIA.md`, nesta pasta. Antes 
    `financeiro_parcelas`, o pagamento parcial e o prazo renegociado, que não entram na Situação (ela segue pela
    `data_previsto_pagamento`). Prova: `test_as_colunas_novas_das_parcelas_gravam_e_voltam`.
 
-## Usinas × cadastro central: Supervisor de contrato, Supervisor de Campo e Técnico (08/12/2026)
-
-O HEAD da zeladoria: quer, na aba Usinas, Supervisor de contrato, Supervisor de Campo e Técnico sempre em dia, sem
-copiar a planilha à mão de novo a cada troca de pessoa (a ideia veio de uma intranet com essa informação; a fonte de
-verdade já existe mais perto, no próprio cadastro central do Nexus). Em `pessoas_cadastro.py`, só LEITURA, somada à
-resposta de `GET /api/cadastro/pessoas`: nada grava na Zeladoria nem no cadastro, e os três campos que já existem
-aqui (Responsável O&M, Técnico O&M, o telefone deles) continuam exatamente como estavam, editáveis à mão — a pedido
-dele, "garanta que nada se perca ou se quebre".
-- **O casamento é o de `nexus/zeladoria/usinas_mestre.py`** (código, nome igual, motor do cadastro; a seção "A usina pelo
-  Registro mestre", abaixo), refeito a cada pedido sobre o cadastro de agora. Sem certeza, a usina fica sem par (as três
-  colunas saem com "—"), nunca um palpite.
-- **A pessoa (nome e telefone) vem do cadastro central** (`gestor_contrato_id`, `responsavel_om_id`, `tecnico_om_id`
-  da usina lá), decifrada na hora pela `NEXUS_CHAVE_CADASTRO`; sem ela, a usina casa mas a pessoa não vem.
-- Prova: `tests/test_zeladoria_pessoas_cadastro.py` (a usina casada traz as três pessoas; a que não bate com nada, ou
-  é de outro cliente, fica sem par; a excluída some da resposta; sem a chave do cadastro não quebra).
-
 ## O cliente pelo Registro mestre (14/12/2026; `nexus/zeladoria/clientes_mestre.py`)
 
 **O caso.** A base que veio do Radar tinha a nomenclatura dela: as usinas com o cliente como o Registro mestre escreve,
@@ -840,12 +824,23 @@ usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código a
 - **Para cruzar com outro setor, use `usina_mestre_id`**, nunca o `usina_id` daqui.
 - **Como casa:** o mesmo código; o nome escrito igual no mesmo cliente; o motor do cadastro. Código e nome que discordam =
   sem par. O nome igual em outro cliente só casa com o código junto, inteiro ou sem a sigla do cliente ("CGU100" e
-  "THPN-CGU100"). Quem ficou sem par se liga acertando o código na aba Usinas.
+  "THPN-CGU100"). Quem ficou sem par se liga acertando o código no Registro mestre.
 - **O cliente da usina também é o do Registro mestre** (25/12/2026; o Levi, sobre as 9 usinas que em dezembro foram para a
   CGC: "Vale CGC"). A volta troca o `cliente` da usina ligada, guarda o de antes em `cliente_anterior` e deixa uma linha no
   `log`. A cotação, o período e o Fracttal seguem escrevendo com o cliente antigo ("Cliente - Usina - UF"): por isso a usina se
   acha pelos DOIS nomes, aqui (`_Textos`) e no app (`usinaEDoCliente`, `usinaCompativelCliente`); comparar só com `u.cliente`
-  solta a cotação e a ronda da usina que mudou. Trocar o cliente na aba Usinas não dura: a troca é no Registro mestre.
+  solta a cotação e a ronda da usina que mudou. A troca é no Registro mestre.
+- **A aba Usinas saiu** (25/12/2026; o Levi: "é uma informação repetida no final das contas"). A cópia estava velha: status
+  diferente em 46 de 258 (24 em operação que o Farol não contava), o supervisor da estrutura anterior a outubro em 224. A
+  TABELA `usinas` fica (cotação, OS, rota e financeiro leem dela) e quem a preenche é a mesma volta, com
+  `nexus/zeladoria/usinas_ficha.py`: dados, contatos, receita, mapa e pessoas. **Usina nova, nome, status, supervisor e técnico
+  se acertam em Base › Registro mestre** e chegam aqui em até uma hora.
+  - O campo vazio no Registro mestre não apaga o daqui, menos pessoa e contato (vazio = não há técnico hoje).
+  - O nome que mudou guarda o de antes em `nome_anterior`, e o app acha a usina pelos dois (`usinaPeloNomeAnterior`).
+  - A usina que só o Registro mestre tem nasce aqui com a próxima `USN-000`; se há uma daqui sem par e de mesmo nome, não se
+    cria a cópia (sai no log como sem par). A que sai de lá não é apagada aqui.
+  - "Responsabilidade do cliente" continua só daqui, marcada no Farol Contratual, onde também se vê a ficha de cada usina. O
+    endereço antigo `/t/zeladoria/usinas` leva ao Farol, e as usinas excluídas não aparecem mais na Lixeira.
 - **A meta do Farol Contratual vem da regra do cliente** (`regras_cliente_zeladoria`, `zeladoria_contratual`): a usina que muda
   para um cliente sem linha lá fica sem meta até alguém cadastrar o que o contrato dele pede.
 - **As tabelas só com texto** ("USINA - CLIENTE") ligam quando ele diz uma usina e uma só: a parcela de várias usinas
@@ -854,11 +849,11 @@ usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código a
 - A conferência diária das ligações (`nexus/dados/conferencia.py`) confere essa coluna, e só ela, nas tabelas daqui.
 
 **Como provar.** `tests/test_zeladoria_usinas_mestre.py`. O ensaio com o dado real, sem gravar (24/12/2026, `usinas_mestre.ligar`
-sobre o banco; refeito em 25/12): as 258 usinas ativas ligadas, 9 com o cliente trocado, nenhum ID repetido, e a 2ª
-volta não troca nada. Todas as OS, contratos, serviços e rotas ligam; cotações 166 de 177, períodos 73 de 74, fila 29 de 31,
-gastos 547 de 574 (27 sem usina), parcelas 266 de 418 (37 sem usina, 89 com várias), criticidade 77 de 144 (o resto está
-escrito como no Fracttal, com o "1" que a usina daqui não leva). **No ar**, depois de subir: o log diz "o ID do Registro mestre em N linhas", e a aba Usinas mostra
-Supervisor e Técnico nas usinas que saíam com "—" por estarem com outro cliente no cadastro.
+sobre o banco; refeito em 25/12 com a ficha): 258 usinas ativas e as 6 que só o Registro mestre tinha, as 264 ligadas, nenhum
+ID repetido, e a 2ª volta não troca nada. Todas as OS, contratos, serviços e rotas ligam; cotações 166 de 177, parcelas 266 de
+418 (as outras não têm usina ou têm várias), criticidade 77 de 144 (o resto está escrito como no Fracttal, com o "1" que a
+usina daqui não leva). **No ar**: o log diz "as usinas pelo Registro mestre: N linhas", e o registro da Zeladoria (`log`) tem as
+trocas de cliente e de nome, as usinas novas e a conta do que mudou.
 
 ## O que falta
 
