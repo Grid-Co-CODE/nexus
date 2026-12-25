@@ -64,6 +64,27 @@ def test_o_ativo_que_saiu_inteiro_fica_com_o_ultimo_codigo():
     assert {x["equipamento_atual_id"] for x in d.values()} == {eq.equipamento_id("OMG-ABC100-INVR1.1")}
 
 
+def test_a_usina_que_trocou_de_cliente_leva_os_ativos_dela():
+    """O Registro tem ZETA-ABC100 e o Fracttal passou para OMG-ABC100: o ativo é o mesmo, a usina também. O INVR1.2 nasceu
+    já com o código novo e vai junto, pela prova dos outros. Antes eles ficavam sem usina (697 ativos em 25/12/2026)."""
+    foto = [_f(11, "ZETA-ABC100-INVR1.1", fora=20261225), _f(11, "OMG-ABC100-INVR1.1"), _f(12, "OMG-ABC100-INVR1.2")]
+    d = _dim(foto)
+    assert {c: x["usina_id"] for c, x in d.items()} == dict.fromkeys(d, 1) and len(d) == 3
+    assert d["OMG-ABC100-INVR1.2"]["usina_ligada_por"] == eq.MESMO_ATIVO and d["OMG-ABC100-INVR1.2"]["motivo_sem_usina"] is None
+    assert d["ZETA-ABC100-INVR1.1"]["usina_ligada_por"] == eq.CHEIO
+    # o Registro corrigido depois: o código antigo é que passa a ter o prefixo de outro cliente, e segue na usina
+    d = {m[1]: m[3] for m in eq.membros(foto, {}, [{"usina_id": 1, "codigo": "OMG-ABC100", "excluido": None}])}
+    assert set(d.values()) == {1}
+
+
+def test_sem_a_prova_o_prefixo_de_outro_cliente_nao_liga():
+    d = _dim([_f(12, "OMG-ABC100-INVR1.2"), _f(11, "ZETA-ABC100-INVR1.1")])          # dois ativos: nada prova que é a mesma usina
+    assert d["OMG-ABC100-INVR1.2"]["usina_id"] is None and d["OMG-ABC100-INVR1.2"]["motivo_sem_usina"] == eq.PREFIXO_DIFERENTE
+    # o ativo que mudou de USINA (peça levada para outra) também não leva a usina de antes
+    d = _dim([_f(11, "ZETA-ABC100-INVR1.1", fora=20261225), _f(11, "OMG-XYZ200-INVR1.1")])
+    assert d["OMG-XYZ200-INVR1.1"]["usina_id"] is None
+
+
 def test_a_coluna_da_geracao_segue_no_mesmo_id():
     """O inversor com o código antigo e o novo é um só, e o dia gravado continua com o ID que já tinha."""
     col = [{"livro": "bd_performance", "aba": "ABC100", "coluna": "Inversor 1.1", "usina_id": 1}]

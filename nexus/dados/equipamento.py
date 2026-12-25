@@ -98,6 +98,7 @@ NA_FOTO, COM_USINA, FORA_DA_DIMENSAO = "foto do Fracttal", "código com usina", 
 
 # Por onde a usina ligou, e por que não ligou
 CHEIO, SUFIXO = "código cheio", "sufixo único"
+MESMO_ATIVO = "mesmo ativo com o código de outro cliente"      # ver `_usina_que_trocou_de_cliente`
 SEM_CODIGO_USINA, FORA_CADASTRO, DUAS_USINAS, PREFIXO_DIFERENTE = (
     "sem código de usina", "código fora do cadastro", "código de 2+ usinas", "prefixo do cliente diferente")
 
@@ -303,7 +304,28 @@ def membros(foto, codigos_por_fonte: dict, usinas) -> list[list]:
                     familia(c), _txt(f.get("tipo_fracttal")) or None,
                     equipamento_id(pai) if pai and pai != c else None, item,
                     1 if f else 0, _txt(f.get("foto_em")) or None, len(em.get(c, ())), equipamento_id(novo)])
+    _usina_que_trocou_de_cliente(out)
     return out
+
+
+def _usina_que_trocou_de_cliente(out) -> None:
+    """O código cujo prefixo é de outro cliente que o do Registro mestre ("QQQ-ABC100-…" contra "XYZ-ABC100") recebe a usina
+    quando um ativo prova que é a mesma: o mesmo número interno, a mesma usina no código (ABC100), só o cliente trocado. Vale
+    nos dois sentidos (o Registro pode trocar antes ou depois do Fracttal) e para todos os ativos daquele prefixo e usina.
+    O caso (25/12/2026): cinco usinas passaram de THPN- para CGC- no Fracttal e 697 ativos de hoje ficaram sem usina; os
+    trackers de três delas sumiram da ronda do App."""
+    por_id, prova = {m[0]: m for m in out}, defaultdict(set)
+    for m in out:
+        h = por_id.get(m[-1])
+        a, b = codigo_do_equipamento(m[1]), codigo_do_equipamento(h[1]) if h else None
+        if a and b and a != b and sufixo_codigo(a) == sufixo_codigo(b):
+            for uid, cu in ((m[3], b), (h[3], a)):
+                if uid:
+                    prova[cu].add(uid)
+    for m in out:
+        uids = prova.get(codigo_do_equipamento(m[1])) if m[5] == PREFIXO_DIFERENTE else None
+        if uids and len(uids) == 1:
+            m[3], m[4], m[5] = next(iter(uids)), MESMO_ATIVO, None
 
 
 def indice(dim) -> dict:
