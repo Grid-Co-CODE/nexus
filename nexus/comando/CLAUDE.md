@@ -1413,7 +1413,7 @@ As duas primeiras entraram; a terceira espera o de-para (abaixo).
   `diagnostico.py`). `dossie.VERSAO = 8`. O "Como ler" diz que a programação é o PLANEJADO (o feito está nas OS) e manda
   comparar a disponibilidade do mês com a garantia do contrato, quando houver.
 - **Programação** (`programacao_da_usina`): o `nexus_programacao · fato_programacao`, a semana corrente e a seguinte
-  (`responsaveis._programacao_recente`, o mesmo leitor da Visão do cliente). Uma linha por tarefa = os blocos do mesmo
+  (`responsaveis._programacao_recente`, o mesmo leitor da Visão do cliente, que lê a aba inteira desde 25/12/2026). Uma linha por tarefa = os blocos do mesmo
   dia, da mesma OS e do mesmo tipo: dia, hora do 1º bloco, tipo, OS, duração somada e o estado (da última carga, de hora
   em hora). O fato não tem nome de pessoa nem o texto da tarefa. **A semana seguinte, medida no banco em 19/11/2026:** o
   PCM a gera na sexta à noite (17:54 a 20:18 nas 8 últimas semanas; em agosto e setembro, quinta à noite), 2,2 dias

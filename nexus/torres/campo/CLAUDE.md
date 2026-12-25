@@ -881,7 +881,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   `_livro` entra na `pre_leitura`** (o `test_a_pre_leitura_cobre_as_fontes` cobra; o livro das OS pausadas entrou na
   conta em 10/12/2026 sem entrar nela, o teste ficou vermelho e só a suíte inteira de 14/12 mostrou: fonte nova na
   Visão = rodar o `tests/test_campo_pre_leitura_19_10.py` antes de subir). O resto da espera fria é o banco
-  (as 62 páginas, 8 a 12 s com ele lento) e a Manutenção (a programação do fim para trás e os motivos do PCM, ~5 s).
+  (as 62 páginas, 8 a 12 s com ele lento) e a Manutenção (a programação do PCM e os motivos, ~5 s).
   **O filtro também não espera o banco** (Levi, 19/10/2026: "quando eu já filtrei o responsável e vou filtrar o cliente
   carrega de novo ... e acaba demorando"): cada filtro é um pedido novo e a conta vem da memória, mas o pedido relia as
   duas cópias curtas quando venciam (quem olhava a tela mais de um minuto antes de filtrar): as ocorrências abertas
@@ -1292,8 +1292,9 @@ das usinas dele. Levi, 18/10/2026: o objetivo é os responsáveis largarem os pa
 - **De onde vem:** as tarefas das OS do Fracttal no banco (`nexus_os · fato_tarefa_os`, lidas pelo próprio Nexus de
   hora em hora: `nexus/campo/tarefas_os.py` e `nexus/dados/CLAUDE.md`), os motivos do Fora da programação do PCM
   (`motivos.vigentes`, decifrados na conta: a marca guarda a usina e a tarefa cifradas), as OS de chamado
-  (`nexus_chamados`), a programação (`nexus_programacao`, lida do FIM para trás: a carga põe as 4 semanas do arquivo do
-  PCM no fim, `_programacao_recente`), as OS de parada abertas (`falhas_performance · disponibilidade_os`) e a limpeza
+  (`nexus_chamados`), a programação (`nexus_programacao`, a aba INTEIRA desde 25/12/2026, `programacao_semanas.py`: as
+  semanas se misturam no banco, e lida do fim a Visão do cliente mostrava a próxima visita de 27 das 36 usinas; na memória
+  ficam só as linhas da semana passada em diante), as OS de parada abertas (`falhas_performance · disponibilidade_os`) e a limpeza
   das Rondas (`visao.sujidade_vegetacao`, a última leitura em 90 dias, sem pedir releitura ao Fracttal). A única fonte
   externa é a programação (cópia do `banco_dados.json` do PCM), e o bloco diz isso.
 - **O que conta (`nexus/campo/manutencao.py`, puro):** OS abertas = OS não finalizadas, em processo e em verificação;
@@ -1365,7 +1366,7 @@ das usinas dele. Levi, 18/10/2026: o objetivo é os responsáveis largarem os pa
 - **Prova:** `tests/test_campo_manutencao.py` (as regras num dia fixo) e os testes do bloco em
   `tests/test_campo_responsaveis.py` (a tela, o limite e o cookie, o cookie com lixo, a faixa com o filtro, o aviso sem
   o fato, a leitura que falhou, o card da OS, o motivo que tira das atrasadas, os cartões com os três blocos, a
-  programação lida do fim). Na tela, com o dado real (18/10/2026, só GET): 8.737 tarefas, 334 OS abertas, 1.023 tarefas
+  programação lida do fim, como era até 25/12/2026). Na tela, com o dado real (18/10/2026, só GET): 8.737 tarefas, 334 OS abertas, 1.023 tarefas
   atrasadas, 19 paradas, a semana passada (W41) em 52%, 31 OS de parada abertas; 60 usinas em Focar, 35 em Acompanhar e
   36 em dia com o limite de 30; a 1920, 1536, 1440, 1366, 1024 e 375 px, escuro e claro, sem rolagem lateral.
 

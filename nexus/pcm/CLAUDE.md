@@ -506,9 +506,10 @@ depois tiramos 100% do site de gestão". Desenho: `docs/superpowers/specs/2026-1
   substituiu o de região de campo** (Levi, 17/10: "troque o filtro de região e coloque o de cliente"); na visão por
   técnico, o cliente filtra quem tem usina dele. **Tempo** (medido no banco real, 17/10): a 1ª abertura levava 11,6 s
   (cada livro pedia de novo a lista de todas as tabelas, ~0,6 s, e a programação inteira, 16,5 mil linhas, era lida
-  para achar a semana em curso); agora uma listagem só (`campo.visao.carregar`), as leituras em paralelo, a programação
-  lida do FIM (a semana em curso está entre as do arquivo do robô, no fim do fato) e a evidência guardada por 10 min:
-  3,3 s fria, 0,02 a 0,06 s quente. Visão por técnico. Sem o
+  para achar a semana em curso); agora uma listagem só (`campo.visao.carregar`), as leituras em paralelo e a
+  evidência guardada por 10 min: 3,3 s fria, 0,02 a 0,06 s quente. **A programação é lida inteira desde 25/12/2026**
+  (`campo/programacao_semanas.py`): lida do fim, a semana de 21/12 saía com 541 das 679 linhas e 14 dos 90 pares de usina
+  e técnico sumiam da evidência (`nexus/dados/CLAUDE.md`, "A ordem no banco"). Visão por técnico. Sem o
   cadastro do banco, a tela abre com o aviso e nada grava.
 - **O Reenviar tudo ao App** (05/11/2026, quem `pode_programar`, como o Reenviar de uma usina): a faixa âmbar acima das
   abas diz quantas ligações, de quantas usinas, têm o nome do Fracttal ou o código da pessoa mudado; o botão

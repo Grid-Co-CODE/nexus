@@ -296,39 +296,10 @@ def paradas_abertas(nomes: Nomes, mes: str) -> tuple[dict, dict]:
 
 
 def _programacao_recente(segundas: set, listagem: dict | None = None) -> list[dict]:
-    """As linhas do `fato_programacao` das semanas pedidas (a passada e a corrente), lidas do FIM para trás, como a tela
-    Técnicos por usina (`pcm.tecnicos_usina._programacao_do_fim`): a carga põe as 4 semanas do arquivo do PCM no fim
-    (`programacao.mesclar_semanas`), e a aba inteira (16.540 linhas em 18/10/2026) levava 4,4 s a cada conta da Visão.
-    Para depois de passar das semanas pedidas. Sem a listagem das abas, a aba inteira. A `listagem` é a da pré-leitura da
-    mesma conta (`visao.carregar`, segundos antes): com ela, uma listagem a menos."""
-    from ..dados import programacao as PG
-    base, s = visao._base(), visao._sessao()
-    meta = (listagem or {}).get((PG.LIVRO, PG.ABA))
-    if meta is None:
-        try:
-            from ..dados import livros          # a listagem de todos, 60 s no servidor (livros.LISTAGEM_S)
-            meta = next(((x.get("id"), int(x.get("row_count") or 0)) for x in livros.listagem(base, s)
-                         if x.get("workbook_key") == PG.LIVRO and x.get("sheet_name") == PG.ABA), None)
-        except Exception:       # noqa: BLE001 — sem a listagem: a aba inteira, pela cópia de sempre
-            meta = None
-    if not meta or not meta[0]:
-        return visao._livro(PG.LIVRO, PG.ABA)
-    sid, n = meta
-    out, viu, off = [], False, ((max(n, 1) - 1) // 1000) * 1000
-    while off >= 0:
-        r = s.get(f"{base}/api/sheets/{sid}/rows", params={"limit": 1000, "offset": off}, timeout=60)
-        r.raise_for_status()
-        rows = r.json()
-        rows = rows.get("rows", rows) if isinstance(rows, dict) else rows
-        achadas = [x for x in (dict(zip(y.get("headers") or [], y.get("values") or [])) for y in rows)
-                   if visao.D._id(x.get("data_id_semana")) in segundas]
-        out += achadas
-        if achadas:
-            viu = True
-        elif viu:
-            break           # já passou das semanas pedidas
-        off -= 1000
-    return out
+    """As linhas do `fato_programacao` das semanas pedidas (`programacao_semanas`: a aba inteira, sempre). A `listagem` é a
+    da pré-leitura da mesma conta (`visao.carregar`, segundos antes): com ela, uma listagem a menos."""
+    from . import programacao_semanas
+    return programacao_semanas.das_semanas(segundas, listagem)
 
 
 def manutencao_fonte(b, hoje, agora, listagem: dict | None = None) -> tuple[dict, dict]:

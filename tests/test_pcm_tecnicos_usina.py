@@ -281,25 +281,26 @@ class _Contador(ApiPGFalsa):
         return super().get(url, params=params, headers=headers, timeout=timeout)
 
 
-def test_a_tela_fria_lista_o_banco_poucas_vezes_e_le_a_programacao_do_fim(app, banco):
+def test_a_tela_fria_lista_o_banco_poucas_vezes_e_acha_a_semana_espalhada(app, banco):
     """Levi, 17/10: "Quando clico em Todas e Por técnico não carrega, demora". Medido no banco real: 11,6 s na 1ª
-    abertura, porque cada livro pedia de novo a lista de todas as tabelas (~0,6 s cada) e a programação inteira (16,5 mil
-    linhas, 4,4 s) era lida para achar a semana em curso, que fica no fim (a carga põe as semanas do arquivo do robô
-    depois das antigas)."""
+    abertura, porque cada livro pedia de novo a lista de todas as tabelas (~0,6 s cada) e a programação era lida página
+    depois de página. Desde 25/12/2026 a aba é lida inteira, com as páginas juntas: a semana em curso não fica mais toda no
+    fim (`campo/programacao_semanas.py`); aqui, um técnico dela está na 1ª página e o outro na última."""
     api = _Contador()
     api.workbooks, api.abas = banco.workbooks, banco.abas
     velhas = [{"data_id_semana": 20260928, "usina_id": 2, "pessoa_id_tecnico": 12}] * 2300
     _aba(api, "nexus_programacao", "fato_programacao",
-         velhas + [{"data_id_semana": SEGUNDA, "usina_id": 1, "pessoa_id_tecnico": 10}] * 200)
+         [{"data_id_semana": SEGUNDA, "usina_id": 1, "pessoa_id_tecnico": 11}] + velhas
+         + [{"data_id_semana": SEGUNDA, "usina_id": 1, "pessoa_id_tecnico": 10}] * 200)
     app.extensions["nexus_dados_sessao"] = api
     visao.limpar()
     T.limpar()
     ctx = _montar(app)
     assert api.listagens <= 2, api.listagens
     sid = api.abas[("nexus_programacao", "fato_programacao")]["id"]
-    assert (sid, 0) not in api.paginas                       # do fim para trás: as páginas velhas não são lidas
+    assert sorted(p for p in api.paginas if p[0] == sid) == [(sid, 0), (sid, 1000), (sid, 2000)]      # inteira, uma vez
     ev = {e["pessoa_id"]: e for e in _linha(ctx, 1)["evidencia"]}
-    assert ev[10]["na_programacao"]
+    assert ev[10]["na_programacao"] and ev[11]["na_programacao"]
     # a semana velha (a pessoa 12 na usina 2) não conta como programação da semana
     assert not any(e["na_programacao"] for e in _linha(ctx, 2)["evidencia"] if e["pessoa_id"] == 12)
     antes = len(api.paginas)
