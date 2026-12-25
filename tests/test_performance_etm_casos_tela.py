@@ -372,7 +372,9 @@ def test_o_pe_do_cartao_nunca_corta_a_idade(tela, cliente):
     o "N OS" ficam inteiros e o nome do responsável é o que encolhe, com reticências e o nome inteiro no `title`. O aviso
     da ETM sem cadastro (não é um código) encolhe como o nome, também com o `title`."""
     longo = "Pessoa Com Um Nome Bem Comprido de Exemplo"
-    tela["os"] = [os_("18431", criada="2026-11-25T09:00", wid=501, responsavel=longo)]
+    # de 5 dias atrás, e não de uma data fixa: a de 25/11 fez 30 dias em 25/12/2026, a idade ficou vermelha e o teste caiu
+    criada = (datetime.now(BRT) - timedelta(days=5)).strftime("%Y-%m-%dT09:00")
+    tela["os"] = [os_("18431", criada=criada, wid=501, responsavel=longo)]
     livro.gravar_com(lambda antes: [VIRADA])
     livro.limpar()
     pe = _cartao_de(_html(cliente), _cid(1)).split('<div class="q-c-pe">', 1)[1].split("</div>", 1)[0]
