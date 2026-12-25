@@ -114,6 +114,7 @@
   }
   window.PaginasLista = {
     montar: montar,
+    casas: casas,                                        // a lista em páginas do servidor usa as mesmas casas (OS Creator Pocket)
     refazer: function (tab, fica) { if (tab && tab._paginas) tab._paginas.refazer(!fica); }
   };
   document.addEventListener("ordenada", function (ev) { window.PaginasLista.refazer(ev.target); });

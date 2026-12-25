@@ -153,8 +153,11 @@ def codigos_das_usinas(assets) -> dict:
 
 def usina_pelo_codigo(texto, codigos: dict) -> str:
     """A usina cujo código aparece no texto, ou ''. Código de mais de uma usina, ou dois códigos de usinas diferentes, não
-    valem sozinhos: a pessoa escolhe."""
-    achados = {m.upper() for m in re.findall(r"\b[A-Za-z]{2,6}\d{2,4}\b", str(texto or ""))}
+    valem sozinhos: a pessoa escolhe. O espaço e o hífen no meio do código não contam (23/12/2026, o OS Creator Pocket): o
+    reconhecimento de fala escreve "CPP 100", e às vezes "C P P 100"."""
+    t = str(texto or "")
+    achados = {c for c in set((codigos or {}).values())
+               if re.search(r"(?<![A-Za-z0-9])" + r"[\s-]?".join(c) + r"(?!\d)", t, re.I)}
     usinas = sorted({u for u, c in (codigos or {}).items() if c in achados})
     return usinas[0] if len(usinas) == 1 else ""
 

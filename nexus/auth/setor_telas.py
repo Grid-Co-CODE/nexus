@@ -484,6 +484,9 @@ def com_as_de_fora(telas: set[str]) -> set[str]:
         if decl and decl.dentro_de and chave(torre_id, decl.dentro_de) not in out:
             out.add(chave(torre_id, decl.dentro_de))
             falta.append(chave(torre_id, decl.dentro_de))
+    # a que acompanha a torre (`Tela.com_a_torre`, 23/12/2026): o OS Creator Pocket, de quem já tem uma tela do OS Creator
+    com_tela = {t.partition("/")[0] for t in out}
+    out |= {chave(t.id, s.id) for t in torres.values() if t.id in com_tela for s in t.telas if s.com_a_torre}
     return out
 
 

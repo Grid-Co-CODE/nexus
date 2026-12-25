@@ -51,6 +51,9 @@ class Tela:
     # torre no menu vira o link dela (`montar_menu`, chave `capa`). A permissão em Base › Acessos não muda; quem não a tem
     # vê a torre como as outras (o clique só abre e fecha os itens)
     capa: bool = False
+    # a tela que acompanha a torre (23/12/2026, o OS Creator Pocket, a versão de celular das mesmas telas): quem tem
+    # qualquer outra tela da torre a vê sem marca, como a de fora de um relatório (`auth/setor_telas.com_as_de_fora`)
+    com_a_torre: bool = False
 
 
 @dataclass

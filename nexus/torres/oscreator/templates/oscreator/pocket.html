@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_explica.html" import explica %}
+{# O OS Creator Pocket (Levi, 23/12/2026: "uma nova seção separada, focada no OS Creator, versão Pocket, versão de celular
+   [...] só os elementos mais essenciais"; as partes: "solicitação, criar OS, histórico"). Página do Nexus, sem a moldura
+   do OS Creator: o desenho e os passos moram no oscreator-pocket.js, a voz no oscreator-pocket-voz.js, e quem lê e grava
+   são as rotas do OS Creator em /os/api. Feita a 375 px; no computador, a mesma coluna no meio da tela. #}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block classe_conteudo %}pk-conteudo{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='oscreator-pocket.css') }}">{% endblock %}
+{% block conteudo %}
+<div class="pk" id="pk">
+  <div class="gc-titulo-explica pk-alto">
+    <button type="button" class="pk-ico" id="pk-voltar" aria-label="Voltar" title="Voltar" hidden><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
+    <h1 class="titulo-pagina" id="pk-titulo" tabindex="-1">{{ tela.nome }}</h1>
+    {% call explica('Entenda esta tela') %}
+      <p><b>Solicitação.</b> Pede ao PCM, à Performance ou à Engenharia. É a mesma Nova solicitação do OS Creator.</p>
+      <p><b>Criar OS.</b> Cria a OS direto no Fracttal, pelas atividades da Performance ou do zero. Com vários inversores ou trackers, sai uma OS só, com uma tarefa por ativo.</p>
+      <p><b>Falar.</b> A fala vira texto pelo próprio navegador (Chrome ou Safari). A IA preenche a ficha com ele, e nada é enviado sem você tocar em enviar.</p>
+      <p><b>Histórico, Solicitações.</b> O que você pediu ao PCM, e se virou OS. O que você pede à Performance e à Engenharia já nasce como OS: fica em OS.</p>
+      <p><b>Histórico, OS.</b> As dos últimos 30 dias, com a data em que foram criadas. Toque numa OS para abrir o mesmo card do OS Creator.</p>
+    {% endcall %}
+  </div>
+  <div class="pk-partes" id="pk-partes" role="tablist" aria-label="Partes do OS Creator Pocket">
+    <button type="button" role="tab" id="pk-aba-solic" aria-controls="pk-corpo" aria-selected="true" data-parte="solic"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>Solicitação</button>
+    <button type="button" role="tab" id="pk-aba-os" aria-controls="pk-corpo" aria-selected="false" data-parte="os"><i class="ph ph-clipboard-text" aria-hidden="true"></i>Criar OS</button>
+    <button type="button" role="tab" id="pk-aba-hist" aria-controls="pk-corpo" aria-selected="false" data-parte="hist"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i>Histórico</button>
+  </div>
+  <p class="sr-only" id="pk-fala" role="status"></p>
+  <div class="pk-corpo" id="pk-corpo" role="tabpanel" aria-labelledby="pk-aba-solic"><p class="pk-espera"><span class="pk-gira" aria-hidden="true"></span>Carregando</p></div>
+  <div class="pk-pe" id="pk-pe" hidden></div>
+</div>
+<dialog class="pk-folha" id="pk-folha" aria-labelledby="pk-folha-t"></dialog>
+<noscript><p class="aviso">O OS Creator Pocket precisa de JavaScript.</p></noscript>
+{% include "oscreator/card_os_abrir.html" %}
+<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+<script src="{{ url_for('static', filename='oscreator-pocket-voz.js') }}"></script>
+<script src="{{ url_for('static', filename='oscreator-pocket.js') }}" data-login="{{ '/os/login'|na_raiz }}?next={{ ('/os/_nexus/card/voltar?de=/t/os/pocket')|urlencode }}"></script>
+{% endblock %}

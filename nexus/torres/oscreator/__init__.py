@@ -6,7 +6,7 @@ Solicitação e Clonagem de OS. Ele nasceu no repo Grid-Co-CODE/oem (os_creator/
 (ponte.py). Desde 31/10/2026 o Nexus é a casa dele: o oem está congelado. O login no Fracttal continua por pessoa, na tela
 do próprio OS Creator.
 """
-from flask import redirect
+from flask import redirect, render_template
 
 from ...prefixo import na_raiz
 from ..modelo import Tela, Torre
@@ -50,6 +50,11 @@ TORRE = Torre(
         Tela("clonagem", "Clonagem de OS",
              "Como reaproveito uma OS existente para abrir outra igual?",
              "Fracttal, pela clonagem do OS Creator web"),
+        # a versão de celular (23/12/2026): a página é do Nexus, sem a moldura, e quem tem qualquer tela do OS Creator a vê.
+        # Por último: no computador a lista começa pelo Histórico, e no celular quem leva a ela é a faixa do alto (`abrir.html`)
+        Tela("pocket", "OS Creator Pocket",
+             "Como peço, crio e consulto uma OS pelo celular, falando ou escrevendo?",
+             "As mesmas rotas do OS Creator web + a Nexus IA + Fracttal", com_a_torre=True),
     ],
 )
 
@@ -57,14 +62,21 @@ bp = TORRE.criar_blueprint(__name__)
 
 # Uma view por tela: a rota fixa vence o placeholder genérico /<tela_id>.
 for _tela in TORRE.telas:
+    if _tela.id == "pocket":
+        continue
     bp.add_url_rule(f"/{_tela.id}", endpoint=f"abrir_{_tela.id}", view_func=abrir(TORRE, _tela.id))
-
 
 
 @bp.route("/engenharia")
 def engenharia_saiu():
     """O endereço salvo da tela que saiu do menu (23/12/2026) leva ao Início do OS Creator."""
     return redirect(na_raiz("/t/os/inicio"), 302)
+
+
+@bp.route("/pocket")
+def pocket():
+    """O OS Creator Pocket: página do Nexus, que chama as rotas do OS Creator em /os/api (o login do Fracttal é o dele)."""
+    return render_template("oscreator/pocket.html", torre=TORRE, tela=TORRE.tela("pocket"))
 
 
 # A ponte /os/* fica FORA do /t/os (o OS Creator gera links /os/... absolutos). Entra no app junto com a torre, para

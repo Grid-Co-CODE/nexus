@@ -1,0 +1,199 @@
+/* O OS Creator Pocket (23/12/2026): a versão de celular do OS Creator. Desenhada a 375 px; alvo de toque de 44 px para cima;
+   campo de texto com letra de 16 px (menor que isso, o iPhone dá zoom na página ao tocar). Cor só por token.
+   O desenho (Levi, 25/12/2026: "muita cara de IA [...] Muito cardzinho arredondado, essa borda só de um lado pintado"): é
+   uma folha de serviço lida no sol. Nada de caixa em volta das coisas nem de borda pintada de um lado: o que separa é a
+   linha fina, de ponta a ponta, e o tamanho da letra. Um botão verde por vez, o próximo passo, embaixo, no polegar. */
+.conteudo.pk-conteudo{padding-bottom:0}
+.pk{--lado:16px;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;min-height:calc(100dvh - var(--topo) - 32px)}
+.pk [hidden]{display:none}
+.pk-alto{flex-wrap:nowrap;gap:10px}
+.pk .titulo-pagina{font-size:24px;line-height:30px;margin:0;min-width:0;outline:0}
+.pk-alto .gc-explica-bt{position:relative}
+.pk-alto .gc-explica-bt::after{content:"";position:absolute;inset:-10px}
+.pk-ico{flex:none;width:44px;height:44px;border:0;border-radius:var(--raio-controle);background:none;color:var(--tinta);font-size:22px;display:grid;place-items:center;cursor:pointer}
+#pk-voltar{margin:-7px 0 -7px -10px}
+
+/* as três partes: no celular, a barra de baixo; no computador, em cima do conteúdo */
+.pk-partes{display:flex;gap:24px}
+.pk-partes button{min-height:44px;padding:0;border:0;background:none;color:var(--mudo);font:500 16px/24px var(--font-sans);cursor:pointer}
+.pk-partes i{display:none}
+.pk-partes button[aria-selected="true"]{color:var(--tinta);font-weight:700}
+.pk-partes button[aria-disabled="true"],.pk-partes button[aria-disabled="true"] i{color:var(--fraco);cursor:default}
+
+.pk-corpo{flex:1;display:flex;flex-direction:column;gap:16px;padding-bottom:16px}
+.pk-fim{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-top:8px}
+
+/* uma escolha entre poucas: um trilho só, a escolhida invertida (o contraste que se lê no sol) */
+.pk-escolha{display:flex;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);overflow:hidden}
+.pk-escolha button{flex:1 1 0;min-height:46px;padding:0 8px;border:0;border-left:1px solid var(--linha-forte);background:none;color:var(--tinta-2);font:500 14px/20px var(--font-sans);cursor:pointer}
+.pk-escolha button:first-child{border-left:0}
+.pk-escolha button[aria-pressed="true"]{background:var(--tinta);color:var(--fundo);font-weight:600}
+.pk-escolha button:focus-visible{outline-offset:-4px}
+.pk-escolha button[aria-pressed="true"]:focus-visible{outline-color:var(--fundo)}
+
+.pk-escolha--leve{border:0;gap:22px;margin:-6px 0;overflow:visible}
+.pk-escolha--leve button{flex:none;min-height:44px;padding:0;border:0;color:var(--mudo);font-size:15px}
+.pk-escolha--leve button[aria-pressed="true"]{background:none;color:var(--tinta);font-weight:700}
+.pk-escolha--leve button:focus-visible{outline-offset:2px}
+.pk-escolha--leve button[aria-pressed="true"]:focus-visible{outline-color:var(--foco)}
+
+/* dizer o pedido: a folha em branco e as ações */
+.pk-caixa{flex:1;display:flex;flex-direction:column}
+.pk-texto{flex:1 0 auto;width:100%;box-sizing:border-box;border:0;background:none;color:var(--tinta);font:400 21px/1.45 var(--font-sans);resize:none;min-height:150px;padding:4px 0;outline:0;caret-color:var(--verde-texto)}
+.pk-texto::placeholder{color:var(--mudo);opacity:1}
+.pk-falar-l{margin:0;font:500 15px/22px var(--font-sans);color:var(--tinta-2)}
+.pk-falar-l--erro{color:var(--alerta)}
+.pk-acoes,.pk-pe-b{display:flex;gap:10px}
+.pk-acoes>*,.pk-pe-b .gc-btn--primario{flex:1}
+
+.pk .gc-btn,.pk-folha .gc-btn{min-height:52px;font-size:16px;line-height:22px;justify-content:center;border-radius:var(--raio-controle);white-space:normal}
+.pk .gc-btn i,.pk-folha .gc-btn i{font-size:22px}
+.pk .gc-btn--fantasma,.pk-folha .gc-btn--fantasma{color:var(--tinta)}
+.pk-cheio{width:100%;box-sizing:border-box}
+.pk .pk-falar,.pk-folha .pk-falar{min-height:64px;font-size:18px}
+.pk .pk-falar>i,.pk-folha .pk-falar>i{font-size:24px}
+.pk-acoes .gc-btn--primario{min-height:64px}
+.pk .pk-mic,.pk-folha .pk-mic{flex:none;width:64px;padding:0}
+.pk .pk-pe-b .pk-mic{width:52px}
+.pk .pk-falar--ouve,.pk-folha .pk-falar--ouve{background:var(--tinta);color:var(--fundo)}
+.pk-falar--ouve .gc-num{font-weight:500}
+.pk-parar{flex:none;width:14px;height:14px;background:currentColor}
+/* a onda: barras retas da cor do texto. Parada no botão; ouvindo, ocupa o meio e se mexe (pouco no silêncio, cheia na fala) */
+.pk-onda{--a:50%;--d:0ms;flex:none;display:flex;align-items:center;gap:3px;height:26px}      /* --a, a altura, e --d, o atraso: cada barra traz os seus (JS) */
+.pk-onda i{width:3px;height:var(--a);background:currentColor}
+.pk-pe-b .pk-onda{height:22px}
+.pk-falar--ouve .pk-onda{flex:1;justify-content:center;overflow:hidden;height:32px}
+.pk-falar--ouve .pk-onda i{--ate:.4;transform:scaleY(var(--ate));animation:pk-onda .9s ease-in-out var(--d) infinite alternate}
+.pk-falar--som .pk-onda i{--ate:1}
+.pk-falar--fim .pk-onda i{--ate:.12;animation:none}
+@keyframes pk-onda{from{transform:scaleY(.22)}}                 /* com o movimento reduzido no aparelho, só a altura muda */
+
+/* as linhas, de ponta a ponta */
+.pk-linhas{list-style:none;margin:0 calc(-1*var(--lado,16px));padding:0;border:solid var(--linha);border-width:1px 0}
+.pk-linhas>li{border-top:1px solid var(--linha)}
+.pk-linhas>li:first-child{border-top:0}
+.pk-linha{width:100%;min-height:54px;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding:8px var(--lado,16px);border:0;background:none;color:var(--tinta);
+  font:500 16px/22px var(--font-sans);text-align:left;cursor:pointer}
+.pk-linha>span:not(.pk-marca):not(.pk-chave){flex:1;min-width:0}
+.pk-linha:focus-visible,.pk-liga:focus-visible{outline-offset:-2px}
+.pk-linha small{display:block;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.pk-linha b{font-weight:500;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.pk-linha>i{flex:none;font-size:16px;color:var(--mudo)}
+/* a ficha, como numa OS de papel: o nome do campo à esquerda, o que vale à direita */
+.pk-ficha .pk-linha>span:not(.pk-chave){display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:baseline}
+.pk-ficha .pk-linha small{font-size:14px;line-height:20px}
+.pk-ficha .pk-linha b{font-weight:600}
+.pk-ficha .pk-linha b.pk-leve{font-weight:400;color:var(--tinta-2)}   /* o que ninguém disse: vazio ou o de sempre */
+.pk-linha--falta b{color:var(--alerta)}
+.pk-com-liga{display:flex;align-items:center}
+.pk-com-liga .pk-linha{flex:1;min-width:0}
+.pk-liga{flex:none;width:76px;height:54px;border:0;background:none;color:var(--mudo);font-size:20px;display:grid;place-items:center;cursor:pointer}
+.pk-foto-bt{width:48px;color:var(--tinta);font-size:24px}
+.pk-foto-bt:last-child{margin-right:6px}
+.pk-chave{flex:none;width:44px;height:26px;border-radius:13px;background:var(--superficie-3);box-shadow:inset 0 0 0 1px var(--mudo);position:relative}
+.pk-chave::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--mudo)}
+[aria-checked="true"]>.pk-chave{background:var(--verde);box-shadow:none}
+[aria-checked="true"]>.pk-chave::after{left:21px;background:var(--sobre-verde)}
+.pk-fotos{display:flex;flex-wrap:wrap;gap:10px;padding:0 var(--lado,16px) 14px;margin:0;list-style:none}
+.pk-fotos li{position:relative;width:72px;height:72px}
+.pk-fotos img{width:72px;height:72px;object-fit:cover;display:block;background:var(--superficie-3)}
+.pk-fotos li button{position:absolute;right:-8px;top:-8px;width:44px;height:44px;border:0;background:none;display:grid;place-items:start end;padding:0;cursor:pointer}
+.pk-fotos li button i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:var(--foto-etiqueta);color:var(--foto-tinta)}
+
+.pk-aviso{margin:0 calc(-1*var(--lado,16px));padding:12px max(var(--lado,16px),14px);font:500 15px/22px var(--font-sans);background:var(--alerta-suave);color:var(--alerta);white-space:pre-line;overflow-wrap:anywhere}
+.pk-aviso>p{margin:0 0 10px}
+.pk-aviso--erro{background:var(--critico-suave);color:var(--critico)}
+.pk-nota{margin:0;font:400 14px/20px var(--font-sans);color:var(--mudo)}
+.pk-recado{margin:0;font:400 16px/24px var(--font-sans);color:var(--tinta-2);white-space:pre-line;overflow-wrap:anywhere}
+.pk-espera{display:flex;align-items:center;gap:10px;margin:8px 0;color:var(--mudo);font:500 16px/24px var(--font-sans)}
+.pk-gira{width:20px;height:20px;border-radius:50%;border:2px solid var(--linha-forte);border-top-color:var(--verde-texto);animation:pk-gira .9s linear infinite}
+@keyframes pk-gira{to{transform:rotate(360deg)}}
+
+/* criada: o número em destaque, que é o que a pessoa passa adiante */
+.pk-pronto-e{margin:0;display:flex;align-items:center;gap:8px;font:600 16px/24px var(--font-sans);color:var(--ok)}
+.pk-pronto-e i{font-size:22px}
+.pk-pronto-e--alerta{color:var(--alerta)}
+.pk-pronto-n{margin:8px 0 12px;font:800 44px/50px var(--font-display);font-feature-settings:"lnum","tnum";color:var(--tinta);overflow-wrap:anywhere}
+.pk-pronto-n--varios{font-size:26px;line-height:34px}
+.pk-pronto+.pk-fim{gap:10px}
+.pk-folha .pk-fotos{padding:0;align-items:center}
+.pk-folha .pk-ficha .pk-linha{cursor:default}
+.pk-folha .pk-ficha .pk-linha span span{white-space:pre-line;overflow-wrap:anywhere}
+
+/* o botão de enviar, sempre à mão */
+.pk-pe{position:sticky;bottom:0;z-index:5;margin:0 -16px;padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--fundo);border-top:1px solid var(--linha)}
+.pk-pe .pk-nota{margin-bottom:8px}
+
+/* o Histórico: número, ativo, descrição e a data de criação */
+.pk-lista{display:flex;flex-direction:column;gap:14px;scroll-margin-top:12px}
+.pk-lista[aria-busy] .pk-os *{color:var(--fraco)}
+.pk .pl-pe{position:static;border-top:0;padding:0;margin:0 -16px}
+.pk .pl-nums{gap:2px}
+.pk .pl-seta{min-width:44px;margin:0}                             /* cinco números e as duas setas em 320 px */
+.pk .pl-n,.pk .pl-seta{border-radius:var(--raio-controle)}
+.pk .pl-n[aria-current="page"]{background:var(--tinta);color:var(--fundo)}
+.pk-busca{display:flex;gap:4px;align-items:center}
+.pk-busca .pk-ico{margin-right:-10px}
+.pk .gc-campo,.pk-folha .gc-campo{font-size:16px;line-height:24px;min-height:48px;box-sizing:border-box;width:100%;border-radius:var(--raio-controle)}
+.pk .gc-campo::placeholder,.pk-folha .gc-campo::placeholder{color:var(--mudo);opacity:1}
+.pk-folha .pk-qtd{flex:none;width:92px;margin-right:16px;text-align:center}
+.pk-os{display:block;padding:12px var(--lado,16px) 13px}
+.pk-os-1{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.pk-os-1 strong{font:700 17px/24px var(--font-sans)}
+.pk-os-1 .gc-status{padding:0;background:none;font-size:15px;line-height:24px;align-items:baseline}
+.pk-os-1 .gc-status::before{align-self:center}
+.pk-os-1 time{margin-left:auto;font:400 14px/20px var(--font-sans);color:var(--mudo)}
+.pk-os-2{display:block;font:400 15px/22px var(--font-sans);color:var(--tinta-2);overflow-wrap:anywhere}
+.pk-os-2 b{display:inline;font-weight:600;color:var(--tinta);margin-right:4px}
+.pk-os-3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:400 14px/20px var(--font-sans);color:var(--mudo);overflow-wrap:anywhere}
+
+/* a folha: a tela de escolher ou escrever um campo */
+.pk-folha{width:100%;max-width:560px;height:100dvh;max-height:none;margin:0 auto;padding:0;border:0;background:var(--fundo);color:var(--tinta)}
+.pk-folha::backdrop{background:var(--veu)}
+.pk-folha[open]{display:flex;flex-direction:column}
+.pk-folha-alto{flex:none;display:flex;align-items:center;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 16px 4px}
+.pk-folha-alto h2{flex:1;min-width:0;margin:0;font:800 22px/30px var(--font-display);font-feature-settings:"lnum";outline:0}
+.pk-folha-alto .pk-ico{margin-right:-10px}
+.pk-folha-busca{flex:none;padding:8px 16px 0}
+.pk-folha-meio{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 20px;display:flex;flex-direction:column;gap:12px}
+.pk-folha-meio textarea.gc-campo{min-height:180px;resize:none}
+.pk-folha-meio .pk-linhas{flex:none}
+.pk-folha-pe{flex:none;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--linha)}
+.pk-folha .ui-kicker{margin:4px 0 -4px;font-size:14px;line-height:20px;font-weight:600;letter-spacing:0;text-transform:none}
+.pk-folha .pk-marcar{align-self:flex-start;min-height:44px;margin:-4px 0;padding:0;color:var(--verde-texto)}
+.pk-marca{flex:none;width:24px;height:24px;box-sizing:border-box;border-radius:5px;border:1.5px solid var(--mudo);display:grid;place-items:center;font-size:15px;color:var(--sobre-verde)}
+.pk-marca--uma{border-radius:50%}
+[aria-checked="true"]>.pk-marca{background:var(--verde);border-color:var(--verde)}
+@media (max-width:820px){
+  /* o topo do Nexus numa linha só (Levi, 25/12/2026: "pode tirar o nome grid [...] Deixa o símbolo e o nome nexus. Não tem
+     necessidade do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do menu"). Sai com a rolagem: a altura
+     é da ficha. O logo é o mesmo arquivo do resto do Nexus, cortado no símbolo */
+  .topo{position:static;display:flex;height:56px;box-sizing:border-box;padding:0 16px;gap:8px}
+  .topo .sino-topo,.topo .topo-usinas{display:none}
+  .topo .marca{gap:10px}
+  .topo .marca img{width:25px;object-fit:cover;object-position:0 50%}
+  .topo .marca-nexus{padding:0;border:0;font-size:19px}
+  .topo .conta-topo{order:1}
+  .topo .botao-menu{order:2;min-height:44px}
+  .topo .conta-topo>summary{min-height:44px;box-sizing:border-box}
+  .corpo{min-height:0}
+  .pk{min-height:calc(var(--alto,100dvh) - 76px)}                /* os 56 px do topo e os 20 px do conteúdo */
+  .pk-partes{order:3;position:sticky;bottom:0;z-index:5;gap:0;margin:0 -16px;padding-bottom:env(safe-area-inset-bottom);background:var(--fundo);border-top:1px solid var(--linha)}
+  .pk-partes button{flex:1;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:18px}
+  .pk-partes i{display:block;font-size:24px}
+  .pk-partes button[aria-selected="true"] i{color:var(--verde-texto)}
+  .pk-partes button[aria-disabled="true"] i{color:var(--fraco)}
+  .pk-partes button:focus-visible{outline-offset:-4px}
+  .pk--teclado .pk-partes,.pk--teclado .pk-fim>.gc-btn--fantasma{display:none}
+  .pk--teclado .pk-texto{min-height:88px}
+  body:has(.pk--teclado) .topo{display:none}
+  .pk--teclado{min-height:calc(var(--alto,100dvh) - 20px)}
+}
+@media (min-width:640px){
+  .pk-folha{height:min(720px,calc(100dvh - 48px));margin:auto;border:1px solid var(--linha-forte);border-radius:var(--raio-md)}
+}
+@media (min-width:821px){
+  .pk{--lado:0px}
+  .pk-fim{margin-top:0}
+  .pk-caixa{flex:none}
+}

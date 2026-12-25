@@ -322,7 +322,8 @@ def mensagem_bulk(res: list) -> dict:
         msg += f"\n\n⚠ {len(avisos)} com ressalva:\n" + "\n".join(avisos[:4])
     if fail:
         msg += f"\n\n{len(fail)} falharam:\n" + "\n".join(f"• {r.get('code')}: {r.get('erro')}" for r in fail[:4])
-    return {"ok": True, "mensagem": msg, "folios": [(r.get("os") or {}).get("wo_folio") for r in ok]}
+    # `alerta` (23/12/2026): o OS Creator Pocket não mostra o visto verde quando parte ficou de fora ou tem ressalva
+    return {"ok": True, "mensagem": msg, "folios": [(r.get("os") or {}).get("wo_folio") for r in ok], "alerta": bool(avisos or fail)}
 
 
 def mensagem_agrupada(res: dict) -> dict:
@@ -336,4 +337,5 @@ def mensagem_agrupada(res: dict) -> dict:
         msg += "\n\n⚠ " + str(res["aviso"])
     if res.get("erros"):
         msg += "\n\n%d ativo(s) ficaram de fora:\n" % len(res["erros"]) + "\n".join("• " + str(e) for e in res["erros"][:4])
-    return {"ok": True, "mensagem": msg, "folios": [o.get("wo_folio")] if o.get("wo_folio") else []}
+    return {"ok": True, "mensagem": msg, "folios": [o.get("wo_folio")] if o.get("wo_folio") else [],
+            "alerta": bool(res.get("aviso") or res.get("erros") or not o.get("wo_folio"))}

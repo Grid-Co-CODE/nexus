@@ -523,6 +523,17 @@ a{color:inherit}
    casca, a margem é a de um painel estreito */
 .conteudo--embutido{padding:16px 20px 32px}
 .os-moldura{flex:1;width:100%;height:calc(100vh - var(--topo));border:0;display:block;background:var(--fundo)}
+/* a porta do OS Creator Pocket em cima da moldura do OS Creator, só no celular (23/12/2026) */
+.os-porta-pocket{display:none}
+@media (max-width:820px){
+  .conteudo--moldura:has(.os-porta-pocket){flex-direction:column}
+  .os-porta-pocket + .os-moldura{flex:none;height:calc(100vh - var(--topo) - 56px)}
+  .os-porta-pocket{display:flex;align-items:center;gap:12px;min-height:56px;box-sizing:border-box;padding:8px 16px;background:var(--verde);color:var(--sobre-verde);
+    text-decoration:none;font:500 13px/18px var(--font-sans)}
+  .os-porta-pocket span{flex:1}
+  .os-porta-pocket b{display:block;font-size:15px;line-height:20px}
+  .os-porta-pocket i{font-size:22px}
+}
 /* Coletas (11/11/2026): o título com o "!" e, embaixo, a página do Conversor numa moldura que ocupa o resto da altura */
 .coletas-casca{flex:1;min-width:0;display:flex;flex-direction:column;height:calc(100vh - var(--topo))}
 /* o cabeçalho do Conversor igual ao das outras abas da Validação de dados (10/12/2026): o mesmo recuo da .conteudo e o
@@ -779,6 +790,7 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
   body:has(.os-moldura):not(:has(.abre-menu:checked)) .corpo{flex:1;min-height:0;display:flex;flex-direction:column}
   body:has(.os-moldura):not(:has(.abre-menu:checked)) .conteudo--moldura{flex:1}
   body:has(.os-moldura):not(:has(.abre-menu:checked)) .os-moldura{height:100%}
+  body:has(.os-moldura):not(:has(.abre-menu:checked)) .os-porta-pocket + .os-moldura{flex:1;height:auto;min-height:0}   /* o que sobra embaixo da porta */
   .coletas-titulo{padding:20px 16px 0}
   .coletas-abas{padding:0 16px}
   .linha-bloco{grid-template-columns:1fr;gap:4px}

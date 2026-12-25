@@ -1043,6 +1043,8 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   (`montar_menu`, chave `capa`; `.torre-capa` no `nexus.css`). A permissão é a da tela na matriz: quem não a tem vê a torre
   como as outras, e quem só tem ela vê a torre sem itens. Na barra de ícones não há link dentro do símbolo: o clique segue o
   `data-primeira`, que é o endereço da capa (`data-capa`).
+- **Tela que vem com a torre (23/12/2026, o OS Creator Pocket).** `Tela.com_a_torre`: quem tem qualquer tela da torre
+  liberada vê esta também, sem marcá-la (`com_as_de_fora`). É para o mesmo recurso noutro formato, não para tela nova.
 - **Tela que o administrador tem no Início (14/12/2026, a Visão gerencial).** `Tela.no_inicio` tira o item do menu e
   da busca do menu de quem vê tudo (`montar_menu` com `liberadas` None); com a tela aberta a casca acende o Início e não
   abre a torre (`torres.tela_no_inicio` -> `inicio_aceso`, `base.html`). O setor que a tem marcada segue com o item, e

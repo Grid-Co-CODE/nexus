@@ -25,8 +25,11 @@ def _torre_os():
 
 def test_cada_tela_da_torre_abre_o_os_creator_na_secao_dela(logado):
     torre = _torre_os()
-    assert {t.id for t in torre.telas} == set(DESTINOS)
+    # o OS Creator Pocket (23/12/2026) é página do Nexus, sem a moldura: `tests/test_oscreator_pocket_23_12.py`
+    assert {t.id for t in torre.telas} - {"pocket"} == set(DESTINOS)
     for tela in torre.telas:
+        if tela.id == "pocket":
+            continue
         resp = logado.get(f"/t/os/{tela.id}")
         assert resp.status_code == 200, tela.id
         html = resp.get_data(as_text=True)

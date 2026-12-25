@@ -4102,3 +4102,62 @@ Pedir com IA.
 Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_paginas_23_12.py`,
 `test_oscreator_historico_recorte_23_12.py` e `test_paginas_lista_js.py`; no navegador, 1440x900, 1366x640, 1920x1000 e
 390x844, nos dois temas, com OS inventadas: sem rolagem no computador e sem erro no console.
+
+## OS Creator Pocket: a versão de celular (23/12/2026)
+
+- **O pedido** (Levi): "crie uma nova seção separada, focada no OS Creator, versão Pocket, versão de celular [...] só os
+  elementos mais essenciais"; as três partes: "solicitação, criar OS, histórico"; no Histórico, "o número da OS, ativo e
+  descrição [...] e talvez a data da criação. Aí ela clicando em cima da OS, ela consegue ver as mesmas informações".
+- **Onde mora:** `/t/os/pocket`, página do Nexus sem a moldura do clone (`templates/oscreator/pocket.html`,
+  `nexus/static/oscreator-pocket.{js,css}` e `oscreator-pocket-voz.js`). O item é o último do menu da torre: no
+  computador a lista começa pelo Histórico. No celular, uma faixa verde em cima do OS Creator leva a ela (`abrir.html`,
+  `.os-porta-pocket`); no computador a faixa não aparece e nada mudou.
+- **Quem vê:** quem já tem alguma tela do OS Creator (`Tela.com_a_torre`, `nexus/auth/setor_telas.py`), sem marcar nada em
+  Base → Acessos. É a mesma ferramenta noutro formato, não um acesso novo.
+- **Quem grava são as rotas de sempre**, com o mesmo corpo das telas de computador: `/os/api/solic/criar`,
+  `/os/api/solicitacao/<setor>/criar`, `/os/api/performance/criar` e `/os/api/tradicional/criar`. O Pocket não tem rota de
+  gravação, e não deve ganhar: é nelas que moram a ocorrência do ticket de string e tracker, a etiqueta e as datas. Mudou o
+  corpo de uma delas, mude aqui também (`criarSolic` e `criarOs`).
+- **O que ele lê** (`os_web/rotas_pocket.py`, regras em `pocket_web.py`): `/os/api/pocket/inicio`, tudo o que a tela precisa
+  numa leitura; `/os/api/pocket/historico`, as OS dos últimos 30 dias, 10 por página (as setas e os números do
+  `paginas-lista.js`, o padrão das listas), da mesma lista do Histórico (`rotas.ler_lista`), com a busca no servidor,
+  antes do teto de 2.000 OS (`pocket_web.Busca`, o recorte do Histórico); o número que não está na lista abre pelo card; e
+  `/os/api/pocket/solicitacoes`, o que a pessoa pediu.
+- **O Histórico tem duas partes** (Levi, 25/12/2026: "tem que ter a opção de histórico de solicitações e histórico de OS [...]
+  vai ser o que a pessoa solicitou, e aí ele vai dizer se virou OS ou não"). **Solicitações:** as 200 mais novas da própria
+  pessoa ao PCM, separadas pelo Fracttal (`rotas_solic.minhas`; a lista das telas do PCM são as 400 de todo mundo), com
+  "Virou a OS N", "Ainda sem OS", "Não virou OS" ou "Devolvida para refazer" (`pocket_web.virou_os`, pela coluna do Painel);
+  o toque abre o pedido, com as fotos, e a OS dele. A pedida à Performance e à Engenharia nasce como OS: está em **OS**, com as
+  visões Criadas por mim, Para mim e Todas.
+- **O desenho** (Levi, 25/12/2026, vendo a 1ª versão: "muita cara de IA [...] Muito cardzinho arredondado, essa borda só de um
+  lado pintado"): nada de caixa em volta das coisas, nem pílula, nem borda de um lado; linhas finas de ponta a ponta, a ficha
+  como numa OS de papel (o campo à esquerda, o valor à direita) e um botão verde por vez, o próximo passo, embaixo, no
+  polegar. O Falar é uma onda sonora no lugar do microfone, e ela cresce quando o navegador ouve a pessoa. As três partes são a
+  barra de baixo no celular. O topo do Nexus, só nesta tela e só no celular, fica com o símbolo, "Nexus", a conta e o Menu.
+  Com o teclado aberto, a tela encolhe pelo `visualViewport` e o "Preencher com IA" fica logo acima dele. Na ficha, o que
+  ninguém disse (vazio ou o valor de sempre) sai em letra leve; em negrito, o que a pessoa ou a IA pôs.
+- **A IA de criar OS** (`/os/api/solic/ia/os`): a pessoa diz a atividade, os ativos, a usina e o responsável, e a ficha volta
+  preenchida. Mora debaixo de `solic/ia` porque é nesse caminho que a ponte diz quem pede e se a IA está liberada. Vale o que
+  vale no Pedir com IA: a chave do Claude, o teto do mês, a IA só propõe e o catálogo decide; o que ela não soube fica em
+  amarelo. A Solicitação usa o `/os/api/solic/ia/preencher` de sempre. Nada é enviado sem o toque em enviar.
+- **A voz é a do navegador** (Levi: "vai ser usado mais no Chrome e Safari mesmo", "sem transcrição paga nem nada"). O
+  Whisper aberto rodaria no servidor sem custo, mas na CPU leva mais que o recurso do navegador e disputa a memória com o
+  resto: ficou de fora. As diferenças de cada navegador estão no alto do `oscreator-pocket-voz.js`. Onde ela falha (Nexus
+  Field, que não tem a permissão do microfone; o app na tela inicial do iPhone), a tela manda usar o microfone do teclado.
+  **Teste de voz nunca abre o microfone do PC**: o reconhecedor dos testes é de mentira.
+- **Mais de um ativo:** em Criar OS e nas solicitações à Performance e à Engenharia sai uma OS com uma tarefa por ativo; ao
+  PCM, uma solicitação por ativo, e a planta e a estação, uma OS por ativo (como no `perf.js`). As fotos de Criar OS vão na
+  tarefa do 1º ativo, reduzidas no aparelho (o limite é de 4 MB).
+- **A quantidade da ocorrência é por ativo.** "String 3 do 2.1 e string 5 do 2.3" conta 2 strings, e não 2 em cada inversor:
+  com mais de um inversor e mais de uma string no texto, a pessoa diz quantas em cada um antes de criar. A "Estrutura
+  Trackers" da usina e as controladoras valem por um conjunto e também pedem o número; "todos os trackers" não as inclui.
+- **A IA nunca deixa o valor de antes calado:** se ela mudou um campo e o catálogo não resolveu (dois responsáveis com o mesmo
+  nome), o campo fica vazio e amarelo. A hora é a do servidor, e não a do celular (em MS e MT, uma hora atrás).
+- **Queda no meio do envio não diz se a OS saiu:** a internet, o erro 5xx, a resposta sem corpo e a sessão do Fracttal que cai
+  (com vários ativos, a 1ª tarefa pode ter nascido) dão no mesmo. O rascunho guarda que havia um envio, e a tela manda
+  conferir no Histórico antes de repetir. As tarefas que nasceram sem o número da OS (`pendentes`)
+  contam como criadas.
+- **Fora, de propósito:** Fila do PCM, Chamados, COS, Clonagem, temas e subtarefas padrão, OS já realizada, etiquetas,
+  classificações extras e OS pai (só se a IA a trouxer). Para isso, o OS Creator de computador.
+- **Prova:** `tests/test_oscreator_pocket_23_12.py` (o que a tela lê, a IA e quem vê) e
+  `tests/test_oscreator_pocket_voz_js_23_12.py` (a voz no Node, um caso por navegador).

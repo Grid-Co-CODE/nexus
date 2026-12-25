@@ -4,6 +4,10 @@
 {% block conteudo %}
 {# O OS Creator dentro do Nexus, com o menu lateral à vista (Levi, 30/09). A ponte (ponte.py) faz o clone tratar
    esta moldura como a janela dele: a casca liga as abas e o login fica aqui dentro. #}
+{% if torre.id == "os" %}
+{# no celular, a porta da versão de celular (23/12/2026); no computador ela não aparece #}
+<a class="os-porta-pocket" href="{{ raiz }}/t/os/pocket"><i class="ph ph-device-mobile" aria-hidden="true"></i><span><b>OS Creator Pocket</b>A versão para celular</span><i class="ph ph-caret-right" aria-hidden="true"></i></a>
+{% endif %}
 <iframe class="os-moldura" src="{{ (destino)|na_raiz }}" title="OS Creator: {{ tela.nome }}"></iframe>
 <noscript><p class="mudo">O OS Creator precisa de JavaScript. <a href="{{ (destino)|na_raiz }}">Abrir em tela cheia</a>.</p></noscript>
 <script type="application/json" id="os-menu">{{ menu_os|tojson }}</script>
