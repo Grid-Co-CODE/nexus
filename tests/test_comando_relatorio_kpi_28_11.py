@@ -195,3 +195,41 @@ def test_a_sinalizacao_do_mes_junta_a_anomalia_e_a_falha_de_coleta():
     assert _RK.sinais("", None) == ""
     t = _I.texto_sinal("anomalia_etm+falha_coleta")
     assert "PR acima de 100%" in t and "falha de coleta de dado" in t and t.startswith("sinalizado: ")
+
+
+# ── a parada digitada duas vezes na planilha (23/12/2026: 49 pares no banco, de 03/2025 a 08/2026) ─────────────────
+def test_a_parada_digitada_duas_vezes_conta_uma_e_fica_o_fim_mais_tarde():
+    curta = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 10:00")
+    longa = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 12:00")
+    base = 30 * 12
+    for tickets in ([curta, longa], [longa, curta], [longa, dict(longa)]):
+        out = RK.montar(_fontes(tickets=tickets), AGORA, _uid, _cli)
+        assert len(out["paradas"]) == 1 and out["paradas"][0]["fim"].hour == 12
+        l = next(x for x in out["linhas"] if x["data_id_mes"] == 20260301)
+        assert l["disp_pct"] == pytest.approx(round((1 - 4 / base) * 100, 2))      # 4 h, não 6 nem 8
+        assert out["rel"]["tickets"]["repetidas"] == 1 and out["rel"]["tickets"]["paradas"] == 1
+
+
+def test_a_repetida_nao_perde_a_decisao_da_planilha():
+    com = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 10:00", resp="Não")
+    sem = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 12:00")
+    for tickets in ([com, sem], [sem, com]):
+        p, = RK.montar(_fontes(tickets=tickets), AGORA, _uid, _cli)["paradas"]
+        assert p["fim"].hour == 12 and p["decisao"] == "nao"
+
+
+def test_a_repetida_esquecida_sem_fim_cede_para_a_que_tem_fim():
+    aberta = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", None)
+    fechada = _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 12:00")
+    for tickets in ([aberta, fechada], [fechada, aberta]):
+        p, = RK.montar(_fontes(tickets=tickets), AGORA, _uid, _cli)["paradas"]
+        assert p["fim"] is not None and p["fim"].hour == 12
+
+
+def test_outro_equipamento_outra_os_ou_outro_inicio_nao_e_repetida():
+    t = [_tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 10:00"),
+         _tk("Usina Alfa", "Inversor 1.1", "2026-03-02 08:00", "2026-03-02 10:00"),
+         _tk("Usina Alfa", "UFV", "2026-03-02 08:00", "2026-03-02 10:00", os_="101"),
+         _tk("Usina Alfa", "UFV", "2026-03-02 14:00", "2026-03-02 15:00")]
+    out = RK.montar(_fontes(tickets=t), AGORA, _uid, _cli)
+    assert len(out["paradas"]) == 4 and not out["rel"]["tickets"].get("repetidas")

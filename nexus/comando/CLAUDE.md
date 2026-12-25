@@ -1822,6 +1822,11 @@ relatório"). Aqui, a conta:
   h × a usina), conta no PR; senão é falha de coleta, sai do PR e a linha leva `sinal_etm = falha_coleta` (junto com a
   anomalia: `anomalia_etm+falha_coleta`). Detalhe e medida em `nexus/contratos/CLAUDE.md`.
 - **A parada da planilha sem fim** conta até 01/10/2026, quando o COS assume (a Ibirapuã I ficou "aberta" desde 09/01).
+- **A parada digitada duas vezes na planilha** (23/12/2026) conta uma: mesma usina, equipamento, início e OS
+  (`_juntar_repetidas`). Fica a de fim mais tarde, que contém a outra, com a decisão da outra se não tiver a dela; a sem
+  fim cede para a que tem. Eram 49 pares, de 03/2025 a 08/2026, somando as horas duas vezes. Medido com o banco, sem
+  gravar: 16 meses de usina mudam, 6 deles fora dos relatórios emitidos (a disponibilidade sobe até 0,65 ponto); a
+  contagem sai em `rel["tickets"]["repetidas"]`.
 - **O livro:** `kpi_mes.publicar` chama `relatorio_kpi.ler_e_montar` (uns 25 s de leitura, menos de 1 s de conta); as
   linhas dele trocam as de antes mesmo no mês fechado (`mesclar(trocar_sempre=)`), com a meta da Visão gerencial; a
   fonte que não abre (menos de 30 abas, Tickets vazio) não troca nada. Na mesma volta grava o retrato das paradas

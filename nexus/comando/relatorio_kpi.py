@@ -170,8 +170,25 @@ def _pid(*partes) -> str:
     return hashlib.sha1("|".join(str(p) for p in partes).encode()).hexdigest()[:14]
 
 
+def _juntar_repetidas(paradas: list[dict]) -> list[dict]:
+    """Uma parada por `parada_id` (usina, equipamento, início e OS), na ordem da planilha. A linha digitada duas vezes
+    somava as horas duas vezes (23/12/2026: 49 pares, de 03/2025 a 08/2026; em 24 o fim difere). As duas começam juntas:
+    a de fim mais tarde contém a outra, e é ela que fica, com a decisão da outra se não tiver a dela. A sem fim cede para
+    a que tem fim: é a linha esquecida aberta."""
+    por_id: dict = {}
+    for p in paradas:
+        q = por_id.get(p["parada_id"])
+        if q is None:
+            por_id[p["parada_id"]] = p
+            continue
+        fica, sai = (p, q) if (p["fim"] or datetime.min) > (q["fim"] or datetime.min) else (q, p)
+        por_id[p["parada_id"]] = dict(fica, planilha=fica["planilha"] or sai["planilha"])
+    return list(por_id.values())
+
+
 def paradas_dos_tickets(linhas: list[dict], uid_de, ate: date = TICKETS_ATE) -> tuple[list[dict], dict]:
-    """As paradas da planilha de Tickets (sem a falha de comunicação), até `ate`. → (paradas, contagens)."""
+    """As paradas da planilha de Tickets (sem a falha de comunicação), até `ate`, sem as linhas repetidas. → (paradas,
+    contagens)."""
     if not linhas:
         return [], {}
     K = {norm(k): k for k in linhas[0]}
@@ -203,8 +220,12 @@ def paradas_dos_tickets(linhas: list[dict], uid_de, ate: date = TICKETS_ATE) -> 
         out.append({"parada_id": "tk-" + _pid(r.get("Usina"), eq, a.isoformat(), os_), "fonte": "tickets", "usina_id": uid,
                     "equipamento": eq, "inicio": a, "fim": b, "classe": classe, "rede": rede, "os": os_ or None,
                     "planilha": {"sim": "sim", "nao": "nao", "parcial": "parcial"}.get(resp)})
-        rel["paradas"] += 1
-    return out, dict(rel)
+    unicas = _juntar_repetidas(out)
+    if unicas:
+        rel["paradas"] = len(unicas)
+    if len(unicas) < len(out):
+        rel["repetidas"] = len(out) - len(unicas)
+    return unicas, dict(rel)
 
 
 def paradas_do_cos(linhas: list[dict], desde: date = COS_DESDE) -> tuple[list[dict], dict]:
