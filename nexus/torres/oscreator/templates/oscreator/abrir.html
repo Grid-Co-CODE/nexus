@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ tela.nome }}{% endblock %}
 {% block classe_conteudo %}conteudo--moldura{% endblock %}
+{% block os_abertura %}{% endblock %}
 {% block conteudo %}
 {# O OS Creator dentro do Nexus, com o menu lateral à vista (Levi, 30/09). A ponte (ponte.py) faz o clone tratar
    esta moldura como a janela dele: a casca liga as abas e o login fica aqui dentro. #}
@@ -8,13 +9,19 @@
 {# no celular, a porta da versão de celular (23/12/2026); no computador ela não aparece #}
 <a class="os-porta-pocket" href="{{ raiz }}/t/os/pocket"><i class="ph ph-device-mobile" aria-hidden="true"></i><span><b>OS Creator Pocket</b>A versão para celular</span><i class="ph ph-caret-right" aria-hidden="true"></i></a>
 {% endif %}
-<iframe class="os-moldura" src="{{ (destino)|na_raiz }}" title="OS Creator: {{ tela.nome }}"></iframe>
+{# fora do Início, a moldura já abre a casca com a tela pedida (`/os/?aba=`, o endereço para onde a própria tela se levava ao se
+   ver fora da casca): até 25/12/2026 a tela inteira era buscada uma vez para se redirecionar e outra para aparecer #}
+<iframe class="os-moldura" src="{{ '/os/'|na_raiz }}{% if destino != '/os/' %}?aba={{ (destino)|na_raiz|urlencode|replace('/', '%2F') }}{% endif %}" title="OS Creator: {{ tela.nome }}"></iframe>
 <noscript><p class="mudo">O OS Creator precisa de JavaScript. <a href="{{ (destino)|na_raiz }}">Abrir em tela cheia</a>.</p></noscript>
 <script type="application/json" id="os-menu">{{ menu_os|tojson }}</script>
+{# a barra de 0 a 100% até a casca do OS Creator subir na moldura (25/12/2026): sem `defer`, para ela já nascer na 1ª pintura #}
+<script src="{{ url_for('static', filename='os-abertura.js') }}"></script>
+<script>NexusAbertura.chegar(document.querySelector(".os-moldura"), {{ ("o OS Creator" if tela.capa else tela.nome)|tojson }}, {{ (destino)|na_raiz|tojson }});</script>
 <script>
 /* O menu lateral do OS Creator abre a tela como ABA NOVA na faixa do OS Creator já aberta, sem recarregar a página
    e sem perder as abas (Levi, 04/10/2026). A casca escuta essa mensagem pela porta que a ponte põe no abas.js.
-   Sem a casca de pé (login do Fracttal na tela, por exemplo) o clique segue o caminho normal: abre a página. */
+   Com a casca ainda subindo, o clique espera por ela (25/12/2026, NexusAbertura.depois). Sem a casca (login do Fracttal na
+   tela, por exemplo) ele segue o caminho normal: abre a página. */
 (function () {
   var moldura = document.querySelector(".os-moldura");
   var menu = JSON.parse(document.getElementById("os-menu").textContent || "{}");
@@ -31,9 +38,10 @@
     var a = e.target.closest && e.target.closest("a[href]");
     if (!a) return;
     var href = a.getAttribute("href"), alvo = menu[href];
-    if (!alvo || !cascaDePe()) return;
+    function abrir() { moldura.contentWindow.postMessage({nexusOs: 1, url: alvo.url, rotulo: alvo.nome}, location.origin); }
+    if (!alvo || !(cascaDePe() || NexusAbertura.depois(alvo.nome, alvo.url, abrir))) return;
     e.preventDefault();
-    moldura.contentWindow.postMessage({nexusOs: 1, url: alvo.url, rotulo: alvo.nome}, location.origin);
+    if (cascaDePe()) abrir();
     if (location.pathname !== href) history.pushState({os: href}, "", href);
     document.title = alvo.nome + " · Grid Co.";
     marcar(href);

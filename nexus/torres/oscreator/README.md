@@ -95,7 +95,8 @@ nesta pasta.
   tela acima"). Com a casca do OS Creator de pé, o clique no menu não recarrega a página: manda à casca
   `{nexusOs: 1, url, rotulo}` e ela abre a tela numa aba nova (ou reativa a que já existe). A porta é posta no
   `abas.js` pela ponte (`_OUVIR_NEXUS`) e só ouve a janela-mãe; a ETag do abas.js ajustado leva o hash do conteúdo,
-  para o navegador largar a versão anterior. Sem a casca (login do Fracttal na tela), o clique abre a página normal.
+  para o navegador largar a versão anterior. Com a casca ainda subindo, o clique espera por ela (25/12/2026,
+  `NexusAbertura.depois`); sem ela (login do Fracttal na tela), abre a página normal.
   Provado num ensaio com o abas.js ajustado de verdade: 2 abas novas, repetir não duplica, "/os/" volta ao Início.
 - **Toda troca da ponte passa por `_trocar`**, que acha o trecho com LF ou CRLF. Num clone do Windows (git com
   `core.autocrlf`) o clone sai em CRLF, e a troca com LF não achava nada, sem erro: no ensaio da T.I. de 05/10, a
@@ -4107,6 +4108,22 @@ Pedir com IA.
 - O `os.css`, o `abas.css`, o `carga.js` e o `abas.js` saem com a versão no endereço (`estatico()`): um velho com o outro novo
   quebra a barra.
 
+**A abertura (25/12/2026).** Levi: "não está aparecendo a barra de carregamento desse início. E ele só expande as outras abas
+disponíveis clicáveis só depois que carrega o início [...] Ele já é para expandir e aí já vai carregando o início ali por fora".
+O clique no OS Creator troca de página, e a tela velha ficava parada até a nova responder (0,3 a 1,2 s no servidor, 1,6 s até
+pintar); depois a moldura ficava mais ~1 s em branco. O `nexus/static/os-abertura.js` cobre as duas páginas com **uma barra só**:
+- na página que sai, os itens da torre abrem no clique (o menu rola até eles) e a barra toma o lugar do conteúdo; o ponto em
+  que ela está vai à página seguinte pelo `sessionStorage` (`nexus.os.abrindo`). Esc, "voltar" ou o aviso de sair recusado desfazem;
+- na que chega (`NexusAbertura.chegar`, no `abrir.html`), ela segue até a casca subir. No Início, vai a 100% e sai; nas outras
+  telas, o `abas.js` pega a mesma barra (`NexusAbertura.entregar`) e termina com ela, sem recomeçar do 0.
+- O tempo esperado é o das últimas vezes (`nexus.os.casca`, mais o da tela no `osCargaTempos`). A conta e os avisos de 15 e 45 s
+  são os do `carga.js`: mudou lá, mude aqui.
+- **A moldura já abre `/os/?aba=<tela>`**, e não a tela: a tela sozinha se redirecionava para lá, e o Histórico era buscado duas
+  vezes (na cópia de prova com os atrasos do servidor, de 14,3 s para 8,4 s).
+
+Prova da abertura: `tests/test_oscreator_abertura_25_12.py`, e no navegador com atraso posto no servidor: a barra amostrada a
+cada 40 ms nunca recua, com o 2º clique na página que sai, na que chega e com o login do Fracttal na moldura.
+
 Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_paginas_23_12.py`,
 `test_oscreator_historico_recorte_23_12.py` e `test_paginas_lista_js.py`; no navegador, 1440x900, 1366x640, 1920x1000 e
 390x844, nos dois temas, com OS inventadas: sem rolagem no computador e sem erro no console.
@@ -4117,8 +4134,9 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
   elementos mais essenciais"; as três partes: "solicitação, criar OS, histórico"; no Histórico, "o número da OS, ativo e
   descrição [...] e talvez a data da criação. Aí ela clicando em cima da OS, ela consegue ver as mesmas informações".
 - **Onde mora:** `/t/os/pocket`, página do Nexus sem a moldura do clone (`templates/oscreator/pocket.html`,
-  `nexus/static/oscreator-pocket.{js,css}` e `oscreator-pocket-voz.js`). O item é o último do menu da torre: no
-  computador a lista começa pelo Histórico. No celular, uma faixa verde em cima do OS Creator leva a ela (`abrir.html`,
+  `nexus/static/oscreator-pocket.{js,css}` e `oscreator-pocket-voz.js`). O item é o último do menu da torre e só existe no
+  menu do celular (`Tela.so_celular`, 25/12/2026, Levi: "ele deve ficar visível só na visão do celular"); o endereço abre
+  em qualquer lugar. No celular, uma faixa verde em cima do OS Creator leva a ela (`abrir.html`,
   `.os-porta-pocket`); no computador a faixa não aparece e nada mudou.
 - **Quem vê:** quem já tem alguma tela do OS Creator (`Tela.com_a_torre`, `nexus/auth/setor_telas.py`), sem marcar nada em
   Base → Acessos. É a mesma ferramenta noutro formato, não um acesso novo.

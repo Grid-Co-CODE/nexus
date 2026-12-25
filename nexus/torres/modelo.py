@@ -54,6 +54,10 @@ class Tela:
     # a tela que acompanha a torre (23/12/2026, o OS Creator Pocket, a versão de celular das mesmas telas): quem tem
     # qualquer outra tela da torre a vê sem marca, como a de fora de um relatório (`auth/setor_telas.com_as_de_fora`)
     com_a_torre: bool = False
+    # a tela que só aparece no menu do CELULAR (25/12/2026, o OS Creator Pocket; Levi: "ele deve ficar visível só na visão do
+    # celular, tá? Não deve ficar aparecendo no [OS Creator] normal"): a largura decide, no CSS (`li.so-celular`). O endereço
+    # abre em qualquer lugar
+    so_celular: bool = False
 
 
 @dataclass

@@ -110,7 +110,7 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
             return descendentes_de(t, pai)
 
         telas = [{"id": s.id, "nome": s.nome, "url": f"/t/{t.id}/{s.id}", "pronta": f"/t/{t.id}/{s.id}" in prontas,
-                  "pergunta": s.pergunta,
+                  "pergunta": s.pergunta, "so_celular": s.so_celular,
                   "filhas": [f"/t/{t.id}/{f.id}" for f in descendentes(s.id)],
                   # o item acende também nas sub-rotas dele e das telas por dentro (09/12/2026: o Satélite, em
                   # /t/performance/etm/satelite, acende a Validação de dados; desde 22/12/2026 vale para todo item: as

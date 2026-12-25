@@ -385,7 +385,7 @@
       </summary>{% endif %}
       <ul{% if minha_barra == 'icones' %} data-nome="{{ t.nome }}"{% endif %}>
         {% for s in t.telas %}
-        <li{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
+        <li{% if s.so_celular %} class="so-celular"{% endif %}{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>
@@ -400,6 +400,8 @@
   </main>
 
   {% if not vista_cliente %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
+  {# o clique no OS Creator abre os itens dele na hora e mostra a barra de carga (25/12/2026); a página dele já traz o script #}
+  {% block os_abertura %}{% for t in menu if t.id == 'os' %}<script src="{{ url_for('static', filename='os-abertura.js') }}" defer></script>{% endfor %}{% endblock %}
   {# o pop-up do canto com os avisos do tempo real da Sala (08/12/2026, casca._perf_do_sino): para quem tem a Sala #}
   {% if sino and sino.perf_on %}<div class="tr-pilha" id="tr-pilha" aria-live="polite" hidden data-seq="{{ sino.perf_seq }}"
        data-url="{{ raiz }}/t/performance/sala-de-controle/avisos" data-visto="{{ raiz }}/t/performance/sala-de-controle/avisos/visto"

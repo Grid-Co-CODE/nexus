@@ -36,7 +36,10 @@ def test_cada_tela_da_torre_abre_o_os_creator_na_secao_dela(logado):
         assert tela.nome in html
         # Dentro do Nexus, com o menu lateral (Levi, 30/09: "quero que continue no espaço do Nexus"), e não em
         # tela cheia: a seção abre numa moldura da página da torre.
-        assert f'<iframe class="os-moldura" src="{DESTINOS[tela.id]}"' in html, tela.id
+        # fora do Início, a casca já com a tela pedida: a tela aberta sozinha se redirecionava para lá e era buscada duas vezes
+        d = DESTINOS[tela.id]
+        src = d if d == "/os/" else "/os/?aba=" + d.replace("/", "%2F")
+        assert f'<iframe class="os-moldura" src="{src}"' in html, tela.id
         assert 'class="menu"' in html, tela.id
         assert "location.replace" not in html, tela.id
         assert "Em construção" not in html, tela.id
@@ -287,7 +290,7 @@ def test_link_do_card_abre_a_torre_os_creator_com_a_tela_numa_aba(logado):
     r = logado.get("/os/_nexus/ir?url=/os/clonar?folio=15101")
     assert r.status_code == 302 and r.headers["Location"].endswith("/t/os/clonagem?abrir=%2Fos%2Fclonar%3Ffolio%3D15101")
     h = logado.get("/t/os/clonagem?abrir=/os/clonar?folio=15101").get_data(as_text=True)
-    assert '<iframe class="os-moldura" src="/os/clonar?folio=15101"' in h
+    assert '<iframe class="os-moldura" src="/os/?aba=%2Fos%2Fclonar%3Ffolio%3D15101"' in h
     # só endereço do próprio OS Creator: o resto cai no Início, e a moldura não sai do /os
     assert logado.get("/os/_nexus/ir?url=https://exemplo.invalid").headers["Location"].endswith("/t/os/inicio?abrir=%2Fos%2F")
     h = logado.get("/t/os/inicio?abrir=//exemplo.invalid").get_data(as_text=True)

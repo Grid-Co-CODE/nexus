@@ -51,10 +51,10 @@ TORRE = Torre(
              "Como reaproveito uma OS existente para abrir outra igual?",
              "Fracttal, pela clonagem do OS Creator web"),
         # a versão de celular (23/12/2026): a página é do Nexus, sem a moldura, e quem tem qualquer tela do OS Creator a vê.
-        # Por último: no computador a lista começa pelo Histórico, e no celular quem leva a ela é a faixa do alto (`abrir.html`)
+        # Só no menu do celular (25/12/2026, `so_celular`); lá quem mais leva a ela é a faixa do alto (`abrir.html`)
         Tela("pocket", "OS Creator Pocket",
              "Como peço, crio e consulto uma OS pelo celular, falando ou escrevendo?",
-             "As mesmas rotas do OS Creator web + a Nexus IA + Fracttal", com_a_torre=True),
+             "As mesmas rotas do OS Creator web + a Nexus IA + Fracttal", com_a_torre=True, so_celular=True),
     ],
 )
 

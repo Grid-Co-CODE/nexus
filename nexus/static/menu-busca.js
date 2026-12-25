@@ -185,7 +185,10 @@
     limpa.hidden = false;
     var nTelas = 0, nAreas = 0;
     torres.forEach(function (t) {
-      var achou = t.telas.map(function (s) { return achar(ps, t.nome, s.fora && s.fora.nome, s.nome, s.pergunta); });
+      // a tela só do celular (o OS Creator Pocket) não está no menu do computador: também não conta aqui
+      var achou = t.telas.map(function (s) {
+        return s.li.classList.contains("so-celular") && window.innerWidth > 820 ? 0 : achar(ps, t.nome, s.fora && s.fora.nome, s.nome, s.pergunta);
+      });
       // a de dentro achada traz a de fora junto, sem destaque, para se ver onde ela abre
       var mostra = achou.map(function (x) { return x > 0; });
       t.telas.forEach(function (s, i) { if (achou[i] && s.dentro) mostra[t.telas.indexOf(s.fora)] = true; });

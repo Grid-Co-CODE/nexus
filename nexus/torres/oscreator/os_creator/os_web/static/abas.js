@@ -236,15 +236,25 @@
 
     // a barra de 0 a 100% do painel enquanto a tela não chega (a do carga.js, 23/12/2026); no Histórico, com o progresso
     // dos pedidos ao Fracttal (o `p=` que o carga.js sempre mandou)
+    // Dentro do Nexus, a barra que já anda na página dele desde o clique no menu (nexus/static/os-abertura.js, 25/12/2026): a
+    // tela que abre junto com a casca segue com ela, do ponto em que está, em vez de começar outra do 0
+    function barraDaPagina() {
+      try { return window.parent !== window && window.parent.NexusAbertura ? window.parent.NexusAbertura.entregar() : null; } catch (e) { return null; }
+    }
     function mostrarCarga(v, a, token) {
       tirarCarga(v);
+      const de = barraDaPagina();
       const el = document.createElement('div');
       el.className = 'aba-carga'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
       el.innerHTML = '<div class="carga-caixa"><div class="carga-barra"></div></div>';
-      const casa = el.querySelector('.carga-barra'), nome = 'Abrindo ' + (a.titulo || 'a tela') + '…';
-      if (window.OsCarga && OsCarga.barra) v.barra = OsCarga.barra(casa, OsCarga.chave(a.url)).texto(nome); else casa.textContent = nome;
-      el.classList.add('espera');                          // 250 ms: a tela que vem rápido não pisca a barra
-      v.cargaAtraso = setTimeout(function () { el.classList.remove('espera'); }, 250);
+      const casa = el.querySelector('.carga-barra'), nome = 'Abrindo ' + (a.titulo || (de && de.nome) || 'a tela') + '…';
+      if (window.OsCarga && OsCarga.barra) v.barra = OsCarga.barra(casa, OsCarga.chave(a.url), de).texto(nome); else casa.textContent = nome;
+      v.herdada = !!(de && v.barra && v.barra.mais);
+      if (v.herdada) v.barra.mais(OsCarga.chave(a.url));
+      else {
+        el.classList.add('espera');                        // 250 ms: a tela que vem rápido não pisca a barra
+        v.cargaAtraso = setTimeout(function () { el.classList.remove('espera'); }, 250);
+      }
       if (token) {
         let perguntando = false;                            // uma pergunta por vez, e fora da conta de cliques, como no carga.js
         v.cargaRelogio = setInterval(function () {
@@ -267,7 +277,7 @@
     // a tela chegou: a barra vai a 100% e sai (a que nem apareceu sai na hora)
     function esconderCarga(v) {
       const el = v.carga, b = v.barra;
-      if (b) b.chegou();
+      if (b) { if (v.herdada) b.fim(); else b.chegou(); }  // a herdada conta desde o clique no menu: não é o tempo desta tela
       if (!el || !b || el.classList.contains('espera')) { tirarCarga(v); return; }
       v.carga = v.barra = null;
       tirarCarga(v);
