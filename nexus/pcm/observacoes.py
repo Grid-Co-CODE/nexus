@@ -290,10 +290,10 @@ def regras_sem_usina(regras: list[dict], usinas: list[dict]) -> list[int]:
     return [i for i, r in enumerate(regras) if r["tipo"] == "usina" and i not in usadas]
 
 
-def semana_anterior(semana: str) -> str:
-    """'2026-W41' -> '2026-W40', atravessando a virada do ano pelo calendário ISO."""
+def semana_anterior(semana: str, n: int = 1) -> str:
+    """'2026-W41' -> '2026-W40', atravessando a virada do ano pelo calendário ISO. `n` negativo anda para a frente."""
     from datetime import date, timedelta
     ano, num = semana.split("-W")
-    seg = date.fromisocalendar(int(ano), int(num), 1) - timedelta(days=7)
+    seg = date.fromisocalendar(int(ano), int(num), 1) - timedelta(days=7 * n)
     iso = seg.isocalendar()
     return f"{iso[0]}-W{iso[1]:02d}"

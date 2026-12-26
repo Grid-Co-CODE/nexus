@@ -12,7 +12,7 @@ NEXUS = RAIZ / "nexus"
 # os números grandes do alto (`cn-numeros`, `gc-numeros`), de antes de 23/12/2026
 NUMEROS_ANTIGOS = {
     "sso/templates/sso/admin.html", "templates/emails_automaticos.html", "templates/inicio.html",
-    "templates/pcm/fora.html", "templates/pcm/gerar.html", "templates/pcm/gestao.html", "templates/pcm/publicar.html",
+    "templates/pcm/fora.html", "templates/pcm/gestao.html", "templates/pcm/publicar.html",
     "torres/campo/templates/campo/ranking.html", "torres/campo/templates/campo/rondas_usina.html",
     "torres/comando/templates/comando/caixa.html", "torres/comando/templates/comando/contestacoes.html",
     "torres/comando/templates/comando/insights.html", "torres/comando/templates/comando/tempo_de_resposta.html",

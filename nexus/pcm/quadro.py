@@ -17,7 +17,7 @@ o robô do PCM também lê), e vai para onde a semana ainda muda (`destino`):
 - **semana em curso** (de segunda a sexta dela): o `Observacoes_Semana_Atual.txt` do repositório do PCM, que o robô do
   PCM aplica na rodada seguinte (reposiciona e empurra as conflitantes, tira a OS, puxa das pendentes);
 - **semana que o Nexus gera** e ainda não começou (rascunho do Nexus ou publicada por ele): as observações da semana no
-  Nexus (bloco 2 da tela Gerar), que valem na próxima geração;
+  Nexus (as Observações da tela Gerar), que valem na próxima geração;
 - **semana gerada no PC do PCM** que ainda não começou (a W42, a última antes do full Nexus): só "Copiar tudo", para
   colar no painel do PCM, como hoje.
 """
@@ -546,7 +546,7 @@ def destino(semana: str, fonte: str, gera_no_nexus: bool, dia: date | None = Non
         return {"id": "atual", "texto": "Semana em curso: as linhas vão para os ajustes da semana em curso no repositório "
                                         "do PCM, que o robô do PCM aplica na rodada seguinte (até 15 minutos)."}
     if fonte == "rascunho" or gera_no_nexus:
-        return {"id": "nexus", "texto": f"As linhas vão para as observações da {semana} no Nexus (bloco 2 da tela "
+        return {"id": "nexus", "texto": f"As linhas vão para as observações da {semana} no Nexus (Observações, na tela "
                                         "Gerar) e valem na próxima geração da semana."}
     return {"id": "copiar", "texto": "Esta semana foi gerada no PC do PCM: copie as linhas e cole no painel do PCM, "
                                      "como hoje. A partir da semana que o Nexus gerar, elas ficam gravadas aqui."}

@@ -2,12 +2,13 @@
    como cartões e etiquetas e, ao salvar, monta o texto de volta. Linha que ninguém mexeu sai idêntica (data-bruta).
    A ordem original das linhas é mantida pelo data-ordem. #}
 {% set r = obs_resumo %}
+{% macro sem_curta(s) %}Semana {{ s[-2:] }}{% endmacro %}
 {% macro dias_botoes(sel) %}{% for d in dias %}<button type="button" class="obs-dia" data-dia="{{ d }}" aria-pressed="{{ 'true' if d in sel else 'false' }}" title="{{ nomes_dia[d] }}">{{ nomes_dia[d][0] }}</button>{% endfor %}{% endmacro %}
 <section class="obs pcm-passo" id="obs">
   <header class="pcm-passo-cab obs-topo">
-    <span class="pcm-passo-n">2</span>
+    <span class="pcm-passo-n">1</span>
     <div class="pcm-passo-txt">
-      <h2 class="pcm-passo-tit">Observações da semana {{ semana_sugerida }}</h2>
+      <h2 class="pcm-passo-tit">Observações da {{ sem_curta(semana_sugerida) }}</h2>
       <p class="obs-resumo">
         <span><b class="gc-num">{{ r.usinas }}</b> usinas com dia</span>
         <span><b class="gc-num">{{ r.fora }}</b> OS fora</span>
@@ -22,15 +23,14 @@
       {% if tem_anterior and (herdada_de or not observacoes.strip()) %}
       <form method="post" action="{{ raiz }}/t/pcm/gerar/observacoes/copiar">
         <input type="hidden" name="semana" value="{{ semana_sugerida }}">
-        <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-copy"></i> Copiar da {{ semana_anterior }}</button>
+        <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-copy"></i> Copiar da {{ sem_curta(semana_anterior) }}</button>
       </form>
       {% endif %}
     </div>
   </header>
   {% if herdada_de %}
-  <div class="pcm-aviso pcm-aviso--ok obs-herdada"><i class="ph ph-arrow-bend-down-right"></i><div><strong>Dias por usina
-    herdados da {{ herdada_de }}</strong>, a última semana salva. A geração já usa estes mesmos dias; salve para fixar
-    nesta semana. OS fora e OS com dia fixo não passam de uma semana para a outra.</div></div>
+  <p class="gc-ajuda obs-herdada"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i> Dias por usina herdados da {{ sem_curta(herdada_de) }}. A
+    geração já usa estes dias; salve para fixar nesta semana.</p>
   {% endif %}
 
   <form id="obs-form" method="post" action="{{ raiz }}/t/pcm/gerar/observacoes">
@@ -43,7 +43,7 @@
        regras ficam escondidas (data-ordem), como as das usinas; o quadro do dia só as edita (script abaixo). #}
     <div class="obs-sec obs-sp">
       <div class="obs-bloco-cab"><span class="obs-sec-tit">Dias sem programação</span>
-        <span class="gc-ajuda">No dia marcado ninguém recebe tarefa. Para a folga de uma pessoa, troque "Todos os responsáveis" pelo nome dela</span></div>
+        <span class="gc-ajuda">Clique no dia para tirar da programação ou dar folga a um responsável</span></div>
       <div class="obs-sp-dias" role="group" aria-label="Dias sem programação da semana {{ semana_sugerida }}">
       {% for x in dias_sp %}
         {% if x.feriado and not x.sem %}
@@ -76,7 +76,45 @@
       {% endfor %}
       </div>
       {% for i, x in regras if x.tipo == 'sem_prog' %}<span hidden data-ordem="{{ i }}" data-tipo="sem_prog" data-bruta="{{ x.bruta }}" data-dias="{{ x.dias|join(',') }}" data-motivo="{{ x.motivo }}" data-quem="{{ x.quem|join('|') }}"></span>{% endfor %}
-      <p class="gc-ajuda obs-sp-res" data-sp-res>O que caberia no dia tirado vai para os outros dias ou para "Não couberam". Vale só para esta semana.</p>
+      <span hidden data-sp-res></span>
+    </div>
+
+    {# ── OS com dia fixo ── #}
+    <div class="obs-bloco obs-sec">
+      <div class="obs-bloco-cab"><span class="obs-sec-tit">OS com dia fixo</span>
+        <span class="gc-ajuda">A OS sai no dia escolhido; só o número é obrigatório</span>
+        <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno obs-dir" id="obs-add-fixar"><i class="ph ph-plus"></i> Fixar uma OS</button></div>
+      <div class="pcm-rolagem">
+        <table class="obs-tabela" id="obs-fixar">
+          <thead><tr><th>OS</th><th>Dias</th><th title="OS comum: fixa no dia só as tarefas citadas (vazio = todas)">Tarefas</th><th>Turno</th><th title="OS de plano (Handover, MPM, MPS...): nesta linha, só as tarefas cujo nome tem estas palavras">Só as tarefas com</th><th title="Tira da semana as tarefas da OS cujo nome tem estas palavras">Tirar as tarefas com</th><th></th></tr></thead>
+          <tbody>
+          {% for i, x in regras if x.tipo == 'fixar' %}
+            <tr class="obs-fixa{{ ' obs-ruim' if x.problema }}" data-ordem="{{ i }}" data-tipo="fixar" data-bruta="{{ x.bruta }}">
+              <td><input class="obs-campo obs-campo--os" data-campo="os" value="{{ x.os }}" inputmode="numeric"></td>
+              <td><span class="obs-dias">{{ dias_botoes(x.dias) }}</span></td>
+              <td><input class="obs-campo" data-campo="tarefas" value="{{ x.tarefas|join(', ') }}" placeholder="todas"></td>
+              <td><select class="obs-campo" data-campo="turno"><option value="">padrão</option>{% for t in turnos %}<option{% if x.turno|lower == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></td>
+              <td><input class="obs-campo" data-campo="so" value="{{ x.so|join(', ') }}" placeholder="ex.: Inversor"></td>
+              <td><input class="obs-campo" data-campo="sem" value="{{ x.sem|join(', ') }}" placeholder="ex.: QGBT, Trafo"></td>
+              <td><button type="button" class="obs-tirar" aria-label="Tirar a regra da OS {{ x.os }}" title="Tirar">&times;</button></td>
+            </tr>
+            {% if x.problema %}<tr class="obs-problema-linha"><td colspan="7"><span class="obs-problema">{{ x.problema }}</span> <span class="gc-dado">{{ x.bruta }}</span></td></tr>{% endif %}
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {# ── OS fora ── #}
+    <div class="obs-bloco obs-sec obs-fora">
+      <div class="obs-bloco-cab"><span class="obs-sec-tit">OS fora da semana</span>
+        <span class="gc-ajuda">Não entram nem como pendente</span></div>
+      <div class="obs-chips" id="obs-chips">
+        {% for i, x in regras if x.tipo == 'fora' %}
+        <span class="obs-chip" data-os="{{ x.os }}" data-ordem="{{ i }}" data-tipo="fora" data-bruta="{{ x.bruta }}"><span class="gc-dado">{{ x.os }}</span><button type="button" class="obs-tirar" aria-label="Devolver a OS {{ x.os }} à semana" title="Devolver à semana">&times;</button></span>
+        {% endfor %}
+        <input class="obs-campo obs-campo--os" id="obs-nova-fora" placeholder="Nº da OS e Enter" inputmode="numeric" autocomplete="off">
+      </div>
     </div>
 
     {# ── usinas ── #}
@@ -87,28 +125,25 @@
        a regra "@usina"; voltar aos cinco dias tira a regra. As regras em si ficam escondidas logo abaixo. #}
     {# Os clientes como cards no topo, sempre à vista (01/10, Levi: "filtrar por cliente clicando nos cards de cima"):
        o clique abre a lista já filtrada; clicar de novo, ou em Todos, tira o filtro. #}
-    <div class="obs-bloco-cab obs-cab-usinas"><span class="obs-sec-tit">Dias de atendimento por usina</span>
-      <span class="gc-ajuda">{{ usinas|length }} usinas do Fracttal · <span id="obs-restritas">{{ usinas_restritas }}</span> com dia restrito</span></div>
-    <div class="obs-cli-cards" role="group" aria-label="Filtrar por cliente">
-      <button type="button" class="obs-cli" data-cliente="" aria-pressed="true">
-        <span class="obs-cli-nome">Todos</span><span class="obs-cli-num gc-num">{{ usinas|length }}</span>
-        <span class="obs-cli-sub"><span data-restritas-de="">{{ usinas_restritas }}</span> com dia restrito</span></button>
-      {% for c in clientes %}
-      <button type="button" class="obs-cli" data-cliente="{{ c.nome }}" aria-pressed="false">
-        <span class="obs-cli-nome">{{ c.nome }}</span><span class="obs-cli-num gc-num">{{ c.usinas }}</span>
-        <span class="obs-cli-sub"><span data-restritas-de="{{ c.nome }}">{{ c.restritas }}</span> com dia restrito</span></button>
-      {% endfor %}
-    </div>
-    {# Aberta por padrão (05/10/2026, Levi: "não está aparecendo os dias selecionados das usinas, está tudo cinza"):
-       fechada, os dias de cada usina só apareciam depois de um clique, e o "atende" pintado de cinza não se
-       distinguia do "não atende". #}
-    <details class="obs-bloco obs-bloco--usinas" open>
+    {# Recolhida desde 25/12/2026 (Levi: "nesse mostrar mais vai expandir as usinas. Você não vai estar mostrando linhas à
+       toa"): fechada, ficam a contagem e as usinas de cada dia; aberta, o cliente, a busca e os dias de cada uma. #}
+    <details class="obs-bloco obs-bloco--usinas">
       <summary class="obs-bloco-cab">
-        <span class="obs-por-dia" id="obs-por-dia">{% for d in dias %}<span>{{ nomes_dia[d][:3] }} <b class="gc-num" data-dia="{{ d }}">{{ usinas_por_dia[d] }}</b></span>{% endfor %}</span>
-        <span class="gc-ajuda" id="obs-filtro-ativo"></span>
-        <span class="gc-ajuda obs-abrir">abrir a lista</span>
-        <span class="gc-ajuda obs-fechar">recolher</span>
+        <span class="obs-sec-tit">Dias de atendimento por usina</span>
+        <span class="gc-ajuda"><span id="obs-restritas">{{ usinas_restritas }}</span> com dia restrito, de {{ usinas|length }} usinas</span>
+        <span class="obs-por-dia" id="obs-por-dia" title="Quantas usinas podem ser atendidas em cada dia">{% for d in dias %}<span>{{ nomes_dia[d][:3] }} <b class="gc-num" data-dia="{{ d }}">{{ usinas_por_dia[d] }}</b></span>{% endfor %}</span>
+        <span class="obs-abrir">Mostrar mais <i class="ph ph-caret-down" aria-hidden="true"></i></span>
+        <span class="obs-fechar">Mostrar menos <i class="ph ph-caret-up" aria-hidden="true"></i></span>
       </summary>
+      <div class="obs-cli-cards" role="group" aria-label="Filtrar por cliente">
+        <button type="button" class="obs-cli" data-cliente="" aria-pressed="true">
+          <span class="obs-cli-nome">Todos</span><b class="gc-num" data-restritas-de="">{{ usinas_restritas }}</b></button>
+        {% for c in clientes %}
+        <button type="button" class="obs-cli" data-cliente="{{ c.nome }}" aria-pressed="false"
+                title="{{ c.restritas }} de {{ c.usinas }} usinas com dia restrito">
+          <span class="obs-cli-nome">{{ c.nome }}</span><b class="gc-num" data-restritas-de="{{ c.nome }}">{{ c.restritas }}</b></button>
+        {% endfor %}
+      </div>
       {# Só as usinas MARCADAS (com dia restrito) aparecem (05/10/2026, Levi: "quero que apareça só o que está marcado, o
          que não estiver só vai aparecer por um botão adicionar"). As outras continuam na página, escondidas: o
          "Adicionar usina" mostra a escolhida, que entra com os cinco dias e fica à vista até a página recarregar. #}
@@ -116,6 +151,7 @@
         <input class="obs-campo obs-busca" id="obs-busca" type="search" placeholder="Buscar nas marcadas" autocomplete="off">
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" id="obs-add-usina-btn" aria-expanded="false"
                 aria-controls="obs-add-usina"><i class="ph ph-plus"></i> Adicionar usina</button>
+        <span class="gc-ajuda" id="obs-filtro-ativo" hidden></span>
         <span class="obs-legenda" aria-hidden="true"><span><i class="obs-amostra obs-amostra--regra">S</i> atende</span>
           <span><i class="obs-amostra obs-amostra--nao">S</i> não atende</span></span>
       </div>
@@ -136,8 +172,8 @@
         </div>
         {% endfor %}
       </div>
-      <p class="gc-ajuda">Aparecem só as usinas com dia restrito: as outras o motor atende em qualquer dia e entram pelo
-        "Adicionar usina". Lista do Fracttal de {{ fracttal_em }}.</p>
+      <p class="gc-ajuda">As outras usinas são atendidas em qualquer dia. Lista do Fracttal de {{ fracttal_em }}.</p>
+    </details>
       {% if sem_usina %}
       <div class="obs-bloco-cab"><span class="gc-rotulo">Regras que não casam com nenhuma usina do Fracttal</span>
         <span class="gc-ajuda">o motor não aplica a nenhuma usina</span></div>
@@ -151,7 +187,6 @@
         {% endfor %}
       </div>
       {% endif %}
-    </details>
     {% for i, x in regras if x.tipo == 'usina' and i not in sem_usina %}<span hidden data-ordem="{{ i }}" data-tipo="usina" data-bruta="{{ x.bruta }}" data-usina="{{ x.usina }}" data-dias="{{ x.dias|join(',') }}"></span>{% endfor %}
     {% else %}
     {# Sem a lista do Fracttal nesta máquina (o cache que o motor grava): só as regras escritas. #}
@@ -179,44 +214,6 @@
     {% endif %}
     </div>
 
-    {# ── OS fora ── #}
-    <div class="obs-bloco obs-sec">
-      <div class="obs-bloco-cab"><span class="obs-sec-tit">OS fora da semana</span>
-        <span class="gc-ajuda">não entram nem como pendente</span></div>
-      <div class="obs-chips" id="obs-chips">
-        {% for i, x in regras if x.tipo == 'fora' %}
-        <span class="obs-chip" data-os="{{ x.os }}" data-ordem="{{ i }}" data-tipo="fora" data-bruta="{{ x.bruta }}"><span class="gc-dado">{{ x.os }}</span><button type="button" class="obs-tirar" aria-label="Devolver a OS {{ x.os }} à semana" title="Devolver à semana">&times;</button></span>
-        {% endfor %}
-        <input class="obs-campo obs-campo--os" id="obs-nova-fora" placeholder="nº da OS e Enter" inputmode="numeric" autocomplete="off">
-      </div>
-    </div>
-
-    {# ── OS com dia fixo ── #}
-    <div class="obs-bloco obs-sec">
-      <div class="obs-bloco-cab"><span class="obs-sec-tit">OS com dia fixo</span>
-        <span class="gc-ajuda">tudo opcional menos a OS. Nas OS de plano (Handover, MPx), "só as tarefas com" divide o plano por dia; em qualquer OS, "tirar as tarefas com" deixa de fora da semana as tarefas cujo nome tem a palavra (é o "Tirar da semana" de uma tarefa no Quadro)</span></div>
-      <div class="pcm-rolagem">
-        <table class="obs-tabela" id="obs-fixar">
-          <thead><tr><th>OS</th><th>Dias</th><th title="OS comum: fixa no dia só as tarefas citadas (vazio = todas)">Tarefas</th><th>Turno</th><th title="OS de plano (Handover, MPM, MPS...): nesta linha, só as tarefas cujo nome tem estas palavras">Só as tarefas com</th><th title="Tira da semana as tarefas da OS cujo nome tem estas palavras">Tirar as tarefas com</th><th></th></tr></thead>
-          <tbody>
-          {% for i, x in regras if x.tipo == 'fixar' %}
-            <tr class="obs-fixa{{ ' obs-ruim' if x.problema }}" data-ordem="{{ i }}" data-tipo="fixar" data-bruta="{{ x.bruta }}">
-              <td><input class="obs-campo obs-campo--os" data-campo="os" value="{{ x.os }}" inputmode="numeric"></td>
-              <td><span class="obs-dias">{{ dias_botoes(x.dias) }}</span></td>
-              <td><input class="obs-campo" data-campo="tarefas" value="{{ x.tarefas|join(', ') }}" placeholder="todas"></td>
-              <td><select class="obs-campo" data-campo="turno"><option value="">padrão</option>{% for t in turnos %}<option{% if x.turno|lower == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></td>
-              <td><input class="obs-campo" data-campo="so" value="{{ x.so|join(', ') }}" placeholder="ex.: Inversor"></td>
-              <td><input class="obs-campo" data-campo="sem" value="{{ x.sem|join(', ') }}" placeholder="ex.: QGBT, Trafo"></td>
-              <td><button type="button" class="obs-tirar" aria-label="Tirar a regra da OS {{ x.os }}" title="Tirar">&times;</button></td>
-            </tr>
-            {% if x.problema %}<tr class="obs-problema-linha"><td colspan="7"><span class="obs-problema">{{ x.problema }}</span> <span class="gc-dado">{{ x.bruta }}</span></td></tr>{% endif %}
-          {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" id="obs-add-fixar"><i class="ph ph-plus"></i> OS com dia fixo</button>
-    </div>
-
     {# ── o resto: comentário, texto livre e linha vazia (mantidos como estão) ── #}
     {% set outras = regras|selectattr('1.tipo', 'in', ['nota', 'comentario'])|list %}
     {% if outras %}
@@ -235,13 +232,13 @@
     {% for i, x in regras if x.tipo == 'vazia' %}<span hidden data-ordem="{{ i }}" data-tipo="vazia" data-bruta=""></span>{% endfor %}
 
     <div class="obs-salvar pcm-passo-pe">
-      <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-floppy-disk"></i> Salvar observações</button>
-      <span class="gc-ajuda" id="obs-estado">A geração da semana {{ semana_sugerida }} usa o que estiver salvo.</span>
+      <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-floppy-disk"></i> Salvar observações</button>
+      <span class="gc-ajuda" id="obs-estado">A geração usa o que estiver salvo.</span>
     </div>
   </form>
 
-  <details class="obs-texto">
-    <summary>Editar como texto</summary>
+  <details class="gs-recolhe obs-texto">
+    <summary>Editar como texto ou importar do PCM</summary>
     <form method="post" action="{{ raiz }}/t/pcm/gerar/observacoes">
       <input type="hidden" name="semana" value="{{ semana_sugerida }}">
       <p class="gc-ajuda">Uma regra por linha, na gramática do motor: <span class="gc-dado">@usina Nome = seg, qua</span> ·
@@ -249,6 +246,18 @@
       <textarea name="texto" class="gc-campo pcm-obs-texto" rows="10" spellcheck="false">{{ observacoes }}</textarea>
       <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Salvar o texto</button>
     </form>
+    <form method="post" action="{{ raiz }}/t/pcm/gerar/importar-repositorio">
+      <input type="hidden" name="semana" value="{{ semana_sugerida }}">
+      <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-github-logo"></i> Importar observações do repositório do PCM</button>
+      <span class="gc-ajuda">O último Observacoes_Semana.txt que o PCM mandou entra nesta semana, por cima do que estiver salvo.</span>
+    </form>
+    {% if tem_origem %}
+    <form method="post" action="{{ raiz }}/t/pcm/gerar/importar">
+      <input type="hidden" name="semana" value="{{ semana_sugerida }}">
+      <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-download-simple"></i> Importar da pasta do PCM</button>
+      <span class="gc-ajuda">Traz prioridades, confiabilidade, feriados e as observações de hoje.{% for i in conf.itens if i.aviso %} {{ i.nome }}: {{ i.detalhe }}.{% endfor %}</span>
+    </form>
+    {% endif %}
   </details>
 </section>
 
@@ -316,6 +325,7 @@
     if (el) el.dataset.mexido = "1";
     estado.textContent = "Alterações ainda não salvas.";
     estado.classList.add("obs-estado--pendente");
+    var rot = document.querySelector("[data-gs-rotulo]"); if (rot) rot.textContent = "Salvar e gerar";
   }
   function novo(el) { el.dataset.ordem = proxima++; el.dataset.mexido = "1"; return el; }
 
@@ -435,7 +445,7 @@
       cliente = (b.dataset.cliente && b.dataset.cliente === cliente) ? "" : b.dataset.cliente;
       form.querySelectorAll(".obs-cli").forEach(function (x) { x.setAttribute("aria-pressed", x.dataset.cliente === cliente ? "true" : "false"); });
       var lista = form.querySelector(".obs-bloco--usinas"); if (lista && cliente) lista.open = true;
-      var aviso = document.getElementById("obs-filtro-ativo"); if (aviso) aviso.textContent = cliente ? "mostrando " + cliente : "";
+      var aviso = document.getElementById("obs-filtro-ativo"); if (aviso) { aviso.textContent = cliente ? "Mostrando " + cliente : ""; aviso.hidden = !cliente; }
       filtrar();
     });
   });
@@ -556,5 +566,24 @@
     if (estado.classList.contains("obs-estado--pendente") && !form.dataset.enviando) { e.preventDefault(); e.returnValue = ""; }
   });
   form.addEventListener("submit", function () { form.dataset.enviando = "1"; });
+
+  // "Salvar e gerar" (25/12/2026): com alteração por salvar, o Gerar salva primeiro. Antes a geração saía com o texto velho
+  // para quem confirmava o aviso do navegador. Sem salvar, não gera.
+  // O formulário do Gerar vem DEPOIS deste script na página: por isso a escuta é no documento.
+  document.addEventListener("submit", function (e) {
+    var gerar = e.target;
+    if (gerar.id !== "gs-form" || !estado.classList.contains("obs-estado--pendente")) return;
+    e.preventDefault();
+    montar();
+    var botao = gerar.querySelector("button"); botao.disabled = true;
+    fetch(form.action, {method: "POST", body: new FormData(form), credentials: "same-origin"}).then(function (r) {
+      if (!r.ok || r.url.indexOf("feito=observacoes") < 0) throw new Error("não salvou");
+      form.dataset.enviando = "1"; gerar.submit();
+    }).catch(function () {
+      botao.disabled = false;
+      estado.textContent = "Não consegui salvar as observações: a semana não foi gerada. Tente salvar de novo.";
+      raiz.scrollIntoView({block: "end"});
+    });
+  });
 })();
 </script>

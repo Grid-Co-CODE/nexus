@@ -131,15 +131,18 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
     est_m = M.ler(cfg)
     aviso_m = session.pop("pcm_motivos_aviso", None) or {}
     ok, erro = ok or aviso_m.get("ok"), erro or aviso_m.get("erro")
-    # o histórico das gerações (27/11/2026, uma pessoa do PCM: "deixar o histórico visível? todas as que foram geradas, como
-    # um botão de mostrar tudo"): as 8 mais novas, e todas com o `?historico=tudo`
-    todas_rodadas = geracao.ultimas(cfg, None)
-    historico_tudo = request.args.get("historico") == "tudo"
-    ultimas = todas_rodadas if historico_tudo else todas_rodadas[:8]
+    # o histórico das gerações (27/11/2026, uma pessoa do PCM: "deixar o histórico visível? todas as que foram geradas"):
+    # todas na página, de 8 em 8 pelo paginas-lista.js (25/12/2026)
+    ultimas = geracao.ultimas(cfg, None)
+    # o caminho da semana no alto: o rascunho mais novo dela e a rodada que foi ao App
+    da_semana = [u for u in ultimas if u.get("semana") == semana]
+    rascunho = sel if sel and sel.get("semana") == semana else (da_semana[0] if da_semana else None)
+    if rascunho and rascunho.get("estado") == "rodando" and not geracao.ativa(cfg, rascunho["id"]):
+        rascunho = dict(rascunho, estado="interrompida")
     # as rodadas que têm a planilha para baixar (19/10/2026: "tem que ter a opção de baixar!")
     com_planilha = {u["id"] for u in ultimas + ([sel] if sel else []) if geracao.planilha(cfg, u.get("id") or "")}
     return {"conf": geracao.conferir(cfg, semana), "ultimas": ultimas, "sel": sel, "com_planilha": com_planilha,
-            "historico_tudo": historico_tudo, "historico_total": len(todas_rodadas),
+            "rascunho": rascunho, "publicada": next((u for u in da_semana if u.get("publicacao")), None),
             # o motor daqui atrás do do PCM (24/11/2026): a semana gerada aqui pode sair diferente da do robô
             "copias_pcm": CP.diferentes(cfg, "motor"),
             "admin": bool(session.get("admin")), "pode": pode_programar(), "app_sel": app_sel,
@@ -152,8 +155,9 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
             "dias_sp": _dias_sem_programacao(trab, semana, texto_obs),
             "resp_sp": _responsaveis_da_folga(cfg),
             "dias": O.DIAS, "nomes_dia": O.NOMES_DIA, "turnos": O.TURNOS,
-            "semana_anterior": anterior, "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
-            "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["usinas"], c["nome"])),
+            "semana_anterior": anterior, "semana_seguinte": O.semana_anterior(semana, -1),
+            "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
+            "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["restritas"], -c["usinas"], c["nome"])),
             "sem_usina": O.regras_sem_usina(regras, usinas) if usinas else [],
             "usinas_por_dia": {d: sum(1 for u in usinas if d in u["dias"]) for d in O.DIAS},
             "usinas_restritas": sum(1 for u in usinas if len(u["dias"]) < len(O.DIAS)),
@@ -814,7 +818,7 @@ def fora_publicar():
 
 
 def gerar_backoffice():
-    """A lista do backoffice (Gerar a semana, bloco 1): pôr ou tirar um nome. Quem abre a tela Gerar mexe nela,
+    """A lista do backoffice (Gerar a semana, no fim da tela): pôr ou tirar um nome. Quem abre a tela Gerar mexe nela,
     como nas observações."""
     cfg = current_app.config
     if _de_outro_site():
@@ -1698,7 +1702,7 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
                  "Observacoes_Semana_Atual.txt do repositório do PCM) e o robô do PCM aplica na rodada seguinte. O arquivo "
                  "inteiro fica em \"Reprogramações da semana em curso\", no fim da página, para editar e tirar linhas.",
         "nexus": "Reprogramar não muda o quadro na hora: o PCM grava a fila nas observações desta semana no Nexus (Gerar "
-                 "a semana, bloco 2), que valem na próxima geração. O que já foi gravado fica em \"Já gravadas para esta "
+                 "a semana, Observações), que valem na próxima geração. O que já foi gravado fica em \"Já gravadas para esta "
                  "semana\", no fim da página.",
         "copiar": "Esta semana foi gerada no PC do PCM: a fila de reprogramação é para copiar e colar no painel do PCM.",
     }.get(dest["id"], "A semana já acabou: aqui é só para consulta.")

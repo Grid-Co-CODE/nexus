@@ -56,15 +56,67 @@
 .pcm-sit--ok{color:var(--verde-texto);background:var(--verde-suave)}
 .pcm-sit--rodando,.pcm-sit--no_pc{color:var(--alerta);background:var(--alerta-a10)}
 .pcm-sit--falhou,.pcm-sit--interrompida{color:var(--critico);background:var(--critico-suave)}
-.pcm-rodada{border:1px solid var(--linha);border-radius:var(--raio-md);padding:16px 18px;margin:0 0 22px;display:grid;gap:10px}
+.pcm-rodada{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:16px 18px;margin:0 0 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .pcm-rodada-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pcm-rodada-topo .pcm-h2{margin:0}
 .pcm-rodada .pcm-numeros{margin:0}
 .pcm-rodada .pcm-aviso{margin:0}
+/* A remodelagem de 25/12/2026 (Levi: "um visual mais direto"): a semana com setas, o caminho dela no alto e o que quase
+   não se usa recolhido */
+.gs-semana{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie)}
+.gs-semana a{text-decoration:none;display:grid;place-items:center;width:38px;height:38px;border-radius:6px;color:var(--tinta-2)}
+.gs-semana a:hover{background:var(--superficie-2);color:var(--tinta)}
+.gs-semana a:focus-visible,.gs-passo:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.gs-semana span{flex:1;min-width:160px;text-align:center;line-height:1.3}
+.gs-semana b{display:block;font-size:14px;font-weight:600;color:var(--tinta)}
+.gs-semana small{font-size:12px;color:var(--mudo);font-variant-numeric:tabular-nums}
+.gs-caminho{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 16px;padding:0;list-style:none;
+  border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+.gs-passo{position:relative;display:flex;align-items:center;gap:12px;height:100%;min-height:64px;padding:10px 18px;color:var(--mudo);text-decoration:none}
+.gs-passo::after{content:"";position:absolute;left:16px;right:16px;bottom:-1px;height:2px;border-radius:2px}
+.gs-passo[aria-current]::after{background:var(--verde)}
+.gs-passo b{display:block;font-size:14px;font-weight:600;color:var(--tinta-2)}
+.gs-passo[aria-current] b,a.gs-passo:hover b{color:var(--tinta)}
+.gs-passo small{display:block;margin-top:1px;font-size:12px;line-height:1.35}
+.gs-passo-n{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--linha-forte);border-radius:50%;font:600 13px/1 var(--font-sans)}
+.gs-passo--ok .gs-passo-n{border-color:transparent;background:var(--ok-suave);color:var(--ok);font-size:15px}
+.gs-passo--falta .gs-passo-n{border-color:transparent;background:var(--alerta-a10);color:var(--alerta);font-size:15px}
+.gs-passo--falta small{color:var(--alerta)}
+.gs-passo--roda .gs-passo-n{border-top-color:var(--verde);color:transparent;animation:gs-gira 1s linear infinite}
+@keyframes gs-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gs-passo--roda .gs-passo-n{animation:none;color:inherit}}
+#falta-insumo{max-width:none}
+.gs-falta{margin:4px 0 0;padding-left:18px}
+.gs-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.gs-gerar-cab{align-items:center;flex-wrap:wrap;margin-bottom:0}
+.gs-gerar-cab .pcm-gerar{align-items:center}
+.gs-porque{margin:10px 0 0 44px}
+.gs-recolhe>summary{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:32px;font-size:13px;font-weight:500;color:var(--mudo)}
+.gs-recolhe>summary::-webkit-details-marker{display:none}
+.gs-recolhe>summary::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .12s}
+.gs-recolhe[open]>summary::before{transform:rotate(45deg)}
+.gs-recolhe>summary:hover{color:var(--tinta)}
+.gs-recolhe>summary:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:4px}
+.pcm-passo>.gs-recolhe{margin-top:12px;padding-top:10px;border-top:1px solid var(--linha)}
+.gs-recolhe--bloco{padding:12px 20px}
+.gs-recolhe--bloco>summary{display:flex;font-weight:600;color:var(--tinta-2)}
+/* sem OS fixada, a tabela inteira (cabeçalho incluído) não aparece: só o botão Fixar uma OS */
+#obs .pcm-rolagem:not(:has(.obs-fixa)){display:none}
+@media (max-width:900px){.gs-caminho{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-passo::after{bottom:0}}
+@media (max-width:820px){.gs-gerar-cab .pcm-gerar{grid-column:1/-1;width:100%}.gs-gerar-cab .gc-btn{flex:1 0 100%;justify-content:center;min-height:44px}
+  .gs-porque{margin-left:0}.gs-acoes{margin-left:0;width:100%}.gs-acoes .gc-btn{flex:1 1 auto;justify-content:center;min-height:44px}
+  #passo-historico .pcm-passo-cab{display:flex;align-items:baseline}
+  .obs-por-dia{margin-left:0;width:100%;justify-content:space-between}.obs-abrir,.obs-fechar{width:100%;min-height:44px;margin:6px 0 0}
+  .obs-cli{min-height:40px}}
+@media (max-width:640px){.pcm-topo .gs-semana{width:100%}.gs-semana a{width:44px;height:44px}.gs-passo{gap:10px;padding:10px 12px}.gs-passo b{font-size:13px}
+  .obs-bloco-cab .obs-dir{margin-left:0;width:100%;justify-content:center;min-height:44px}}
+.gs-centro th,.gs-centro td{text-align:center;vertical-align:middle}
+.gs-tabela{overflow-x:auto}
+.gs-tabela td{white-space:nowrap}
+.gs-tabela .pcm-sit--publicada{margin-left:0}
+.gs-aberta td{background:var(--verde-suave)}
 /* Blocos numerados da tela Gerar (05/10/2026, Levi: "está confuso, separe por blocos"): cada passo do trabalho num
    cartão, com número, título, o que faz e o estado; a semana é escolhida uma vez só, no topo. */
-.pcm-semana-sel{display:flex;align-items:center;gap:8px}
-.pcm-semana-sel .gc-campo{width:118px}
 .pcm-passo{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:18px 20px 20px;margin:16px 0}
 .pcm-passo-cab{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
 .pcm-passo-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--verde);
@@ -72,31 +124,14 @@
 .pcm-passo-txt{flex:1;min-width:0}
 .pcm-passo-tit{font:700 18px/24px var(--font-display);color:var(--tinta);margin:2px 0}
 .pcm-passo-sub{margin:0;font-size:12.5px;line-height:18px;color:var(--mudo);max-width:900px}
-.pcm-passo-estado{flex:none;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
-  border:1px solid var(--linha-forte);font-size:12.5px;font-weight:600;white-space:nowrap}
-.pcm-passo-estado--ok{color:var(--verde-texto);border-color:var(--verde);background:var(--verde-suave)}
-.pcm-passo-estado--falta{color:var(--critico);border-color:var(--critico);background:var(--critico-suave)}
-@media (max-width:820px){                         /* o texto na largura toda, e o estado embaixo dele (era uma coluna de 100 px) */
+@media (max-width:820px){                         /* o texto na largura toda (era uma coluna de 100 px) */
   .pcm-passo{padding:16px}
   .pcm-passo .gc-btn{max-width:100%;white-space:normal}
   .pcm-passo-cab{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px 12px}
-  .pcm-passo-estado{grid-column:2;justify-self:start}
 }
 .pcm-passo-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .pcm-passo .pcm-gerar{margin:0}
 .pcm-passo .pcm-rolagem{margin-top:0}
-/* insumos em duas colunas: as dez linhas cabem na altura de cinco */
-.pcm-conf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:0 28px}
-.pcm-conf-linha{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;
-  border-top:1px solid var(--linha);font-size:13px}
-.pcm-conf-item{display:inline-flex;gap:6px;align-items:flex-start;color:var(--tinta-2)}
-.pcm-conf-item i{font-size:16px;margin-top:2px}
-.pcm-conf-item--ok i{color:var(--verde-texto)}
-.pcm-conf-item--falta{color:var(--tinta)}
-.pcm-conf-item--falta i{color:var(--critico)}
-.pcm-conf-item--aviso{color:var(--tinta)}
-.pcm-conf-item--aviso i{color:var(--alerta)}
-.pcm-conf-ajuda{max-width:760px;margin:-4px 0 10px}
 .pcm-obs{display:flex;flex-direction:column;gap:8px;max-width:760px}
 .pcm-obs-texto{width:100%;font:500 13px/20px var(--font-mono);resize:vertical}
 .pcm-obs-acoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -110,8 +145,11 @@
 .obs-topo{flex-wrap:wrap}
 .obs-resumo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0;font-size:13px;color:var(--mudo)}
 /* as partes do bloco 2, separadas por uma linha e com título próprio */
-.obs-sec{margin-top:20px;padding-top:16px;border-top:1px solid var(--linha)}
+.obs-sec{margin-top:18px;padding-top:16px;border-top:1px solid var(--linha)}
 form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.obs-dir{margin-left:auto}
+.obs-fora{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.obs-fora .obs-bloco-cab{margin:0}
 .obs-sec-tit{font:700 14px/20px var(--font-display);color:var(--tinta)}
 .obs-legenda{display:inline-flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12px;color:var(--mudo)}
 .obs-legenda>span{display:inline-flex;align-items:center;gap:5px}
@@ -131,14 +169,11 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-add-item small{font-weight:500;color:var(--mudo)}
 .obs-vazio{margin:4px 0 10px}
 .obs-ufr.obs-recem{border-style:dashed;border-color:var(--verde-a42)}
-.obs-herdada{margin:0 0 14px}
-.obs-fechar{display:none}
-.obs-bloco--usinas[open] .obs-fechar{display:inline;margin-left:auto}
 .obs-resumo b{color:var(--tinta);font-weight:600}
 .obs-resumo-ruim{color:var(--alerta)}
 .obs-topo-acoes{margin-left:auto}
 .obs-bloco{margin-top:14px}
-.obs-bloco-cab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+.obs-bloco-cab{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
 /* Dias sem programação (20/12/2026): um quadro por dia; marcado, a borda e o estado em alerta e o campo do motivo */
 .obs-sp{margin-top:6px;padding-top:0;border-top:0}
 .obs-sp-dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
@@ -148,7 +183,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .obs-sp-cab{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .obs-sp-nome{font:600 14px/20px var(--font-sans)}
-.obs-sp-data{font:500 12px/16px var(--font-mono);color:var(--mudo)}
+.obs-sp-data{font:500 12px/16px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--mudo)}
 .obs-sp-est{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--verde-texto)}
 .obs-sp-mot{display:none}
 .obs-sp-mot input{width:100%;box-sizing:border-box;font-size:12.5px;padding:5px 8px}
@@ -170,37 +205,32 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia--feriado{cursor:default;border-style:dashed}
 .obs-sp-dia--feriado .obs-sp-est{color:var(--mudo)}
 .obs-sp-res{margin-top:10px}
-.obs-bloco--usinas>summary{list-style:none;cursor:pointer;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);
-  border-radius:var(--raio-controle);background:var(--superficie)}
+/* a lista das usinas: fechada, uma linha com a contagem por dia e o Mostrar mais (25/12/2026) */
+.obs-bloco--usinas{margin-top:0}
+.obs-bloco--usinas>summary{list-style:none;cursor:pointer;margin:0;align-items:center}
 .obs-bloco--usinas>summary::-webkit-details-marker{display:none}
-.obs-bloco--usinas>summary:hover{background:var(--superficie-2)}
-.obs-bloco--usinas[open]>summary{margin-bottom:6px}
+.obs-bloco--usinas>summary:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:6px}
+.obs-bloco--usinas[open]>summary{margin-bottom:12px}
 .obs-bloco--usinas[open] .obs-abrir{display:none}
-.obs-por-dia{display:inline-flex;gap:12px;font-size:12.5px;color:var(--mudo)}
+.obs-bloco--usinas:not([open]) .obs-fechar{display:none}
+.obs-por-dia{display:inline-flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12.5px;color:var(--mudo)}
 .obs-por-dia b{color:var(--tinta)}
-.obs-abrir{margin-left:auto}
+.obs-abrir,.obs-fechar{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:138px;min-height:34px;margin-left:10px;
+  padding:0 14px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);font:600 13px/1 var(--font-sans);color:var(--tinta)}
+summary:hover>.obs-abrir,summary:hover>.obs-fechar{border-color:var(--verde)}
 /* Colunas largas o bastante para o nome inteiro ao lado dos dias: com cartão de 205 px, 42 dos 49 nomes
    saíam cortados ("Bonfim Limoeiro do Norte"). */
 .obs-usinas{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:4px 8px}
 .obs-usina{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 9px;background:var(--superficie);
   border:1px solid var(--linha);border-radius:var(--raio-controle);min-width:0;flex-wrap:wrap}
-/* as 143 usinas abertas davam 2.100 px de página: a lista rola por dentro e o filtro fica sempre à vista */
-.obs-usinas--fracttal{max-height:60vh;overflow-y:auto;padding-right:4px;align-content:start}
 .obs-filtro{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:2px 0 8px}
-/* cards de cliente no topo: clicar filtra a lista de usinas (o mesmo grid simétrico, largura igual para todos) */
-.obs-cab-usinas{margin-top:14px}
-.obs-cli-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:8px}
-.obs-cli{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px;text-align:left;cursor:pointer;
-  padding:8px 10px;border:1px solid var(--linha);border-radius:var(--raio-controle);background:var(--superficie);color:var(--tinta);
-  font:inherit;min-width:0}
-.obs-cli:hover{background:var(--superficie-2)}
-.obs-cli[aria-pressed="true"]{border-color:var(--verde);background:var(--verde-suave)}
-.obs-cli-nome{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.obs-cli-num{font-size:15px;font-weight:600}
-.obs-cli-sub{grid-column:1/-1;font-size:11px;color:var(--mudo)}
-.obs-clientes{display:flex;flex-wrap:wrap;gap:5px}
-.obs-clientes .gc-chip{padding:4px 10px;font-size:11.5px}
-.obs-clientes .gc-chip span{color:var(--mudo);margin-left:2px}
+/* o filtro de cliente: uma linha de botões baixos, com as usinas de dia restrito de cada um */
+.obs-cli-cards{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.obs-cli{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid var(--linha);border-radius:999px;
+  background:transparent;color:var(--tinta-2);font:500 12.5px/1 var(--font-sans);cursor:pointer}
+.obs-cli b{font-weight:600;color:var(--tinta)}
+.obs-cli:hover{border-color:var(--linha-forte)}
+.obs-cli[aria-pressed="true"]{border-color:var(--verde);background:var(--verde-suave);color:var(--tinta)}
 .obs-busca{width:200px}
 .obs-so{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--tinta-2)}
 /* O dia que a usina atende é VERDE (05/10/2026, Levi: "não está aparecendo os dias selecionados das usinas, está
@@ -229,15 +259,15 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
   border-radius:6px;padding:4px 8px;min-width:0;width:100%}
 .obs-nova .obs-campo{border:0;background:transparent;padding:4px 2px}
 .obs-campo:focus{outline:none;border-color:var(--foco)}
-.obs-campo--os{width:96px;font-family:var(--font-mono)}
+.obs-campo--os{width:96px;font-variant-numeric:tabular-nums}
 .obs-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .obs-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 2px 2px 10px;border:1px solid var(--linha-forte);
   border-radius:999px;background:var(--superficie)}
 .obs-chips .obs-campo--os{width:150px;border-style:dashed;border-radius:999px}
 .obs-tabela{width:100%;border-collapse:collapse;font-size:13px}
+.obs-herdada{margin:-6px 0 14px}
 .obs-tabela th{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);text-align:left;padding:6px 6px}
 .obs-tabela td{padding:4px 6px;border-top:1px solid var(--linha);vertical-align:middle}
-.obs-tabela tbody:empty::after{content:"Nenhuma OS com dia fixo nesta semana.";display:block;padding:6px;color:var(--mudo);font-size:12.5px}
 .obs-notas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .obs-notas li{display:flex;gap:8px;align-items:center;padding:4px 6px 4px 10px;border:1px solid var(--linha);border-radius:6px}
 .obs-notas li .gc-dado{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -246,15 +276,11 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-notas .obs-problema{flex-basis:auto}
 .obs-salvar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .obs-estado--pendente{color:var(--alerta)}
-.obs-texto{margin-top:12px;max-width:760px}
-.obs-texto summary{cursor:pointer;font-size:13px;color:var(--mudo)}
-.obs-texto form{display:flex;flex-direction:column;gap:8px;margin-top:8px;align-items:flex-start}
+.obs-texto form{display:flex;flex-direction:column;gap:8px;max-width:760px;align-items:flex-start}
+.obs-texto form+form{margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .pcm-pre{font:12px/1.5 var(--font-mono);white-space:pre-wrap;word-break:break-word;margin:6px 0 0;color:var(--tinta-2)}
-.pcm-log summary{cursor:pointer;font-size:13px;color:var(--mudo)}
-.pcm-log .pcm-pre{background:var(--superficie-2);border:1px solid var(--linha);border-radius:var(--raio-md);padding:10px 12px;max-height:360px;overflow:auto}
 
 @media (max-width:640px){
-  .pcm-conf-linha{grid-template-columns:1fr;gap:4px}
   .obs-legenda{margin-left:0}
   .pcm-tabela{font-size:12px}
   .pcm-tabela td,.pcm-tabela th{padding:8px 9px}
@@ -446,8 +472,7 @@ tr.pg-det p{margin:4px 0}
 }
 
 /* Publicar no App (09/10/2026): o botão na rodada e a tela de conferência antes de mandar a semana para o campo */
-.pcm-sit--publicada{color:var(--verde-texto);background:var(--verde-suave);margin-left:6px}
-.pcm-pub-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pcm-sit--publicada{color:var(--info);background:var(--info-suave);margin-left:6px}
 .pcm-pub-sub{max-width:760px;margin:0 0 16px}
 .pcm-pub-h3{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);margin:10px 0 0}
 .pcm-pub-lista{margin:6px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--tinta-2);max-width:820px}
@@ -455,9 +480,6 @@ tr.pg-det p{margin:4px 0}
 .pcm-pub-pre{margin:6px 0;max-height:180px;overflow:auto}
 .pcm-pub-form{display:grid;gap:10px;margin:0 0 22px;max-width:760px}
 .pcm-pub-acoes{display:flex;gap:10px;flex-wrap:wrap}
-.pcm-quadro-link{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0;font-size:14px}
-.pcm-quadro-link .pcm-link{display:inline-flex;gap:6px;align-items:center;font-weight:600}
-.pcm-quadro-link .gc-ajuda{margin:0}
 
 /* ── Quadro da semana (09/10/2026): o quadro da aba Semana do painel do PCM, com a janela da OS e a fila de
    reprogramação (nexus/pcm/quadro.py, templates/pcm/quadro.html, static/pcm-quadro.js). Cor do TIPO = categoria (só o
@@ -1174,8 +1196,6 @@ details.pgc-clu--sem{border-style:dashed}
 .fp-cad-tirar{border:0;background:transparent;color:var(--mudo);cursor:pointer;width:32px;height:32px;border-radius:50%;
   display:inline-grid;place-items:center;font-size:16px}
 .fp-cad-tirar:hover,.fp-cad-tirar:focus-visible{color:var(--critico);background:var(--critico-suave);outline:none}
-.pcm-bo{margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
-.pcm-bo-tit{font:700 14px/20px var(--font-sans);color:var(--tinta);margin:0 0 4px}
 .pcm-bo-lista{list-style:none;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .pcm-bo-lista li{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border:1px solid var(--linha);
   border-radius:999px;font-size:13px;color:var(--tinta)}
@@ -2188,8 +2208,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
 }
 
 /* Gerar no PC (27/11/2026): o motor no computador do PCM pelo aplicativo Nexus PCM */
-.pcm-pc{margin-top:18px;padding-top:16px;border-top:1px solid var(--linha);display:grid;gap:10px}
-.pcm-pc-tit{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pcm-pc{margin-top:8px;max-width:860px;display:grid;gap:10px}
 .pcm-pc-acoes{display:flex;gap:8px;flex-wrap:wrap}
 .pcm-pc-copia{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pcm-pc-copia .gc-campo{flex:1 1 280px;min-width:0}
@@ -2199,7 +2218,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .pcm-pc-item form{margin-left:auto}
 .pcm-pc-item--desligado{opacity:.6}
 .pcm-pc-nome{font-weight:600}
-.pcm-historico-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0}
 /* a equipe e o técnico no cartão, só na Minha equipe (30/11/2026) */
 .q-c-eq{font-size:11.5px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 

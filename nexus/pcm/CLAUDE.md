@@ -21,13 +21,13 @@ abaixo), um passo à parte, com a tela de conferência. Duas publicações da me
 atropelam: na semana da troca, o PC do PCM não publica.
 
 **O fluxo da semana, do Gerar ao App** (o que responder a "após a sombra, o que acontece?", Levi, 16/10/2026):
-1. **Gerar a semana** (bloco 3): o Nexus roda o motor do PCM com os insumos e as observações da semana e grava uma
+1. **Gerar a semana** (o rascunho): o Nexus roda o motor do PCM com os insumos e as observações da semana e grava uma
    rodada (a "sombra": a planilha `saida/sombra.xlsx` e a conferência). Nada vai ao campo. A planilha da rodada **baixa
    pela tela** (Levi, 19/10/2026: "tem que ter a opção de baixar!"): "Baixar a planilha" na rodada aberta e "Baixar" em
    cada linha das Últimas gerações (`/t/pcm/gerar/planilha?rodada=`, `geracao.planilha`; o arquivo sai como
    "Programação Semana NN - rodada AAAAMMDD-HHMMSS.xlsx"). Ela mora em `dados/pcm/geracoes/<rodada>/saida/` no servidor.
 2. **Revisar**: a rodada abre no Quadro da semana como "rascunho do Nexus"; o que mudar vira linha nas observações da
-   semana (pelo Quadro ou pelo bloco 2) e vale na PRÓXIMA geração: gera de novo. Cada geração é uma rodada nova, e o
+   semana (pelo Quadro ou pelas Observações) e vale na PRÓXIMA geração: gera de novo. Cada geração é uma rodada nova, e o
    Quadro mostra a mais recente.
 3. **Publicar no App** (o botão da rodada, com a tela de conferência): manda a `Programação Semana NN.xlsx` e o
    `Observacoes_Semana.txt` ao repositório do PCM, relê e confere, e põe o plano na reserva do histórico.
@@ -2291,7 +2291,7 @@ agenda).
   duas semanas partirem do mesmo dado. **"Importar observações do repositório do PCM"** (09/10/2026) traz o
   `Observacoes_Semana.txt` que o PC do PCM ou o painel mandou por último (funciona no servidor); o leitor do Nexus
   entende as 60 linhas do arquivo de 08/10 (49 `@usina`, 3 OS fora, 8 OS com dia fixo, com tarefa, turno e "só:").
-  No full Nexus, as observações da semana se escrevem no bloco 2, não no arquivo. **O histórico NÃO** (desde 08/10/2026): o arquivo do PC punha por cima a W41 das
+  No full Nexus, as observações da semana se escrevem na tela (Observações), não no arquivo. **O histórico NÃO** (desde 08/10/2026): o arquivo do PC punha por cima a W41 das
   duas gerações. A tela avisa quando um arquivo da pasta mudou depois da importação.
 - **Prova obrigatória** a cada mudança no formato: o que o motor lê do arquivo gerado pelo Nexus tem de ser igual ao
   que ele lia do original, com as mesmas leituras do `programacao_v7.py`. `tests/test_pcm_insumos.py` faz isso com
@@ -2367,7 +2367,7 @@ escolhe a semana ativa pela data de hoje: a W43 publicada na quinta vira a do Ap
   Claude troca a sessão do GitHub por uma que recusa gravar. Testes: `tests/test_pcm_publicar.py` (GitHub falso).
 - **OS 14331 (W42, 09/10):** 4 corretivas "Teste de comando remoto" de 6 h cada (a duração estimada no Fracttal; o
   total de horas da OS é 1,5 h por tarefa) que o motor forçou numa quarta da PR Norte 01: 24,5 h. O conserto é na
-  origem (a duração no Fracttal) ou fixar as tarefas em dias diferentes no bloco 2; a conferência aponta a OS.
+  origem (a duração no Fracttal) ou fixar as tarefas em dias diferentes nas Observações; a conferência aponta a OS.
 
 ## Quadro da semana (`quadro.py`, `templates/pcm/quadro.html` e `reprogramar.html`, `static/pcm-quadro.js`; 09/10/2026)
 
@@ -2477,7 +2477,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
 - **Para onde vai** (`destino`): semana em curso (de segunda a sexta dela) -> `Observacoes_Semana_Atual.txt` do
   repositório do PCM, que o robô aplica na rodada seguinte (reposiciona e empurra as conflitantes, tira a OS, puxa das
   pendentes); semana que o Nexus gera e ainda não começou (rascunho, ou com rodada do Nexus) -> as observações da semana
-  no Nexus (bloco 2 da tela Gerar), que valem na próxima geração; semana gerada no PC do PCM (a W42) -> só "Copiar
+  no Nexus (Observações, na tela Gerar), que valem na próxima geração; semana gerada no PC do PCM (a W42) -> só "Copiar
   tudo", para o painel do PCM; semana que acabou -> só ver.
 - **A mescla** (`mesclar`): a linha nova substitui a do MESMO alvo (OS, tarefas e "só:"); `OS; não` tira todas as
   linhas da OS; a OS inteira num dia tira as linhas por tarefa dela e o `sem:`; a linha por tarefa tira o `não` e, do
@@ -2522,7 +2522,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
 - **Onde o PCM vê a reprogramação** (Levi, 09/10: "Onde o PCM tem essa informação?", sobre a frase "vira linha de
   observação, que só o PCM grava"): a frase da fonte do quadro diz o lugar pelo nome, conforme a semana. Semana em
   curso: o `Observacoes_Semana_Atual.txt` do repositório do PCM (o robô aplica). Semana que o Nexus gera: as
-  observações da semana no Nexus (Gerar a semana, bloco 2, com link). No painel do PCM a fila é só do navegador: vira
+  observações da semana no Nexus (Gerar a semana, Observações, com link). No painel do PCM a fila é só do navegador: vira
   texto que o PCM cola no painel do PC, que grava os arquivos de observação da pasta do PC e os manda ao repositório
   (`publicar_observacoes_github.py`) **sem ler o que está lá**: publicar ajustes pelo PC depois que o Nexus gravou apaga
   as linhas do Nexus (a confirmação avisa). Com o Nexus gravando, os ajustes saem só do Nexus.
@@ -2730,13 +2730,33 @@ Antes de ligar a `NEXUS_FAMA_APP`: os técnicos das usinas da FAMA com o "execut
 
 ## A tela Gerar (`templates/pcm/gerar.html` + `_observacoes.html`, estilo em `static/pcm.css`)
 
-Desde 05/10/2026 (Levi: "está confuso, separe por blocos"), em quatro blocos numerados, na ordem do trabalho: **1** o
-que o motor precisa (insumos, em duas colunas, e "Importar da pasta do PCM"), **2** observações da semana (dias por
-usina, OS fora, OS com dia fixo), **3** gerar em sombra, **4** últimas gerações. A semana se escolhe uma vez, no topo.
+Remodelada em 25/12/2026 (Levi: "a gente precisa de um visual mais direto, moderno, porém que não perca elementos";
+"focar literalmente só na geração da semana"). De cima para baixo:
+
+- **A semana**, uma só, no alto, com setas. O campo digitado e o segundo campo do Gerar saíram.
+- **O caminho da semana** (`gs-caminho`): Observações, Gerar o rascunho, Conferir no Quadro, Publicar no App, cada passo
+  com a situação (`rascunho`, a rodada mais nova da semana ou a aberta, e `publicada`, no `_ctx_gerar`). É a resposta de
+  "ela gera uma sombra primeiro para depois ir criar?": na tela a "sombra" se chama **rascunho**.
+- **O que falta para o motor** só aparece quando FALTA (`#falta-insumo`, os itens com `ok` falso do `geracao.conferir`).
+  Com tudo no lugar, nada (Levi: "acho que deveria dizer só caso tenha alguma coisa que o motor precisa e a gente não tem").
+- **A rodada aberta** (`?rodada=`): os números, Baixar, Conferir no Quadro e Publicar numa linha; diferenças e registro
+  do motor recolhidos.
+- **1 Observações**, em destaque: dias sem programação, OS com dia fixo, OS fora e os dias por usina, **recolhidos** numa
+  linha com a contagem por dia e o "Mostrar mais" (Levi: "você não vai estar mostrando linhas à toa"). A regra que não
+  casa com usina nenhuma fica fora do recolhido, à vista. Os importes do PCM moram em "Editar como texto ou importar".
+- **2 Gerar o rascunho**. Com alteração por salvar, o botão vira **"Salvar e gerar"**: salva por `fetch` e só então
+  gera; se não salvar, não gera. O **Gerar no PC** fica recolhido e abre sozinho com o código novo ou com a rodada
+  interrompida.
+- **Últimas gerações**, sempre abertas, todas na página, de 8 em 8 (`data-paginas="8"`, `static/paginas-lista.js`). O
+  "Mostrar tudo" e o `?historico=tudo` saíram.
+- **Backoffice**, no fim e recolhido; abre com `#backoffice` (a volta do Incluir e do Tirar).
+
+Explicação só no "!" do título; um botão verde por vez (o Publicar quando a rodada aberta pode ser publicada; senão o
+Gerar). Prova: `tests/test_pcm_gerar_remodelada_25_12.py`.
 
 - **Dias sem programação** (20/12/2026; o programador do PCM: "alguns feriados coletivos como esse do dia 24/12 não se
-  aplicam na programação"; Levi: "tem como dar a opção de descartar um dia específico na programação?"). No bloco 2,
-  acima dos dias por usina, um quadro por dia da semana com a data: clicado, vira "Sem programação" com o campo do
+  aplicam na programação"; Levi: "tem como dar a opção de descartar um dia específico na programação?"). Nas Observações,
+  no alto, um quadro por dia da semana com a data: clicado, vira "Sem programação" com o campo do
   motivo, e grava a linha `@sem programação qui = Véspera de Natal`. O motor trata o dia como **feriado nacional**
   (`DIAS_SEM_PROGRAMACAO` no `_is_feriado_para_equipe`): nenhuma equipe recebe tarefa; o que caberia nele vai aos
   outros dias ou à `_Pendentes`. Vale no Gerar do servidor e no Gerar no PC (a mesma cópia do motor). O feriado
