@@ -597,7 +597,7 @@ def test_o_bloco_manutencao_na_tela(manut, logado):
     # Levi, 18/10/2026: "A ordem é essa mesmo: Performance, manutenção e acompanhamento"
     assert html.index('id="cr-gr-perf"') < html.index('id="cr-gr-manut"') < html.index('id="cr-gr-acomp"')
     bloco = _bloco_manut(html)
-    for rot in ("OS abertas", "Atrasadas", "Pausadas", "Semana passada"):
+    for rot in ("OS abertas", "Atrasadas", "Pausadas", "Semana"):
         assert rot in bloco, rot
     assert "A semana vem do arquivo do PCM" in html
     assert _nivel_da_linha(bloco, "Brodowski 1") == "critico" and _nivel_da_linha(bloco, "Coração 1") == "atencao"
@@ -627,7 +627,8 @@ def test_limite_do_cookie_com_lixo(manut, logado):
 def test_parada_aberta_poe_em_focar_e_na_faixa_respeitando_o_filtro(manut, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
     faixa = html[html.index('class="cr-parada"'):]
-    faixa = faixa[:faixa.index("</div>")]
+    faixa = faixa[:faixa.index("</details>")]
+    assert html.index('<h1 class="cn-titulo">') < html.index('class="cr-parada"') < html.index('class="cn-filtros"')      # ao lado do título
     assert "Altair" in faixa and "13002" in faixa and "Inversor 1" in faixa
     altair = _com_manut()["Altair"]["manut"]
     assert altair["nivel"] == "critico" and altair["tag"] == ("critico", "parada")
@@ -784,17 +785,19 @@ def test_a_programacao_conta_a_semana_espalhada_pela_aba(tela):
 def test_o_filtro_de_equipe_na_visao_geral(tela, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&equipe=SP+Norte+01").get_data(as_text=True)
     assert "Altair" in html and "Brodowski 1" in html and "Coração 1" not in html
-    assert "Equipe SP Norte 01" in html and 'href="?responsavel=%2A&amp;modo=geral"' in html  # o "×" tira só a equipe
+    assert "Equipe: <b>SP Norte 01</b>" in _estado(html)
+    assert 'href="?responsavel=%2A&amp;modo=geral"' in _estado(html)            # o "×" tira só a equipe
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&equipe=SP+Norte").get_data(as_text=True)
     assert "Altair" not in html                                               # o nome exato, nunca um pedaço
 
 
 def test_o_filtro_de_equipe_nao_fica_escondido(tela, logado):
-    # achado 2 da revisão do ranking: o "Todos os responsáveis ×" levava aos cartões com o `equipe=` escondido, e os
-    # números saíam recortados sem aviso. Na Visão geral o × fica na Visão geral, e a equipe segue à vista, com o × dela
+    # achado 2 da revisão do ranking: quem tirava o responsável caía nos cartões com o `equipe=` escondido, e os números
+    # saíam recortados sem aviso. A equipe fica à vista, com o × dela, e o formulário leva o `modo` e a `equipe` juntos
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe&modo=geral&equipe=SP+Norte+01").get_data(as_text=True)
-    todos = re.search(r'href="([^"]*)" title="As usinas de todos os responsáveis"', html).group(1)
-    assert "modo=geral" in todos and "Equipe SP Norte 01" in html
+    form = _filtros(html)
+    assert 'name="modo" value="geral"' in form and 'name="equipe" value="SP Norte 01"' in form
+    assert "Equipe: <b>SP Norte 01</b>" in _estado(html)
 
 
 def _comp(faltas=None) -> str:
@@ -885,13 +888,22 @@ def test_a_visao_geral_mostra_os_tres_blocos_e_a_lista_unica(manut, logado):
     assert re.search(r'filtro=manut\.atrasadas(&|")', geral)              # o número vira link
 
 
+def _estado(html):
+    """As etiquetas do que recorta a lista (o número clicado, a ordem, a equipe), na linha dos filtros."""
+    return html.split('class="cr-gr-estado"')[1].split("</div>")[0] if 'class="cr-gr-estado"' in html else ""
+
+
+def _filtros(html):
+    return html.split('class="cn-filtros"')[1].split("</form>")[0]
+
+
 def test_o_clique_no_numero_filtra_a_lista(manut, logado):
     total = len(_com_manut())
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&filtro=manut.atrasadas").get_data(as_text=True)
     geral = html[html.index('class="cr-gr"'):]
     assert geral.count('class="cr-gr-lin') == 2                          # as duas usinas com tarefa atrasada
-    estado = geral[geral.index('class="cr-gr-estado"'):][:600]
-    assert f"2 de {total} usinas" in estado and "Tarefas atrasadas" in estado
+    assert "Manutenção: <b>Tarefas atrasadas</b>" in _estado(html)
+    assert f'<b>2</b><small>de {total} usinas</small>' in geral          # o tamanho da lista, no alto da coluna Usina
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&filtro=nada").get_data(as_text=True)
     assert html.count('class="cr-gr-lin') == total                       # filtro que não existe: sem filtro
 
@@ -899,9 +911,9 @@ def test_o_clique_no_numero_filtra_a_lista(manut, logado):
 def test_filtro_sem_usina_diz_e_deixa_limpar(manut, logado):
     # nenhuma tarefa com motivo no fixture: Tarefas paradas é zero
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&filtro=manut.paradas").get_data(as_text=True)
-    assert "Nenhuma usina com esse filtro" in html and 'class="cr-gr-limpar"' in html
-    blocos = html.split('class="cr-gr-blocos"')[1].split('class="cr-gr-estado"')[0]
-    assert not re.search(r'filtro=manut\.paradas(&|")', blocos)          # número zero não é link
+    assert "Nenhuma usina com esse filtro" in html and "Manutenção: <b>Tarefas pausadas</b>" in _estado(html)
+    alto = html.split('class="cr-gr-g cr-gr-cabe"')[1].split('class="mudo cr-vazio"')[0]
+    assert not re.search(r'filtro=manut\.paradas(&|")', alto)            # número zero não é link
 
 
 def test_quem_entra_pelo_fracttal_ve_so_as_usinas_dele_na_visao_geral(manut, cliente):
@@ -914,9 +926,8 @@ def test_quem_entra_pelo_fracttal_ve_so_as_usinas_dele_na_visao_geral(manut, cli
 
 
 def test_o_cabecalho_e_as_colunas_ficam_no_centro():
-    """Levi, 18/10/2026: "centralize o cabeçalho e todas as colunas exceto Usina" (os blocos e a Visão geral)."""
-    css = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
-    assert re.search(r'\.cr-g > \[class\*="cr-col-"\]\{[^}]*justify-self:center', css)
+    """Levi, 18/10/2026: "centralize o cabeçalho e todas as colunas exceto Usina"."""
+    assert re.search(r"\.cr-gr-cols > \*\{[^}]*text-align:center", _campo_css())
 
 
 def test_a_faixa_da_visao_geral_diz_que_a_equipe_e_filtro(tela, logado):
@@ -953,16 +964,19 @@ def test_o_bloco_sem_detalhe_nao_diz_em_dia(manut, logado, monkeypatch):
 def test_a_visao_geral_diz_com_os_filtros_com_a_equipe(manut, logado):
     equipe = next(u["equipe"] for u in _com_manut().values() if u.get("equipe"))
     html = logado.get(f"/t/campo/responsaveis?responsavel=*&modo=geral&equipe={equipe}").get_data(as_text=True)
-    faixa = html[html.index('class="cr-gr"'):html.index('class="cr-gr-blocos"')]
-    assert "com os filtros" in faixa
+    assert "com os filtros" in html[html.index('class="cn-cab"'):html.index('class="cn-filtros"')]
+    assert f"Equipe: <b>{equipe}</b>" in _estado(html)
 
 
-def test_a_lista_unica_vira_cartoes_ate_1180_px():
+def test_a_lista_unica_vira_cartoes_quando_falta_largura():
     """Revisão de 18/10/2026: entre 761 e 1260 px as colunas não cabiam (a Usina zerava e Semana sumia, cortada sem
-    rolagem). Até 1180 px a lista vira os cartões (etiquetas P, M e A); de 1181 a 1366, as colunas principais."""
-    css = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
-    bloco = re.search(r'@media \(max-width:1180px\)\{\n  \.cr-gr-grupos(.*?)\n\}', css, re.S).group(1)
-    assert '.cr-gr-g > [class*="cr-col-"]{display:none}' in bloco and ".cr-gr-pills{display:flex" in bloco
+    rolagem). Desde 25/12/2026 quem decide é a largura da LISTA (com o menu recolhido sobra mais), até 900 px, e acima
+    disso ficam todas as colunas, porque o número do grupo mora no alto de cada uma."""
+    css = _campo_css()
+    assert "container:visao-tabela / inline-size" in css
+    bloco = re.search(r"@container visao-tabela \(max-width:900px\)\{(.*?)\n\}", css, re.S).group(1)
+    assert ".cr-gr-lin > summary > .cr-gr-cols" in bloco and ".cr-gr-pills{display:flex" in bloco
+    assert not re.search(r"\.cr-col-\w+[^{}]*\{display:none\}", css)
 
 
 # ── A Visão geral no lugar de Onde focar (Levi, 18/10/2026: "A IDEIA É QUE A VISÃO GERAL SEJA UMA MELHORIA DO ONDE
@@ -978,15 +992,23 @@ def test_onde_focar_saiu_e_a_visao_geral_e_o_padrao(manut, logado):
 
 
 def test_as_colunas_da_visao_geral_na_ordem_do_levi(manut, logado):
+    """Cada área é um bloco separado (Levi, 25/12/2026: "divide certinho performance, manutenção, acompanhamento"), com o
+    número do grupo no alto da coluna dele, e a linha da usina traz as mesmas colunas nos mesmos blocos."""
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
     lista = _bloco_manut(html)
-    cab = lista[lista.index('class="cr-cols'):]
-    cab = re.findall(r"<span[^>]*>([^<]*)</span>", cab[:cab.index("</div>")])
-    assert cab == ["Usina", "Meta", "PR / prev.", "Disp.", "OS abertas", "Atrasadas", "Pausadas", "Semana passada",
-                   "Ronda", "Limpeza", "PT", "Chamados", "Extintores", ""]
-    grupos = lista[lista.index('cr-gr-grupos'):]
-    assert re.findall(r'>(Performance|Manutenção|Acompanhamento)<', grupos[:grupos.index("</div>")]) == [
-        "Performance", "Manutenção", "Acompanhamento"]
+    alto = lista[:lista.index("<details")]
+    assert re.findall(r'<span class="r">([^<]*)</span>', alto) == [
+        "Usina", "Meta", "PR / prev.", "Disp.", "OS abertas", "Atrasadas", "Pausadas", "Semana",
+        "Ronda", "Limpeza", "PT", "Chamados", "Extintores"]
+    assert re.findall(r'<section class="cr-gr-b cr-gr-b--(\w+)"', alto) == ["perf", "manut", "acomp"]
+    linha = lista[lista.index("<summary"):lista.index("</summary>")]
+    assert re.findall(r'class="cr-gr-b cr-gr-b--(\w+)', linha) == ["usina", "perf", "manut", "acomp"]
+    assert re.findall(r'<span class="cr-col-(\w+)">', linha) == [
+        "meta", "pr", "disp", "os", "atrasadas", "paradas", "semana", "ronda", "limpeza", "pt", "chamados", "extintores"]
+    css = _campo_css()
+    for b, n in (("perf", 3), ("manut", 4), ("acomp", 5)):
+        trilhas = re.search(rf"\n\.cr-gr-cols--{b}\{{grid-template-columns:([^;}}]*)\}}", css).group(1)
+        assert (int(re.search(r"repeat\((\d)", trilhas).group(1)) if "repeat" in trilhas else trilhas.count("minmax(")) == n, b
 
 
 def test_a_lista_geral_na_ordem_do_bloco():
@@ -1003,52 +1025,36 @@ def test_a_lista_geral_na_ordem_do_bloco():
 def test_o_clique_no_bloco_ordena_e_destaca(manut, logado):
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&bloco=perf").get_data(as_text=True)
     lista = _bloco_manut(html)
-    nomes = re.findall(r'<details class="cr-gr-lin[^>]*>\s*<summary[^>]*>\s*<span class="cr-u"><i[^>]*></i><span><b>([^<]+)', lista)
+    nomes = _nomes_da_lista(html)
     esperado = [u["usina"] for u in R.bloco(list(_com_manut().values()), "perf")["linhas"]]
     assert nomes == esperado
-    cab = lista[lista.index('class="cr-cols'):]
-    cab = cab[:cab.index("</div>")]
-    assert re.findall(r'<span class="cr-col-(\w+) cr-gr-csel">', cab) == ["meta", "pr", "disp"]
-    assert 'class="cr-gr-gp cr-gr-gp--perf cr-gr-gp--sel"' in lista and 'id="cr-gr-perf"' in html
-    assert "Ordenado por Performance" in html and 'class="cr-gr-limpar"' in html
+    assert 'data-bloco="perf"' in html and 'id="cr-gr-perf"' in html
+    assert re.search(r'aria-current="true">Performance</a>', lista)
+    assert "Ordenado por: <b>Performance</b>" in _estado(html)
 
 
 def test_a_largura_das_colunas_se_adapta():
-    """Levi, 18/10/2026: "em visão geral tem um espaço grande para as colunas, deixe mais adaptável": as colunas
+    """Levi, 18/10/2026: "em visão geral tem um espaço grande para as colunas, deixe mais adaptável": os blocos
     dividem a largura (fr), em vez de px fixos com a Usina levando todo o resto."""
-    css = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
-    trilhas = re.search(r"\.cr-gr-g\{grid-template-columns:([^;}]*)", css).group(1)
-    assert trilhas.startswith("minmax(160px,2fr)") and trilhas.count("fr)") == 13 and "px " not in trilhas.replace("160px", "")
-
+    trilhas = re.search(r"\n\.cr-gr-g\{display:grid;grid-template-columns:([^;}]*)", _campo_css()).group(1)
+    assert trilhas.count("fr)") == 4 and "px" not in trilhas
 
 
 # ── A revisão da Visão geral nova (18/10/2026) ───────────────────────────────────────────────────────────────────
 def _nomes_da_lista(html):
-    return re.findall(r'<details class="cr-gr-lin[^>]*>\s*<summary[^>]*>\s*<span class="cr-u"><i[^>]*></i><span><b>([^<]+)',
-                      _bloco_manut(html))
+    return re.findall(r'<span class="cr-gr-b cr-gr-b--usina cr-u"><i[^>]*></i><span><b>([^<]+)', _bloco_manut(html))
 
 
 def test_o_filtro_destaca_mas_mantem_a_ordem_do_foco(manut, logado):
-    """Só o clique no nome do bloco ordena pela régua dele; o número filtra e destaca, e a lista segue na ordem do foco
+    """Só o clique no nome do bloco ordena pela régua dele; o número filtra e se marca, e a lista segue na ordem do foco
     (revisão: "PT esperando" ordenado pela ronda jogava a PT parada hoje para o fim, contra a regra da tela)."""
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&filtro=manut.atrasadas").get_data(as_text=True)
     foco = [n for n, u in _com_manut().items() if (u.get("manutencao") or {}).get("atrasadas")]
     assert _nomes_da_lista(html) == foco
-    cab = _bloco_manut(html)[_bloco_manut(html).index('class="cr-cols'):]
-    assert re.findall(r'<span class="cr-col-(\w+) cr-gr-csel">', cab[:cab.index("</div>")]) == [
-        "os", "atrasadas", "paradas", "semana"]
+    assert re.findall(r'<a class="cr-gr-kpi cr-gr-sel"[^>]*aria-current="true"[^>]*><span class="r">([^<]+)', html) == ["Atrasadas"]
+    assert "data-bloco=" not in html                    # a faixa verde é de quem ordena a lista (25/12/2026)
     us = list(_com_manut().values())
     assert R.lista_geral(us, "acomp.pts", None) == R.filtrar_geral(us, "acomp.pts")
-
-
-def test_de_1181_a_1366_px_ficam_as_colunas_principais():
-    """Revisão: a 1366 px (notebook comum) a tela padrão só mostrava as etiquetas, sem número. Ficam Meta, Disp.,
-    Atrasadas, Pausadas, Semana passada, Ronda e PT; o resto vai ao detalhe."""
-    css = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
-    meio = re.search(r"@media \(min-width:1181px\) and \(max-width:1366px\)\{(.*?)\n\}", css, re.S).group(1)
-    for col in ("pr", "os", "limpeza", "chamados", "extintores"):
-        assert f".cr-gr-lista .cr-col-{col}" in meio, col
-    assert ".cr-gr-gp--perf{grid-column:span 2}" in meio and ".cr-gr-gp--acomp{grid-column:span 2}" in meio
 
 
 def test_o_bloco_escolhido_marca_a_etiqueta_no_cartao(manut, logado):
@@ -1071,11 +1077,10 @@ def test_pausadas_em_toda_a_tela(manut, logado, monkeypatch):
 
 
 def test_todos_os_responsaveis_fica_na_visao_geral(manut, logado):
-    """Revisão: quem veio do cartão (sem `modo` no endereço) caía nos cartões ao clicar em "Todos os responsáveis ×". O
-    "Todos os responsáveis ×" mora na Visão geral (desde 28/10/2026 o padrão do responsável escolhido é o Painel)."""
+    """Revisão: quem tirava o responsável caía nos cartões. Quem o tira é a etiqueta do Responsável O&M (25/12/2026; o
+    "Todos os responsáveis ×" da faixa saiu com ela), que reenvia o formulário: o `modo` vai escondido nele."""
     html = logado.get("/t/campo/responsaveis?responsavel=Ciclano+Chefe&modo=geral").get_data(as_text=True)
-    todos = re.search(r'href="([^"]*)" title="As usinas de todos os responsáveis"', html).group(1)
-    assert "modo=geral" in todos
+    assert '<input type="hidden" name="modo" value="geral">' in _filtros(html)
     html = logado.get("/t/campo/responsaveis?modo=cartoes&responsavel=*&filtro=manut.atrasadas&bloco=perf").get_data(as_text=True)
     cartoes = re.findall(r'<a class="rs-nome" href="([^"]*)"', html)
     assert cartoes and all("filtro=" not in h and "bloco=" not in h for h in cartoes)
@@ -1097,16 +1102,13 @@ def _campo_css():
     return (Path(__file__).resolve().parent.parent / "nexus" / "static" / "campo.css").read_text(encoding="utf-8")
 
 
-def test_o_bloco_inteiro_ordena_e_os_numeros_por_cima_filtram():
-    """Levi: "deve ser possível clicar no bloco da performance, manutenção ou acompanhamento inteiro, e não só no
-    título". O link do nome cobre o cartão todo (o ::after dele); o "pedem atenção", os números, o nível e o limite das
-    atrasadas ficam por cima e continuam filtrando."""
+def test_a_faixa_da_area_ordena_e_os_numeros_filtram():
+    """Levi, 18/10/2026: "deve ser possível clicar no bloco [...] inteiro, e não só no título": o link do nome cobre a
+    faixa toda (o ::after dele); o "focar" e o "acompanhar" ficam por cima e filtram."""
     css = _campo_css()
-    assert re.search(r"\.cr-gr-bloco\{[^}]*position:relative", css)
+    assert re.search(r"\.cr-gr-cab\{[^}]*position:relative", css)
     assert re.search(r'\.cr-gr-tit::after\{content:"";position:absolute;inset:0', css)
-    por_cima = re.search(r"\n([^{}\n]*a\.cr-gr-kpi[^{}]*)\{position:relative;z-index:1\}", css).group(1)
-    for sel in (".cr-gr-bloco a.cr-gr-atn", ".cr-gr-bloco a.cr-gr-kpi", ".cr-gr-bloco a.cr-gr-chip", ".cr-gr-limite"):
-        assert sel in por_cima, sel
+    assert re.search(r"\.cr-gr-tri\{position:relative;z-index:1", css)
 
 
 def test_os_abertas_tambem_filtra(manut, logado):
@@ -1117,10 +1119,10 @@ def test_os_abertas_tambem_filtra(manut, logado):
     assert com_os and R.FILTROS_GERAL["manut.os"][:2] == ("manut", "Com OS abertas")
     assert [u["usina"] for u in R.filtrar_geral(us, "manut.os")] == com_os
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
-    assert re.search(r'<a class="cr-gr-kpi" href="[^"]*filtro=manut\.os[^"]*" title="Ver [^"]*"><span class="r">OS abertas<',
+    assert re.search(r'<a class="cr-gr-kpi" href="[^"]*filtro=manut\.os[^"]*" title="[^"]*Ver [^"]*"><span class="r">OS abertas<',
                      html)
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&filtro=manut.os").get_data(as_text=True)
-    assert _nomes_da_lista(html) == com_os and "Manutenção · Com OS abertas" in html
+    assert _nomes_da_lista(html) == com_os and "Manutenção: <b>Com OS abertas</b>" in _estado(html)
 
 
 def test_o_numero_de_usinas_do_bloco_e_o_que_o_filtro_mostra(manut):
@@ -1133,28 +1135,18 @@ def test_o_numero_de_usinas_do_bloco_e_o_que_o_filtro_mostra(manut):
 
 
 def test_o_destaque_do_bloco_e_uma_faixa_verde_do_cabecalho_ao_fim(manut, logado):
-    """Levi: "esse destaque em azul tá feio (...) pegando cabeçalho e célula pegando a área do bloco toda!"; na mesma
-    noite, "o verde está muito forte, deixe 1/3 do que está" e "tem que ser uma cor só destacando a área inteira". Uma
-    faixa em cada linha, nas colunas do bloco e no espaço entre elas, do cabeçalho do grupo à última usina, OPACA e por
-    cima da linha que separa as usinas: as linhas juntas fazem uma área só, de uma cor."""
+    """Levi, 18/10/2026: "o verde está muito forte, deixe 1/3 do que está" e "tem que ser uma cor só destacando a área
+    inteira". Com os blocos separados (25/12/2026), é o fundo do bloco que ordena a lista, do número à última usina."""
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&bloco=manut").get_data(as_text=True)
     assert '<div class="cr-gr-lista" data-bloco="manut">' in html
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
     assert '<div class="cr-gr-lista">' in html
-    css = _campo_css()
-    faixa = re.search(r"\.cr-gr-lista\[data-bloco\] \.cr-gr-g::before\{([^}]*)\}", css).group(1)
-    assert "background:var(--faixa-verde)" in faixa and "position:absolute" in faixa and "z-index:-1" in faixa
-    assert "bottom:-9px" in faixa                    # cobre a linha de 1 px entre as usinas (o padding é de 8 px)
+    regra = re.search(r'\n(\.cr-gr-lista\[data-bloco="perf"\][^{]*)\{([^}]*)\}', _campo_css())
+    assert regra.group(2) == "background:var(--faixa-verde)"
+    for b in ("perf", "manut", "acomp"):
+        assert f'.cr-gr-lista[data-bloco="{b}"] .cr-gr-b--{b}' in regra.group(1), b
     nexus = (Path(__file__).resolve().parent.parent / "nexus" / "static" / "nexus.css").read_text(encoding="utf-8")
     assert re.findall(r"--faixa-verde:(#[0-9a-f]{6});", nexus) == ["#24302b", "#f6fbe9"]      # opaca nos dois temas
-    meio = re.search(r"@media \(min-width:1181px\) and \(max-width:1366px\)\{(.*?)\n\}", css, re.S).group(1)
-    for b, larga, estreita in (("perf", "2 / span 3", "2 / span 2"), ("manut", "5 / span 4", "4 / span 3"),
-                               ("acomp", "9 / span 5", "7 / span 2")):
-        assert f'.cr-gr-lista[data-bloco="{b}"] .cr-gr-g::before{{grid-column:{larga}}}' in css, b
-        assert f'.cr-gr-lista[data-bloco="{b}"] .cr-gr-g::before{{grid-column:{estreita}}}' in meio, b
-    cartoes = re.search(r"@media \(max-width:1180px\)\{\n  \.cr-gr-grupos(.*?)\n\}", css, re.S).group(1)
-    assert ".cr-gr-lista[data-bloco] .cr-gr-g::before{display:none}" in cartoes
-    assert not re.search(r"\.cr-gr-csel\{[^}]*superficie-3", css)                      # o azul saiu
 
 
 def test_as_reguas_ficam_no_ponto_de_exclamacao_ao_lado_do_titulo(manut, logado):
@@ -1216,7 +1208,7 @@ def test_o_detalhe_sem_os_links_do_fim_e_com_os_titulos_no_centro(manut, logado)
     verde grid pode tirar, a ideia é resolver a maior parte por essa tela"."""
     html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
     lista = _bloco_manut(html)
-    assert 'class="cr-gr-det"' in lista and 'class="cr-links"' not in lista
+    assert 'class="cr-gr-g cr-gr-det"' in lista and 'class="cr-links"' not in lista
     assert "Rondas da usina" not in lista and "Gestão PCM</a>" not in lista and "Visão gerencial</a>" not in lista
     assert re.search(r"\.cr-gr-det h3\{[^}]*text-align:center", _campo_css())
 
@@ -1299,11 +1291,11 @@ def test_o_card_da_ronda_por_cima_com_data_quem_fez_e_as_fotos(tela, logado):
 
 def test_o_bloco_sem_sublinhado_ao_passar_o_mouse():
     """Levi, 18/10/2026: "Tire esse underline dos blocos quando eu passo o mouse, está nos títulos e ícones de cada
-    bloco": o bloco inteiro é o link do nome, e o mouse em qualquer parte dele sublinhava o nome e o ícone. Fica a
-    borda do cartão como sinal de que ele é clicável."""
+    bloco": o bloco inteiro é o link do nome, e o mouse em qualquer parte dele sublinhava o nome e o ícone. O
+    sinal de que a faixa é clicável é o fundo dela, um tom acima (até 25/12/2026, a borda do cartão)."""
     css = _campo_css()
     assert not re.search(r"\.cr-gr-tit:hover\{[^}]*underline", css)
-    assert re.search(r"\.cr-gr-bloco:not\(\.cr-gr-bloco--sel\):hover\{[^}]*border-color", css)
+    assert re.search(r"\.cr-gr-cab:hover \.cr-gr-tit::after\{[^}]*background", css)
 
 
 def test_o_cliente_e_o_das_usinas_do_responsavel(tela, logado):

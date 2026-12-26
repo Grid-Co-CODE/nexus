@@ -10,7 +10,7 @@
 {% macro n(v) %}{{ '{:,}'.format(v)|replace(',', '.') }}{% endmacro %}
 {% macro tom_meta(x) %}{{ '' if x is none or x >= limites.meta_ok else ('alerta' if x >= limites.meta_atencao else 'critico') }}{% endmacro %}
 {# a célula de um número: o zero é um traço, e o resto leva às usinas daquele número #}
-{% macro celula(c, valor, rot, filtro, classe='') %}<td class="{{ classe }}" data-rot="{{ rot }}" data-ordem="{{ valor }}">{% if valor %}<a class="rs-num" href="{{ url(responsavel=c.responsavel, modo='geral', filtro=filtro if c.usinas else None, bloco=None, ver=None) }}" title="Ver as usinas">{{ n(valor) }}</a>{% else %}<span class="rs-nada">–</span>{% endif %}</td>{% endmacro %}
+{% macro celula(c, valor, rot, filtro, classe='') %}<td class="{{ classe }}" data-rot="{{ rot }}" data-ordem="{{ valor }}">{% if valor %}<a class="rs-num" href="{{ url(responsavel=c.responsavel, modo='geral', filtro=filtro if c.usinas else None, bloco=None) }}" title="Ver as usinas">{{ n(valor) }}</a>{% else %}<span class="rs-nada">–</span>{% endif %}</td>{% endmacro %}
   {% macro ha(d) %}{{ 'sem data' if d is none else ('desde hoje' if not d else 'há ' ~ d ~ (' dia' if d == 1 else ' dias')) }}{% endmacro %}
   {% set com_data = paradas|rejectattr('dias', 'none')|list %}
   <div data-rs-parte>

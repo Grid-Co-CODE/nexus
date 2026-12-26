@@ -91,11 +91,6 @@
       }).join('');
     }).join('');
   }
-  function osDiag(el, n, tipo) {
-    if (!n) return '';
-    if (tipo === 'os' || tipo === 'religamento' || !tipo) return ' ' + botaoOs(el, n, 'pu-diag-os', 'Ver OS ' + escD(n));
-    return ' ' + raioX(n, tipo, 'pu-diag-os', 'Ver OS ' + escD(n), 'Raio X da OS ' + escD(n) + ' (abre em outra aba)');
-  }
   // o destino do item (14/11/2026, Levi: "todos esses tem que ter um botão para dar o destino [...] fazer [...] E aí já
   // vai preenchido automático [...] visualizar [...] solicitar ao COS"): o "Fazer" abre o Pedir a um setor da usina já
   // preenchido (o setor, o título, o texto e a OS), na janela por cima; o "Visualizar" leva à tela ou ao cartão
@@ -323,18 +318,6 @@
       .catch(function () { semDiag(el, 'O Nexus IA não respondeu agora.'); });
   }
 
-  // os botões de UM item fora do prontuário (11/12/2026, os Insights das usinas do supervisor no Início, na Visão geral e
-  // no lembrete ao entrar, `insights-supervisor.js`): o "Ver OS", o "Visualizar" e o "Fazer"/"Solicitar" como no Painel
-  // (`fora`: abrem o prontuário da usina noutra aba, já no lugar), do MESMO código. `x` é o item de
-  // `campo/insights_supervisor.juntar`: usina_id, usina, lista, os, os_tipo, destino, ver, pedido, texto, data, situacao
-  function botoesDoItem(x) {
-    var el = {_nxCtx: {fora: true}, getAttribute: function (k) {
-      if (k === 'data-pu-diag-usina') return String(x.usina_id);
-      return k === 'data-pu-diag-nome' ? (x.usina || '') : null;
-    }};
-    return osDiag(el, x.os, x.os_tipo) + botaoDiag(el, {data: x.data, diag: {situacao: x.situacao}}, x.lista, x);
-  }
-
   function ligar(el, ctx) {
     if (!el || el._nxCtx) return;
     el._nxCtx = ctx || {};
@@ -350,5 +333,5 @@
     if (el.querySelector('[data-pu-diag-dobra]') && !bt.hidden) recolher(el, recolhidoDe(el));
     carregarDiag(el, 0);
   }
-  window.NexusDiag = {ligar: ligar, completar: completar, botoesDoItem: botoesDoItem, blocos: blocos};
+  window.NexusDiag = {ligar: ligar, completar: completar, blocos: blocos};
 })();

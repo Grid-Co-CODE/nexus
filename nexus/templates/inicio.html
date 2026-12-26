@@ -2,11 +2,9 @@
 {% block titulo %}Início{% endblock %}
 {# o responsável abre o Nexus no Painel dele (Levi, 30/11/2026: "toda vez que ele abrir o Nexus, ele vai direto para o painel"):
    só quando esta é a 1ª página da aba. Atualizar, voltar ao Início pelo menu e o link direto (e-mail, cartão de OS) não levam #}
-{# `NEXUS_VAI_AO_PAINEL` (11/12/2026): o Início que vai levar ao Painel não abre o lembrete dos Insights (ele abre no Painel,
-   a 1ª página que a pessoa vê) #}
 {% block primeira_abertura %}{% if painel_url %}
     try {
-      if (!sessionStorage.getItem("nexus.aberto")) { sessionStorage.setItem("nexus.aberto", "1"); window.NEXUS_VAI_AO_PAINEL = true; location.replace({{ painel_url|tojson }}); }
+      if (!sessionStorage.getItem("nexus.aberto")) { sessionStorage.setItem("nexus.aberto", "1"); location.replace({{ painel_url|tojson }}); }
     } catch (e) {}
 {% endif %}{% endblock %}
 {% block conteudo %}
@@ -20,13 +18,6 @@
 <div class="ini-topo"><h1 class="titulo-pagina">Início</h1><div class="ini-aviso" id="ini-aviso" role="status" hidden></div></div>
 {% else %}<h1 class="titulo-pagina">Início</h1>{% endif %}
 {% if aba is defined %}{% include "_inicio_abas.html" %}{% endif %}
-{# os Insights das usinas do supervisor (11/12/2026, Levi: "Faça uma visão na tela início [...] para os supervisores
-   aparecer isso"): o que o Nexus IA Insights do dia pede nas usinas dele, logo abaixo das abas; só para o supervisor
-   (casca._insights_do_supervisor) #}
-{% if insights %}{% from "_insights_supervisor.html" import insights_supervisor, isv_recursos %}
-{{ isv_recursos() }}
-{{ insights_supervisor(insights) }}
-{% endif %}
 {# o Início do setor (12/12/2026, Levi: "o início vai ser baseado no setor da pessoa [...] vamos começar pela
    performance"): para o setor Performance e os administradores, os painéis do setor vêm na frente
    (o bloco do setor, pelo registro `nexus/inicio`) e o Início de antes (as torres e a versão no ar) fica fechado embaixo #}

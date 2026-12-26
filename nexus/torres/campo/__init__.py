@@ -510,17 +510,6 @@ def responsaveis():
     lista_geral = campo_resp.lista_geral(usinas, filtro, bloco_ordem) if modo == "geral" else []
     contagem_geral = ({k: len(campo_resp.filtrar_geral(usinas, k)) for k in campo_resp.FILTROS_GERAL}
                       if modo == "geral" else {})
-    # o mapa das usinas (18/10/2026, Levi: "Para o mapa podemos usar o IBGE como a performance faz"): Lista | Mapa na
-    # Visão geral, as MESMAS usinas da lista (filtro e ordem), a cor pelo bloco destacado; o ponto clicado (`usina`) abre
-    # o resumo ao lado. A coordenada fica no servidor (nexus/campo/mapa_responsaveis.py)
-    ver = "mapa" if modo == "geral" and request.args.get("ver") == "mapa" else "lista"
-    mapa, usina_sel, erro_mapa = None, None, ""
-    if ver == "mapa":
-        from ...campo import mapa_responsaveis as campo_mapa
-        coords, erro_mapa = campo_mapa.coordenadas()
-        mapa = campo_mapa.desenho(lista_geral, coords, bloco_sel)
-        pedida = str(request.args.get("usina") or "")
-        usina_sel = next((u for u in lista_geral if str(u.get("usina_id")) == pedida), None) if pedida else None
     # o Painel: os quadros sobre as MESMAS usinas (nexus/campo/painel_responsavel.py); as Pendências de OS no lugar do
     # Ranking das equipes desde 09/11/2026
     from ...campo import painel_responsavel as campo_painel
@@ -532,22 +521,6 @@ def responsaveis():
     # lote da madrugada já faz o de todas), da pior meta para a melhor, como a Performance do Painel. Só no Painel de um
     # responsável: o de todos seriam todas as usinas
     insights_ia = (sorted(usinas, key=campo_painel.R.ordem_da_meta) if modo == "painel" and responsavel else [])
-    # os Insights das usinas na Visão geral (11/12/2026, Levi: "Faça uma visão na tela início e na parte de visão geral,
-    # para os supervisores aparecer isso"): o mesmo bloco do Início, recortado pelas usinas e filtros desta visão (a
-    # `lista_geral`, na ordem dela); com "Todos", só até `TETO_USINAS_TODOS` usinas (o brief: "só se couber sem pesar"),
-    # e acima disso a tela pede o responsável. Só lê o diagnóstico guardado; a falha não derruba a Visão geral
-    insights_geral, insights_pesado = None, False
-    if modo == "geral" and lista_geral:
-        from ...campo import insights_supervisor as campo_isv
-        if responsavel or len(lista_geral) <= campo_isv.TETO_USINAS_TODOS:
-            try:
-                from . import insights_tela
-                insights_geral = insights_tela.para_tela(insights_tela.bloco(
-                    [{"usina_id": u["usina_id"], "usina": u["usina"]} for u in lista_geral]))
-            except Exception:       # noqa: BLE001
-                _log_campo.exception("Visão geral: o bloco dos Insights não montou")
-        else:
-            insights_pesado = True
     nomes = sorted({u.get("responsavel") or visao.SEM_RESPONSAVEL for u in [*todas, *(d.get("pts_fora") or [])]}
                    | ({responsavel} if responsavel else set()),
                    key=lambda n: (n == visao.SEM_RESPONSAVEL, n))
@@ -559,18 +532,18 @@ def responsaveis():
     paradas = [dict(usina=u["usina"], responsavel=u.get("responsavel") or visao.SEM_RESPONSAVEL, escopo=p["escopo"],
                     os=p["os"], desde=p["inicio"], dias=max(0, (hoje - ini.date()).days) if (ini := visao._dt(p["_ini"])) else None)
                for u, p in faixa] if modo == "cartoes" else []
-    from ...campo import tarefas_os
+    from ...campo import manutencao as campo_manut, tarefas_os
     html = render_template("campo/responsaveis.html", **_comum(
         "responsaveis", leitura, responsavel=responsavel, cliente=cliente, q=request.args.get("q", ""), modo=modo,
         equipe=equipe, sem_regiao=visao.SEM_REGIAO, painel=painel, insights_ia=insights_ia,
-        insights_geral=insights_geral, insights_pesado=insights_pesado,
         temas_relatorio=campo_relatorio.TEMAS,
         filtro=filtro, filtros_geral=campo_resp.FILTROS_GERAL, lista_geral=lista_geral, contagem_geral=contagem_geral,
-        bloco_sel=bloco_sel, bloco_ordem=bloco_ordem, ver=ver, mapa=mapa, usina_sel=usina_sel, erro_mapa=erro_mapa,
+        bloco_sel=bloco_sel, bloco_ordem=bloco_ordem,
         blocos_geral=[(b, nome, txt, campo_resp.bloco(usinas, b)) for b in campo_resp.BLOCOS_GERAL
                                            for bb, nome, txt in campo_resp.BLOCOS if bb == b],
         base_pequena=visao.BASE_PEQUENA,
         responsavel_logado=logado, aviso=request.args.get("aviso", ""), limite=limite, faixa=faixa, paradas=paradas, estado_os=tarefas_os.estado(),
+        limites_atrasada=(campo_manut.LIMITE_MIN, campo_manut.LIMITE_PADRAO, campo_manut.LIMITE_MAX),
         iniciais=_iniciais,
         foto_os=campo_resp.foto_das_os(((d.get("info") or {}).get("manut") or {}).get("gerado_em"), visao._agora()),
         usinas=usinas, cartoes=campo_resp.por_responsavel(base, fora_base),
@@ -2412,8 +2385,6 @@ from . import guia_tela  # noqa: E402,F401
 from . import clima_tela  # noqa: E402,F401
 # as Anotações do responsável da Minha equipe (01/12/2026): salvar, excluir e o histórico, em minha_equipe_notas.py
 from . import minha_equipe_notas  # noqa: E402,F401
-# os Insights das usinas do supervisor (11/12/2026): o lembrete ao entrar e o bloco do Início e da Visão geral
-from . import insights_tela  # noqa: E402,F401
 # a Verificação de OS dentro da Aprovação (22/12/2026): a nota, a espera, decidir e a IA, em aprovacao_verificacao.py
 from . import aprovacao_verificacao  # noqa: E402,F401
 # a Performance no App de Campo (11/12/2026): as três rotas públicas de "Minhas usinas", em perf_tela.py

@@ -116,7 +116,7 @@ def test_o_cliente_e_a_busca_refazem_a_conta_e_o_responsavel_abre_o_painel(manut
 
 def test_o_estilo_cada_area_com_a_cor_dela_e_ponta_quase_reta():
     css = (RAIZ / "static" / "campo.css").read_text(encoding="utf-8")
-    raiz = re.search(r"\.rs\{([^}]*)\}", css).group(1)
+    raiz = re.search(r"\.rs,\.cr-gr\{([^}]*)\}", css).group(1)
     cores = re.findall(r"--rs-(?:perf|acomp|manut):var\((--[\w-]+)\)", raiz)
     # três cores diferentes, e nenhuma do semáforo (a cor de situação fica só no número que pede ação)
     assert len(set(cores)) == 3 and not {"--critico", "--alerta", "--ok"} & set(cores)

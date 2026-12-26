@@ -6,7 +6,9 @@
    embaixo, uma etiqueta por filtro aplicado, e o × tira só aquele.
    Como entra: o formulário da tela leva data-fs e este script o monta com as <select> que já estão nele (o rótulo é o da
    própria tela). Sem o script, a tela segue como era (cada lista filtra ao trocar). A lista com data-fs-fora fica na
-   barra (o mês do Ranking). A lista sem `name` filtra na própria página (o cliente da Aprovação): vale na hora. */
+   barra (o mês do Ranking). A lista sem `name` filtra na própria página (o cliente da Aprovação): vale na hora. O número
+   com data-fs-campo entra no painel como uma lista (25/12/2026, o limite das atrasadas da Visão em tabela); o padrão dele
+   vem do data-padrao. */
 (function () {
   "use strict";
   var n = 0;
@@ -21,7 +23,7 @@
     texto = (texto || s.getAttribute("aria-label") || s.name || "Filtro").replace(/\s+/g, " ").trim();
     return { texto: texto, label: l };
   }
-  function padraoDe(s) { return s.hasAttribute("data-padrao") ? s.getAttribute("data-padrao") : (s.options[0] ? s.options[0].value : ""); }
+  function padraoDe(s) { return s.hasAttribute("data-padrao") ? s.getAttribute("data-padrao") : (s.options && s.options[0] ? s.options[0].value : ""); }
   function el(tag, classe, texto) {
     var e = document.createElement(tag);
     if (classe) e.className = classe;
@@ -31,7 +33,7 @@
 
   document.querySelectorAll("form[data-fs]:not([data-fs-ok])").forEach(function (f) {
     f.setAttribute("data-fs-ok", "1");
-    var listas = Array.prototype.filter.call(f.querySelectorAll("select"), function (s) { return !s.hasAttribute("data-fs-fora"); });
+    var listas = Array.prototype.filter.call(f.querySelectorAll("select, input[data-fs-campo]"), function (s) { return !s.hasAttribute("data-fs-fora"); });
     if (!listas.length) return;
     var id = "fs-painel-" + (++n);
     f.classList.add("fs-barra");
@@ -118,9 +120,9 @@
         var bt = el("button", "rd-etiqueta");
         bt.type = "button";
         bt.title = "Tirar este filtro";
-        var op = Array.prototype.filter.call(c.s.options, function (o) { return o.value === (c.local ? c.s.value : c.aplicado); })[0];
+        var op = Array.prototype.filter.call(c.s.options || [], function (o) { return o.value === (c.local ? c.s.value : c.aplicado); })[0];
         bt.appendChild(document.createTextNode(c.rotulo + ": "));
-        bt.appendChild(el("b", "", op ? op.textContent.trim() : ""));
+        bt.appendChild(el("b", "", op ? op.textContent.trim() : (c.s.options ? "" : c.aplicado)));
         var x = el("span", "rd-x", "×");
         x.setAttribute("aria-hidden", "true");
         bt.appendChild(x);

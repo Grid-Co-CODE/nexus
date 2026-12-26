@@ -843,16 +843,8 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   com a borda dentro (o `zoom:.8` arredonda a borda de 1 px e a faixa ficava meio pixel mais alta); aberta, ela cresce
   para baixo com a lista. Prova: `tests/test_campo_painel_parada_simetria_29_11.py` e a medida no Edge (46,39 px os três
   depois do zoom).
-- **Visão geral:** o número do bloco sem caixa (eram 12 caixas dentro de 3 cartões; fica um fio à esquerda, e só o
-  número escolhido como filtro ganha o fundo); na lista, **o valor em dia fica sem fundo** (`.cr-gr-lista .cr-v--ok`; a
-  cor é do crítico e da atenção: eram 13 células coloridas por linha); a procedência da Manutenção ("A semana vem do
-  arquivo do PCM...") saiu do cartão e mora no "!" do título. O "Focar atrasada há mais de N dias" continua no cartão: é
-  a régua de quem olha (Levi, 18/10/2026).
-
-**3ª entrega (12/11/2026, as Rondas; a Central de atenção, da mesma entrega, saiu em 22/12/2026; a regra 3, cada número com a sua tela dona):** a proposta
-ao Levi foi "Central fica com o que está pendente (quem está sem ronda); Rondas fica só com o que foi feito (cobertura,
-duração e qualidade)", e a resposta, "ok".
-
+- **Visão em tabela:** o número do grupo sem caixa (desde 25/12/2026, no alto da coluna dele), e na lista só o crítico e a
+  atenção têm cor: toda célula colorida escondia o problema.
 - **Rondas:** a faixa ficou com os cinco números do que foi FEITO; o "Nunca tiveram ronda" (pedido dele de 08/10/2026) e
   a "Usina mais atrasada" saíram da faixa, e uma linha leva à Visão do responsável (`rd-pend`; à Central até 22/12/2026). A Qualidade e o Veredito seguem em
   duas colunas: a auditoria dizia que repetiam, mas não repetem (a mesma qualidade de 95% dá "Atenção" numa ronda e
@@ -1056,7 +1048,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   sem ligação com o cadastro). A Visão monta uma linha por usina MOBILIZADA, e a PT das outras sumia: em 22/12/2026, 10 de
   32, a mais velha há 27 dias. **PT esperando sempre aparece**, porque esconder deixa o técnico parado no campo. Entra na
   conta das PT do responsável da ficha (e só nela: triagem e números das usinas não mudam), na lista do Painel com o porquê
-  e, na Visão geral, no botão "N PT de usina fora da lista", que abre todas. A sem usina no cadastro é do "Sem responsável
+  e, na Visão geral, no botão "N PT fora da lista", que abre todas. A sem usina no cadastro é do "Sem responsável
   O&M", que ganha cartão mesmo sem usina nenhuma.
 - **O aviso das usinas em operação sem data de mobilização veio e SAIU em 23/12/2026** (Levi: "Isso daqui é um problema de
   outro setor"): quem conserta é quem cuida do cadastro, e o jeito de avisar esse setor ainda vai ser combinado. Não pôr de
@@ -1429,61 +1421,56 @@ COLUNAS DAQUELE BLOCO E ORDENE DE ACORDO COM AQUELE BLOCO" e "deixe mais adaptá
   "Escolha um responsável para abrir a Minha equipe" (só enquanto não há responsável). Onde focar saiu: escolhido o
   responsável (ou o responsável logado), o padrão é o Painel; o endereço antigo `modo=foco` abre a Visão geral. A regra do
   modo (o logado nunca vê os cartões) não mudou. Prova: `tests/test_campo_painel_botoes_30_11.py`.
-- **Em cima, os três blocos** na ordem Performance, Manutenção e Acompanhamento (`BLOCOS_GERAL`), com os MESMOS números
-  do resumo (`soma`) e a triagem de cada um; o campo do limite das atrasadas e a nota de onde vem a semana e as OS ficam
-  no bloco Manutenção.
+- **O desenho de 25/12/2026** (Levi: "divide certinho performance, manutenção, acompanhamento, que nem está no painel
+  [...] Dividido bonitinho"; "tem um campo gigante ocupando a tela, dizendo qual supervisor que está filtrado ali. E tem
+  outro dizendo quantos está parado [...] poderia ficar ali em paralelo com o título"; "esses KPIs [...] precisam ser tão
+  grandes assim?"): o título é o nome do responsável (ou "Todos os responsáveis"), e as paradas ficam ao lado dele, numa
+  linha que abre a lista por cima da página (o macro `paradas_agora`, o mesmo do Painel). Saíram a faixa do nome, os três
+  cartões de KPI, a frase de instrução, o mapa e o checklist. A 1ª usina subiu de 816 para 394 px do topo (1631 px de
+  largura, com um filtro). O que recorta a lista (o número clicado, a ordem, a equipe) são etiquetas com ×, na linha das
+  do `campo-filtros.js`.
+- **O limite das atrasadas** ("Focar tarefa atrasada há mais de N dias") mora no painel Filtros: o número com
+  `data-fs-campo` e o padrão em `data-padrao` (o `campo-filtros.js` aceita número desde 25/12/2026).
 - **O filtro de Cliente** lista só os clientes das usinas do responsável escolhido (Levi, 18/10/2026: "O filtro de
   cliente deve filtrar de acordo com o responsável"); o cliente que não é dele deixa de valer, e a tela não esvazia.
-- **Embaixo, uma lista só** com as usinas do filtro da tela (responsável, cliente, busca, equipe), com as colunas na
-  ordem do Levi: Meta, PR / prev. e Disp.; OS abertas, Atrasadas, Pausadas e Semana passada; Ronda, Limpeza, PT, Chamados
-  e Extintores. As células são os `valores` de cada bloco, com a mesma cor; o valor da Performance abre o dia a dia; a
-  etiqueta de cada bloco (parada, ativos) vai no nome; ao abrir, o detalhe dos três blocos (o macro `det_bloco`).
-  "Pausadas" (o nome do Levi) é a tarefa fora da programação; "parada" fica para a usina parada.
-- **O clique:** o bloco (o cartão inteiro, não só o nome: "deve ser possível clicar no bloco (...) inteiro, e não só no
-  título"; o link do nome cobre o cartão pelo `::after`, sem sublinhar o nome nem o ícone ao passar o mouse: "Tire esse underline dos blocos"; o sinal é a borda do cartão) ORDENA a lista pela régua do bloco (`bloco=perf`: a pior meta;
+- **A lista em quatro blocos separados** (Usina, Performance, Manutenção e Acompanhamento), as cores e a ponta da tabela
+  de todos (`--rs-*`): em cima, o nome da área, o "focar" e o "acompanhar"; embaixo dele, um número por coluna, o MESMO do
+  resumo (`soma`), e as usinas do filtro da tela com as colunas na ordem do Levi: Meta, PR / prev. e Disp.; OS abertas,
+  Atrasadas, Pausadas e Semana (a passada); Ronda, Limpeza (sem número do grupo), PT, Chamados e Extintores. As células são
+  os `valores` de cada bloco; o valor da Performance abre o dia a dia; a etiqueta de cada bloco (parada, ativos) vai no
+  nome; ao abrir, o detalhe (o macro `det_bloco`) segue embaixo da área dele. "Pausadas" (o nome do Levi) é a tarefa fora
+  da programação; "parada" fica para a usina parada.
+- **O clique:** o nome da área (a faixa inteira dele: "deve ser possível clicar no bloco (...) inteiro, e não só no
+  título"; o link cobre a faixa pelo `::after`, sem sublinhar: "Tire esse underline dos blocos"; o sinal é o fundo dela) ORDENA a lista pela régua do bloco (`bloco=perf`: a pior meta;
   `manut`: `ordem_da_manutencao`; `acomp`: a pior ronda) e destaca as colunas dele (`lista_geral`, `bloco_geral`);
-  clicar de novo volta à ordem geral (a do foco). O "pedem atenção", "focar", "acompanhar" e cada número, por cima do
-  link do bloco, FILTRAM ("funcionará como filtro os KPIs do bloco"; `filtro=`; `FILTROS_GERAL` guarda a condição de
-  cada um, a MESMA que conta o número no `soma`, nenhuma régua nova: o "Abaixo da meta: 80" mostra as 80 usinas) e
-  destacam o bloco deles, MAS a lista segue na ordem do foco (revisão de 18/10/2026: "PT esperando" ordenado pela ronda
+  clicar de novo volta à ordem geral (a do foco). O "focar", o "acompanhar" e cada número FILTRAM ("funcionará como filtro os KPIs do bloco"; `filtro=`; `FILTROS_GERAL` guarda a condição de
+  cada um, a MESMA que conta o número no `soma`, nenhuma régua nova: o "Abaixo da meta: 80" mostra as 80 usinas) e se
+  marcam com um fio verde, MAS a lista segue na ordem do foco (revisão de 18/10/2026: "PT esperando" ordenado pela ronda
   jogava a PT parada hoje para o fim, contra a regra da tela). Chave que não existe é ignorada; número zero não é link;
-  o OS abertas filtra as usinas com OS em processo ou em verificação (`manut.os`); o × limpa. O filtro e o bloco seguem quando se troca o responsável, o cliente ou a busca; o "Todos os
-  responsáveis ×" fica na Visão geral, e o cartão de um responsável abre sem filtro. A bolinha da linha é o nível do
+  o OS abertas filtra as usinas com OS em processo ou em verificação (`manut.os`); o × limpa. O filtro e o bloco seguem quando se troca o responsável, o cliente ou a busca; tirar o
+  responsável pela etiqueta fica na Visão em tabela, e o cartão de um responsável abre sem filtro. A bolinha da linha é o nível do
   bloco destacado (sem bloco, o da usina); a zeladoria vencida (fora das colunas) vai como etiqueta no nome.
-- **A largura:** as colunas dividem a largura em frações (a Usina com 160 px no mínimo e duas partes), e o valor quebra
-  a linha se precisar. De 1181 a 1366 px (o notebook comum) ficam as colunas principais: Meta, Disp., Atrasadas,
-  Pausadas, Semana passada, Ronda e PT (o resto no detalhe). Até 1180 px a lista vira cartões, com as etiquetas P, M e A
-  na cor do nível de cada bloco e o alerta principal (a do bloco destacado, com contorno).
+- **A largura:** quem decide é a largura da LISTA, e não a da janela (`container: visao-tabela`; o menu recolhido dá uns
+  160 px a mais): acima de 900 px, os quatro blocos com todas as colunas (até 1100 px, a letra um ponto menor); até 900
+  px, os números do grupo no alto, um bloco por área, e cada usina num cartão, com as etiquetas P, M e A na cor do nível de
+  cada bloco e o alerta principal (a do bloco que ordena, com contorno).
 - **O destaque do bloco** (Levi, 18/10/2026: "esse destaque em azul tá feio (...) Mude para um verde grid com uma
   transparência de 70% pegando cabeçalho e célula pegando a área do bloco toda!"; visto na tela, "o verde está muito
   forte, deixe 1/3 do que está" e "tem que ser uma cor só destacando a área inteira (...) discreto mas que mostre!"): uma
-  área `--faixa-verde` (o verde Grid a 10% já misturado na superfície, opaco) do nome do grupo à última usina, nas
-  colunas do bloco e no espaço entre elas. É o `::before` de cada linha da grade, posto nas colunas do bloco pelo
-  `data-bloco` da lista e por cima da linha que separa as usinas (por isso opaco: translúcido, as linhas apareciam como
-  listras). A 1366 px, nas colunas que sobram; nos cartões, sai. Com o verde fraco, o "em dia" verde segue legível (o
-  porquê do cinza que havia antes, quando o realce era o verde-suave).
-- **O centro das colunas:** o cabeçalho e as células `cr-col-*` ficam no centro (`.cr-g > [class*="cr-col-"]`); a Usina,
-  à esquerda.
+  área `--faixa-verde` (o verde Grid a 10% já misturado na superfície, opaco), que desde 25/12/2026 é o fundo do bloco que
+  ORDENA a lista, do número do grupo à última usina (`data-bloco`). O número que filtra não pinta o bloco: se marca sozinho.
+- **O centro das colunas:** tudo no centro, menos a Usina, à esquerda.
 - **Prova (18/10/2026, o banco real só lido):** 131 usinas; o clique em Manutenção pôs as críticas da Manutenção em cima,
   com as colunas realçadas; a 1920, 1440, 1300 e 375 px, nos dois temas, sem rolagem de lado. Na mesma noite, o bloco
   inteiro: o clique no vazio do cartão ordena e cada um dos 12 números leva ao filtro dele (OS abertas: 2.697 OS em 127
   usinas, a lista com as 127); a faixa verde a 1440 e 1300 px nos dois temas, fora a 375 px.
 
-### O mapa das usinas na Visão geral (18/10/2026)
+### O mapa das usinas: SAIU da Visão em tabela em 25/12/2026
 
-Levi: "Para o mapa podemos usar o IBGE como a performance faz". Desenho e decisões dele (Lista | Mapa na Visão geral, a cor
-pelo bloco clicado, o resumo ao lado, só as usinas): `docs/superpowers/specs/2026-10-18-visao-responsavel-mapa-design.md`.
-- **`?ver=mapa`** troca a lista pelo mapa, com as MESMAS usinas (os filtros e o clique dos blocos valem); o filtro do
-  topo leva o `ver` junto. O ponto é um link (`usina=<id>`) que abre ao lado o resumo da usina (os alertas dos três
-  blocos, ou o que está bem) e o "Ver na lista" (`#u-<id>`, a linha da lista tem esse `id`).
-- **O desenho** é o do Mapa de risco (`performance/clima/mapa.py`: o contorno do IBGE, a projeção, `ufs_da_vista`),
-  feito no servidor (`nexus/campo/mapa_responsaveis.py`). O recorte são os estados com usina na lista, no mínimo 3
-  graus; o ponto crítico é desenhado por último (fica por cima). A cor: o nível do bloco destacado, ou o da usina.
-- **A coordenada nunca vira texto:** abre só no servidor (`performance/clima/usinas.do_app`, cópia de 5 min por app) e o
-  navegador recebe o x e o y do desenho. Sem endereço nem "como chegar". Usina sem coordenada vai para a lista "Sem
-  coordenada no cadastro"; sem o cadastro na máquina (teste, PC sem o armazém), o mapa diz por quê.
-- **Prova (18/10/2026, o cadastro e o banco reais, só lidos):** 127 usinas no mapa e 4 sem coordenada; o resumo da usina
-  clicada; o mapa recolorido pela Manutenção; a 1440 e a 375 px, nos dois temas, sem rolagem de lado.
+Levi: "E mapa, eu não entendi por que tem essa visão de mapa". O `?ver=mapa` guardado abre a lista. O DESENHO segue
+(`nexus/campo/mapa_responsaveis.py`: o contorno do IBGE e a projeção de `performance/clima/mapa.py`, no servidor), porque a
+Minha equipe, o mapa de equipe e o Início do cliente o usam. A regra dele vale para todos: **a coordenada nunca vira
+texto** (o navegador recebe o x e o y do desenho), e a usina sem coordenada vai para uma lista, com o motivo.
 
 ### A aba da usina da Visão do responsável: SAIU em 16/11/2026 (a Central de 04/11, o prontuário de 12/11)
 
@@ -2312,75 +2299,13 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   volta ao recarregar; o `?erro=` segue com 38 px passados 5 s, e o × (à direita) o fecha e tira o `erro` da URL; nenhum
   erro de JavaScript.
 
-### Os Insights das usinas do supervisor (11/12/2026)
+### O checklist dos Insights do supervisor: SAIU em 25/12/2026
 
-Levi: "bora testar uns pop-ups de lembrete para os supervisores. Assim que eles entram, já aparece na tela coisas que eles
-poderiam fazer. E outra, poderia ter um check para os supervisores [...] no início, todas as usinas deles tem tem que
-fazer, pode fazer, pendente em outros. Esses mais urgentes, a gente poderia botar para aparecer para eles [...] Faça uma
-visão na tela início e na parte de visão geral".
-
-- **O dado é só o diagnóstico do dia JÁ GUARDADO** do Nexus IA Insights de cada usina (`comando/diagnostico.py`; o lote da
-  madrugada faz o de todas): o de hoje, ou o último que deu certo de até 7 dias, com a data ("de dd/mm"); sem nenhum, a
-  linha "Sem diagnóstico hoje". Lido como o prontuário mostra (`para_tela`: sem a conferência da Performance). Nada no
-  pedido chama a IA, pega a trava ou monta dossiê (`insights_supervisor.guardados`).
-- **A conta pura** é `nexus/campo/insights_supervisor.py` (`juntar`, `urgentes`). A ordem: todos os "Tem que fazer" na
-  ordem da IA, o 1º de cada usina primeiro (depois o 2º...), depois "Pendente com outros", depois "Pode fazer"; entre
-  usinas, a ordem da tela (o nome no Início; a da lista na Visão geral). O id do item é `sha256(usina|texto|dia do
-  diagnóstico)[:12]`: o mesmo item tem o mesmo id em toda tela; outro dia, outro item.
-- **Quem é o supervisor:** o Responsável O&M do login (`_responsavel_logado_pelo_cadastro`, o do Painel e da Minha
-  equipe); as usinas dele são as mobilizadas com ele na ficha (`insights_tela.usinas_do_responsavel`, cópia de 2 min).
-  O administrador sem usina não vê; o cliente e o Modo cliente nunca (o lembrete nem vai à página; as rotas dão 403).
-- **O check mora NO NAVEGADOR** (localStorage), por pessoa e por dia: `nexus.isv.<pessoa>.<dia>` com os ids marcados; a
-  pessoa é o HMAC do e-mail com a chave do Nexus (`pessoa_do_lembrete`), nunca o e-mail; o de outro dia sai ao gravar.
-  Por quê: é um teste ("bora testar"), e assim nada novo vai ao banco (sem livro, sem catálogo). A tela diz "o check fica
-  neste navegador, só hoje" (no celular e no PC são checks diferentes). O marcado some do lembrete (vai no `?vistos=`) e
-  fica riscado no bloco, com "· N vistos" ao lado do número da coluna (pelos ids da coluna inteira, `data-isv-ids`). Se
-  o teste pegar, o passo seguinte é o livro do check no banco, pelo `nexus/dados/CLAUDE.md`.
-- **O lembrete ao entrar** (`static/insights-supervisor.js`): toda página do supervisor leva `window.NEXUS_LEMBRETE` (a
-  rota, a pessoa e o dia; `casca._lembrete_insights`, só da sessão: nenhuma página lê o cadastro por causa dele). A 1ª
-  página do dia (`nexus.isv.lembrete.<pessoa>` guarda o dia em que a janela abriu; o `nexus.aberto` do sessionStorage é
-  por aba e reabriria a cada aba e a cada login) pede `/t/campo/responsaveis/insights?vistos=<ids>` e abre a janela "Para
-  hoje nas suas usinas" (`dialog` modal, o desenho do `cr-modal`): os "Tem que fazer" não marcados, até 8
-  (`TETO_LEMBRETE`), com a usina, o texto, os botões do Insights e o check; no rodapé, "Ver tudo" (o bloco do Início,
-  `/#isv`) e "Fechar". Fechar não marca item, e no mesmo dia ela não reabre. Sem item, não abre (com o de hoje de todas
-  as usinas, marca o dia; senão a próxima página confere de novo). O Início que leva ao Painel marca
-  `NEXUS_VAI_AO_PAINEL` e não abre: a janela abre no Painel, a 1ª página que ele vê.
-- **O bloco** (`templates/_insights_supervisor.html`): "Nas suas usinas hoje" no Início, logo abaixo das abas
-  (`casca._insights_do_supervisor`), e "Nexus IA Insights de hoje nestas usinas" na Visão geral, depois dos KPIs, sobre a
-  `lista_geral` (o responsável, o cliente, a equipe, a busca e o filtro do KPI recortam). Três colunas, "Tem que fazer"
-  (o ponto vermelho, a única cor), "Pode fazer" e "Pendente com outros", cada uma com o número e os 8 mais urgentes
-  (`insights_tela.VISIVEIS`); o "Ver mais N" traz o resto pela rota `/t/campo/responsaveis/insights/mais` (a mesma macro
-  `isv_item`). Cada item: a usina (o link do Insights no prontuário, `#pu-par-t`), o texto, os botões e o check. Na Visão
-  geral com "Todos", o bloco sai até 30 usinas (`TETO_USINAS_TODOS`); acima, a linha "Escolha um responsável...".
-  Até 900 px as três colunas viram uma, e até 480 a janela do lembrete aperta a margem (14/12/2026: eram 980 e 520, fora
-  das seis larguras do `DESIGN.md`, seção 4; a 901 px, na Visão geral com o menu aberto, a coluna tem ~178 px com a barra de
-  rolagem (medido em produção com dado real: nada passa da coluna) e ~182 sem ela (por foto, com o "Solicitar à
-  Performance" inteiro). Para medir de novo sem mexer na janela: a página numa moldura da largura pedida, com `sandbox`
-  (sem ele o `base.html` toma a janela de cima).
-- **Os botões são os do prontuário:** `NexusDiag.botoesDoItem` (`static/comando/diag-ia.js`) monta o "Ver OS", o
-  "Visualizar" e o "Fazer"/"Solicitar" do Painel (abrem o prontuário noutra aba, já no lugar). O CSS do bloco e da
-  janela é o `static/insights-supervisor.css` (só tokens; a cópia curta dos botões, para o Início não carregar o
-  `comando.css`). A janela fora do Início carrega o `diag-ia.js` só quando vai abrir.
-- **O Início leve (medido em 11/12/2026, no PC, em processo com o `.env` e a trava da cópia de prova, o responsável de 34
-  usinas, o PC carregado por outras sessões, antes e depois alternados):** a 1ª versão punha todos os itens na página, e
-  com o diagnóstico cheio de todas (os guardados reais trazem ~10 itens por usina, ~370 no total) o Início ia de 44 KB a
-  408 KB e de ~12 a ~60 ms quente. Daí os 8 por coluna com o "Ver mais" e a cópia de 60 s dos itens
-  (`insights_tela._juntados`: ler os 34 sem o de hoje custava 8,2 ms; juntar ~370 itens, 16,7 ms, 10,5 ms dele no
-  `para_tela`). Agora, no mesmo pior caso: 69 KB, quente com a mediana de 15 a 32 ms contra 12 a 43 ms antes (o mínimo
-  de 9 a 15 ms contra 7 a 11 ms). A 1ª abertura do processo paga uma vez ~350 ms (53 ms do cadastro, 177 ms para ler e
-  juntar os 34 e 113 ms para compilar o template); depois, a cada minuto, ~25 ms.
-- **Provar:** `tests/test_campo_insights_supervisor_11_12.py` (a ordem do mais urgente, a conferência da Performance
-  fora, o teto, a usina sem diagnóstico, o de antes e o só em texto, a leitura do de hoje e do anterior, o bloco no
-  Início e na Visão geral com o recorte e o "Todos" acima do teto, o "Ver mais", a cópia curta, o lembrete só do
-  supervisor e nunca do cliente, o check no `vistos`, e a IA, a geração e a trava dubladas para explodir). **Prova
-  headless de 11/12/2026** (Edge `--headless=new`, perfil próprio, sem janela; o app dos testes com o banco falso e
-  diagnósticos inventados em 127.0.0.1): o supervisor entra, o Início leva ao Painel e a janela abre lá com os 6 "Tem que
-  fazer" na ordem (Altair 1º, Brodowski 1 1º "de 10/12", Altair 2º...), com "Ver OS", "Visualizar" e "Fazer"; o check
-  tira o item (6 para 5) e grava 1 id na chave do dia; Fechar, recarregar o Painel e abrir a Visão geral não reabrem; o
-  Início mostra o bloco com "Tem que fazer 6 · 1 visto", o item riscado e 11 botões; a 375 px sem rolagem lateral; com a
-  marca de outro dia, a janela abre de novo sem o item marcado; com 3 por coluna, o "Ver mais" traz os 3 seguintes na
-  ordem, com os botões, e o marcado antes de vir chega riscado; nenhum erro de JavaScript. O teste do servidor precisou
-  dublar a conferência da sessão do Fracttal (a pessoa de teste não tem token).
+Era o teste de 11/12/2026 (a janela "Para hoje nas suas usinas" ao entrar, o bloco "Nas suas usinas hoje" no Início e o
+"Nexus IA Insights de hoje nestas usinas" na Visão em tabela, com um check por item). Levi, depois de usar: "ainda assim
+não é muito útil. Pode tirar". O que fazer em cada usina segue no "Nexus IA Insights" do Painel e do prontuário. Não
+voltar com lista de check nem com janela que abre sozinha sem ele pedir. Prova:
+`tests/test_campo_mapa_responsaveis.py::test_o_mapa_e_o_checklist_sairam_da_visao_em_tabela`.
 
 ## Visão do cliente (05/11/2026)
 

@@ -258,9 +258,6 @@ table.cn-expande tr.cn-linha[aria-expanded="true"] td{background:var(--superfici
 /* cartão inteiro clicável (abre a tabela da equipe) e a faixa que diz de quem é a tabela */
 .cn-clicavel{cursor:pointer}
 .cn-clicavel:hover{background:var(--superficie-2);border-color:var(--verde)}
-.cn-faixa-equipe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:16px;padding:12px 16px;
-  border:1px solid var(--linha);border-left:4px solid var(--verde);border-radius:var(--raio-md);background:var(--superficie);font-size:13px}
-.cn-faixa-equipe > b{font:700 16px/1.2 var(--font-display)}
 /* a assinatura do técnico ao lado dos dados da PT (vem do Fracttal pelo login de quem olha) */
 .cn-pt-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:18px;align-items:start}
 @media (max-width:700px){.cn-pt-corpo{grid-template-columns:minmax(0,1fr)}}
@@ -596,17 +593,12 @@ th[aria-sort="descending"] .cn-ordem::after{content:"▼";opacity:1;color:var(--
    um formato reduzido que quando eu expanda aparece mais informações / Separe a visão em dois blocos"): os cartões dos
    responsáveis com a triagem de cada bloco e, com um escolhido, Performance e Acompanhamento lado a lado, cada usina
    numa linha que abre o detalhe */
-.cr-triagem{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--superficie-3)}
-.cr-triagem .c{background:var(--critico-cheio)}
-.cr-triagem .a{background:var(--alerta-cheio)}
-.cr-triagem .o{background:var(--ok-cheio)}
 /* os dois blocos (o de Acompanhamento é mais largo: quatro colunas contra três) */
 
 /* empilham abaixo de 1500 px (era 1180 até 18/10/2026): com a coluna Limpeza, lado a lado, o nome da usina no
    Acompanhamento ficava com 74 px a 1366 px e 109 px a 1440 px ("Assis Chateaubriand" invadia a ronda); a 1536 px
    (o 1920 com zoom de 125%), lado a lado, ele tem ~170 px */
 
-.cr-g{display:grid;align-items:center;gap:10px}
 
 /* 18/10/2026: a Limpeza entra no Acompanhamento (as colunas apertam um pouco para o nome da usina caber a 1366 px) */
 
@@ -615,8 +607,6 @@ th[aria-sort="descending"] .cn-ordem::after{content:"▼";opacity:1;color:var(--
 /* até 1180 px (os blocos empilham): sem "Vencem" e "Zeladoria" na linha, que ficam no detalhe; com as seis, o nome da
    usina ficava com ~60 px a 1024 px (prova de 18/10/2026) */
 
-.cr-limite{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--mudo)}
-.cr-limite input{width:72px}
 /* a faixa "Parada agora": as OS de parada abertas nas usinas do filtro, acima dos blocos */
 .cr-parada{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:16px;padding:10px 16px;font-size:13px;
   border:1px solid var(--critico-a35);border-left:4px solid var(--critico);border-radius:var(--raio-md);
@@ -643,7 +633,7 @@ details.cr-parada[open] .cr-parada-ver{display:none}
    separado do outro, com a faixa e o fundo da cor dela no alto ("bota um destaque maior entre as áreas [...] se eu não
    tivesse lido com bastante atenção, eu não perceberia"); sem ícone e com a ponta quase reta, a pedido dele. As cores das
    áreas não são as do semáforo, que seguem só no número que pede ação. */
-.rs{--rs-perf:var(--serie-ghi);--rs-acomp:var(--serie-goes);--rs-manut:var(--serie-poari);--rs-ponta:var(--raio-tag)}
+.rs,.cr-gr{--rs-perf:var(--serie-ghi);--rs-acomp:var(--serie-goes);--rs-manut:var(--serie-poari);--rs-ponta:var(--raio-tag)}
 .rs [aria-busy="true"]{opacity:.55}
 .rs-lista{margin-top:12px}
 .rs-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
@@ -709,8 +699,6 @@ details.cr-parada[open] .cr-parada-ver{display:none}
   .rs-t tbody .tot::before{margin:0;font-size:13px}
   .rs-paradas li{grid-template-columns:minmax(0,1fr) auto}.rs-paradas span{grid-row:2;grid-column:1/-1}
 }
-.cr-cols{padding:9px 16px;font:700 10px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  border-bottom:1px solid var(--linha)}
 .cr-lin{border-bottom:1px solid var(--linha)}
 .cr-lin > summary{list-style:none;cursor:pointer;padding:8px 16px;min-height:46px}
 .cr-lin > summary::-webkit-details-marker{display:none}
@@ -736,10 +724,6 @@ details.cr-parada[open] .cr-parada-ver{display:none}
    branco, o do botão do navegador); no claro, o texto é o musgo #566610 (o --verde-texto, 5,1:1 no verde-suave) */
 :root[data-tema="claro"] .cr-v--ok{color:var(--verde-texto)}
 .cr-v--neutro{color:var(--mudo)}
-/* na lista da Visão geral, o valor em dia fica sem fundo (12/11/2026, a revisão de desenho: toda célula tinha cor, 13
-   por linha, e o olho não achava o problema): a cor é do crítico e da atenção */
-.cr-gr-lista .cr-v--ok{background:none;color:var(--tinta-2)}
-:root[data-tema="claro"] .cr-gr-lista .cr-v--ok{color:var(--tinta-2)}
 button.cr-v--neutro{background:transparent}
 .cr-seta{color:var(--mudo);font-size:13px}
 .cr-lin[open] .cr-seta{transform:rotate(180deg)}
@@ -969,154 +953,128 @@ tr.rk-linha[aria-expanded="true"] .rk-seta{transform:rotate(180deg)}
 /* com a tabela do Focar, a janela fica mais larga (7 colunas não cabem nos 1.000 px das outras janelas) */
 .cr-modal:has(.cr-rk-j-mat){width:min(1320px,calc(100vw - 32px))}
 
-/* O centro das colunas (Levi, 18/10/2026: "centralize o cabeçalho e todas as colunas exceto Usina"): o cabeçalho e as
-   células `cr-col-*` das tabelas dos blocos e da Visão geral; a Usina (o 1º span, sem `cr-col-`) fica à esquerda */
-.cr-g > [class*="cr-col-"]{justify-self:center;text-align:center}
 
-/* A Visão geral (18/10/2026, Levi: "uma visão onde unifica todas as usinas"): os três blocos de KPI em cima, cada número
-   e cada nível um link que filtra a lista única embaixo (protótipo aprovado) */
-.cr-gr-blocos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
-.cr-gr-bloco{position:relative;min-width:0;padding:14px 16px 12px;background:var(--superficie);border:1px solid var(--linha);
-  border-radius:var(--raio-md)}
-.cr-gr-bloco--sel{border-color:var(--verde)}
-.cr-gr-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.cr-gr-cab h2{display:flex;align-items:center;gap:8px;margin:0;font:700 17px/1.3 var(--font-sans)}
-.cr-gr-tit{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none}
-.cr-gr-tit[aria-current]{color:var(--verde)}
-:root[data-tema="claro"] .cr-gr-tit[aria-current]{color:var(--verde-texto)}
-.cr-gr-cab h2 .ph{color:var(--verde)}
-/* o bloco inteiro é o link do nome (Levi, 18/10/2026: "deve ser possível clicar no bloco da performance, manutenção ou
-   acompanhamento inteiro, e não só no título"): o ::after dele cobre o cartão; o que filtra fica por cima */
-.cr-gr-tit::after{content:"";position:absolute;inset:0;border-radius:var(--raio-md)}
+/* A Visão em tabela da Visão do responsável (18/10/2026; no desenho de 25/12/2026, o da tabela de todos: cada área é um
+   bloco separado, com a cor dela na faixa do alto, sem ícone e com a ponta quase reta). O número do grupo mora no alto da
+   coluna dele e filtra a lista; os três cartões de KPI e o mapa saíram. A cor é só do que pede ação. */
+.cn-cab > details.cr-parada{position:relative;flex:0 1 auto;margin:0 0 0 auto}
+.cn-cab > details.cr-parada > summary{padding:8px 14px;font-size:13px}
+.cn-cab > details.cr-parada[open] .cr-parada-ver{display:inline}
+.cn-cab > details.cr-parada > .cr-parada-lista{position:absolute;z-index:30;top:calc(100% + 6px);right:0;box-sizing:border-box;width:min(560px,calc(100vw - 32px));
+  max-height:60vh;overflow:auto;grid-template-columns:minmax(0,1fr);background:var(--superficie);border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra)}
+.cn-cab > details.cr-parada .cr-parada-lista li:first-child{border-top:0}
+.cr-gr-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.cr-gr-barra > .cn-filtros{flex:1 0 100%;margin-top:0}
+.cr-gr-barra > .rd-etiquetas{margin-top:0}
+.cr-gr-estado{display:flex;flex-wrap:wrap;gap:6px}
+a.rd-etiqueta{text-decoration:none}
+/* a largura que manda é a da lista, e não a da janela: com o menu aberto ou recolhido sobram uns 160 px a mais ou a menos */
+.cr-gr{margin-top:12px;container:visao-tabela / inline-size}
+.cr-gr-g{display:grid;grid-template-columns:minmax(0,2.85fr) minmax(0,3fr) minmax(0,3.5fr) minmax(0,4.7fr);gap:0 11px}
+.cr-gr-b{min-width:0;box-sizing:border-box;background:var(--superficie);border:solid var(--linha);border-width:0 1px}
+.cr-gr-b--perf{--area:var(--rs-perf)}.cr-gr-b--manut{--area:var(--rs-manut)}.cr-gr-b--acomp{--area:var(--rs-acomp)}
+.cr-gr-cols{display:grid;align-items:center}
+.cr-gr-cols--perf{grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr) minmax(0,.85fr)}
+.cr-gr-cols--manut{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cr-gr-cols--acomp{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cr-gr-cols > *{min-width:0;text-align:center}
+/* o alto de cada bloco: o nome da área (ordena), o "focar" e o "acompanhar" (filtram) e o número de cada coluna (filtra) */
+.cr-gr-cabe{grid-template-rows:auto auto}
+.cr-gr-cabe > .cr-gr-b{display:grid;grid-row:span 2;grid-template-rows:subgrid;border-radius:var(--rs-ponta) var(--rs-ponta) 0 0}
+.cr-gr-cab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;padding:6px 6px 4px;border-top:3px solid var(--area);border-radius:var(--rs-ponta) var(--rs-ponta) 0 0;
+  background:color-mix(in srgb,var(--area) 20%,var(--superficie))}
+.cr-gr-cab h2{margin:0;font:700 14px/1.3 var(--font-sans)}
+.cr-gr-tit{color:var(--tinta);text-decoration:none}
+/* a faixa inteira do nome ordena (Levi, 18/10/2026: "clicar no bloco inteiro, e não só no título"); o que filtra fica por cima */
+.cr-gr-tit::after{content:"";position:absolute;inset:0;border-radius:var(--rs-ponta) var(--rs-ponta) 0 0}
+.cr-gr-cab:hover .cr-gr-tit::after{background:color-mix(in srgb,var(--area) 10%,transparent)}
 .cr-gr-tit:focus-visible{outline:0}
-.cr-gr-tit:focus-visible::after{outline:2px solid var(--foco);outline-offset:2px}
-.cr-gr-bloco a.cr-gr-atn,.cr-gr-bloco a.cr-gr-kpi,.cr-gr-bloco a.cr-gr-chip,.cr-gr-limite{position:relative;z-index:1}
-.cr-gr-bloco:not(.cr-gr-bloco--sel):hover{border-color:var(--linha-forte)}
-.cr-gr-atn,.cr-gr-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--linha);
-  border-radius:999px;font:600 12px/16px var(--font-sans);color:var(--tinta);text-decoration:none;white-space:nowrap}
-a.cr-gr-atn:hover,a.cr-gr-chip:hover,a.cr-gr-kpi:hover{border-color:var(--linha-forte)}
-.cr-gr-sel,a.cr-gr-atn.cr-gr-sel,a.cr-gr-chip.cr-gr-sel{border-color:var(--verde);background:var(--verde-suave)}
-.cr-gr-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:14px 0 12px}
-/* o número do bloco sem caixa (12/11/2026, a revisão de desenho: eram 12 caixas dentro de 3 cartões, caixa dentro
-   de caixa): um fio à esquerda marca o lugar, e só o número escolhido como filtro (`cr-gr-sel`) ganha o fundo */
-.cr-gr-kpi{display:block;min-width:0;padding:4px 10px;border-left:2px solid var(--linha);border-radius:0 var(--raio-controle) var(--raio-controle) 0;
-  color:inherit;text-decoration:none}
-a.cr-gr-kpi:hover{border-left-color:var(--verde)}
-.cr-gr-kpi.cr-gr-sel{border-left-color:var(--verde)}
-.cr-gr-kpi .r{display:block;font:700 10px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  overflow-wrap:anywhere}
-.cr-gr-kpi b{display:block;font:700 22px/1.3 var(--font-sans)}
-.cr-gr-kpi small{display:block;color:var(--mudo);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
-.cr-gr-tri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cr-gr-limite{margin-top:10px}
-/* as PT de usina fora da lista (22/12/2026, vieram da Central de atenção) */
-button.cr-gr-fora{position:relative;z-index:1;margin-top:8px;background:none;font-family:inherit;color:inherit;cursor:pointer}
-button.cr-gr-fora:hover{border-color:var(--linha-forte)}
-.cr-gr-estado{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 10px;font-size:13.5px}
-.cr-gr-filtro{display:inline-flex;align-items:center;gap:8px;padding:3px 4px 3px 12px;border:1px solid var(--verde);border-radius:999px;
-  font-weight:600;color:var(--verde)}
-:root[data-tema="claro"] .cr-gr-filtro{color:var(--verde-texto)}
-.cr-gr-limpar{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;background:var(--verde);
-  color:var(--sobre-verde);font-weight:700;text-decoration:none}
-.cr-gr-lista{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);overflow:hidden}
-/* as colunas dividem a largura em frações (Levi, 18/10/2026: "tem um espaço grande para as colunas, deixe mais
-   adaptável"): a Usina tem 160 px no mínimo e duas partes; cada coluna, a sua parte; o valor quebra a linha se precisar */
-.cr-gr-g{grid-template-columns:minmax(160px,2fr) minmax(0,.8fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 14px;gap:8px}
-.cr-gr-g > [class*="cr-col-"]{min-width:0}
-.cr-gr-g .cr-v{max-width:100%;white-space:normal;line-height:16px;padding:2px 6px}
-.cr-gr-grupos{padding:10px 16px 0;font:700 11px/14px var(--font-sans);color:var(--tinta)}
-.cr-gr-gp{text-align:center;padding-bottom:6px;border-bottom:2px solid var(--linha)}
-.cr-gr-gp--sel{border-bottom-color:var(--verde)}
-/* o bloco destacado (Levi, 18/10/2026: "pegando cabeçalho e célula pegando a área do bloco toda"; na mesma noite, "o verde
-   está muito forte, deixe 1/3 do que está", "tem que ser uma cor só destacando a área inteira", "algo discreto mas que
-   mostre!"): o ::before de cada linha da grade, posto nas colunas do bloco (com o espaço entre elas) e esticado até a
-   borda da linha, POR CIMA da linha que separa as usinas: opaco (o verde a 10% já misturado na superfície), as linhas
-   juntas fazem uma área só, do nome do grupo à última usina. Com o verde fraco, o "em dia" verde continua legível (o
-   porquê do cinza que havia antes, quando o realce era o verde-suave) */
-.cr-gr-lista[data-bloco] .cr-gr-g{position:relative;isolation:isolate}
-.cr-gr-lista[data-bloco] .cr-gr-g::before{content:"";position:absolute;grid-row:1;top:-8px;bottom:-9px;left:-4px;right:-4px;
-  z-index:-1;background:var(--faixa-verde);pointer-events:none}
-.cr-gr-lista[data-bloco] .cr-lin[open] > summary::before{bottom:-8px}
-.cr-gr-lista[data-bloco] .cr-cols::before{top:-9px;bottom:-10px}
-.cr-gr-lista[data-bloco] .cr-gr-grupos::before{top:-10px;bottom:0}
-.cr-gr-lista[data-bloco="perf"] .cr-gr-g::before{grid-column:2 / span 3}
-.cr-gr-lista[data-bloco="manut"] .cr-gr-g::before{grid-column:5 / span 4}
-.cr-gr-lista[data-bloco="acomp"] .cr-gr-g::before{grid-column:9 / span 5}
-.cr-cols .cr-gr-csel{color:var(--tinta)}
-.cr-gr-gp--perf{grid-column:span 3}
-.cr-gr-gp--manut{grid-column:span 4}
-.cr-gr-gp--acomp{grid-column:span 5}
+.cr-gr-tit:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px}
+.cr-gr-tri{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;min-width:0}
+.cr-gr-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 5px;border:0;border-radius:var(--rs-ponta);background:none;color:var(--tinta-2);
+  font:500 11.5px/16px var(--font-sans);text-decoration:none;white-space:nowrap}
+button.cr-gr-chip{cursor:pointer}
+.cr-gr-chip:hover{color:var(--tinta);background:var(--superficie-3)}
+.cr-gr-nv{width:7px;height:7px;flex:none;border-radius:50%;background:var(--alerta-cheio)}
+.cr-gr-nv--critico{background:var(--critico-cheio)}
+.cr-gr-kpis{align-items:stretch}
+.cr-gr-kpi{display:flex;flex-direction:column;justify-content:flex-start;padding:8px 3px 7px;color:var(--tinta);text-decoration:none}
+.cr-gr-cabe .r{display:block;min-height:15px;font:600 11.5px/15px var(--font-sans);color:var(--tinta-2);white-space:nowrap}
+.cr-gr-cabe .cr-gr-kpi b,.cr-gr-cabe > .cr-gr-b--usina b{font:700 18px/24px var(--font-sans);font-variant-numeric:tabular-nums}
+.cr-gr-cabe small{color:var(--mudo);font:400 11px/14px var(--font-sans)}
+.cr-gr-cabe > .cr-gr-b--usina{display:flex;flex-direction:column;justify-content:flex-end;padding:0 4px 7px 16px;border-top:3px solid var(--linha-forte)}
+a.cr-gr-kpi:hover{background:var(--superficie-2)}
+.cr-gr-chip.cr-gr-sel{background:var(--superficie-3);color:var(--tinta)}
+.cr-gr-kpi.cr-gr-sel{box-shadow:inset 0 -2px 0 var(--verde)}
+.cr-gr-cabe :is(a,button):focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+/* a linha da usina, nos mesmos blocos */
+.cr-gr-lin{border-bottom:0}
+.cr-gr-lin > summary{min-height:0;padding:0}
+.cr-gr-lin > summary:hover,.cr-gr-lin[open] > summary{background:none}
+.cr-gr-lin > summary > .cr-gr-b{min-height:48px;border-top-width:1px}
+.cr-gr-lin > summary:hover > .cr-gr-b{background:var(--superficie-2)}
+.cr-gr-lin > summary > .cr-u{padding:6px 10px 6px 14px}
+.cr-gr-lin .cr-seta{flex:none;margin-left:auto}
+.cr-gr-lin .cr-u b{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px}
+.cr-gr-lin .cr-u .cr-tag{margin:0;white-space:nowrap}
+.cr-gr-lin:last-child:not([open]) > summary > .cr-gr-b,.cr-gr-lin:last-child > .cr-gr-det > .cr-gr-b{border-bottom-width:1px;border-radius:0 0 var(--rs-ponta) var(--rs-ponta)}
+.cr-gr-lista .cr-v{max-width:100%;padding:3px 2px;background:none;white-space:normal;font:500 13px/17px var(--font-sans);font-variant-numeric:tabular-nums}
+.cr-gr-lista .cr-v:is(.cr-v--critico,.cr-v--alerta){font-weight:600}
+.cr-gr-lista .cr-v small{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* o valor em dia fica sem cor (12/11/2026, a revisão de desenho: toda célula tinha cor, e o olho não achava o problema) */
+.cr-gr-lista .cr-v--ok{background:none;color:var(--tinta-2)}
+:root[data-tema="claro"] .cr-gr-lista .cr-v--ok{color:var(--tinta-2)}
+/* o bloco destacado (Levi, 18/10/2026: "ao clicar no bloco destaque as colunas daquele bloco", "uma cor só destacando a
+   área inteira", "algo discreto mas que mostre"): a faixa verde no bloco escolhido, do número à última usina */
+.cr-gr-lista[data-bloco="perf"] .cr-gr-b--perf,.cr-gr-lista[data-bloco="manut"] .cr-gr-b--manut,
+.cr-gr-lista[data-bloco="acomp"] .cr-gr-b--acomp{background:var(--faixa-verde)}
 .cr-gr-pill--sel{outline:2px solid var(--verde);outline-offset:1px}
 .cr-gr-pills{display:none}
 .cr-gr-pill{margin-left:0}
 .cr-gr-pill em{font-style:normal;opacity:.75;margin-right:5px}
-.cr-gr-det{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--superficie-2)}
-.cr-gr-det > .cr-det{align-content:start;padding-left:16px;border-right:1px solid var(--linha)}
-.cr-gr-det > .cr-det:last-child{border-right:0}
-/* os títulos do detalhe no centro (Levi, 18/10/2026: "os títulos PERFORMANCE, MANUTENÇÃO E ACOMPANHAMENTO QUERO
-   CENTRALIZADOS") */
-.cr-gr-det h3{margin:8px 0 0;font:700 10.5px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  text-align:center}
-.cr-gr-det .cr-dl{grid-template-columns:minmax(0,1fr)}
-@media (max-width:1180px){
-  .cr-gr-blocos{grid-template-columns:minmax(0,1fr)}
-  .cr-gr-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .cr-gr-det{grid-template-columns:minmax(0,1fr)}
-  .cr-gr-det > .cr-det{border-right:0;border-bottom:1px solid var(--linha)}
+.cr-gr-det > .cr-gr-b{border-top:1px dashed var(--linha)}
+.cr-gr-det > .cr-det{align-content:start;padding:10px 12px 14px;background:var(--superficie)}
+/* os títulos do detalhe no centro (Levi, 18/10/2026); com as colunas à vista, o nome da área já está no alto do bloco */
+.cr-gr-det h3{display:none;margin:0;font:700 10.5px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);text-align:center}
+.cr-gr-det .cr-dl{grid-template-columns:minmax(0,1fr);gap:3px}
+.cr-gr-det .cr-dl dd{margin-bottom:7px}
+.cr-gr-det .cr-dia-a-dia{margin-left:2px}
+.cr-gr-lista > .cr-vazio{margin-top:10px}
+/* no notebook comum, a letra das colunas encolhe um ponto para os 12 nomes caberem */
+@container visao-tabela (max-width:1100px){
+  .cr-gr-g{grid-template-columns:minmax(0,2.15fr) minmax(0,2.95fr) minmax(0,3.6fr) minmax(0,4.75fr);gap:0 8px}
+  .cr-gr-chip{padding:2px 3px;font-size:11px}
+  .cr-gr-lin > summary > .cr-u{gap:7px;padding:6px 7px 6px 9px}
+  .cr-gr-lin .cr-u b{font-size:13px}
+  .cr-gr-lin .cr-u .cr-tag{padding:1px 5px;font-size:10px}
+  .cr-gr-cabe .r{font-size:10.5px}
+  .cr-gr-lista .cr-v{font-size:12px}
 }
-/* de 1181 a 1366 px (o notebook comum) ficam as colunas principais: Meta e Disp.; Atrasadas, Pausadas e Semana
-   passada; Ronda e PT. PR, OS abertas, Limpeza, Chamados e Extintores vão ao detalhe (revisão de 18/10/2026: com os
-   cartões até 1366, a tela padrão desse notebook não mostrava nenhum número) */
-@media (min-width:1181px) and (max-width:1366px){
-  .cr-gr-g{grid-template-columns:minmax(160px,2fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.1fr) 14px}
-  .cr-gr-lista .cr-col-pr,.cr-gr-lista .cr-col-os,.cr-gr-lista .cr-col-limpeza,.cr-gr-lista .cr-col-chamados,
-  .cr-gr-lista .cr-col-extintores{display:none}
-  .cr-gr-gp--perf{grid-column:span 2}
-  .cr-gr-gp--manut{grid-column:span 3}
-  .cr-gr-gp--acomp{grid-column:span 2}
-  .cr-gr-lista[data-bloco="perf"] .cr-gr-g::before{grid-column:2 / span 2}
-  .cr-gr-lista[data-bloco="manut"] .cr-gr-g::before{grid-column:4 / span 3}
-  .cr-gr-lista[data-bloco="acomp"] .cr-gr-g::before{grid-column:7 / span 2}
+/* a lista em cartões quando sobram até 900 px para ela (revisão de 18/10/2026: as colunas não cabiam): os números do grupo
+   no alto, um bloco por área, e cada usina com as etiquetas P, M e A e o detalhe */
+@container visao-tabela (max-width:900px){
+  .cr-gr-g{grid-template-columns:minmax(0,1fr)}
+  .cr-gr-cabe{gap:10px}
+  .cr-gr-cabe > .cr-gr-b{display:block;grid-row:auto;border-bottom-width:1px;border-radius:var(--rs-ponta)}
+  .cr-gr-cab{flex-direction:row;justify-content:space-between;min-height:38px;padding:0 10px 0 12px}
+  .cr-gr-cols--acomp{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cr-gr-kpi--so{display:none}
+  .cr-gr-cabe > .cr-gr-b--usina{display:flex;flex-direction:row;align-items:baseline;justify-content:flex-start;gap:6px;order:1;padding:4px 2px 0;border:0;background:none}
+  .cr-gr-cabe > .cr-gr-b--usina .r{display:none}
+  .cr-gr-lin{margin-top:8px}
+  .cr-gr-lin > summary{border:1px solid var(--linha);border-radius:var(--rs-ponta);background:var(--superficie)}
+  .cr-gr-lin > summary:hover,.cr-gr-lin[open] > summary{background:var(--superficie-2)}
+  .cr-gr-lin > summary > .cr-gr-b{border:0;background:none}
+  .cr-gr-lin > summary:hover > .cr-gr-b{background:none}
+  .cr-gr-lin > summary > .cr-gr-cols,.cr-gr-det > .cr-gr-b--usina{display:none}
+  .cr-gr-pills{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+  .cr-gr-det h3{display:block}
 }
-/* a lista em cartões até 1180 px (revisão de 18/10/2026: de 761 a 1260 px as colunas não cabiam, a Usina zerava e a
-   Semana sumia cortada, sem rolagem): a usina, as etiquetas P, M e A e o detalhe */
-@media (max-width:1180px){
-  .cr-gr-grupos,.cr-gr-lista > .cr-cols{display:none}
-  .cr-gr-g{grid-template-columns:minmax(0,1fr) 14px}
-  .cr-gr-g > [class*="cr-col-"]{display:none}
-  .cr-gr-pills{display:flex;flex-wrap:wrap;gap:6px;grid-column:1 / -1;grid-row:2}
-  .cr-gr-lista[data-bloco] .cr-gr-g::before{display:none}
+@media (max-width:640px){
+  .cn-cab > details.cr-parada{margin-left:0;flex:1 1 100%}
+  .cr-gr-cabe .r{white-space:normal}
 }
-@media (max-width:760px){
-  .cr-gr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
-/* O mapa das usinas na Visão geral (18/10/2026, Levi: "Para o mapa podemos usar o IBGE como a performance faz"): o desenho
-   do servidor (o contorno dos estados e o ponto de cada usina) e o resumo da usina clicada ao lado */
-.cr-gr-ver{margin-right:4px}
-.cr-mapa{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
-.cr-mapa-quadro{min-width:0;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:8px}
-.cr-mapa-svg{display:block;width:100%;height:auto;max-height:72vh}
-.cr-mapa-ufs path{fill:var(--superficie-2);stroke:var(--linha-forte);stroke-width:1;stroke-linejoin:round}
-.cr-mapa-siglas text{font:600 13px var(--font-sans);fill:var(--mudo);text-anchor:middle;pointer-events:none}
-.cr-mapa-p{stroke:var(--superficie);stroke-width:2;cursor:pointer}
-.cr-mapa-p--critico{fill:var(--critico-cheio)}
-.cr-mapa-p--alerta{fill:var(--alerta-cheio)}
-.cr-mapa-p--ok{fill:var(--ok-cheio)}
-.cr-mapa-p--sel{stroke:var(--verde);stroke-width:4}
-.cr-mapa-lado{display:grid;gap:10px;padding:14px 16px;background:var(--superficie);border:1px solid var(--linha);
-  border-radius:var(--raio-md);font-size:13px}
-.cr-mapa-lado h3{margin:0;font:700 16px/1.3 var(--font-sans)}
-.cr-mapa-lado p{margin:0}
-.cr-mapa-bloco h4{display:flex;align-items:center;gap:6px;margin:0 0 2px;font:700 10.5px/14px var(--font-sans);
-  letter-spacing:.06em;text-transform:uppercase;color:var(--mudo)}
-.cr-mapa-nv{display:inline-block;width:9px;height:9px;border-radius:999px;background:var(--ok-cheio)}
-.cr-mapa-nv--critico{background:var(--critico-cheio)}
-.cr-mapa-nv--alerta{background:var(--alerta-cheio)}
-.cr-mapa-leg{display:flex;flex-wrap:wrap;gap:12px}
-.cr-mapa-leg span{display:inline-flex;align-items:center;gap:6px}
-.cr-mapa-sem{font-size:12px}
-@media (max-width:1180px){.cr-mapa{grid-template-columns:minmax(0,1fr)}}
 
 /* O card da ronda na janela da Visão do responsável (18/10/2026, Levi: "ao clicar na última ronda aparece um card
    sobreposto (...) mostrando como foi a última ronda, fotos, data, quem fez"): os dados, a foto grande e as miniaturas */

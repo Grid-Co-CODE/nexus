@@ -39,43 +39,11 @@ def test_sem_coordenada_nenhuma_nao_desenha():
     assert d["viewbox"] is None and d["pontos"] == [] and d["sem_coordenada"] == ["C"]
 
 
-@pytest.fixture
-def com_mapa(manut, monkeypatch):  # noqa: F811
-    from nexus.performance.clima import usinas as CU
-    cad = CU.Cadastro(usinas=[CU.Usina("1", "Altair", "Thopen", "SP", lat=-21.123457, lon=-47.987653),
-                              CU.Usina("2", "Brodowski 1", "Thopen", "SP", lat=-20.987651, lon=-47.661237)],
-                      sem_coordenada=[CU.Usina("3", "Coração 1", "Thopen", "SC")], fora_do_brasil=[], em_operacao=3)
-    monkeypatch.setattr(CU, "do_app", lambda: cad)
-    MR.limpar()
-    yield manut
-    MR.limpar()
-
-
-def test_lista_ou_mapa_na_visao_geral(com_mapa, logado):
-    html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&ver=mapa").get_data(as_text=True)
-    assert 'aria-current="page">Mapa</a>' in html and html.count('class="cr-mapa-p ') == 2
-    assert "Coração 1" in html.split("Sem coordenada no cadastro")[1][:300]
-    for n in ("123457", "987653", "987651", "661237"):
-        assert n not in html                                                # a coordenada nunca vira texto
-    assert 'class="cr-gr-lin' not in html                                   # o mapa no lugar da lista
-    lista = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral").get_data(as_text=True)
-    assert 'aria-current="page">Lista</a>' in lista and 'id="u-2"' in lista
-
-
-def test_o_clique_no_ponto_abre_o_resumo(com_mapa, logado):
-    html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&ver=mapa&usina=2").get_data(as_text=True)
-    lado = html[html.index('class="cr-mapa-lado"'):]
-    assert "Brodowski 1" in lado and "tarefa atrasada" in lado and "#u-2" in lado
-    assert "cr-mapa-p--sel" in html
-
-
-def test_o_ponto_na_cor_do_bloco_clicado(com_mapa, logado):
-    html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&ver=mapa&bloco=manut").get_data(as_text=True)
-    nivel = {"critico": "critico", "atencao": "alerta", "ok": "ok"}[_com_manut()["Brodowski 1"]["manut"]["nivel"]]
-    assert re.search(rf'cr-mapa-p cr-mapa-p--{nivel}[^"]*"[^>]*><title>Brodowski 1</title>', html)
-
-
-def test_sem_o_cadastro_o_mapa_avisa(manut, logado):  # noqa: F811
-    MR.limpar()
-    html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral&ver=mapa").get_data(as_text=True)
-    assert "O mapa precisa do cadastro" in html and "<svg" not in html.split('class="cr-mapa"')[1][:400]
+def test_o_mapa_e_o_checklist_sairam_da_visao_em_tabela(manut, logado):  # noqa: F811
+    """Levi, 25/12/2026: "E mapa, eu não entendi por que tem essa visão de mapa" e, do checklist, "ainda assim não é
+    muito útil. Pode tirar". O endereço guardado abre a lista, sem a troca de visão. O desenho segue no servidor: a Minha
+    equipe e o Início do cliente o usam."""
+    for q in ("", "&ver=mapa", "&ver=checklist"):
+        html = logado.get("/t/campo/responsaveis?responsavel=*&modo=geral" + q).get_data(as_text=True)
+        assert 'class="cr-gr-lin' in html and "cr-mapa" not in html and ">Mapa</a>" not in html and "isv" not in html, q
+    assert logado.get("/t/campo/responsaveis/insights").status_code == 404

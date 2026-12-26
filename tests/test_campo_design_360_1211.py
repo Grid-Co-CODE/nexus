@@ -81,12 +81,11 @@ def test_no_painel_a_parada_agora_tambem_e_uma_linha(manut, logado):
 
 
 def test_na_visao_geral_os_numeros_do_bloco_nao_sao_caixas_e_a_lista_so_pinta_o_fora_da_regua():
-    """Eram 12 caixas de número dentro de 3 cartões (caixa dentro de caixa) e, na lista, toda célula colorida (13 por
-    linha): o olho não achava o problema. O número do bloco fica sem caixa (só o escolhido como filtro se destaca) e, na
-    lista, o valor em dia fica sem fundo: a cor é do crítico e da atenção."""
+    """Eram 12 caixas de número dentro de 3 cartões e, na lista, toda célula colorida (13 por linha): o olho não achava o
+    problema. O número do grupo mora no alto da coluna dele, sem caixa, e na lista a cor é do crítico e da atenção."""
     css = (RAIZ / "static/campo.css").read_text(encoding="utf-8")
     kpi = re.search(r"\n\.cr-gr-kpi\{([^}]*)\}", css).group(1)
-    assert "border:1px solid" not in kpi and "background:var(--superficie-2)" not in kpi
+    assert "border" not in kpi and "background" not in kpi and ".cr-gr-bloco" not in css
     em_dia = re.search(r"\.cr-gr-lista \.cr-v--ok\{([^}]*)\}", css).group(1)
     assert "background:none" in em_dia and "color:var(--tinta-2)" in em_dia
 

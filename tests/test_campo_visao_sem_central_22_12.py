@@ -63,13 +63,13 @@ def test_o_painel_e_a_visao_geral_mostram_a_pt_de_fora(com_fora, logado):
     html = logado.get(VISAO, query_string={"responsavel": BELTRANO}).get_data(as_text=True)
     assert "PT-5 · Sem Data" in html and "usina sem data de mobilização" in html and "PT-8" not in html
     geral = logado.get(VISAO + "?modo=geral&responsavel=*").get_data(as_text=True)
-    assert re.search(r'data-pn-pts[^>]*><b>2</b> PT de usina fora da lista', geral)
+    assert re.search(r'data-pn-pts[^>]*><b>2</b> PT fora da lista', geral)
     janela = geral[geral.index('<template id="pn-pts-lista">'):]
     janela = janela[:janela.index("</template>")]
     assert all(n in janela for n in ("PT-1", "PT-2", "PT-5", "PT-8"))
     # quem não tem PT de fora não vê o botão
     dele = logado.get(VISAO, query_string={"modo": "geral", "responsavel": CICLANO}).get_data(as_text=True)
-    assert "PT de usina fora da lista" not in dele
+    assert "PT fora da lista" not in dele
 
 
 def test_a_visao_nao_avisa_das_usinas_sem_data_de_mobilizacao(com_fora, logado):

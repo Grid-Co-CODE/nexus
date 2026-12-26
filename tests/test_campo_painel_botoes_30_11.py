@@ -53,10 +53,10 @@ def test_os_destinos_dos_botoes(tela, logado):
     hrefs = re.findall(r'href="([^"]*)"', grupo)
     assert any("modo=painel" in h and "responsavel=*" in h.replace("%2A", "*") for h in hrefs)
     assert any("modo=geral" in h and "responsavel=*" in h.replace("%2A", "*") for h in hrefs)
-    geral = logado.get(BASE + "?responsavel=Ciclano+Chefe&modo=geral&filtro=acomp.rondas&ver=mapa").get_data(as_text=True)
+    geral = logado.get(BASE + "?responsavel=Ciclano+Chefe&modo=geral&filtro=acomp.rondas").get_data(as_text=True)
     grupo = re.search(r'<div class="(?:pn|rd)-acoes">(.*?)</div>', geral, re.S).group(1)
     painel_href = re.findall(r'href="([^"]*)"', grupo)[0]
-    assert "modo=painel" in painel_href and "filtro=" not in painel_href and "ver=" not in painel_href \
+    assert "modo=painel" in painel_href and "filtro=" not in painel_href \
         and "responsavel=Ciclano+Chefe" in painel_href
 
 
