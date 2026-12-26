@@ -133,12 +133,13 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
     ok, erro = ok or aviso_m.get("ok"), erro or aviso_m.get("erro")
     # o histórico das gerações (27/11/2026, uma pessoa do PCM: "deixar o histórico visível? todas as que foram geradas"):
     # todas na página, de 8 em 8 pelo paginas-lista.js (25/12/2026)
-    ultimas = geracao.ultimas(cfg, None)
+    # A que o servidor derrubou no meio fica "rodando" no arquivo: sem o processo, é interrompida (25/12/2026, na lista
+    # inteira as rodadas de 18 e 21/12 apareciam "Rodando")
+    ultimas = [dict(u, estado="interrompida") if u.get("estado") == "rodando" and not geracao.ativa(cfg, u["id"]) else u
+               for u in geracao.ultimas(cfg, None)]
     # o caminho da semana no alto: o rascunho mais novo dela e a rodada que foi ao App
     da_semana = [u for u in ultimas if u.get("semana") == semana]
     rascunho = sel if sel and sel.get("semana") == semana else (da_semana[0] if da_semana else None)
-    if rascunho and rascunho.get("estado") == "rodando" and not geracao.ativa(cfg, rascunho["id"]):
-        rascunho = dict(rascunho, estado="interrompida")
     # as rodadas que têm a planilha para baixar (19/10/2026: "tem que ter a opção de baixar!")
     com_planilha = {u["id"] for u in ultimas + ([sel] if sel else []) if geracao.planilha(cfg, u.get("id") or "")}
     return {"conf": geracao.conferir(cfg, semana), "ultimas": ultimas, "sel": sel, "com_planilha": com_planilha,

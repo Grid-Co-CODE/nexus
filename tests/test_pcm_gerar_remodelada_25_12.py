@@ -52,3 +52,15 @@ def test_o_caminho_diz_em_que_passo_a_semana_esta(app, logado, config, tmp_path)
     html = " ".join(logado.get("/t/pcm/gerar?semana=2026-W53").get_data(as_text=True).split())
     assert "Gerado em 25/12 14:12" in html and f'/t/pcm/quadro?rodada={rid}' in html
     assert "Ainda não gerado" in logado.get("/t/pcm/gerar?semana=2026-W52").get_data(as_text=True)      # a outra semana não
+
+
+def test_a_geracao_que_o_servidor_derrubou_nao_fica_rodando_na_lista(app, logado, config):
+    """No ar, em 25/12/2026: as rodadas de 18 e 21/12, mortas no reinício do Nexus, apareciam "Rodando" na lista."""
+    from nexus.pcm import geracao as G
+    rid = "20261221-170200-2026-W52"
+    pasta = G.pasta_trabalho({**app.config, **config}) / "geracoes" / rid
+    pasta.mkdir(parents=True)
+    st = {"id": rid, "semana": "2026-W52", "estado": "rodando", "inicio": "2026-12-21T17:02:00-03:00"}
+    (pasta / "status.json").write_text(json.dumps(st), encoding="utf-8")
+    lista = _abrir(app, logado, config).split('id="passo-historico"', 1)[1].split("</table>", 1)[0]
+    assert "Interrompida" in lista and "Rodando" not in lista
