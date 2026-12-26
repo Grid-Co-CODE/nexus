@@ -856,6 +856,47 @@ ID repetido, e a 2ª volta não troca nada. Todas as OS, contratos, serviços e 
 usina daqui não leva). **No ar**: o log diz "as usinas pelo Registro mestre: N linhas", e o registro da Zeladoria (`log`) tem as
 trocas de cliente e de nome, as usinas novas e a conta do que mudou.
 
+## As contas do Radar no servidor (26/12/2026; `nexus/zeladoria/contas_radar`)
+
+O Início do setor Zeladoria (`nexus/inicio/zeladoria.py`; a seção dele está em `nexus/inicio/CLAUDE.md`) mostra números
+das telas do clone, e as regras do clone rodam no navegador. Para o servidor dizer o mesmo número, o pacote
+`nexus/zeladoria/contas_radar` é a CÓPIA em Python das funções do clone que o Início usa: mesmo nome de função, mesmos
+campos (os do `state` do clone, em camelCase), mesmo resultado. **O clone é o dono; o pacote é a cópia.**
+
+- `estado.py`: `montar(rf)` faz o que o `carregarEstado` do clone faz com as linhas das views `rf_*` (só as 20 tabelas
+  que as contas usam, `VIEWS`), copiando a fundo (as contas escrevem dentro de `etapas`, como no clone, e a linha que
+  chega é a do estado vivo do gravador).
+- `js.py`: o que o JavaScript faz diferente do Python e muda resultado (`Number`, `new Date`, `Math.round`, o NaN, a
+  data que não é data, que QUEBRA como no clone).
+- `_cadastro.py`, `_usinas.py`, `_servicos.py`, `_farol.py`: as funções, juntas na classe `Radar(state, hoje, apelidos)`.
+  O `hoje` é o do clone, a data em UTC (`agora_do_clone`).
+- Os apelidos de cliente (a ficha `ZLTRECHO01`) entram por parâmetro: vêm do banco pelos textos reservados, nunca de um
+  arquivo versionado.
+- Não foi copiado: o motor do mês do Financeiro (`finMesInfo`), a Lixeira, a cobertura de usinas e o "vence em breve"
+  dos documentos.
+
+**Mexeu numa função do clone que o pacote copia? Leve a mesma mudança à função de mesmo nome no pacote, no mesmo
+trabalho.** Duas guardas seguram isso:
+
+1. **As marcas** (`contas_radar/espelho.py`, `MARCAS`): a impressão digital do texto de cada função e de cada tabela
+   copiada (176 em 26/12/2026). `tests/test_zeladoria_contas_radar_26_12.py` falha dizendo QUAL mudou no clone. Depois
+   de levar a mudança e de o teste cruzado passar, refaça as marcas: `python -m nexus.zeladoria.contas_radar.espelho`
+   (imprime o `MARCAS` novo para colar). Refazer a marca sem levar a mudança é o que a guarda existe para impedir.
+2. **O teste cruzado**: o clone INTEIRO roda no node (`tests/zeladoria_radar_node.js`) e o pacote, sobre as mesmas
+   tabelas de mentira (`tests/zeladoria_radar_extrato.rf_de_mentira`, por semente), e tudo se compara valor a valor
+   (`diferencas`). Sem node na máquina o teste pula. No dia em que nasceu ele achou a lista padrão de tipos de
+   documento copiada com 16 dos 26 tipos (o colaborador saía "Aguardando Conferência" onde a tela diz "Não Liberado");
+   com os dados reais o erro não aparecia, porque a tabela de tipos do banco é a que vale.
+
+Com os dados reais de 26/12/2026 (no rascunho, fora do repositório: o dado é reservado) a comparação deu 0 diferença em
+16,5 mil valores, em 5 datas. Um limite do clone que os dados de mentira mostraram: a usina em operação com meta de
+contrato e a data de mobilização que não é data ("N/A") quebra o Farol Contratual (`analiseAddMeses`); o pacote quebra
+igual, e o Início diz "sem leitura agora" nessa parte.
+
+`os_campo.em_andamento_sem_link(abas, hoje)` é a lista dos serviços do App de Serviços › Em andamento sem os dois links
+da tela; `em_andamento` (a da rota `/t/zeladoria/api/servicos-app`) é ela com os links. O Início usa a primeira, fora
+de um pedido.
+
 ## O que falta
 
 - **O fornecedor da OS fora do cadastro** (16/12/2026): a OS antiga casa com a conta da empresa pelo nome sem acento,

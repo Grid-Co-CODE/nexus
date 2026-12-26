@@ -47,14 +47,15 @@ def _no_setor(monkeypatch, setor_id):
 def test_o_inicio_do_administrador_e_o_primeiro_do_registro_e_nao_e_de_setor_nenhum():
     assert INI.INICIOS[0] == ("comando", None, "nexus.inicio.comando", False)
     todos = [d["parte"] for d in INI.disponiveis(True, None)]
-    assert todos == ["comando", "performance", "seguranca", "chamados", "pcm"]      # o dele e o de cada setor
+    assert todos == ["comando", "performance", "seguranca", "chamados", "pcm", "zeladoria"]     # o dele e o de cada setor
     for setor in (SID.PERFORMANCE, SID.SEGURANCA, SID.CHAMADOS, SID.PCM, SID.ZELADORIA):
         assert "comando" not in [d["parte"] for d in INI.disponiveis(False, setor)]  # quem não é administrador nunca
 
 
 def test_o_administrador_sem_setor_abre_no_portfolio_e_o_de_setor_no_do_setor_dele(app):
     assert INI.do_pedido(app, True, None, None)["parte"] == "comando"
-    assert INI.do_pedido(app, True, SID.ZELADORIA, None)["parte"] == "comando"      # setor sem Início: o do administrador
+    assert INI.do_pedido(app, True, SID.ENGENHARIA, None)["parte"] == "comando"     # setor sem Início: o do administrador
+    assert INI.do_pedido(app, True, SID.ZELADORIA, None)["parte"] == "zeladoria"    # a Zeladoria ganhou o dela em 26/12/2026
     assert INI.do_pedido(app, True, SID.PCM, None)["parte"] == "pcm"                # administrador do PCM: o do PCM
     assert INI.do_pedido(app, True, SID.PCM, "comando")["parte"] == "comando"       # e escolhe o portfólio no seletor
     assert INI.do_pedido(app, False, SID.PCM, "comando")["parte"] == "pcm"          # quem não é administrador não escolhe

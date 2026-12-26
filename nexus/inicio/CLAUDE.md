@@ -382,6 +382,83 @@ gráfico. A OS de uma linha abre em `/t/comando/conversa/os/<os>`, o endereço q
 dona (a semana pelo `quadro.estado`; a Gestão PCM contra o `insights_pcm.montar`), nenhum nome de pessoa saindo das
 fontes e cada link `/t/...` do bloco contra o menu e o mapa de rotas.
 
+## O Início do setor Zeladoria (26/12/2026)
+
+Levi, 26/12/2026: "faz uma visão de início focada na zeladoria, puxando ali programações, o que está mais urgente. Dá
+uma olhada em tudo que está, todas as abas da zeladoria e puxa o que foi importante ali para o início deles"; com o
+esboço na tela: "Pode implementar". O esboço está em `docs/mockups/inicio-zeladoria` do repositório da plataforma (dado
+real, fica local).
+
+**Arquivos:** `nexus/inicio/zeladoria.py` (as fontes e a `Copia`), `nexus/inicio/zeladoria_vista.py` (a vista, pura),
+`templates/_inicio_zeladoria.html`, `static/inicio-zeladoria.css`, `tests/test_inicio_zeladoria_26_12.py`. As contas
+moram em `nexus/zeladoria/contas_radar` (ver "As contas do Radar no servidor" em `nexus/torres/zeladoria/CLAUDE.md`).
+
+**Quem vê:** o registro (`nexus/inicio/__init__.py`, linha `zeladoria`) nasceu com `liberado` False: só o administrador,
+por `/?setor=zeladoria` ("Ver o Início como"). Vai ao time da Zeladoria (`setor_ids.ZELADORIA`) quando o Levi olhar no
+ar e mandar liberar: o `False` vira `True`, e os testes `test_nasce_so_para_o_administrador...` e
+`test_o_registro_de_verdade...` mudam junto.
+
+### De onde vêm os números: as contas do clone, no servidor
+
+As telas da Zeladoria são o clone do Radar, e as regras dele rodam no navegador. O Início não refaz regra nenhuma: o
+pacote `nexus/zeladoria/contas_radar` é a cópia fiel das funções do clone (mesmo nome, mesmo resultado), e cada fonte
+chama a função da tela dona. O estado é o que a torre já lê (`zeladoria/leitura.estado`; com a gravação ligada, o
+estado vivo do gravador, copiado com a trava dele). Nenhum pedido novo ao banco, nada ao Fracttal, nenhum livro novo.
+
+| No bloco | Tela dona | Função do Radar (nenhuma conta nova) |
+|---|---|---|
+| Programação da semana (serviços, em execução, parados, colunas por semana; gaveta das duas semanas e dos atrasados) | Zeladoria › Planejamento | `itensLinhaDoTempo()`, sem o `feito` |
+| Serviços atrasados (por situação; gaveta com as etapas em falta) | Zeladoria › Serviços › Em andamento | `emAndamento(servicos do App)` (a lista do `renderAndamento`), `andamentoFaltas`, `andamentoEstado`, `andamentoSituacao` |
+| Cotações esperando decisão (com o Analista, com o Head, há quanto tempo; gaveta por usina e serviço) | Zeladoria › Cotações | `cotacoesComRank()`, `familiaPendencias()["head"]`, `periodoStatusEfetivo` |
+| Usinas em estado crítico (gaveta com os pontos e as rondas atrasadas) | Zeladoria › Criticidade | `criticidadeAtivos()`, `pontuacaoCriticidade`, `criticidadeFarolClasse`, `raLinhas()` + `raContagem` |
+| Lavagem vencida, não feita (por cliente; gaveta com o placar) | Zeladoria › Farol Contratual | `analiseFiltrados()` e os indicadores `ANALISE_IND` |
+| Pagamentos atrasados e os que vencem em 7 dias | Zeladoria › Financeiro | `financeiroAtivos()`, `statusPagamento` |
+| Pendências: fornecedores não liberados, documentos vencidos, danos, fila de prioridades, contratos com alerta | Fornecedores, Documentação, Controle de Danos, Prioridades, Contratos Anuais | `farolCalculado`, `documentosEfetivos` + `docStatus`, `danoEncerrado` + `danoDiasEmAberto`, `statusPipelinePrioridade`, `contratoResumo` |
+
+A vista só arruma: escolhe a semana, ordena, corta nas 8 primeiras (10 na programação), agrupa para o gráfico.
+
+### Decisões
+
+- **A semana da programação** é a de agora, de segunda a domingo; no sábado e no domingo, a que começa na segunda (a
+  regra do Início do PCM). O `hoje` dela é o dia de Brasília. O serviço que atravessa duas semanas conta numa só na
+  lista e nas duas colunas do gráfico.
+- **O `hoje` das contas é o do clone**: a data em UTC (`contas_radar.agora_do_clone`), para o número do Início ser o
+  que a tela mostra na mesma hora. Depois das 21h de Brasília as contas já estão no dia seguinte, como na tela.
+- **Atrasado** (serviços) é o que a tela chama de atraso: o estado do andamento diz atraso, ou alguma etapa em falta
+  passou da data prevista.
+- **A espera da cotação** com o Head conta da análise; sem essa data, ou com ela ilegível, da cotação. A analisada hoje
+  espera 0 dias, e a espera nunca é negativa (o caso está no teste: o 0 caía na data da cotação).
+- **Crítica** é a usina com 10 pontos ou mais e sem a marca "serviço recente" (`criticidadeCriticas` do clone). A
+  marcada fica fora do ranking, como na tela, e ganha uma barra própria.
+- **Os nomes de cliente reservados** (a ficha `ZLTRECHO01` do clone, que casa o apelido do cliente com o cadastro)
+  vêm do banco por `dados/textos_reservados`, como a página do clone os recebe. Sem eles o Farol e as cotações casariam
+  menos usinas do que a tela: toda fonte diz que não leu, e o bloco mostra "sem leitura agora".
+- **Nome de fornecedor, de equipe e de pessoa não aparece**: só a usina, o cliente e o serviço (nos pagamentos, o
+  cliente da parcela). O fornecedor MEI é o nome de uma pessoa, e o dado da Zeladoria é reservado.
+- **Os serviços do App** entram em "Em andamento" como na tela (`os_campo.em_andamento_sem_link`, a mesma lista da rota
+  `/t/zeladoria/api/servicos-app`, sem os links, que pedem um pedido em curso). O livro do App fora do ar não tira os
+  outros serviços: a gaveta diz que os do App não entraram.
+- **Validade da cópia: 5 minutos**, a da leitura do Radar. As sete fontes de uma releitura usam um Radar só (`_MEMO`,
+  30 s): montar o estado e casar as usinas levou 0,3 s nos dados de 26/12/2026.
+
+### O que ficou de fora, e por quê
+
+- **O mês contra a meta** (o cartão "Dezembro contra a meta" do esboço): o motor do mês do Financeiro (`finMesInfo`,
+  umas 40 funções do clone) não foi copiado para o servidor. O número segue na Visão Geral e no Financeiro; no lugar
+  entrou "Vencem em 7 dias". Para entrar, copiar o motor para o `contas_radar` com o teste cruzado dele.
+- **A Segurança das OS** aparece sem número ("a ligar"): enquanto os terceiros não usam o link, o mural marca quase
+  toda OS com dia vermelho, e um número desses na capa seria alarme falso.
+- A Lixeira, os Usuários e a cobertura de usinas dos Fornecedores não são pendência de capa.
+
+### Como provar
+
+`python -m pytest tests/test_inicio_zeladoria_26_12.py tests/test_zeladoria_contas_radar_26_12.py -q -p no:cacheprovider`:
+a vista com partes de mentira (a semana, os cortes, a parte que não veio), a página (`/?setor=zeladoria` e
+`/?parte=zeladoria`), cada fonte contra a conta do Radar sobre dados de mentira, a trava do gravador, os nomes
+reservados ausentes, nenhum nome de fornecedor ou de pessoa na página e cada link `/t/zeladoria/...` contra o menu. O
+segundo arquivo roda o clone no node contra o pacote, valor a valor. Com os dados reais de 26/12/2026 a mesma comparação
+deu 0 diferença em 16,5 mil valores, em 5 datas.
+
 ## A aba Usinas (`usinas.py`, `templates/inicio_usinas.html`, `static/inicio-usinas.css|js`; 14/12/2026)
 
 Hebert Rabelo, nas Sugestões (16/11/2026): uma "aba de busca com relação aos ativos" (os trackers, a senha do
