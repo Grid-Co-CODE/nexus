@@ -426,6 +426,27 @@ def test_o_card_da_os_sem_a_nota_nem_a_assinatura_de_colega(eu, monkeypatch):
     assert len(OC.ler(501, {1}, None)["anexos"]) == 4                        # o do cliente segue inteiro
 
 
+def test_o_card_da_os_sem_a_nota_no_texto_da_ronda(eu, monkeypatch):
+    """Conferência em produção, 25/12/2026: a capa já não saía, mas o App escreve a nota também na resposta da subtarefa."""
+    from nexus.campo import fracttal
+    from nexus.campo import os_completa as OC
+    texto = "Ronda 2026-12-20 · Altair · qualidade {} · duração real 86 min (10:18 às 11:44) — Computador: Ligado".format
+    cru = {"tarefas": [{"wo_folio": "501", "id_work_order": 9, "id_work_orders_tasks": 7, "id_status_work_order": 1,
+                        "description": "Ronda da usina", "note": texto("72%"), "task_note": texto("None%")}],
+           "subtarefas": [{"id_work_order_task": 7, "description": "Registro da ronda", "id_task_form_item_type": 1,
+                           "value": texto("71%")}],
+           "uids": {1}, "nomes": ["Altair"], "anexos": []}
+    monkeypatch.setattr(fracttal, "configurado", lambda: True)
+    monkeypatch.setattr(OC, "_guardado", lambda *a, **k: cru)
+    monkeypatch.setattr(OC, "_solicitacao", lambda wid: "")
+    html = eu.get("/t/tecnico/os/501?parcial=1").get_data(as_text=True)
+    assert "qualidade" not in html.lower()
+    assert html.count("Altair · duração real 86 min") == 2                   # o resto do texto fica: a resposta e a nota da OS
+    d, _sub, _os = OC.modelo_pdf(OC.ler(501, {1}, None, esconder=OC.anexo_pessoal), cru)
+    assert "qualidade" not in str(d).lower() and "duração real" in d["tarefas"][0]["nota"]        # a nota da tarefa, no PDF
+    assert "qualidade 71%" in str(OC.ler(501, {1}, None))                    # o do cliente segue inteiro
+
+
 def test_a_apr_do_colega_na_mesma_os_nao_sai_no_lugar_da_dele(monkeypatch):
     from datetime import datetime, timezone
 

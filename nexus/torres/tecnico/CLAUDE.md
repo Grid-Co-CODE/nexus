@@ -28,7 +28,7 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 - **O que é de colega e não aparece:** a nota da ronda (e a foto de capa, que a traz), as pendências da ronda, os pontos e o nome
   de quem está no placar. O técnico vê só quanto falta para a posição de cima. O card da OS vale para qualquer OS das usinas
   dele, então sai sem a capa da ronda, a APR e a PT (`os_completa.anexo_pessoal`, no card, no anexo e no PDF); as dele estão em
-  APR e PT.
+  APR e PT. O App escreve a nota também no texto da OS ("· qualidade 95%", na resposta da subtarefa): `sem_a_nota` tira.
 - **O PDF da APR é só o dele:** o anexo do Fracttal não diz de quem é; vale o que tem a hora da APR no nome (`apr_pdf`, `exata`).
   Com a dele ainda na fila do App, a tela diz isso em vez de baixar a de um colega na mesma OS.
 - **A posição da pessoa não existe aqui:** o mapa é só das usinas, desenhado no servidor (a coordenada não vai em texto).

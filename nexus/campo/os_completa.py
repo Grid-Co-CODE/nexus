@@ -197,12 +197,24 @@ def anexo_pessoal(descricao) -> bool:
     return sem_acento(descricao).startswith(_PESSOAIS)
 
 
+# a nota de quem fez a ronda, como o App a escreve no texto da OS: "Ronda <dia> · <usina> · qualidade 95% · duração real..."
+_NOTA_NO_TEXTO = re.compile(r"\s*·\s*qualidade\s+[^\s%]{1,8}\s*%", re.I)
+
+
+def sem_a_nota(texto) -> str:
+    """O texto da OS sem a nota da ronda; o resto fica (conferência em produção, 25/12/2026: a capa já não saía, mas a
+    resposta da subtarefa trazia a nota do colega)."""
+    return _NOTA_NO_TEXTO.sub("", str(texto or ""))
+
+
 def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usina: list[str],
            solicitacao: str = "", esconder=None) -> dict:
     """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela). `esconder(descrição)`: o
-    anexo que não sai para quem pede; os outros guardam o número que têm na OS."""
+    anexo que não sai para quem pede; os outros guardam o número que têm na OS. Com ele, os textos também saem sem a nota
+    da ronda (`sem_a_nota`)."""
     from ..dados.fato_tarefa_os import ESTADO_TAREFA as CODIGO_ESTADO
     from ..texto import sem_acento
+    texto = sem_a_nota if esconder else lambda v: str(v or "")
     ordem = sorted(tarefas, key=lambda x: D._int(x.get("id_work_orders_tasks")) or 0)
     t0 = ordem[0]
     st = D._int(t0.get("id_status_work_order"))
@@ -243,7 +255,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                 continue
             fotos = [a["i"] for a in lista_anexos
                      if a["da_sub"] and a["tarefa"] == tid and _chave_foto(a["nome"]) == _chave_foto(pergunta)]
-            resposta = _resposta(s)
+            resposta = texto(_resposta(s))
             subs.append({"descricao": pergunta, "tipo": TIPO_SUBTAREFA.get(D._int(s.get("id_task_form_item_type")), "Outro"),
                          "resposta": resposta, "feita": bool(resposta or fotos), "fotos": fotos})
         prog = _quando(w.get("date_maintenance"))
@@ -253,7 +265,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                        "codigo": _nome(w.get("code")), "situacao": situacao, "sit": sit,
                        "tipo": _nome(w.get("tasks_log_task_type_main")), "programada": f"{prog:%d/%m}" if prog else "—",
                        "execucao": execucao, "tecnico": _nome(w.get("personnel_description")),
-                       "tempo": duracao(w.get("real_duration")), "nota": str(w.get("task_note") or "").strip(),
+                       "tempo": duracao(w.get("real_duration")), "nota": texto(w.get("task_note")).strip(),
                        "subtarefas": subs, "conta": c, "anexos": sum(1 for a in lista_anexos if a["tarefa"] == tid),
                        "inicio": ini, "fim": fi, "prog_dt": prog})
 
@@ -281,7 +293,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
             "criada_data": f"{criada:%d/%m/%Y}" if criada else "—",
             "criada_hora": f"às {criada:%H:%M}" if criada else "sem a data no Fracttal",
             "etiquetas": _etiquetas(ordem), "titulo": _nome(t0.get("description")) or grupos[0]["titulo"],
-            "notas": str(t0.get("note") or "").strip(),
+            "notas": texto(t0.get("note")).strip(),
             "tarefas": grupos, "varias": len(grupos) > 1, "anexos": lista_anexos,
             "n_anexos_sub": sum(1 for a in lista_anexos if a["da_sub"]),
             "n_anexos_os": sum(1 for a in lista_anexos if not a["da_sub"]),
