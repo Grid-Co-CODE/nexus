@@ -94,7 +94,7 @@ def inicio():
     if b is not None:
         if _tem("programacao"):
             ctx["sem"] = f.ler("a programação da semana", lambda: dados.semana(b, eu["pessoa_id"], uids), None)
-            ctx["hoje"] = sorted(dados.do_dia(ctx["sem"]), key=lambda g: g["feita"])      # o que falta, antes do que foi feito
+            ctx["hoje"] = sorted((ctx["sem"] or {}).get("hoje") or [], key=lambda g: g["feita"])      # o que falta, antes do que foi feito
         if _tem("os"):
             dev = f.ler("as OS devolvidas", lambda: dados.devolvidas(eu["cod"]), {})
             o = f.ler("as OS do Fracttal", lambda: dados.ordens(b, eu["pessoa_id"], uids, dev), None)
@@ -126,10 +126,11 @@ def inicio():
 def programacao():
     eu, f = _eu(), dados.Fontes()
     qual = 1 if request.args.get("semana") == "proxima" else 0
-    equipe = request.args.get("ver") == "equipe"
+    so_eu = request.args.get("ver") == "minha"          # abre na equipe inteira (Levi, 25/12/2026)
     b = f.ler("o cadastro", visao._Base, None)
     sem = f.ler("a programação da semana", lambda: dados.semana(b, eu["pessoa_id"], _uids(), qual), None) if b else None
-    return _pagina("programacao", f, sem=sem, qual=qual, equipe=equipe)
+    q = dados.kanban(sem, _uids(), so_eu, _tem("os")) if sem else None
+    return _pagina("programacao", f, sem=sem, q=q, qual=qual, so_eu=so_eu, tecnico=request.args.get("tecnico") or "")
 
 
 # ── as OS ────────────────────────────────────────────────────────────────────────────────────────────────────────────

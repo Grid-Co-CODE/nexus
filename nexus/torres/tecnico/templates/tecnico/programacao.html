@@ -1,42 +1,39 @@
 {% extends "tecnico/_base.html" %}
 {% import "tecnico/_pecas.html" as p %}
 {% from "_explica.html" import explica %}
-{% macro url(semana, ver) %}{{ url_for('torre_tecnico.programacao', semana='proxima' if semana else none, ver='equipe' if ver else none) }}{% endmacro %}
+{% macro url(semana, so_eu) %}{{ url_for('torre_tecnico.programacao', semana='proxima' if semana else none, ver='minha' if so_eu else none) }}{% endmacro %}
+{% macro os_url(n) %}{{ url_for('torre_tecnico.os_card', numero=n, volta='/t/tecnico/programacao') }}{% endmacro %}
+{# o kanban é o do Quadro do PCM (pcm/_quadro_kanban.html e o pcm.css), só leitura; o tecnico.css vem depois, com o que é daqui #}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">{{ super() }}{% endblock %}
 {% block cab %}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Programação</h1>
 {% call explica('De onde vem') %}
-<p>É a programação semanal que o PCM publica, com a situação de cada OS no Fracttal.</p>
-<p>A equipe é a sua equipe de campo. A OS de um colega abre só para consulta.</p>
-{{ p.t('Não feita', 'o dia passou e a OS não foi finalizada') }}
+<p>É a programação semanal que o PCM publica, com a situação de cada tarefa no Fracttal. Um cartão por tarefa, como no quadro do PCM.</p>
+<p>A equipe são as usinas do seu supervisor e quem trabalha nelas. A OS das suas usinas abre no clique, só para consulta.</p>
+{{ p.t('1ª sem, 2ª sem', 'em quantas semanas a tarefa já foi programada') }}
 {% endcall %}</div>
-{% if sem %}<p class="vt-sub">Semana {{ sem.num }}, {{ sem.de }} a {{ sem.ate }} · {% if sem.n %}{% if qual %}{{ sem.n }} OS suas{% else %}{{ sem.feitas }} de {{ sem.n }} OS suas feitas{% endif %}{% else %}nenhuma OS sua{% endif %}</p>{% endif %}
+{% if sem %}<p class="vt-sub">Semana {{ sem.num }}, {{ sem.de }} a {{ sem.ate }}{% if sem.responsaveis %} · Equipe de {{ sem.responsaveis }}{% endif %} · {% if sem.n %}{% if qual %}{{ sem.n }} OS suas{% else %}{{ sem.feitas }} de {{ sem.n }} OS suas feitas{% endif %}{% else %}nenhuma OS sua{% endif %}</p>{% endif %}
 {% endblock %}
 {% block cab_lado %}
-{{ p.troca('Semana', [('Esta semana', url(0, equipe), not qual), ('Próxima', url(1, equipe), qual)]) }}
-{{ p.troca('De quem', [('Minha', url(qual, false), not equipe), ('Da equipe', url(qual, true), equipe)]) }}
+{{ p.troca('Semana', [('Esta semana', url(0, so_eu), not qual), ('Próxima', url(1, so_eu), qual)]) }}
+{{ p.troca('De quem', [('Da equipe', url(qual, false), not so_eu), ('Minha', url(qual, true), so_eu)]) }}
 {% endblock %}
 {% block corpo %}
 {{ p.falta(faltou) }}
 {% if sem %}
-{% set gente = sem.pessoas if equipe else sem.pessoas|selectattr('eu')|list %}
-<section class="vt-card vt-prog{% if not equipe %} so-eu{% endif %}" style="--dias:{{ sem.dias|length }}" aria-label="Programação da semana {{ sem.num }}">
-  <div class="vt-prog-l cab">{% if equipe %}<span></span>{% endif %}{% for d in sem.dias %}<span{% if d.hoje %} class="hoje" aria-current="date"{% endif %}><b>{{ d.curto }}</b> {{ d.data }}</span>{% endfor %}</div>
-  {% for g in gente %}
-  <div class="vt-prog-l">
-    {% if equipe %}<h2 class="vt-prog-n">{{ g.nome }}</h2>{% endif %}
-    {% for d in sem.dias %}{% set cs = g.dias.get(d.id, []) %}
-    <div class="vt-prog-c{% if d.hoje %} hoje{% endif %}{% if not cs %} vazio{% endif %}"><span class="vt-prog-d">{{ d.curto }}, {{ d.data }}</span>
-      {% for x in cs %}
-      <{{ 'a' if os_abre and x.os else 'div' }} class="vt-po vt-po--{{ x.cor }}{% if os_abre and x.os %} vc-os{% endif %}"{% if os_abre and x.os %} href="{{ url_for('torre_tecnico.os_card', numero=x.os, volta='/t/tecnico/programacao') }}"{% endif %} title="{{ x.titulo }}">
-        <span class="vt-po-h">{{ x.ini or 'Sem horário' }}<em>{{ x.situacao }}</em></span><b>{{ x.usina }}</b><small>{{ x.titulo }}</small>{% if x.os %}<small>OS {{ x.os }}</small>{% endif %}
-      </{{ 'a' if os_abre and x.os else 'div' }}>
-      {% endfor %}
-    </div>{% endfor %}
-  </div>
-  {% endfor %}
-</section>
-{% if not equipe and not sem.n %}{{ p.vazio('Nenhuma OS programada para você nesta semana.') }}{% endif %}
 {% if sem.fora %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>{{ sem.fora }} OS sua{{ 's' if sem.fora != 1 }} nesta semana {{ 'são' if sem.fora != 1 else 'é' }} de usina que ainda não está ligada a você. Fale com o seu supervisor.</p>{% endif %}
+{% if not so_eu and q.usinas %}
+<form class="vt-filtros vt-filtros--solto" data-fo="local" data-vt-quadro onsubmit="return false">
+  <input type="search" class="gc-campo" name="q" placeholder="OS, tarefa ou usina" aria-label="Buscar OS, tarefa ou usina" autocomplete="off">
+  <label><span class="gc-rotulo">Técnico</span><select class="gc-campo" name="tecnico" multiple data-todos="Todos">{% for t in q.tecnicos %}<option value="{{ t }}"{% if t == tecnico %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+  <label><span class="gc-rotulo">Usina</span><select class="gc-campo" name="usina" multiple data-todos="Todas">{% for u in q.usinas %}<option value="{{ u }}">{{ u }}</option>{% endfor %}</select></label>
+</form>
+{% endif %}
+<div class="vt-kanban">{% with so_leitura=true, mostrar_equipe=true, url_todos='' %}{% include "pcm/_quadro_kanban.html" %}{% endwith %}</div>
 {% elif not faltou %}<section class="vt-card">{{ p.vazio('A programação da próxima semana ainda não foi publicada pelo PCM.' if qual else 'A programação desta semana ainda não foi publicada pelo PCM.') }}</section>
 {% endif %}
+{% endblock %}
+{% block fim %}
+<script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+<script src="{{ url_for('static', filename='tecnico.js') }}"></script>
 {% endblock %}

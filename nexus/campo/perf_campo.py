@@ -105,6 +105,9 @@ def situacao(tr: dict | None, agora: datetime) -> dict:
     return dict(base, chave="abaixo" if pct < ABAIXO_PCT else "normal", pct=pct)
 
 
+NAO_TROUXE = "A plataforma não trouxe esta usina agora."
+
+
 def motivo(tr: dict | None, sit: dict, n_chamados: int) -> str:
     """O motivo em uma linha, como o técnico lê: o que parou e o que já tem chamado."""
     partes = []
@@ -114,7 +117,7 @@ def motivo(tr: dict | None, sit: dict, n_chamados: int) -> str:
         elif tr and sit.get("lido"):
             partes.append(f"Última leitura às {sit['lido']}.")
         else:
-            partes.append("A plataforma não trouxe esta usina agora.")
+            partes.append(NAO_TROUXE)
     elif sit["chave"] == "sem_sol":
         partes.append("Sem sol agora.")
     else:
@@ -240,7 +243,8 @@ def montar(cfg, agora: datetime | None = None) -> dict:
     atribs = AT.atuais(AT.ler(cfg), AT.hoje_id())
     todas = {uid for uid, u in b.mobilizadas.items()}
     return {"agora": agora, "nome": {uid: str(u.get("nome") or f"Usina {uid}") for uid, u in b.por_id.items()},
-            "tr": tr_de, "tr_erro": tr.get("erro") or "", "chamados": ch, "chamados_ok": ch_ok, "chamados_lido": ch_lido,
+            "tr": tr_de, "tr_erro": tr.get("erro") or "", "tr_montando": bool(tr.get("montando")),
+            "chamados": ch, "chamados_ok": ch_ok, "chamados_lido": ch_lido,
             "atribs": {k: v for k, v in atribs.items() if v.get("status") == "vale"},
             "responsavel": {uid: D._id(u.get("responsavel_om_id")) for uid, u in b.por_id.items()}, "todas": todas}
 

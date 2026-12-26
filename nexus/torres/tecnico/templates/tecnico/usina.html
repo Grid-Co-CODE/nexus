@@ -7,6 +7,7 @@
 
 {% block corpo %}
 {{ p.falta(faltou) }}
+{% if u and u.aviso %}<p class="vt-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>{{ u.aviso }}</p>{% endif %}
 {% if u %}
 {% call faixa('A usina agora', 5) %}
 {{ kpi('Geração agora', u.usina.pct, unidade='%', tom='critico' if u.usina.cor == 'critico' else '') }}{{ kpi('Strings gerando', u.strings.ativas, ('de ' ~ u.strings.esperadas) if u.strings.esperadas is not none else '') }}{{ kpi('Inversores parados', u.inversores.parados, ('de ' ~ u.inversores.total) if u.inversores.total is not none else '', tom='critico') }}{{ kpi('Trackers parados', u.trackers.parados, (u.trackers.com_chamado ~ ' com chamado') if u.trackers.com_chamado else '', tom='alerta') }}{{ kpi('Chamados', u.chamados|length if u.chamados is not none else none) }}

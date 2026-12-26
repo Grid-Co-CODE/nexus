@@ -2474,7 +2474,9 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   evento e do fim, atribuídos, quem criou, a duração ("2h 30m", do evento ao fim), a criação, as etiquetas (a cor só quando
   é hexadecimal: vai para o style), título, notas, as tarefas (a situação pela execução: Finalizada, Iniciada, Pausada,
   Não iniciada; tipo, programada, execução, tempo e técnico) com as subtarefas e a resposta, os anexos e o registro (tipo,
-  classificação, criticidade). A OS pai não vem no REST e não aparece.
+  classificação, criticidade). A OS pai não vem no REST e não aparece. **Os dois quadros de anexos abrem a galeria** (25/12/2026,
+  OS 22051: "Eu não consigo abrir nenhum dos dois"), e o tipo do anexo sai dos primeiros bytes (`os_completa.anexo`): o
+  armazenamento do Fracttal diz `binary/octet-stream` para tudo, e a foto baixava sem extensão.
   - **Abre numa janela** por cima da tela do cliente (`static/cliente-os.js`, carregado pela casca só com `vista_cliente`):
     o clique no link da OS pede a rota com `?parcial=1` (só o card) e o X, o fundo, o Esc e o Fechar voltam. Com Ctrl, o
     botão do meio ou sem JS, o link abre a página, onde o Fechar volta ao `?volta=`. A janela que não recebe o card (o

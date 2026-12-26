@@ -4,16 +4,33 @@
   'use strict';
   function sem(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
 
-  // a busca e as listas do filtro (filtros-os.js, data-fo="local") escondem a linha com `hidden`: a página não vai ao servidor
-  var form = document.querySelector('[data-vt-filtro]'), tab = document.querySelector('[data-vt-lista]');
-  if (form && tab) {
-    var vazio = document.querySelector('[data-vt-vazio]');
+  // a busca e as listas do filtro (filtros-os.js, data-fo="local") escondem a linha da lista ou o cartão da semana com
+  // `hidden`: a página não vai ao servidor. No quadro, os números do dia seguem o que ficou à vista
+  var form = document.querySelector('[data-vt-filtro],[data-vt-quadro]'), tab = document.querySelector('[data-vt-lista]');
+  var quadro = document.querySelector('.vt-kanban');
+  function contarDias() {
+    var dias = Array.prototype.map.call(quadro.querySelectorAll('.q-col'), function (col) {
+      var ks = col.querySelectorAll('.q-cartao:not([hidden])'), h = 0;
+      Array.prototype.forEach.call(ks, function (k) { h += parseFloat(k.getAttribute('data-h')) || 0; });
+      return { col: col, n: ks.length, h: h };
+    });
+    var maior = Math.max.apply(null, dias.map(function (d) { return d.n; }).concat(1));
+    dias.forEach(function (d) {
+      d.col.querySelector('.q-col-n b').textContent = d.n;
+      d.col.querySelector('.q-col-un').textContent = d.n === 1 ? 'tarefa' : 'tarefas';
+      d.col.querySelector('.q-col-h').textContent = (Math.round(d.h * 10) / 10).toLocaleString('pt-BR') + ' h programadas';
+      d.col.querySelector('.q-carga i').style.width = 100 * d.n / maior + '%';
+      d.col.querySelector('[data-vt-dia-vazio]').hidden = d.n > 0;
+    });
+  }
+  if (form && (tab || quadro)) {
+    var vazio = document.querySelector('[data-vt-vazio]'), itens = tab ? tab.tBodies[0].rows : quadro.querySelectorAll('.q-cartao');
     var filtrar = function () {
       var busca = form.querySelector('input[name="q"]'), q = sem(busca && busca.value).split(/\s+/).filter(Boolean), n = 0;
       var listas = Array.prototype.map.call(form.querySelectorAll('select'), function (s) {
         return [s.name, Array.prototype.filter.call(s.options, function (o) { return o.selected; }).map(function (o) { return o.value; })];
       });
-      Array.prototype.forEach.call(tab.tBodies[0].rows, function (tr) {
+      Array.prototype.forEach.call(itens, function (tr) {
         var texto = sem(tr.getAttribute('data-busca'));
         var fica = q.every(function (p) { return texto.indexOf(p) >= 0; }) && listas.every(function (l) {
           return !l[1].length || l[1].indexOf(tr.getAttribute('data-' + l[0])) >= 0;
@@ -21,12 +38,17 @@
         tr.hidden = !fica;
         if (fica) n += 1;
       });
-      if (vazio && tab.tBodies[0].rows.length) vazio.hidden = n > 0;
+      if (!tab) return contarDias();
+      if (vazio && itens.length) vazio.hidden = n > 0;
       if (window.PaginasLista) window.PaginasLista.refazer(tab);
     };
     form.addEventListener('input', filtrar);
     form.addEventListener('change', filtrar);
+    if (quadro) filtrar();              // o clique na pessoa, no Início, chega com o técnico já escolhido
   }
+  // na tela estreita o quadro rola de lado: abre no dia de hoje
+  var hoje = quadro && quadro.querySelector('.q-col--hoje');
+  if (hoje) quadro.querySelector('.q-rolo').scrollLeft = hoje.offsetLeft - hoje.parentNode.offsetLeft;
 
   // a linha inteira leva à usina; o link do nome segue sendo o do teclado e o da outra aba
   document.addEventListener('click', function (ev) {

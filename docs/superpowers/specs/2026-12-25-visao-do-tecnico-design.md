@@ -26,7 +26,7 @@ demanda de outro: 404, igual à que não existe. Sem a leitura das atribuições
 |---|---|---|
 | Início | o dia: as OS de hoje, o que pede ação e as usinas | as outras telas |
 | Caixa de entrada | as demandas do supervisor com prazo, responder e pedir informação | `comando/demandas.py` |
-| Programação | a semana dele e a da equipe | arquivo do PCM (`pcm/fonte.py`) |
+| Programação | a semana da equipe (as usinas do mesmo Responsável UFV) e a dele, no kanban do Quadro do PCM | arquivo do PCM (`pcm/fonte.py`) |
 | Minhas OS | as abertas em nome dele e as das usinas, e a OS por dentro | `campo/responsaveis.manutencao_fonte`, a programação e `campo/os_completa.py` |
 | Minhas usinas | lista e mapa, sem a posição da pessoa | `campo/perf_campo.py` |
 | Rondas | as pendentes e as feitas nas usinas dele | `campo/visao.rondas` |

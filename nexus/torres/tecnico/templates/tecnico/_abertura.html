@@ -1,0 +1,44 @@
+{# A abertura do Início (25/12/2026, Levi: "faz uma animaçãozinha de início aí [...] uma ideia criativa de ferramentas"): a
+   chave aperta a porca, a chave de fenda desce o parafuso, o conector encaixa, a corrente corre pelo cabo, o ponteiro do
+   multímetro sobe e o módulo acende. Uma vez por aba, menos de 3 s, e qualquer clique ou tecla pula. Quem pede menos
+   movimento no sistema vê a cena parada, já montada, por 1,2 s. A página já está carregada por baixo: nada espera por ela. #}
+<div class="vt-ab" id="vt-ab" hidden>
+  <svg viewBox="0 0 480 236" aria-hidden="true">
+    <path class="vt-ab-cabo" d="M112 192H214M268 192H330Q346 192 346 176V140Q346 124 330 124H240V112"/>
+    <path class="vt-ab-corrente" pathLength="100" d="M112 192H330Q346 192 346 176V140Q346 124 330 124H240V112"/>
+    <rect class="vt-ab-peca" x="178" y="28" width="124" height="84" rx="6"/>
+    <g>{% for l in range(3) %}{% for c in range(4) %}<rect class="vt-ab-cel" style="--n:{{ l + c }}" x="{{ 184 + c * 28.5 }}" y="{{ 34 + l * 24.7 }}" width="26" height="22.5" rx="2"/>{% endfor %}{% endfor %}</g>
+    <polygon class="vt-ab-aco" points="96,49 107.3,55.5 107.3,68.5 96,75 84.7,68.5 84.7,55.5"/>
+    <path class="vt-ab-chave" d="M83 40A25 25 0 1 0 109 40V66L96 74 83 66ZM89 84H103V142A7 7 0 0 1 89 142Z"/>
+    <rect class="vt-ab-peca" x="358" y="126" width="56" height="8" rx="3"/>
+    <g class="vt-ab-fenda">
+      <path class="vt-ab-aco" d="M383 66H389V104L387.5 110H384.5L383 104ZM379 110H393V115H379Z"/>
+      <rect class="vt-ab-cabo-fenda" x="374" y="10" width="24" height="56" rx="8"/>
+      <g class="vt-ab-giro"><path d="M380 18V58M386 18V58M392 18V58"/></g>
+    </g>
+    <g class="vt-ab-con vt-ab-con--e"><rect x="210" y="183" width="22" height="18" rx="4"/><rect x="232" y="187" width="9" height="10" rx="2"/></g>
+    <g class="vt-ab-con vt-ab-con--d"><rect x="241" y="183" width="27" height="18" rx="4"/></g>
+    <path class="vt-ab-faisca" d="M240 176V166M228 178L221 169M252 178L259 169"/>
+    <rect class="vt-ab-peca" x="60" y="158" width="52" height="66" rx="8"/>
+    <rect class="vt-ab-visor" x="66" y="164" width="40" height="27" rx="4"/>
+    <path class="vt-ab-ponteiro" d="M86 188V170"/>
+    <circle class="vt-ab-aco" cx="86" cy="207" r="8"/>
+  </svg>
+  <p class="vt-ab-t">{{ saudacao }}, {{ eu.nome.split(' ')[0] }}</p>
+  <button type="button" class="gc-btn gc-btn--fantasma vt-ab-pula">Pular</button>
+</div>
+<script>
+(function () {
+  var a = document.getElementById('vt-ab'), visto = 'nexus-tecnico-abertura';
+  var parada = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  try {
+    if (sessionStorage.getItem(visto)) return a.remove();
+    sessionStorage.setItem(visto, '1');
+  } catch (e) { return a.remove(); }
+  a.hidden = false;
+  function sai() { document.removeEventListener('keydown', sai); a.classList.add('sai'); setTimeout(function () { a.remove(); }, 260); }
+  a.addEventListener('click', sai);
+  document.addEventListener('keydown', sai);
+  setTimeout(sai, parada ? 1200 : 2600);
+})();
+</script>

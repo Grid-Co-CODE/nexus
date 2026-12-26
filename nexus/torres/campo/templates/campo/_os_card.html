@@ -30,6 +30,10 @@
   {% if s.resposta %}<div class="det-ans">{{ s.resposta }}</div>{% elif not s.fotos %}<div class="det-ans vazia">Sem resposta registrada.</div>{% endif %}
   {% if s.fotos %}<div class="det-ans-fotos">{{ fotos(anexos|selectattr('i', 'in', s.fotos)|list, base, n) }}</div>{% endif %}
 </details>{% endmacro %}
+{# o quadro dos anexos abre a galeria dele (25/12/2026: "Eu não consigo abrir nenhum dos dois"); sem anexo, só diz "nenhum" #}
+{% macro quadro(cor, icone, titulo, lista, base, n) %}{% if lista %}<details class="det-card det-anexo-q {{ cor }}"><summary class="det-anexo"><span class="det-ico-sq {{ cor }}">{{ ico(icone, 22) }}</span><span class="det-anexo-t"><b>{{ titulo }}</b><small>clique para ver</small></span><span class="det-n {{ cor }}">{{ lista|length }}</span><span class="det-chev" aria-hidden="true">&#8250;</span></summary>
+  <div class="det-anexo-corpo">{{ fotos(lista, base, n) }}</div></details>
+{% else %}<div class="det-card det-anexo {{ cor }}"><span class="det-ico-sq {{ cor }}">{{ ico(icone, 22) }}</span><span class="det-anexo-t"><b>{{ titulo }}</b><small>nenhum</small></span><span class="det-n {{ cor }}">0</span></div>{% endif %}{% endmacro %}
 {% macro barra(k) %}<div class="det-prog"><div class="det-prog-f{% if k.classe == 'parcial' %} parcial{% endif %}" style="width:{{ k.pct or 0 }}%"></div></div>{% endmacro %}
 <section class="det" data-os="{{ c.os }}" aria-labelledby="titulo-os-{{ c.os }}">
   <header class="det-top">
@@ -144,12 +148,10 @@
     {% endif %}
 
     <div class="det-sec">Anexos da OS</div>
-    <div class="det-cols">
-      <div class="det-card det-anexo v"><span class="det-ico-sq v">{{ ico('camera', 22) }}</span><span class="det-anexo-t"><b>Anexos das subtarefas</b><small>do técnico, dentro de cada subtarefa</small></span><span class="det-n v">{{ c.n_anexos_sub }}</span></div>
-      <div class="det-card det-anexo a"><span class="det-ico-sq a">{{ ico('monitor', 22) }}</span><span class="det-anexo-t"><b>Anexos da OS</b><small>{{ 'abaixo' if c.n_anexos_os else 'nenhum' }}</small></span><span class="det-n a">{{ c.n_anexos_os }}</span></div>
+    <div class="det-anexos">
+      {{ quadro('v', 'camera', 'Anexos das subtarefas', c.anexos|selectattr('da_sub')|list, base_os, c.os) }}
+      {{ quadro('a', 'monitor', 'Anexos da OS', c.anexos|rejectattr('da_sub')|list, base_os, c.os) }}
     </div>
-    {% set da_os = c.anexos|rejectattr('da_sub')|list %}
-    {% if da_os %}{{ fotos(da_os, base_os, c.os) }}{% endif %}
 
     <div class="det-sec">Registro no Fracttal</div>
     <p class="det-reg">{% for k, v in c.registro %}{% if not loop.first %}<span>·</span>{% endif %}<span>{{ k }} <b>{{ v }}</b></span>{% endfor %}</p>

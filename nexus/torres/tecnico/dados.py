@@ -54,11 +54,21 @@ def _pessoas(b) -> dict:
 
 
 # ── a semana do PCM ──────────────────────────────────────────────────────────────────────────────────────────────────
+def equipe(b, uids: set[int]) -> dict:
+    """A equipe do técnico: as usinas dos mesmos Responsáveis UFV das usinas dele e quem executa nelas (Levi, 25/12/2026: "já
+    mostra a equipe dele inteira"). A `equipe_id` da ficha não serve: medida nesse dia, 54 dos 77 técnicos estavam sozinhos
+    nela. {"usinas": {usina_id}, "pessoas": {pessoa_id: nome}, "responsaveis": "Fulano e Sicrano"}."""
+    resp = {visao.D._id((b.por_id.get(u) or {}).get("responsavel_om_id")) for u in uids} - {None}
+    us = set(uids) | {u for u, x in b.por_id.items() if visao.D._id(x.get("responsavel_om_id")) in resp}
+    nomes = sorted((visao.nome_curto(b.nome_da_pessoa(r, "Responsável")) for r in resp), key=str.lower)
+    return {"usinas": us, "pessoas": tecnicos.das_usinas(current_app, us), "responsaveis": " e ".join(nomes)}
+
+
 def semana(b, pid: int, uids: set[int], qual: int = 0) -> dict | None:
-    """A semana corrente (0) ou a próxima (1) da programação do PCM nas usinas do técnico: {"week", "num", "dias": [{"id",
-    "curto", "data", "hoje"}], "pessoas": [{"id", "nome", "eu", "dias": {dia: [cartão]}}], "n", "feitas", "fora"}. Um cartão
-    por OS, pessoa e dia (o arquivo traz uma linha por ativo). `fora` = as OS dele em usina que não está na lista dele: a
-    tela só diz quantas são. None = a semana ainda não foi publicada."""
+    """A semana corrente (0) ou a próxima (1) da programação do PCM nas usinas da equipe: {"week", "num", "de", "ate", "dias":
+    [{"id", "data", "hoje"}], "rows": as linhas do arquivo, com `_uid`, `_tid` e `_quem`, "pessoas": uma por pessoa, "hoje": as
+    OS dele hoje, "n", "feitas", "fora"}. `fora` = as OS dele em usina que não é da equipe: a tela só diz quantas são. None = a
+    semana ainda não foi publicada."""
     from ...dados.programacao import _pessoa
     from ...pcm import fonte, historico_banco, quadro
     from ...pcm import semana as S
@@ -71,23 +81,38 @@ def semana(b, pid: int, uids: set[int], qual: int = 0) -> dict | None:
     sem = S.achar(lei.dados, week)
     if not sem:
         return None
-    pessoas, colegas = _pessoas(b), tecnicos.equipe(current_app, pid)
+    ids, eq = _pessoas(b), equipe(b, uids)
     seg = historico_banco.segunda(week)
     dia_da = {d: seg + timedelta(days=i) for i, d in enumerate(quadro.DIAS)}
-    grupos: dict[tuple, dict] = {}
-    fora = set()
+    rows, fora = [], set()
     for r in sem.get("rows") or ():
-        tid, d = _pessoa(pessoas, r.get("resp_os") or ""), quadro.dia_de(r.get("dia"))
-        if tid not in colegas or not d:
-            continue
-        uid = b.lig.usina(r.get("usina") or "", r.get("codigo") or "")[0]
-        if uid not in uids:
-            if tid == pid:
-                fora.add(str(r.get("os_id") or ""))
-            continue
+        d, quem = quadro.dia_de(r.get("dia")), str(r.get("resp_os") or "").strip()
+        tid = _pessoa(ids, quem)
+        uid = b.lig.usina(r.get("usina") or "", r.get("codigo") or "")[0] if d else None
+        if uid in eq["usinas"]:
+            rows.append({**r, "_uid": uid, "_tid": tid, "_dia": d,
+                         "_quem": "Você" if tid == pid else eq["pessoas"].get(tid) or visao.nome_curto(quem) or "Sem técnico"})
+        elif tid == pid and d:
+            fora.add(str(r.get("os_id") or ""))
+    minhas = _por_os([r for r in rows if r["_tid"] == pid], b, dia_da, dia_hoje)
+    # o sábado e o domingo só quando há tarefa neles: a semana de cinco dias não ganha duas colunas vazias
+    com = {r["_dia"] for r in rows}
+    dias = [d for i, d in enumerate(quadro.DIAS) if i < 5 or d in com]
+    return {"week": week, "num": num, "de": f"{seg:%d/%m}", "ate": f"{dia_da[dias[-1]]:%d/%m}",
+            "dias": [{"id": d, "data": f"{dia_da[d]:%d/%m}", "hoje": dia_da[d] == dia_hoje} for d in dias],
+            "rows": rows, "pessoas": _resumo_da_equipe(rows, eq["pessoas"], pid, b, dia_da, dia_hoje),
+            "responsaveis": eq["responsaveis"], "hoje": [g for g in minhas if g["hoje"]],
+            "n": len(minhas), "feitas": sum(1 for g in minhas if g["feita"]), "fora": len(fora)}
+
+
+def _por_os(rows: list[dict], b, dia_da: dict, dia_hoje: date) -> list[dict]:
+    """Um item por OS e dia (o arquivo traz uma linha por tarefa e ativo), na ordem do dia e da hora."""
+    from ...pcm import quadro
+    grupos: dict[tuple, dict] = {}
+    for r in rows:
         os_ = visao.D._id(r.get("os_id"))
-        g = grupos.setdefault((tid, d, os_), {"os": os_, "tarefas": [], "estados": [], "ini": "", "fim": "", "usina_id": uid,
-                                              "usina": b.por_id[uid].get("nome") or quadro.usina_curta(r.get("usina"))})
+        g = grupos.setdefault((r["_dia"], os_), {"os": os_, "dia": r["_dia"], "tarefas": [], "estados": [], "ini": "", "fim": "",
+                                                 "usina": (b.por_id.get(r["_uid"]) or {}).get("nome") or quadro.usina_curta(r.get("usina"))})
         t = quadro.nome_da_tarefa(r.get("tarefa")) or str(r.get("tarefa") or "")
         if t and t not in g["tarefas"]:
             g["tarefas"].append(t)
@@ -95,30 +120,47 @@ def semana(b, pid: int, uids: set[int], qual: int = 0) -> dict | None:
         ini, fim = str(r.get("h_ini") or "")[:5], str(r.get("h_fim") or "")[:5]
         g["ini"] = min(x for x in (g["ini"], ini) if x) if g["ini"] or ini else ""
         g["fim"] = max(g["fim"], fim)
-    por: dict[int, dict] = {}
-    for (tid, d, _os), g in grupos.items():
-        est = _estado_da_os(g.pop("estados"))
-        rot, cor = SITUACAO_PROG[est]
-        if est == "Não iniciada" and dia_da[d] < dia_hoje:
-            rot, cor = "Não feita", "critico"
-        ts = g.pop("tarefas")
+    for g in grupos.values():
+        est, ts, quando = _estado_da_os(g.pop("estados")), g.pop("tarefas"), dia_da[g["dia"]]
+        rot, cor = ("Não feita", "critico") if est == "Não iniciada" and quando < dia_hoje else SITUACAO_PROG[est]
         g.update(titulo=(ts[0] if ts else "Tarefa sem nome") + (f" e mais {len(ts) - 1}" if len(ts) > 1 else ""),
-                 situacao=rot, cor=cor, feita=est == "Finalizada", dia=d, meu=tid == pid)
-        por.setdefault(tid, {}).setdefault(d, []).append(g)
-    for dias in por.values():
-        for l in dias.values():
-            l.sort(key=lambda g: (g["ini"] or "99", g["os"] or 0))
-    # o sábado e o domingo só quando há OS neles: a semana de cinco dias não ganha duas colunas vazias
-    com = {d for dias in por.values() for d in dias}
-    ids = [d for i, d in enumerate(quadro.DIAS) if i < 5 or d in com]
-    minhas = [g for l in por.get(pid, {}).values() for g in l]
-    ordem = sorted(colegas, key=lambda p: (p != pid, colegas[p].lower()))
-    return {"week": week, "num": num, "de": f"{seg:%d/%m}", "ate": f"{dia_da[ids[-1]]:%d/%m}",
-            "dias": [{"id": d, "curto": quadro.CURTO_DIA[d], "data": f"{dia_da[d]:%d/%m}", "hoje": dia_da[d] == dia_hoje}
-                     for d in ids],
-            "pessoas": [{"id": p, "nome": "Você" if p == pid else colegas[p], "eu": p == pid, "dias": por.get(p, {})}
-                        for p in ordem if p == pid or p in por],
-            "n": len(minhas), "feitas": sum(1 for g in minhas if g["feita"]), "fora": len(fora)}
+                 situacao=rot, cor=cor, feita=est == "Finalizada", hoje=quando == dia_hoje)
+    return sorted(grupos.values(), key=lambda g: (dia_da[g["dia"]], g["ini"] or "99", g["os"] or 0))
+
+
+def _resumo_da_equipe(rows: list[dict], pessoas: dict[int, str], pid: int, b, dia_da: dict, dia_hoje: date) -> list[dict]:
+    """[{"nome", "eu", "hoje": as usinas de hoje, "n": as OS da semana}]: ele primeiro, depois quem tem OS hoje. Quem está na
+    programação sem ser técnico no Nexus também entra, pelo nome do arquivo. Nada que compare um com o outro: nem nota, nem
+    ponto, nem quantas cada um fez."""
+    de: dict[str, list] = {"Você": [], **{n: [] for p, n in pessoas.items() if p != pid}}
+    for r in rows:
+        if r["_quem"] != "Sem técnico":
+            de.setdefault(r["_quem"], []).append(r)
+    out = []
+    for nome, rs in de.items():
+        oss = _por_os(rs, b, dia_da, dia_hoje)
+        out.append({"nome": nome, "eu": nome == "Você", "hoje": list(dict.fromkeys(g["usina"] for g in oss if g["hoje"])),
+                    "n": len({g["os"] for g in oss})})
+    return sorted(out, key=lambda p: (not p["eu"], not p["hoje"], not p["n"], p["nome"].lower()))
+
+
+def kanban(sem: dict, uids: set[int], so_minhas: bool, os_abre: bool) -> dict:
+    """O quadro da semana, pelo motor do Quadro do PCM (`pcm.quadro.montar`), para o mesmo `pcm/_quadro_kanban.html`, só
+    leitura. A OS abre (`abre`) só na usina que é dele; a dos colegas em outra usina da equipe fica no cartão."""
+    from ...pcm import quadro
+    rows = [r for r in sem["rows"] if not so_minhas or r["_quem"] == "Você"]
+    q = quadro.montar({"week": sem["week"], "rows": rows, "pendentes": []}, [], {}, todos=True)
+    por = {c["id"]: c for c in q["colunas"]}
+    q["colunas"] = []
+    for d in sem["dias"]:
+        c = por.get(d["id"]) or {"id": d["id"], "nome": quadro.NOMES_DIA[d["id"]], "n": 0, "horas": "0 h", "carga": 0, "cartoes": []}
+        for k in c["cartoes"]:
+            k.update(abre=os_abre and k["os"].isdigit() and k["uid"] in uids, eq="", tec=k["_r"]["_quem"], frep=False)
+        c.update(data=d["data"], hoje=d["hoje"], novas=None)            # "criada após o plano" é assunto do PCM
+        q["colunas"].append(c)
+    q["tecnicos"] = sorted({r["_quem"] for r in rows}, key=lambda n: (n != "Você", n.lower()))
+    q["usinas"] = sorted({quadro.usina_curta(r.get("usina")) for r in rows}, key=str.lower)
+    return q
 
 
 def _estado_da_os(estados: list[str]) -> str:
@@ -131,13 +173,6 @@ def _estado_da_os(estados: list[str]) -> str:
     if "Pausada" in s:
         return "Pausada"
     return "Em progresso" if "Finalizada" in s else "Não iniciada"
-
-
-def do_dia(sem: dict | None) -> list[dict]:
-    """Os cartões de hoje da própria pessoa."""
-    dia = next((d["id"] for d in (sem or {}).get("dias", ()) if d["hoje"]), None)
-    eu = next((p for p in (sem or {}).get("pessoas", ()) if p["eu"]), None)
-    return (eu or {"dias": {}})["dias"].get(dia, []) if dia else []
 
 
 # ── as OS abertas das usinas ─────────────────────────────────────────────────────────────────────────────────────────
@@ -220,22 +255,35 @@ SITUACAO_USINA = {"abaixo": ("Abaixo", "critico"), "sem_leitura": ("Sem leitura"
                   "sem_sol": ("Sem sol", "neutro")}
 
 
+def _aviso_do_tempo_real(est: dict) -> str:
+    """Por que nenhuma usina tem leitura; "" quando o tempo real veio. A plataforma monta sozinha das 5h às 19h."""
+    if est["tr_erro"]:
+        return "O tempo real não respondeu agora."
+    if est.get("tr_montando"):
+        return "O tempo real das usinas ainda não está pronto. Durante o dia, ele volta sozinho em alguns minutos."
+    return ""
+
+
 def usinas(pid: int, uids: set[int]) -> dict:
     """A lista "Minhas usinas" do App (`perf_campo.lista`), já na ordem de atenção, só com as usinas do portão."""
     from ...campo import perf_campo as P
     est = P.estado(current_app.config)
     linhas = [x for x in P.lista(est, pid, "minhas", False)["usinas"] if x["id"] in uids]
+    aviso = _aviso_do_tempo_real(est)
     for x in linhas:
         x["rotulo"], x["cor"] = SITUACAO_USINA.get(x["sit"], ("Sem leitura", "alerta"))
+        if aviso:       # o aviso no alto já explica: a mesma frase em cada linha só repete
+            x["motivo"] = " · ".join(t for t in (x["motivo"] or "").split(" · ") if t != P.NAO_TROUXE)
         # na tabela o número de chamados tem coluna própria: a observação fica sem ele
         x["obs"] = " · ".join(t for t in (x["motivo"] or "").split(" · ") if not re.fullmatch(r"\d+ chamados? abertos?", t))
     return {"linhas": linhas, "leitura": f"{est['agora']:%H:%M}", "contagens": P.contagens(linhas),
-            "aviso": "O tempo real não respondeu agora." if est["tr_erro"] else ""}
+            "aviso": aviso}
 
 
 def usina(uid: int) -> dict:
     from ...campo import perf_campo as P
-    d = P.detalhe(P.estado(current_app.config), uid)
+    est = P.estado(current_app.config)
+    d = {**P.detalhe(est, uid), "aviso": _aviso_do_tempo_real(est)}
     d["usina"]["rotulo"], d["usina"]["cor"] = SITUACAO_USINA.get(d["usina"]["sit"], ("Sem leitura", "alerta"))
     return d
 

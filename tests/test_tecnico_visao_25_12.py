@@ -11,7 +11,7 @@ from datetime import timedelta
 import pytest
 from test_campo_ranking_pontos import _linha as _placar
 from test_campo_responsaveis import _tarefa as _os
-from test_campo_visao import (CHAVE, CHAVE_CADASTRO, HOJE, _aba, _pessoas, _pt, _ronda, banco)  # noqa: F401
+from test_campo_visao import (CHAVE, CHAVE_CADASTRO, HOJE, USINAS, _aba, _pessoas, _pt, _ronda, banco)  # noqa: F401
 from test_hseq_extintores import _atribuicao
 from test_hseq_sem_apr import _apr
 
@@ -50,7 +50,9 @@ def _prog(os_, usina, codigo, quem, dia=None, status="Não Iniciada", **kw):
 
 @pytest.fixture
 def campo(app, banco, tmp_path, monkeypatch):          # noqa: F811
-    """O técnico 1 na Altair; o colega da mesma equipe na Altair e na Brodowski 1; o técnico de outra equipe na Coração 1."""
+    """O técnico 1 na Altair; o colega da mesma equipe na Altair e na Brodowski 1; o técnico de outra equipe na Coração 1. A
+    equipe é a do Responsável UFV: a Altair e a Brodowski 1 são do 90; a Coração 1, do 91."""
+    _aba(banco, "cadastro_nexus", "usinas", [dict(u, responsavel_om_id={1: 90, 2: 90, 3: 91}.get(u["usina_id"])) for u in USINAS])
     cofre = Cofre(CHAVE_CADASTRO)
     email = {1: EU, 2: COLEGA, 4: OUTRO}
     _aba(banco, "cadastro_nexus", "pessoas", [
@@ -295,14 +297,44 @@ def test_as_telas_mostram_o_dele_e_nada_de_outro(eu):
             assert alheio not in texto, (t, alheio)
 
 
-def test_a_semana_um_cartao_por_os_e_a_equipe_so_nas_usinas_dele(eu):
-    minha = _txt(eu, "/t/tecnico/programacao")
-    assert minha.count("OS 901") == 1 and "e mais" not in minha
-    assert "Tarefa do colega" not in minha
-    assert "1 OS sua nesta semana é de usina que ainda não está ligada a você" in minha and "913" not in minha
-    equipe = _txt(eu, "/t/tecnico/programacao?ver=equipe")
-    assert "OS 911" in equipe and "Tarefa do colega noutra usina" not in equipe     # a Brodowski 1 não é dele
+def test_a_semana_abre_na_equipe_inteira_no_kanban_do_pcm(eu):
+    """Levi, 25/12/2026: "o cara entra pelo e-mail dele e já mostra a equipe dele inteira" e "a programação eu quero no mesmo
+    estilo que a gente tem na programação semanal". A equipe = as usinas do mesmo Responsável UFV."""
+    html = _html(eu, "/t/tecnico/programacao")
+    texto = _txt(eu, "/t/tecnico/programacao")
+    cartoes = re.findall(r'<(a|div) class="q-cartao([^"]*)"(.*?)</\1>\s*(?=<|$)', html, re.S)
+    assert html.count('class="q-cartao ') == 5                                # um por tarefa, como no Quadro do PCM: 901 (2), 911, 912, 913
+    assert "Tarefa do colega noutra usina" in texto and "Minha em usina que não é minha" in texto
+    assert "OS 903" not in texto and "Tarefa de outra equipe" not in texto     # o Responsável UFV é outro
+    assert cartoes and "draggable" not in html and "data-cartao" not in html   # só leitura: sem arrastar nem reprogramar
+    assert "/t/tecnico/os/911" in html                                         # a OS da usina dele abre
+    assert "/t/tecnico/os/912" not in html and "/t/tecnico/os/913" not in html  # a de usina que não é dele, não
+    for dia in ("Segunda", "Terça", "Quarta", "Quinta", "Sexta"):
+        assert f"{dia} " in texto                                              # os cinco dias, com ou sem tarefa
+    assert html.count("q-col--hoje") == 1
+
+
+def test_a_semana_so_a_minha(eu):
+    texto = _txt(eu, "/t/tecnico/programacao?ver=minha")
+    assert texto.count("OS 901") == 2 and "Tarefa do colega" not in texto and "Minha em usina que não é minha" in texto
     assert "ainda não foi publicada" in _txt(eu, "/t/tecnico/programacao?semana=proxima")
+
+
+def test_a_minha_os_fora_das_usinas_da_equipe_so_e_contada(eu, banco):          # noqa: F811
+    _aba(banco, "cadastro_nexus", "usinas", [dict(u, responsavel_om_id={1: 90, 2: 91, 3: 91}.get(u["usina_id"])) for u in USINAS])
+    visao.limpar()
+    texto = _txt(eu, "/t/tecnico/programacao")
+    assert "1 OS sua nesta semana é de usina que ainda não está ligada a você" in texto
+    assert "OS 913" not in texto and "OS 912" not in texto
+
+
+def test_o_inicio_ja_mostra_a_equipe(eu):
+    html = _html(eu, "/t/tecnico/inicio")
+    bloco = html[html.index('id="vt-eq"'):]
+    bloco = bloco[:bloco.index("</section>")]
+    assert "Você" in bloco and "Técnico Souza" in bloco and "Lima" not in bloco
+    assert "tecnico=" in bloco and "ver=equipe" not in bloco                   # leva à semana daquela pessoa
+    assert not re.search(r"\bpontos?\b|\bnota\b|qualidade", bloco)             # nada que avalie o colega
 
 
 def test_as_os_a_em_meu_nome_e_as_das_usinas(eu):
@@ -318,6 +350,20 @@ def test_a_observacao_da_usina_nao_repete_o_numero_de_chamados(eu, monkeypatch):
     monkeypatch.setattr(perf_campo, "estado", lambda cfg, forcar=False: est)
     linha = re.search(r"<tr data-vt-ir.*?</tr>", _html(eu, "/t/tecnico/usinas"), re.S).group(0)
     assert "chamado aberto" not in linha and '<td data-rot="Chamados">1</td>' in linha
+
+
+@pytest.mark.parametrize("estado, aviso", [({"tr_montando": True}, "ainda não está pronto"), ({"tr_erro": "x"}, "não respondeu agora")])
+def test_sem_o_tempo_real_a_tela_diz_por_que(eu, monkeypatch, estado, aviso):
+    """25/12/2026, em produção: com a plataforma recém-reiniciada, todas as usinas saíam "Sem leitura" sem o motivo, e o
+    número de usinas abaixo era 0, como se estivessem todas bem."""
+    est = {**_tempo_real(), "tr": {}, "chamados": {1: [{"os": 1, "ativo": "Inversor 1", "dias": 3}]}, **estado}
+    monkeypatch.setattr(perf_campo, "estado", lambda cfg, forcar=False: est)
+    for url in ("/t/tecnico/usinas", "/t/tecnico/usinas?ver=mapa", "/t/tecnico/usinas/1", "/t/tecnico/inicio"):
+        t = _txt(eu, url)
+        assert t.count(aviso) == 1 and "não trouxe esta usina" not in t, url          # uma vez só, no alto, e não em cada linha
+    for url in ("/t/tecnico/usinas", "/t/tecnico/inicio"):
+        assert re.search(r"abaixo\s+–", _txt(eu, url), re.I), url                     # nunca 0: nada foi lido
+    assert "1 chamado aberto" in _txt(eu, "/t/tecnico/inicio")                        # o que se sabe continua
 
 
 def test_a_qualidade_da_ronda_so_na_propria(eu):
@@ -445,6 +491,56 @@ def test_o_card_da_os_sem_a_nota_no_texto_da_ronda(eu, monkeypatch):
     d, _sub, _os = OC.modelo_pdf(OC.ler(501, {1}, None, esconder=OC.anexo_pessoal), cru)
     assert "qualidade" not in str(d).lower() and "duração real" in d["tarefas"][0]["nota"]        # a nota da tarefa, no PDF
     assert "qualidade 71%" in str(OC.ler(501, {1}, None))                    # o do cliente segue inteiro
+
+
+@pytest.mark.parametrize("corpo, tipo, nome, jeito", [
+    (b"\xff\xd8\xff\xe0" + b"x" * 40, "image/jpeg", "Portao.jpg", "inline"),
+    (b"\x89PNG\r\n\x1a\n" + b"x" * 40, "image/png", "Portao.png", "inline"),
+    (b"%PDF-1.7\n" + b"x" * 40, "application/pdf", "Portao.pdf", "inline"),
+    (b"<svg onload=alert(1)>" + b"x" * 40, "binary/octet-stream", "Portao", "attachment"),
+])
+def test_o_anexo_da_os_abre_na_aba_pelo_que_o_arquivo_e(eu, monkeypatch, corpo, tipo, nome, jeito):
+    """OS 22051, 25/12/2026: o armazenamento do Fracttal entrega tudo como binary/octet-stream, e o clique baixava um arquivo
+    sem extensão em vez de abrir a foto."""
+    import requests
+
+    from nexus.campo import os_completa as OC
+
+    class Resp:
+        content, headers = corpo, {"Content-Type": "binary/octet-stream"}
+
+        def raise_for_status(self):
+            pass
+    monkeypatch.setattr(OC, "_guardado", lambda *a, **k: {"anexos": [{"description": "Portao", "value": "https://arquivo.falso/0"}]})
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Resp())
+    r = eu.get("/t/tecnico/os/501/anexo/0")
+    assert (r.status_code, r.mimetype, r.data) == (200, tipo, corpo)
+    assert r.headers["Content-Disposition"] == f"{jeito}; filename*=UTF-8''{nome}"
+
+
+def test_os_dois_quadros_de_anexo_da_os_abrem_as_fotos(eu, monkeypatch):
+    """OS 22051, 25/12/2026: "17 anexos das subtarefas e 2 de OS. Eu não consigo abrir nenhum dos dois"."""
+    from nexus.campo import fracttal
+    from nexus.campo import os_completa as OC
+    foto = lambda d, i: {"description": d, "value": f"https://arquivo.falso/{i}.jpg", "id_work_order_task": 7}        # noqa: E731
+    cru = {"tarefas": [{"wo_folio": "501", "id_work_order": 9, "id_work_orders_tasks": 7, "id_status_work_order": 1,
+                        "description": "Troca do cabo"}],
+           "subtarefas": [{"id_work_order_task": 7, "description": "Foto do cabo novo", "id_task_form_item_type": 1}],
+           "uids": {1}, "nomes": ["Altair"], "anexos": [foto("Foto do cabo novo", 0), foto("Portão", 1)]}
+    monkeypatch.setattr(fracttal, "configurado", lambda: True)
+    monkeypatch.setattr(OC, "_guardado", lambda *a, **k: cru)
+    monkeypatch.setattr(OC, "_solicitacao", lambda wid: "")
+
+    def quadros(html):
+        return re.findall(r'<details class="det-card det-anexo-q ([va])".*?</details>', html, re.S), re.findall(
+            r'<details class="det-card det-anexo-q [va]"(.*?)</details>', html, re.S)
+    quais, dentro = quadros(eu.get("/t/tecnico/os/501?parcial=1").get_data(as_text=True))
+    assert quais == ["v", "a"]
+    assert "/os/501/anexo/0" in dentro[0] and "/anexo/1" not in dentro[0]     # o das subtarefas abre a galeria delas
+    assert "/os/501/anexo/1" in dentro[1] and "/anexo/0" not in dentro[1]
+    cru["anexos"] = cru["anexos"][:1]
+    quais, _ = quadros(eu.get("/t/tecnico/os/501?parcial=1").get_data(as_text=True))
+    assert quais == ["v"]                                                    # sem anexo, o quadro não promete abrir
 
 
 def test_a_apr_do_colega_na_mesma_os_nao_sai_no_lugar_da_dele(monkeypatch):

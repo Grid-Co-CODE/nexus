@@ -348,6 +348,12 @@ def test_o_tempo_real_vem_pela_ponte_e_sem_ela_e_sem_leitura(monkeypatch):
     assert pedidos[0]["headers"]["X-Nexus-Leitura"] == "x" and not pedidos[0]["params"]     # nada de force
     VC.ler_tempo_real(cfg)
     assert len(pedidos) == 1                                              # guardado 2 min
+    assert d["montando"] is False
+    # a plataforma que acabou de reiniciar responde 200 sem usina nenhuma (25/12/2026): não é erro, é "ainda não montou"
+    monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, {"aquecendo": True, "grupos": [], "cache_ts": None}))
+    VC.limpar()
+    frio = VC.ler_tempo_real(cfg)
+    assert frio["montando"] is True and frio["usinas"] == [] and not frio["erro"]
     monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, corpo, ok=False))
     VC.limpar()
     assert VC.ler_tempo_real(cfg)["erro"]                                 # a plataforma que não confirma a chave

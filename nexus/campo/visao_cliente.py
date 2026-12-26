@@ -435,10 +435,11 @@ _TR = {"t": 0.0, "dados": None, "erro": ""}
 
 
 def ler_tempo_real(cfg) -> dict:
-    """{"usinas": [as linhas do tempo real], "cache_ts", "idade_s", "erro"} pela ponte só de leitura (`X-Nexus-Leitura`:
+    """{"usinas": [as linhas do tempo real], "cache_ts", "idade_s", "erro", "montando"} pela ponte só de leitura (`X-Nexus-Leitura`:
     a plataforma serve o que já montou e não fala com a API PV; o `force` nunca vai). Guardado 2 min: a Entrada da
     plataforma é refeita de 30 em 30 min. Sem a ponte configurada, ou sem resposta: `erro` e nenhuma usina (a tela diz
-    "sem leitura", nunca parada)."""
+    "sem leitura", nunca parada). `montando`: a plataforma reiniciou e ainda não montou a leitura (`aquecendo`): responde
+    200 sem usina nenhuma. Ela monta sozinha das 5h às 19h; à noite, quando alguém abre uma tela dela."""
     import threading
     import time as _t
     from ..performance import ponte
@@ -447,7 +448,7 @@ def ler_tempo_real(cfg) -> dict:
         if _TR["dados"] is not None and _t.monotonic() - _TR["t"] < TR_VALIDADE_S:
             return _TR["dados"]
         url, token = cfg.get("NEXUS_PLATAFORMA_URL"), cfg.get("NEXUS_PLATAFORMA_TOKEN")
-        out = {"usinas": [], "cache_ts": "", "idade_s": None, "erro": ""}
+        out = {"usinas": [], "cache_ts": "", "idade_s": None, "erro": "", "montando": False}
         if not url or not token:
             out["erro"] = "o tempo real da plataforma não está ligado neste servidor"
         else:
@@ -460,7 +461,8 @@ def ler_tempo_real(cfg) -> dict:
                     d = r.json()
                     out.update(usinas=[u for g in d.get("grupos") or [] for u in g.get("usinas") or []
                                        if isinstance(u, dict)],
-                               cache_ts=str(d.get("cache_ts") or ""), idade_s=d.get("idade_s"))
+                               cache_ts=str(d.get("cache_ts") or ""), idade_s=d.get("idade_s"),
+                               montando=bool(d.get("aquecendo")))
             except Exception as e:      # noqa: BLE001 — sem o tempo real, a tela segue com "sem leitura"
                 out["erro"] = f"o tempo real não respondeu ({type(e).__name__})"
         _TR.update(t=_t.monotonic(), dados=out)

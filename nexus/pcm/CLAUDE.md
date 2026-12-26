@@ -2530,7 +2530,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   só filtradas (até 150) ou a pedido (`pend=1`, 1,4 MB): os seletores de dia e turno saem de um `<template>` clonado pelo
   JS, e a lista de tarefas de cada OS vai uma vez em `oss` (antes, em cada cartão: 4,4 MB).
 - **Em pedaços (30/11/2026, para a Minha equipe; Levi: "vai estar escrito ali qual é a equipe"):** o kanban e o `cartao_fama`
-  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcionais, `mostrar_equipe` e `me_notas_por_dia`); a fila de reprogramação,
+  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcionais, `mostrar_equipe`, `me_notas_por_dia` e `so_leitura`, a Programação do técnico, sem arrastar nem reprogramar); a fila de reprogramação,
   a janela da OS e o aviso, em `_quadro_janela.html` (usa `destino`, `pode`, `sem`, `rodada`, `filtros`, `raiz` e, opcional,
   `volta_equipe`, que vira um `hidden` no formulário da fila). O `quadro.html` só os inclui: o Quadro do PCM renderiza igual.
   O cartão de `montar` leva `uid`/`tid` (as chaves `_uid`/`_tid` que a Minha equipe põe na linha; vazias no PCM), `eq` (a

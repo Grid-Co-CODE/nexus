@@ -22,7 +22,7 @@ _log = logging.getLogger("nexus.campo.tecnicos")
 TTL_S = 300                 # o PCM tirou a usina: a pessoa deixa de ver em até isso
 RECARGA_S = 30              # a leitura que falhou não se repete a cada clique
 ESPERA_S = 8                # o mesmo prazo das outras leituras do portão (`setor_telas.PRAZO_S`)
-_VAZIO = {"por_email": {}, "por_id": {}, "usinas": {}, "codigo": {}, "equipe": {}}
+_VAZIO = {"por_email": {}, "por_id": {}, "usinas": {}, "codigo": {}}
 _ESTADO = {"em": 0.0, "tentou_em": 0.0, **_VAZIO}
 _TRAVA = threading.Lock()   # uma montagem por vez
 _ACABOU = threading.Event() # a montagem em curso terminou, bem ou mal: solta quem espera a 1ª
@@ -38,7 +38,7 @@ def limpar() -> None:
 
 def _montar(cfg) -> dict:
     """{"por_email": {e-mail: pessoa_id}, "por_id": {pessoa_id: nome}, "usinas": {pessoa_id: {usina_id}},
-    "codigo": {pessoa_id: o código dela nos livros do App}, "equipe": {pessoa_id: equipe_id}}. O e-mail repetido em duas
+    "codigo": {pessoa_id: o código dela nos livros do App}}. O e-mail repetido em duas
     fichas não é de ninguém, também quando a outra ficha não é de técnico: senão ela abriria a visão dele."""
     from ..cadastro.cifra import CifraErro, Cofre
     from ..cadastro.ligacao_campo import codigo_da_pessoa
@@ -54,7 +54,7 @@ def _montar(cfg) -> dict:
     fichas = visao._livro("cadastro_nexus", "pessoas")
     if not fichas:
         raise SemLeitura("o cadastro de pessoas veio vazio")
-    cofre, por_id, emails, equipe = Cofre(cfg.get("NEXUS_CHAVE_CADASTRO")), {}, {}, {}
+    cofre, por_id, emails = Cofre(cfg.get("NEXUS_CHAVE_CADASTRO")), {}, {}
     for p in fichas:
         pid = D._id(p.get("pessoa_id"))
         if (not p.get("sensivel_cifrado") or str(p.get("excluido") or "").strip().lower() == "sim"
@@ -69,9 +69,8 @@ def _montar(cfg) -> dict:
             emails.setdefault(email, set()).add(pid)
         if pid in usinas:
             por_id[pid] = visao.nome_curto(s.get("nome_padrao") or s.get("nome")) or f"Pessoa {pid}"
-            equipe[pid] = D._id(p.get("equipe_id"))
     por_email = {e: next(iter(ps)) for e, ps in emails.items() if len(ps) == 1 and ps <= por_id.keys()}
-    return {"por_email": por_email, "por_id": por_id, "equipe": equipe,
+    return {"por_email": por_email, "por_id": por_id,
             "usinas": {pid: us for pid, us in usinas.items() if pid in por_id},
             "codigo": {pid: codigo_da_pessoa(cfg.get("NEXUS_PESSOA_HMAC"), e) or "" for e, pid in por_email.items()}}
 
@@ -149,10 +148,7 @@ def codigo(app, pid) -> str:
     return str(_pronto(app)["codigo"].get(pid) or "") if pid else ""
 
 
-def equipe(app, pid) -> dict[int, str]:
-    """{pessoa_id: nome} de quem executa na mesma equipe do cadastro, com a própria pessoa. Sem equipe na ficha, só ela."""
+def das_usinas(app, uids: set[int]) -> dict[int, str]:
+    """{pessoa_id: nome} de quem executa em alguma destas usinas."""
     est = _pronto(app)
-    if pid not in est["por_id"]:
-        return {}
-    eq = est["equipe"].get(pid)
-    return {p: n for p, n in est["por_id"].items() if p == pid or (eq and est["equipe"].get(p) == eq)}
+    return {p: n for p, n in est["por_id"].items() if uids & set(est["usinas"].get(p) or ())}

@@ -371,8 +371,16 @@ def _baixar(url: str) -> bytes:
     return r.content
 
 
+_EXTENSAO = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic",
+             "application/pdf": ".pdf", "video/mp4": ".mp4", "video/webm": ".webm", "video/3gpp": ".3gp",
+             "video/quicktime": ".mov"}
+
+
 def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None, esconder=None) -> tuple[bytes, str, str]:
-    """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador."""
+    """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador. O tipo e a
+    extensão saem dos primeiros bytes: o armazenamento do Fracttal diz `binary/octet-stream` para tudo, e a foto baixava
+    sem extensão em vez de abrir (OS 22051, 25/12/2026)."""
+    from ..sso.esquema import tipo_do_arquivo
     cru = _guardado(folio, usinas, b, leitor)
     if not (0 <= i < len(cru["anexos"])) or (esconder and esconder(cru["anexos"][i].get("description"))):
         raise OSDeOutro(folio)
@@ -381,9 +389,11 @@ def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None, esconder=
     r.raise_for_status()
     if len(r.content) > ARQUIVO_MAX:
         raise OSDeOutro(folio)
-    tipo = r.headers.get("Content-Type", "application/octet-stream").split(";")[0].strip() or "application/octet-stream"
+    tipo = (tipo_do_arquivo(r.content[:32]) or r.headers.get("Content-Type", "").split(";")[0].strip()
+            or "application/octet-stream")
     desc, _gps = nota_fracttal.descricao_da_foto(cru["anexos"][i].get("description"))
-    return r.content, tipo, desc or "Anexo"
+    nome, ext = (desc or "Anexo")[:75], _EXTENSAO.get(tipo, "")
+    return r.content, tipo, nome if nome.lower().endswith((ext, ".jpeg") if ext == ".jpg" else ext) else nome + ext
 
 
 def modelo_pdf(card: dict, cru: dict) -> tuple[dict, list, list]:
