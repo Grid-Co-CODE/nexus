@@ -278,8 +278,8 @@ def test_a_secao_mostra_os_setores_e_a_arvore_do_menu(app, setores, logado):
     assert '<span class="det">vê tudo' not in html
     assert re.search(r'<span class="nome">Administrador</span>\s*<span class="det">%d de ' % n_todos, html)
     # a Caixa de entrada é de todo setor (03/11/2026): marcada e presa, como a do dono. A tela só do cliente (a Visão do
-    # cliente, 09/11/2026) não se marca para um setor da Grid
-    assert html.count('<input type="checkbox" name="tela"') + html.count('<input type="checkbox" data-do-setor')         == sum(len([s for s in t.telas if not s.so_do_cliente]) for t in app.extensions["nexus_torres"])
+    # cliente, 09/11/2026) não se marca para um setor da Grid, nem as da visão do técnico (25/12/2026)
+    assert html.count('<input type="checkbox" name="tela"') + html.count('<input type="checkbox" data-do-setor')         == sum(len([s for s in t.telas if not s.so_do_cliente and not s.do_tecnico]) for t in app.extensions["nexus_torres"])
     assert "Todo setor vê esta tela sem marcar" in html
     assert 'value="performance/coletas/recoleta"' in html and 'value="cos/mesa"' in html
     adm = logado.get(URL + f"?setor={ADMINISTRADOR}").get_data(as_text=True)                  # o setor "Administrador": caixas
@@ -395,7 +395,10 @@ def test_acessos_enxuta_07_11(app, setores, logado):
     assert "Marque o que cada setor vê no menu" not in html and "Pré-carga:" not in html
     assert 'class="cad-numeros' not in html
     matriz = html[html.index('id="ace-matriz"'):]
+    assert 'data-torre="tecnico"' not in matriz                      # as do técnico, só no setor dele (25/12/2026)
     for t in app.extensions["nexus_torres"]:
+        if t.id == "tecnico":
+            continue
         caixa = matriz[matriz.index(f'<fieldset class="ace-torre" data-torre="{t.id}"'):]
         caixa = caixa[:caixa.index("</fieldset>")]
         # depois: "recolha todos os setores mesmo... pode ter um botão de expandir todos também!"

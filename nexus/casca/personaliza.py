@@ -35,7 +35,8 @@ PALETAS = (
 
 def tem() -> bool:
     """Quem personaliza: quem entrou e é da Grid. O cliente e o administrador no Modo cliente ficam com o de sempre."""
-    return bool(session.get("logado")) and session.get("via") != "cliente" and not setor_telas.em_modo_cliente()
+    return (bool(session.get("logado")) and session.get("via") != "cliente" and not setor_telas.em_modo_cliente()
+            and not setor_telas.visao_de_tecnico())
 
 
 def _do_cookie(nome: str, opcoes: tuple) -> str:
@@ -119,7 +120,7 @@ def amostra(menu: list[dict]) -> dict | None:
 
 
 # ── os números do menu ──
-def contar(menu: list[dict], sino: dict | None, demandas: dict | None) -> None:
+def contar(menu: list[dict], sino: dict | None, demandas: dict | None, do_tecnico: int = 0) -> None:
     """O que espera a pessoa, ao lado da tela (`conta`) e somado na área (`conta`). A Caixa de entrada soma o que o sino
     manda para ela: as demandas, os pedidos ao setor e as menções. Os insights não entram, como não entram no sino (eram
     mais de mil e escondiam o resto)."""
@@ -128,6 +129,7 @@ def contar(menu: list[dict], sino: dict | None, demandas: dict | None) -> None:
         "comando/caixa-de-entrada": (demandas.get("n_demandas") or 0) + (sino.get("n_pedidos") or 0)
                                     + (sino.get("n_mencoes") or 0),
         "comando/contestacoes": demandas.get("n_contestacoes") or 0,
+        "tecnico/caixa": do_tecnico,             # o técnico não tem sino: o número dele vem à parte (25/12/2026)
     }
     for t in menu:
         t["conta"] = 0

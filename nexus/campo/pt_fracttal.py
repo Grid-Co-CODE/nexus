@@ -69,6 +69,7 @@ def pdf(os_, numero, ler=None) -> bytes:
 # 07h42" (+ " v2" na versão de Novo risco da APR do dia; `_aprpdf_nome` do App), no horário de Brasília.
 _APR_QUANDO = re.compile(r"(\d{2})-(\d{2})-(\d{4}) (\d{2})h(\d{2})")
 _BRT = timezone(timedelta(hours=-3))
+APR_FOLGA_S = 90            # o nome do anexo vai até o minuto
 
 
 def _quando_apr(descricao) -> datetime | None:
@@ -79,9 +80,11 @@ def _quando_apr(descricao) -> datetime | None:
         return None
 
 
-def apr_pdf(os_, criada=None, ler=None) -> tuple[bytes, str]:
+def apr_pdf(os_, criada=None, ler=None, exata: bool = False) -> tuple[bytes, str]:
     """(o PDF, a descrição do anexo) da APR da OS. Com mais de uma APR na OS (tarefas ou dias diferentes), a de horário
-    mais perto da criação da PT: a APR que abre a PT nasce junto com ela. SemArquivo quando o App ainda não anexou."""
+    mais perto da criação da PT: a APR que abre a PT nasce junto com ela. SemArquivo quando o App ainda não anexou.
+    `exata` (a visão do técnico, 25/12/2026): `criada` é a hora da própria APR, a mesma que o App escreve no nome do anexo;
+    só vale o anexo dela. Sem isso, com a dele ainda na fila do App, sairia a APR de um colega na mesma OS."""
     alvo = _norm(f"APR OS {os_}")
     cands = [a for a in nota_fracttal.anexos_da_os(os_, ler)
              if a.get("value") and (_norm(a.get("description")) == alvo or _norm(a.get("description")).startswith(alvo + " "))]
@@ -89,8 +92,15 @@ def apr_pdf(os_, criada=None, ler=None) -> tuple[bytes, str]:
         raise SemArquivo(f"a APR da OS {os_} ainda não está nos anexos do Fracttal (o App anexa o PDF minutos depois)")
     if criada:
         ref = (criada.astimezone(_BRT) if criada.tzinfo else criada).replace(tzinfo=None)
-        cands.sort(key=lambda a: abs((_quando_apr(a.get("description")) - ref).total_seconds())
-                   if _quando_apr(a.get("description")) else float("inf"))
+
+        def longe(a):
+            q = _quando_apr(a.get("description"))
+            return abs((q - ref).total_seconds()) if q else float("inf")
+        cands.sort(key=longe)
+        if exata:
+            cands = [a for a in cands if longe(a) <= APR_FOLGA_S]
+    if exata and (not criada or len(cands) != 1):
+        raise SemArquivo(f"a sua APR da OS {os_} ainda não está nos anexos do Fracttal (o App anexa o PDF minutos depois)")
     a = cands[0]
     corpo = _baixar(str(a["value"]), PDF_MAX)
     if not corpo.startswith(b"%PDF"):

@@ -415,6 +415,9 @@ repositório da plataforma): `docs/superpowers/specs/2026-11-12-demandas-entre-s
 Management, ServiceNow): catálogo de temas por setor com o prazo por tema, "respondida" separada de "concluída", a
 conclusão sozinha e o vencido que sobe para o setor; no O&M, a demanda fica presa ao que o campo enxerga (a usina e a OS).
 
+**O técnico de campo também recebe** (25/12/2026): não tem setor, então entra na Nova demanda como o setor virtual Técnicos de campo
+(901), com os temas do setor de quem pede. As regras: `NOVA_DEMANDA.md`, "O técnico de campo como destinatário".
+
 **Os temas padrão e a área Chamados (14/11/2026; `temas_padrao.py`).** Levi: "crie temas padrões para setores [...] o
 que um supervisor solicitaria para o setor? O que o setor poderia solicitar para o supervisor [...] todas essas indicações
 que o Nexus IA pode gerar, transformar em um tema [...] o setor da performance também tem chamados [...] ter a opção de

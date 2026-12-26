@@ -58,6 +58,9 @@ class Tela:
     # celular, tá? Não deve ficar aparecendo no [OS Creator] normal"): a largura decide, no CSS (`li.so-celular`). O endereço
     # abre em qualquer lugar
     so_celular: bool = False
+    # a tela da visão do técnico (25/12/2026, a torre `tecnico`): só no menu do técnico e do administrador no Modo técnico, e
+    # só o setor Técnicos de campo a marca em Base › Acessos. Toda rota dela recorta pela pessoa da sessão
+    do_tecnico: bool = False
 
 
 @dataclass

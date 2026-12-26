@@ -211,6 +211,10 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
   cliente (`setor_telas.em_modo_cliente`, `cliente_da_sessao`), sem sino, e o alto do menu lateral mostra o cliente e o
   "Sair do modo cliente". Quem deixa de ser administrador sai do modo no próximo clique. No template da casca a variável é
   `cliente_modo` (a Visão do cliente passa o seu próprio `modo_cliente`, que venceria a do contexto).
+- **Modo técnico do administrador** (25/12/2026): o mesmo desenho para a visão do técnico de campo. No menu da conta, o card pede
+  a lista (`/t/base/modo-tecnico/...`) e grava `session["modo_tecnico"]`; daí vale o portão do técnico
+  (`setor_telas.portao_tecnico`), com todas as telas dele, marcadas ou não, e só leitura. A regra inteira, inclusive quem é
+  técnico sem ter setor: `nexus/torres/tecnico/CLAUDE.md`.
 - **O que o cliente vê** (08/11/2026, o mockup da Visão do cliente que o Levi mandou: "a ideia é ter uma visão parecida
   com essa para o cliente"): menu lateral próprio (`casca._vista_cliente`): no alto, o cliente e "Acesso de cliente · só
   leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); **o primeiro item é o Início** (`/`, desde 23/12/2026:
@@ -1036,6 +1040,9 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   própria rota dizer a regra (403) a quem não é gestor; cada uma re-confere `quem_ve_o_gestor()`, então abrir os cinco não
   alarga nada. O resto do Nexus segue fechado ao gestor sem setor ("Sem setor"). O gancho tem o próprio try: se
   `gestores.gestor_do_login` falhar, a pessoa perde só a tela do gestor, nunca o acesso do setor.
+- **O técnico de campo não tem setor** (25/12/2026) e mesmo assim entra: quem executa em alguma usina vale como do setor virtual
+  **Técnicos de campo** (`SID.TECNICOS`, 901), com as telas marcadas nele. Sem nenhuma marcada, segue no "Sem setor"
+  (`nexus/torres/tecnico/CLAUDE.md`).
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço
   do menu. Setor novo nasce sem nada marcado. O Salvar relê o banco, grava só o que mudou e troca a aba inteira (o
@@ -1308,7 +1315,8 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
 - **O número vermelho do menu, para todos:** na área fechada, a soma; aberta, ao lado da tela, na coluna do ícone; no
   trilho, no canto do símbolo. É a conta do sino (`_sino` e `_sino_demandas`), para os dois nunca discordarem: a Caixa de
   entrada soma as demandas, os pedidos ao setor e as menções; as Contestações, as sem resposta do setor. Os insights não
-  contam, como no sino. Outra tela com número: uma linha no `contas` do `personaliza.contar`, sempre de uma cópia.
+  contam, como no sino. No menu do técnico, a Caixa de entrada conta as demandas que esperam por ele
+  (`demandas.esperam`, 25/12/2026). Outra tela com número: uma linha no `contas` do `personaliza.contar`, sempre de uma cópia.
 - Prova: `tests/test_personalizacao_23_12.py`.
 
 ## A busca do menu lateral (`static/menu-busca.js`, 14/11/2026)

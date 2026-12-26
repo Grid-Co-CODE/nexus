@@ -3,13 +3,13 @@ import re
 from nexus.torres import descobrir_torres, montar_menu, telas_com_conteudo
 
 
-def test_treze_torres_descobertas():
+def test_catorze_torres_descobertas():
     ids = [t.id for t in descobrir_torres()]
     # eram 14 até 12/11/2026: a torre Contratos e clientes saiu do menu (Levi: "Essa parte de contrato e clientes aqui
-    # vai sumir, vai ser absorvido por outras seções")
-    assert len(ids) == 13 and "contratos" not in ids
+    # vai sumir, vai ser absorvido por outras seções"). Voltaram a 14 em 25/12/2026, com a do técnico de campo
+    assert len(ids) == 14 and "contratos" not in ids and "tecnico" in ids
     assert ids[0] == "comando"
-    assert len(set(ids)) == 13
+    assert len(set(ids)) == 14
     # OS Creator entra logo abaixo da Base (pedido do Levi, 29/09).
     assert ids[-2:] == ["base", "os"]
     # Início é um botão da casca, não uma torre com sub-telas (pedido do Levi, 29/09).
@@ -21,6 +21,10 @@ def test_toda_tela_responde_logado(logado):
         assert torre.telas, torre.id
         for tela in torre.telas:
             resp = logado.get(f"/t/{torre.id}/{tela.id}")
+            if tela.do_tecnico:
+                # a visão do técnico (25/12/2026): o administrador só a abre no Modo técnico; fora dele, o Início
+                assert resp.status_code == 302 and resp.headers["Location"].endswith("/"), tela.id
+                continue
             if tela.so_do_cliente:
                 # a tela só do cliente (a Visão do cliente, 09/11/2026) leva quem é da Grid à Visão do responsável; os
                 # Chamados do cliente (16/12/2026), à tela dona deles, as Garantias do OS Creator
@@ -51,7 +55,7 @@ def test_tela_inexistente_404(logado):
 def test_menu_segue_o_catalogo():
     torres = descobrir_torres()
     menu = montar_menu(torres, None)
-    assert [m["id"] for m in menu] == [t.id for t in torres]
+    assert [m["id"] for m in menu] == [t.id for t in torres if t.id != "tecnico"]     # a do técnico, só no menu dele
     assert not any(m["aberta"] for m in menu)
     assert not any("sua" in m for m in menu)          # a cadeira saiu em 12/10/2026: os setores a substituíram
 
@@ -69,7 +73,7 @@ def test_menu_so_com_as_telas_do_setor():
     # as ETMs são aba da Validação de dados desde 09/12/2026: quem tem só elas vê o item da Validação
     assert [[s["id"] for s in m["telas"]] for m in menu] == [["mesa"], ["quadro"], ["validacao"]]
     assert montar_menu(torres, None, liberadas=set()) == []
-    assert len(montar_menu(torres, None, liberadas=None)) == len(torres)
+    assert len(montar_menu(torres, None, liberadas=None)) == len(torres) - 1         # menos a do técnico de campo
 
 
 def test_tela_com_view_propria_conta_como_conteudo(app):

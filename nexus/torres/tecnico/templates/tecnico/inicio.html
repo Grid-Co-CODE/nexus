@@ -1,0 +1,75 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "_explica.html" import explica %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ saudacao }}, {{ eu.nome.split(' ')[0] }}</h1>
+{% call explica('Entenda esta tela') %}
+<p>Os números são das OS em seu nome: as da programação do PCM e as que estão atribuídas a você no Fracttal.</p>
+{{ p.t('Atrasada', 'programada há mais de 10 dias e ainda não feita, a régua do PCM') }}
+{{ p.t('Devolvida', 'voltou para correção; o motivo está na linha') }}
+{{ p.t('Usinas abaixo', 'menos de 85% das strings gerando agora') }}
+{% endcall %}</div>
+{% endblock %}
+{% block cab_lado %}<span>{{ data_txt }}</span>{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% set L = url_for('torre_tecnico.ordens') %}
+{% call faixa('O seu dia', 5) %}
+{{ kpi('Para hoje', hoje|length if sem or not tem('programacao') else (none if 'a programação da semana' in faltou else 0), (hoje|selectattr('feita')|list|length ~ ' feitas') if hoje else '', href=url_for('torre_tecnico.programacao') if tem('programacao') else '') }}
+{{ kpi('Atrasadas', contas.atrasada if contas else none, href=L ~ '?sit=atrasada' if contas else '', tom='critico') }}
+{{ kpi('Devolvidas', contas.devolvida if contas else none, href=L ~ '?sit=devolvida' if contas else '', tom='alerta') }}
+{{ kpi('Pausadas', contas.pausada if contas else none, href=L ~ '?sit=pausada' if contas else '') }}
+{{ kpi('Usinas abaixo', us.contagens.abaixo if us and not us.aviso else none, ('de ' ~ us.linhas|length) if us and not us.aviso else 'sem leitura' if us else '', href=url_for('torre_tecnico.usinas') if us else '', tom='critico') }}
+{% endcall %}
+<div class="vt-grade">
+  <section class="vt-card" aria-labelledby="vt-fazer">
+    <div class="vt-card-cab"><h2 id="vt-fazer">O que fazer agora</h2>{% if tem('os') %}<a href="{{ L|na_raiz }}">Ver as OS</a>{% endif %}</div>
+    {% if resolver %}
+    <p class="vt-dia">Resolver primeiro</p>
+    {% for x in resolver[:5] %}
+    <{{ 'a' if os_abre else 'div' }} class="vt-l{% if os_abre %} vc-os{% endif %}"{% if os_abre %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
+      <span class="vt-l-h">{{ x.os }}<small>{{ x.prog_txt }}</small></span>
+      <span class="vt-l-c"><span class="vt-l-t">{{ x.titulo }}</span><span class="vt-l-m">{{ x.usina }}{% if x.nota %} · {{ x.nota }}{% endif %}</span></span>
+      {{ p.status(x.rotulo, x.cor) }}
+    </{{ 'a' if os_abre else 'div' }}>
+    {% endfor %}
+    {% if resolver|length > 5 %}<p class="vt-pe"><a href="{{ L|na_raiz }}">Ver as {{ resolver|length }}</a></p>{% endif %}
+    {% endif %}
+    {% if tem('programacao') %}
+    <p class="vt-dia">Hoje</p>
+    {% for x in hoje %}
+    <{{ 'a' if os_abre and x.os else 'div' }} class="vt-l{% if os_abre and x.os %} vc-os{% endif %}"{% if os_abre and x.os %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
+      <span class="vt-l-h">{{ x.ini or '–' }}<small>{{ x.fim }}</small></span>
+      <span class="vt-l-c"><span class="vt-l-t">{{ x.titulo }}</span><span class="vt-l-m">{{ x.usina }}{% if x.os %} · OS {{ x.os }}{% endif %}</span></span>
+      {{ p.status(x.situacao, x.cor) }}
+    </{{ 'a' if os_abre and x.os else 'div' }}>
+    {% else %}{% if 'a programação da semana' not in faltou %}{{ p.vazio('Nada programado para hoje.' if sem else 'A programação desta semana ainda não foi publicada.') }}{% endif %}{% endfor %}
+    {% elif not resolver %}{{ p.vazio('Nenhuma OS pendente em seu nome.') }}{% endif %}
+  </section>
+  <div class="vt-col">
+    {% if us %}
+    <section class="vt-card" aria-labelledby="vt-us">
+      <div class="vt-card-cab"><h2 id="vt-us">Minhas usinas agora</h2><a href="{{ url_for('torre_tecnico.usinas') }}">Ver todas</a></div>
+      {% for u in us.linhas[:5] %}
+      <a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><span><b>{{ u.nome }}</b>{% if u.motivo %}<small>{{ u.motivo }}</small>{% endif %}</span>{{ p.barra(u) }}</a>
+      {% else %}{{ p.vazio('Nenhuma usina ligada a você. Fale com o seu supervisor.') }}{% endfor %}
+    </section>
+    {% endif %}
+    {% set itens = [] %}
+    {% if demandas and demandas.n %}{% set _ = itens.append(('caixa_de_entrada', 'tray', 'alerta' if demandas.vencendo else '', demandas.n ~ (' demanda aberta' if demandas.n == 1 else ' demandas abertas') ~ ' na Caixa de entrada', (demandas.vencendo ~ ' para responder hoje') if demandas.vencendo else '')) %}{% endif %}
+    {% if rondas and rondas.pendentes %}{% set _ = itens.append(('rondas', 'footprints', 'alerta', rondas.pendentes|length ~ (' usina pede ronda' if rondas.pendentes|length == 1 else ' usinas pedem ronda'), rondas.pendentes[:2]|map(attribute='usina')|join(', ') ~ (' e mais ' ~ (rondas.pendentes|length - 2) if rondas.pendentes|length > 2 else ''))) %}{% endif %}
+    {% if seg and seg.sem_pt %}{% set _ = itens.append(('seguranca', 'shield-warning', 'critico', seg.sem_pt ~ ' APR sem a PT pedida', 'A atividade pede Permissão de Trabalho')) %}{% endif %}
+    {% if seg and seg.aguardando %}{% set _ = itens.append(('seguranca', 'shield-check', 'alerta', seg.aguardando ~ ' PT aguardando o supervisor', 'Espere o De acordo para começar')) %}{% endif %}
+    {% if pts and pts.eu %}{% set _ = itens.append(('pontos', 'medal', '', p.num(pts.eu.total)|string ~ ' pontos no ' ~ pts.ciclo.nome, (pts.eu.posicao ~ 'º lugar') if pts.eu.posicao else 'Fora da classificação')) %}{% endif %}
+    {% if itens %}
+    <section class="vt-card" aria-labelledby="vt-antes">
+      <div class="vt-card-cab"><h2 id="vt-antes">Antes de encerrar o dia</h2></div>
+      {% for rota, icone, cor, texto, nota in itens %}
+      <a class="vt-pend {{ cor }}" href="{{ url_for('torre_tecnico.' ~ rota) }}"><i class="ph ph-{{ icone }}" aria-hidden="true"></i><span>{{ texto }}{% if nota %}<small>{{ nota }}</small>{% endif %}</span></a>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

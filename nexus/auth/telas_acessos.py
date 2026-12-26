@@ -74,7 +74,8 @@ def _torres():
 
 
 def _todas_as_telas() -> set[str]:
-    return {ST.chave(t.id, s.id) for t in _torres() for s in t.telas}
+    """As que um setor pode marcar; as da visão do técnico (25/12/2026) só se marcam no setor Técnicos de campo."""
+    return {ST.chave(t.id, s.id) for t in _torres() for s in t.telas if not s.do_tecnico}
 
 
 def _ler_setores():
@@ -88,6 +89,15 @@ def _ler_setores():
                 {"decisoes": [], "erro": erro, "lido_em": None})
 
 
+def _quantos_tecnicos(app) -> int:
+    """Quantos técnicos executam em alguma usina (`campo/tecnicos.py`); sem a leitura, 0: a conta não segura a tela."""
+    from ..campo import tecnicos
+    try:
+        return len(tecnicos.lista(app))
+    except Exception:            # noqa: BLE001
+        return 0
+
+
 def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]) -> dict:
     """A seção Telas por setor: os setores (com quantas pessoas e telas), a árvore do menu marcada para o setor escolhido
     e o que cada setor vê (para o "Copiar de"). Põe também o setor em cada login de 30 dias e em cada administrador."""
@@ -97,7 +107,9 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
     cfg = current_app.config
     st, tl = _ler_setores()
     torres = _torres()
-    todas = {ST.chave(t.id, s.id) for t in torres for s in t.telas}
+    # as da visão do técnico (25/12/2026) são só do setor Técnicos de campo: não contam no menu dos outros
+    todas = {ST.chave(t.id, s.id) for t in torres for s in t.telas if not s.do_tecnico}
+    do_tecnico = ST.telas_do_tecnico_possiveis()
     prontas = _telas_prontas(app)
     matriz = ST.vigentes(tl["decisoes"])
     pessoas = Counter(v for v in S.vigentes(st["decisoes"]).values() if v)
@@ -114,8 +126,15 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                         "pessoas": sum(1 for c in contas if c.get("status") == "ativa"),
                         # a conta é a das telas que o cliente JÁ vê (marcadas e com o filtro pronto)
                         "telas": len(matriz.get(SID.CLIENTES, set()) & possiveis)})
+        if do_tecnico:
+            setores.append({"id": SID.TECNICOS, "nome": ST.SETOR_TECNICOS["nome"], "tecnico": True,
+                            "pessoas": _quantos_tecnicos(app), "telas": len(matriz.get(SID.TECNICOS, set()) & do_tecnico)})
+    for s in setores:
+        s["total"] = len(do_tecnico) if s.get("tecnico") else len(todas)
     sel = next((s for s in setores if s["id"] == escolhido), None) or (setores[0] if setores else None)
-    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") else set()
+    if sel and sel.get("tecnico"):
+        todas = do_tecnico
+    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") and not sel.get("tecnico") else set()
     marcadas = (matriz.get(sel["id"], set()) if sel else set()) | do_setor
     arvore = []
     for t in torres:
@@ -127,7 +146,10 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                   # do cliente leva o aviso "falta o filtro" e não abre para ele até o filtro dela ficar pronto
                   "falta_filtro": bool(sel and sel.get("cliente")) and not s.do_cliente}
                  # a tela só do cliente (a Visão do cliente, 09/11/2026) não se marca para um setor da Grid
-                 for s in t.telas if not s.so_do_cliente or (sel and sel.get("cliente"))]
+                 for s in t.telas if s.do_tecnico == bool(sel and sel.get("tecnico"))
+                 and (not s.so_do_cliente or (sel and sel.get("cliente")))]
+        if not telas:
+            continue
         arvore.append({"id": t.id, "nome": t.nome, "icone": t.icone, "telas": telas,
                        "marcadas": sum(x["marcada"] for x in telas)})
     # o setor de quem entrou e de cada administrador: pelo código do e-mail, o mesmo que a decisão de setor grava (o
@@ -155,7 +177,9 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
         "pre_carga": pc,
         "portao": ST.estado(cfg), "setores": setores, "setor_sel": sel, "arvore": arvore,
         "total_telas_menu": len(todas), "marcadas_sel": len(marcadas & todas),
-        "matriz_setores": {str(s["id"]): sorted(matriz.get(s["id"], set()) & todas) for s in setores},
+        # o "Copiar de" só entre setores com as mesmas telas: o dos técnicos tem as dele
+        "matriz_setores": {str(s["id"]): sorted(matriz.get(s["id"], set()) & todas) for s in setores
+                           if bool(s.get("tecnico")) == bool(sel and sel.get("tecnico"))},
         "pessoas_com_setor": sum(pessoas.get(s["id"], 0) for s in setores),
         "setores_erro": " · ".join(e for e in (st.get("erro"), tl.get("erro")) if e),
         "pode_gravar_setores": bool(cfg.get("GRIDCO_SQL_TOKEN")) and not ilegivel,
@@ -309,6 +333,8 @@ def _gravar_telas():
     marcadas = request.form.getlist("tela")
     if sid == SID.CLIENTES:
         return _gravar_telas_clientes(marcadas)
+    if sid == SID.TECNICOS:
+        return _gravar_telas_tecnicos(marcadas)
     try:
         base, sessao = ST._banco()
         st = S.ler(base, sessao, forcar=True)
@@ -380,6 +406,25 @@ def _gravar_secao_todos():
                              f"({mudou} {'mudou' if mudou == 1 else 'mudaram'}). Vale no próximo clique de cada um (até 1 "
                              "minuto).")
     return redirect(url_for("torre_base.acessos", setor=sid, _anchor="ace-setores"), code=303)
+
+
+def _gravar_telas_tecnicos(marcadas: list[str]):
+    """O Salvar do setor Técnicos de campo (25/12/2026): só as telas da visão do técnico. Com nenhuma marcada, o técnico
+    sem setor segue no "Sem setor"."""
+    cfg = current_app.config
+    try:
+        base, sessao = ST._banco()
+        r = ST.gravar(SID.TECNICOS, marcadas, ST.telas_do_tecnico_possiveis(), cfg, base, sessao, _meu_email())
+    except ST.Recusada as ex:
+        return _pagina(erro=str(ex), status=400, setor_escolhido=SID.TECNICOS)
+    except Exception as ex:      # noqa: BLE001
+        log.error("Telas por setor (Técnicos): a gravação falhou (%s: %s); nada mudou.", type(ex).__name__, ex)
+        return _pagina(erro=f"Não consegui gravar no banco ({type(ex).__name__}): nada mudou.", status=500,
+                       setor_escolhido=SID.TECNICOS)
+    n = r["liberadas"]
+    txt = "nenhuma tela" if not n else "1 tela" if n == 1 else f"{n} telas"
+    session[_CHAVE_AVISO] = f"Técnicos de campo agora veem {txt}." if r["gravadas"] else f"Nada mudou: já viam {txt}."
+    return redirect(url_for("torre_base.acessos", setor=SID.TECNICOS, _anchor="ace-setores"), code=303)
 
 
 def _gravar_telas_clientes(marcadas: list[str]):

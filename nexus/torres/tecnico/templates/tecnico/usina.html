@@ -1,0 +1,43 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% block titulo %}{{ nome }}{% endblock %}
+{% block cab %}<p class="vt-volta"><a href="{{ url_for('torre_tecnico.usinas') }}"><i class="ph ph-arrow-left" aria-hidden="true"></i>Minhas usinas</a></p><h1 class="titulo-pagina">{{ nome }}</h1>{% endblock %}
+{% block cab_lado %}{% if u %}{{ p.status(u.usina.rotulo, u.usina.cor) }}{% if u.usina.lido %}<span>Leitura de {{ u.usina.lido }}</span>{% endif %}{% endif %}{% endblock %}
+
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if u %}
+{% call faixa('A usina agora', 5) %}
+{{ kpi('Geração agora', u.usina.pct, unidade='%', tom='critico' if u.usina.cor == 'critico' else '') }}{{ kpi('Strings gerando', u.strings.ativas, ('de ' ~ u.strings.esperadas) if u.strings.esperadas is not none else '') }}{{ kpi('Inversores parados', u.inversores.parados, ('de ' ~ u.inversores.total) if u.inversores.total is not none else '', tom='critico') }}{{ kpi('Trackers parados', u.trackers.parados, (u.trackers.com_chamado ~ ' com chamado') if u.trackers.com_chamado else '', tom='alerta') }}{{ kpi('Chamados', u.chamados|length if u.chamados is not none else none) }}
+{% endcall %}
+{% endif %}
+<div class="vt-grade">
+  <section class="vt-card" aria-labelledby="vt-uos">
+    <div class="vt-card-cab"><h2 id="vt-uos">OS abertas</h2>{% if o %}<span class="mudo">{{ o.linhas|length }}</span>{% endif %}</div>
+    {% if o and o.linhas %}
+    <table class="vt-tab" data-paginas="12"><thead><tr><th>OS</th><th>Tarefa</th><th>Programada</th><th>Técnico</th><th>Situação</th></tr></thead><tbody>
+    {% for x in o.linhas %}<tr><td>{{ p.os(x.os, os_abre) }}</td><td data-rot="Tarefa">{{ x.titulo }}</td><td data-rot="Programada">{{ x.prog_txt or '–' }}</td><td data-rot="Técnico">{{ 'Você' if x.minha else (x.tecnico or '–') }}</td><td data-rot="Situação">{{ p.status(x.rotulo, x.cor) }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}{{ p.vazio('Nenhuma OS aberta nesta usina.' if o else 'As OS não aparecem para você nesta tela.' if not faltou else 'As OS não carregaram agora.') }}{% endif %}
+  </section>
+  <div class="vt-col">
+    <section class="vt-card" aria-labelledby="vt-uch">
+      <div class="vt-card-cab"><h2 id="vt-uch">Chamados de garantia</h2></div>
+      {% if u and u.chamados is not none %}{% for c in u.chamados %}
+      <div class="vt-pend"><i class="ph ph-wrench" aria-hidden="true"></i><span>{{ c.ativo }}<small>{{ c.situacao }}{% if c.dias is not none %} · há {{ c.dias }} {{ 'dia' if c.dias == 1 else 'dias' }}{% endif %}</small></span></div>
+      {% else %}{{ p.vazio('Nenhum chamado em aberto.') }}{% endfor %}
+      {% else %}{{ p.vazio('Os chamados não carregaram agora.') }}{% endif %}
+    </section>
+    {% if r %}
+    <section class="vt-card" aria-labelledby="vt-uro">
+      <div class="vt-card-cab"><h2 id="vt-uro">Últimas rondas</h2><a href="{{ url_for('torre_tecnico.rondas') }}">Ver todas</a></div>
+      {% for x in r.feitas[:5] %}
+      <div class="vt-pend"><i class="ph ph-footprints" aria-hidden="true"></i><span>{{ p.dia(x.data) }} · ronda {{ x.tipo }}<small>{{ 'Você' if x.minha else x.tecnico }}{% if x.os %} · OS {{ p.os(x.os, os_abre) }}{% endif %}</small></span></div>
+      {% else %}{{ p.vazio('Nenhuma ronda registrada nos últimos 90 dias.') }}{% endfor %}
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block fim %}<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>{% endblock %}

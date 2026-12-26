@@ -1,0 +1,58 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "_explica.html" import explica %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Meus pontos</h1>
+{% call explica('Como se conta', 'Quem calcula é o App de Campo, de hora em hora. O Nexus só mostra.') %}
+{% set g = p_.regua if p_ else {} %}
+<p>A tarefa concluída com GPS vale a nota menos 60{% if g.piso %}, a partir da nota {{ g.piso }}{% endif %}.{% if g.teto %} Somam as suas {{ g.teto }} melhores do ciclo.{% endif %}</p>
+{{ p.t('Abaixo do piso', 'não pontua e anula uma das que contavam, a de menor ponto') }}
+{{ p.t('Devolvida', 'vale 0 até ser refeita e aprovada') }}
+{% if g.ronda_teto %}{{ p.t('Rondas', 'contam à parte, até ' ~ g.ronda_teto ~ ' pontos no ciclo') }}{% endif %}
+{% if g.min_tarefas and g.min_cumprimento %}{{ p.t('Classificação', 'pede ' ~ g.min_tarefas ~ ' tarefas registradas e ' ~ g.min_cumprimento ~ '% da programação cumprida') }}{% endif %}
+{% endcall %}</div>
+{% endblock %}
+{% block cab_lado %}{% if p_ and p_.ciclo %}{% if p_.calculado %}<span>Calculado em {{ p_.calculado }}</span>{% endif %}{% if p_.meses|length > 1 %}<form method="get" class="vt-ciclo"><label class="sr-only" for="vt-mes">Ciclo</label><select class="gc-campo" id="vt-mes" name="mes" onchange="this.form.submit()">{% for m, n in p_.meses %}<option value="{{ m }}"{% if m == p_.mes %} selected{% endif %}>{{ n[:1]|upper ~ n[1:] }}</option>{% endfor %}</select><noscript><button class="gc-btn gc-btn--contorno">Ver</button></noscript></form>{% else %}<span>{{ p_.ciclo.nome[:1]|upper ~ p_.ciclo.nome[1:] }}</span>{% endif %}{% endif %}{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if p_ and p_.eu %}{% set e = p_.eu %}
+{% call faixa('O seu ciclo', 5) %}
+{{ kpi('Pontos', p.num(e.total)) }}{{ kpi('Posição', (e.posicao ~ 'º') if e.posicao else none, ('faltam ' ~ p_.falta[0] ~ ' para o ' ~ p_.falta[1] ~ 'º') if p_.falta else ('' if e.posicao else 'fora da classificação')) }}{{ kpi('Tarefas que contam', e.contadas, 'de ' ~ e.tarefas) }}{{ kpi('Programação', e.cumprimento, 'mínimo ' ~ p_.regua.min_cumprimento ~ '%' if p_.regua.min_cumprimento else '', unidade='%', tom='alerta' if e.cumprimento is not none and p_.regua.min_cumprimento and e.cumprimento < p_.regua.min_cumprimento else '') }}{{ kpi('Sem pontuar', p_.tarefas|length, tom='alerta') }}
+{% endcall %}
+{% if not e.posicao and e.motivo %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>Fora da classificação: {{ e.motivo }}.</p>{% endif %}
+<div class="vt-grade">
+  <section class="vt-card" aria-labelledby="vt-sem" data-paginas-caixa>
+    <div class="vt-card-cab"><h2 id="vt-sem">O que não pontuou cheio</h2><span class="mudo">uma linha por tarefa</span></div>
+    {% if p_.tarefas %}
+    <table class="vt-tab" data-paginas="12"><thead><tr><th>OS</th><th>Tarefa</th><th>Situação</th><th>Nota</th><th>Pontos</th><th>Motivo</th></tr></thead><tbody>
+    {% for t in p_.tarefas %}<tr><td>{{ p.os(t.os if t.os.isdigit() else none, os_abre) }}</td><td data-rot="Tarefa">{{ t.tarefa or '–' }}</td><td data-rot="Situação">{{ p.status(t.situacao[:1]|upper ~ t.situacao[1:], 'alerta' if t.situacao == 'devolvida' else 'neutro') }}</td><td data-rot="Nota">{{ t.nota if t.nota is not none else '–' }}</td><td data-rot="Pontos">{{ t.pontos if t.pontos is not none else '–' }}</td><td data-rot="Motivo">{{ t.motivo or '–' }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}{{ p.vazio('Todas as suas tarefas do ciclo pontuaram.') }}{% endif %}
+  </section>
+  <section class="vt-card" aria-labelledby="vt-dev">
+    <div class="vt-card-cab"><h2 id="vt-dev">De onde vêm os pontos</h2></div>
+    <dl class="vt-pts">
+      <dt>Tarefas</dt><dd>{{ p.num(e.tarefas_pts) }}</dd><dt>Rondas</dt><dd>{{ p.num(e.rondas_pts) }}</dd><dt>Bônus das semanas</dt><dd>{{ p.num(e.bonus) }}</dd>
+      {% if e.inventario_pts %}<dt>Inventário</dt><dd>{{ p.num(e.inventario_pts) }}</dd>{% endif %}<dt class="total">Total</dt><dd class="total">{{ p.num(e.total) }}</dd>
+    </dl>
+  </section>
+</div>
+{% elif p_ %}<section class="vt-card">{{ p.vazio('Você ainda não aparece no placar deste ciclo. Os pontos entram depois da primeira tarefa concluída.' if p_.mes else 'O placar do App ainda não chegou.') }}</section>
+{% endif %}
+{% endblock %}
+{% block fim %}
+{% if ia and p_ and p_.mes %}
+<div class="vt-ia" id="vt-ia" role="dialog" aria-labelledby="vt-ia-t" hidden data-perguntar="{{ url_for('torre_tecnico.pontos_perguntar') }}" data-sugerir="{{ url_for('torre_tecnico.pontos_sugerir') }}" data-mes="{{ p_.mes }}">
+  <header class="vt-ia-cab"><span class="vt-ia-av" aria-hidden="true"><i class="ph ph-robot"></i></span><div><h2 id="vt-ia-t">Nexus IA</h2><small>Dúvidas sobre os seus pontos</small></div><button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-ia-fechar aria-label="Fechar o assistente"><i class="ph ph-x" aria-hidden="true"></i></button></header>
+  <div class="vt-ia-rolo" aria-live="polite">
+    <p class="vt-ia-r">Olá! Consulto o seu extrato e as regras do ciclo. Qual é a dúvida?</p>
+    <div class="vt-ia-sug">{% for s in sugestoes %}<button type="button">{{ s }}</button>{% endfor %}</div>
+  </div>
+  <form class="vt-ia-f"><input class="gc-campo" name="pergunta" maxlength="{{ max_pergunta }}" placeholder="Pergunte sobre os seus pontos" aria-label="Pergunte sobre os seus pontos" autocomplete="off" required><button class="gc-btn gc-btn--primario" aria-label="Enviar a pergunta"><i class="ph ph-paper-plane-right" aria-hidden="true"></i></button></form>
+</div>
+<button type="button" class="vt-ia-bt" aria-controls="vt-ia" aria-expanded="false"><i class="ph ph-robot" aria-hidden="true"></i><span>Dúvida sobre os pontos</span></button>
+{% endif %}
+<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+<script src="{{ url_for('static', filename='tecnico.js') }}"></script>
+{% endblock %}

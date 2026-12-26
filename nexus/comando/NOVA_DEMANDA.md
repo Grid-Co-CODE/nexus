@@ -13,7 +13,7 @@ enviar.
   delas, a janela diz qual falta e nada é enviado.
 - **Um setor por demanda**, com a **pessoa** daquele setor (Base › Acessos › Pessoas e setores). O setor pode ser a
   área de um setor ("Chamados", dentro da Performance): aí só recebem as pessoas marcadas na área, se houver.
-- **O tema é do setor escolhido** (o da área, se for área), e o **prazo é o do tema**, em dias úteis. Setor sem tema
+- **O tema é do setor escolhido** (o da área, se for área; para o técnico de campo, o de quem pede), e o **prazo é o do tema**, em dias úteis. Setor sem tema
   não recebe demanda: ele cria o tema na Caixa de entrada › Temas do setor.
 - **A OS é opcional** e só pode ser uma OS **aberta ou em verificação de uma das usinas** da demanda (o retrato do
   Fracttal no banco, `nexus_os · fato_tarefa_os`). Demanda sem usina não leva OS. Depois, no meio das mensagens, a
@@ -22,6 +22,18 @@ enviar.
   obrigatórios, com o limite do livro (`TITULO_MAX`, `TEXTO_MAX`).
 - **O 2º clique não duplica** (`novo_id`), e o formulário de outro site é recusado (o `codigo` da sessão).
 - O texto, o título, os nomes e os anexos vão só cifrados para o banco; em claro, só códigos, setores, prazos, OS e datas.
+
+## O técnico de campo como destinatário (25/12/2026)
+
+Levi: "o técnico conseguir receber caixa de entrada vindo do supervisor dele". Só nos formulários do `_demanda_nova.html` (a
+Caixa, a janela da usina e a Minha equipe): o setor **Técnicos de campo** aparece no fim da lista, com os técnicos.
+- **Só aparece com a Caixa de entrada marcada** para os Técnicos de campo em Base › Acessos: antes disso a demanda iria a quem não
+  tem onde ler. Entra na lista quem executa em alguma usina, não tem setor e tem e-mail na ficha (`demandas.tecnicos_que_recebem`).
+- **O tema é o do setor de quem pede** (o técnico não tem temas), com o prazo dele; setor sem tema, ou administrador sem setor,
+  usa os da Supervisão Campo. O Desligamento programado fica fora (`demandas.temas_para_tecnico`).
+- **Quem pode pedir é toda pessoa que abre a Nova demanda**, não só o supervisor dele.
+- Sem ler os técnicos, o formulário segue com os setores; no envio, a recusa diz o motivo e guarda o texto.
+- O técnico lê e responde em `/t/tecnico/caixa` (`nexus/torres/tecnico/CLAUDE.md`). Prova: `tests/test_tecnico_visao_25_12.py`.
 
 ## Tema com campos próprios: o Desligamento programado (05/12/2026)
 

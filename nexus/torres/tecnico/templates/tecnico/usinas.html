@@ -1,0 +1,51 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "_explica.html" import explica %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Minhas usinas</h1>
+{% call explica('Como ler') %}
+{{ p.t('Geração', 'strings gerando agora, das esperadas; abaixo de 85% pede atenção') }}
+{{ p.t('Sem leitura', 'a última leitura tem mais de 60 minutos') }}
+{{ p.t('Chamados', 'os de garantia em aberto com o fabricante') }}
+{{ p.t('Mapa', 'mostra só as usinas; a sua posição não aparece') }}
+{% endcall %}</div>
+{% endblock %}
+{% block cab_lado %}{% if us %}<span>Lido às {{ us.leitura }}</span>{% endif %}{{ p.troca('Ver as usinas', [('Lista', url_for('torre_tecnico.usinas'), ver == 'lista'), ('Mapa', url_for('torre_tecnico.usinas', ver='mapa'), ver == 'mapa')]) }}{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if us and us.aviso %}<p class="vt-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>{{ us.aviso }}</p>{% endif %}
+{% if us and not us.linhas %}<section class="vt-card">{{ p.vazio('Nenhuma usina ligada a você. Fale com o seu supervisor.') }}</section>
+{% elif us and ver == 'mapa' %}
+{% if mapa and mapa.viewbox %}
+<section class="vt-card vt-mapa" aria-label="Mapa das minhas usinas">
+  <svg viewBox="{{ mapa.viewbox }}" role="group" aria-label="As suas usinas no mapa">
+    <g class="vt-mapa-ufs">{% for f in mapa.ufs %}<path d="{{ f.d }}"/>{% endfor %}</g>
+    <g class="vt-mapa-siglas" aria-hidden="true">{% for f in mapa.ufs if f.x %}<text x="{{ f.x }}" y="{{ f.y }}">{{ f.sigla }}</text>{% endfor %}</g>
+    {% for q in mapa.pontos %}<a href="{{ url_for('torre_tecnico.usina', usina_id=q.usina_id) }}" aria-label="{{ q.usina }}"><circle class="vt-pino vt-pino--{{ {'critico': 'critico', 'atencao': 'alerta'}.get(q.nivel, 'ok') }}" cx="{{ q.x }}" cy="{{ q.y }}" r="8"><title>{{ q.usina }}</title></circle></a>{% endfor %}
+  </svg>
+  <div class="vt-mapa-lado">
+    <p class="vt-leg"><span class="vt-leg--critico">Abaixo</span><span class="vt-leg--alerta">Sem leitura</span><span class="vt-leg--ok">Normal</span></p>
+    <ul>{% for u in us.linhas %}<li><a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><b>{{ u.nome }}</b>{{ p.barra(u) }}</a></li>{% endfor %}</ul>
+    {% if mapa.sem_coordenada %}<p class="vt-pe">Sem localização no cadastro: {{ mapa.sem_coordenada|join(', ') }}.</p>{% endif %}
+  </div>
+</section>
+{% elif 'o mapa' not in faltou %}<section class="vt-card">{{ p.vazio('O mapa não carregou agora. A lista continua valendo.' if mapa and mapa.erro else 'Nenhuma das suas usinas tem localização no cadastro.') }}</section>{% endif %}
+{% elif us %}
+{% call faixa('As suas usinas agora', 4) %}
+{{ kpi('Usinas', us.linhas|length) }}{{ kpi('Abaixo', us.contagens.abaixo if not us.aviso else none, tom='critico') }}{{ kpi('Sem leitura', us.contagens.sem_leitura, tom='alerta') }}{{ kpi('Com chamado', us.linhas|selectattr('chamados')|list|length) }}
+{% endcall %}
+<section class="vt-card" data-paginas-caixa>
+  <table class="vt-tab" data-paginas>
+    <thead><tr><th>Usina</th><th>Situação</th><th>Geração agora</th><th>Observação</th><th>Chamados</th><th>Leitura</th></tr></thead>
+    <tbody>{% for u in us.linhas %}
+    <tr data-vt-ir="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><td><a class="vt-nome" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}">{{ u.nome }}</a></td><td data-rot="Situação">{{ p.status(u.rotulo, u.cor) }}</td><td data-rot="Geração agora">{% if u.pct is not none %}{{ p.barra(u) }}{% else %}–{% endif %}</td><td data-rot="Observação">{{ u.obs or '–' }}</td><td data-rot="Chamados">{{ u.chamados if u.chamados is not none else 'não lidos' }}</td><td data-rot="Leitura">{{ u.lido or '–' }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}
+{% block fim %}
+<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+<script src="{{ url_for('static', filename='tecnico.js') }}"></script>
+{% endblock %}

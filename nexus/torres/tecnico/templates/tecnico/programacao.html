@@ -1,0 +1,42 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_explica.html" import explica %}
+{% macro url(semana, ver) %}{{ url_for('torre_tecnico.programacao', semana='proxima' if semana else none, ver='equipe' if ver else none) }}{% endmacro %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Programação</h1>
+{% call explica('De onde vem') %}
+<p>É a programação semanal que o PCM publica, com a situação de cada OS no Fracttal.</p>
+<p>A equipe é a sua equipe de campo. A OS de um colega abre só para consulta.</p>
+{{ p.t('Não feita', 'o dia passou e a OS não foi finalizada') }}
+{% endcall %}</div>
+{% if sem %}<p class="vt-sub">Semana {{ sem.num }}, {{ sem.de }} a {{ sem.ate }} · {% if sem.n %}{% if qual %}{{ sem.n }} OS suas{% else %}{{ sem.feitas }} de {{ sem.n }} OS suas feitas{% endif %}{% else %}nenhuma OS sua{% endif %}</p>{% endif %}
+{% endblock %}
+{% block cab_lado %}
+{{ p.troca('Semana', [('Esta semana', url(0, equipe), not qual), ('Próxima', url(1, equipe), qual)]) }}
+{{ p.troca('De quem', [('Minha', url(qual, false), not equipe), ('Da equipe', url(qual, true), equipe)]) }}
+{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if sem %}
+{% set gente = sem.pessoas if equipe else sem.pessoas|selectattr('eu')|list %}
+<section class="vt-card vt-prog{% if not equipe %} so-eu{% endif %}" style="--dias:{{ sem.dias|length }}" aria-label="Programação da semana {{ sem.num }}">
+  <div class="vt-prog-l cab">{% if equipe %}<span></span>{% endif %}{% for d in sem.dias %}<span{% if d.hoje %} class="hoje" aria-current="date"{% endif %}><b>{{ d.curto }}</b> {{ d.data }}</span>{% endfor %}</div>
+  {% for g in gente %}
+  <div class="vt-prog-l">
+    {% if equipe %}<h2 class="vt-prog-n">{{ g.nome }}</h2>{% endif %}
+    {% for d in sem.dias %}{% set cs = g.dias.get(d.id, []) %}
+    <div class="vt-prog-c{% if d.hoje %} hoje{% endif %}{% if not cs %} vazio{% endif %}"><span class="vt-prog-d">{{ d.curto }}, {{ d.data }}</span>
+      {% for x in cs %}
+      <{{ 'a' if os_abre and x.os else 'div' }} class="vt-po vt-po--{{ x.cor }}{% if os_abre and x.os %} vc-os{% endif %}"{% if os_abre and x.os %} href="{{ url_for('torre_tecnico.os_card', numero=x.os, volta='/t/tecnico/programacao') }}"{% endif %} title="{{ x.titulo }}">
+        <span class="vt-po-h">{{ x.ini or 'Sem horário' }}<em>{{ x.situacao }}</em></span><b>{{ x.usina }}</b><small>{{ x.titulo }}</small>{% if x.os %}<small>OS {{ x.os }}</small>{% endif %}
+      </{{ 'a' if os_abre and x.os else 'div' }}>
+      {% endfor %}
+    </div>{% endfor %}
+  </div>
+  {% endfor %}
+</section>
+{% if not equipe and not sem.n %}{{ p.vazio('Nenhuma OS programada para você nesta semana.') }}{% endif %}
+{% if sem.fora %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>{{ sem.fora }} OS sua{{ 's' if sem.fora != 1 }} nesta semana {{ 'são' if sem.fora != 1 else 'é' }} de usina que ainda não está ligada a você. Fale com o seu supervisor.</p>{% endif %}
+{% elif not faltou %}<section class="vt-card">{{ p.vazio('A programação da próxima semana ainda não foi publicada pelo PCM.' if qual else 'A programação desta semana ainda não foi publicada pelo PCM.') }}</section>
+{% endif %}
+{% endblock %}

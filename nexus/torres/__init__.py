@@ -78,7 +78,7 @@ def tela_no_inicio(torres: list[Torre], caminho: str) -> bool:
 
 
 def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset[str] = frozenset(),
-                liberadas: set[str] | None = None, cliente: bool = False) -> list[dict]:
+                liberadas: set[str] | None = None, cliente: bool = False, tecnico: bool = False) -> list[dict]:
     """As torres na ordem do catálogo, só com as telas que o setor da pessoa vê (`liberadas`, chaves `torre/tela`; None =
     tudo, o administrador). Torre sem nenhuma tela liberada some. A tela só do cliente (`Tela.so_do_cliente`) entra só
     no menu do cliente e do Modo cliente (`cliente`). A cadeira (a torre dela subia para o topo) saiu em
@@ -92,7 +92,10 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
     menu = []
 
     def ve(t, s):
-        return (cliente or not s.so_do_cliente) and (liberadas is None or f"{t.id}/{s.id}" in liberadas)
+        # a tela do técnico (`Tela.do_tecnico`, 25/12/2026) só no menu dele (`tecnico`); no dele, só as `liberadas`: elas e,
+        # para quem também é gestor de contrato, a Visão do gestor
+        return ((liberadas is not None if tecnico else not s.do_tecnico) and (cliente or not s.so_do_cliente)
+                and (liberadas is None or f"{t.id}/{s.id}" in liberadas))
 
     def ve_o_item(t, s):
         # o item com telas por dentro aparece para quem tem uma delas (09/12/2026, a Validação de dados: quem tem só as

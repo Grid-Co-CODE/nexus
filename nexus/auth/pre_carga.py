@@ -83,15 +83,16 @@ def _estado(app) -> dict:
 
 
 def aqueciveis(app) -> list[str]:
-    """As telas que a pré-carga abre, na ordem do menu: todas menos a FORA, a SEM_PRE_CARGA, a torre OS e as molduras
-    da plataforma."""
+    """As telas que a pré-carga abre, na ordem do menu: todas menos a FORA, a SEM_PRE_CARGA, a torre OS, as do
+    técnico e as molduras da plataforma."""
     e = _estado(app)
     if e["aqueciveis"] is None:
         from ..performance import porta
         torres = sorted(app.extensions["nexus_torres"], key=lambda t: t.ordem)
         fora = FORA | SEM_PRE_CARGA | {f"{m.torre}/{m.tela}" for t in torres for m in porta.da_torre(t.id)}
+        # a visão do técnico (25/12/2026) é de quem entrou: com a sessão interna de administrador ela só volta ao Início
         e["aqueciveis"] = [f"{t.id}/{s.id}" for t in torres if t.id != "os" for s in t.telas
-                           if f"{t.id}/{s.id}" not in fora]
+                           if f"{t.id}/{s.id}" not in fora and not s.do_tecnico]
     return e["aqueciveis"]
 
 

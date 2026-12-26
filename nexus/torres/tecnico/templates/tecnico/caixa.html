@@ -1,0 +1,54 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_explica.html" import explica %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Caixa de entrada</h1>
+{% call explica('Como funciona') %}
+{{ p.t('De quem vem', 'do seu supervisor ou de outro setor, pela Nova demanda do Nexus') }}
+{{ p.t('O prazo', 'conta em dias úteis, pelo tema que a pessoa escolheu') }}
+{{ p.t('Pedir informação', 'passa a vez a quem pediu, e o prazo para até a resposta') }}
+{{ p.t('Responder e finalizar', 'devolve a demanda pronta para quem pediu conferir') }}
+{% endcall %}</div>
+{% endblock %}
+{% block cab_lado %}{% if ds is not none %}{{ p.troca('Quais demandas', [('Abertas ' ~ contas[0], url_for('torre_tecnico.caixa_de_entrada'), not fechadas), ('Respondidas ' ~ contas[1], url_for('torre_tecnico.caixa_de_entrada', ver='respondidas'), fechadas)]) }}{% endif %}{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if aviso %}<p class="vt-aviso{{ ' erro' if aviso[0] == 'erro' }}" role="status"><i class="ph ph-{{ 'warning-circle' if aviso[0] == 'erro' else 'check-circle' }}" aria-hidden="true"></i>{{ aviso[1] }}</p>{% endif %}
+{% if lista %}
+<div class="vt-caixa{% if escolheu %} com-uma{% endif %}">
+  <nav class="vt-card vt-dems" aria-label="Demandas">
+    {% for d in lista %}<a class="vt-dem" href="{{ url_for('torre_tecnico.caixa_de_entrada', d=d.demanda_id, ver='respondidas' if fechadas else none) }}"{% if sel and d.demanda_id == sel.demanda_id %} aria-current="true"{% endif %}>
+      <span class="vt-dem-l"><b>{{ d.titulo or 'Demanda' }}</b>{{ p.status(d.rotulo, d.cor) }}</span>
+      <span class="vt-dem-m">{{ d.de_nome }}{% if d.usinas %} · {{ d.usinas|map('last')|join(', ') }}{% endif %}</span>
+      {% if d.prazo_txt %}<span class="vt-dem-m{% if d.urgente %} vt-hoje{% endif %}">{{ d.prazo_txt[:1]|upper ~ d.prazo_txt[1:] }}</span>{% endif %}
+    </a>{% endfor %}
+  </nav>
+  {% if sel %}
+  <article class="vt-card vt-uma" aria-labelledby="vt-dem-t">
+    <header class="vt-card-cab"><div><a class="vt-elo vt-so-cel" href="{{ url_for('torre_tecnico.caixa_de_entrada', ver='respondidas' if fechadas else none) }}"><i class="ph ph-arrow-left" aria-hidden="true"></i> Demandas</a><h2 id="vt-dem-t">{{ sel.titulo or 'Demanda' }}</h2><span class="vt-dem-m">{{ [sel.tema_nome, sel.usinas|map('last')|join(', ')]|select|join(' · ') }}</span></div>{{ p.status(sel.rotulo, sel.cor) }}</header>
+    <div class="vt-msgs">
+      <div class="vt-msg"><small>{{ sel.de_nome }}{% if sel.de_setor_nome %}, {{ sel.de_setor_nome }}{% endif %} · {{ sel.aberta_txt }}</small><p>{{ sel.descricao }}</p>
+        {% if sel.oss %}<p class="vt-dem-m">OS {% for n in sel.oss %}{{ p.os(n, os_abre, '/t/tecnico/caixa') }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        {% for a in sel.anexos %}<a class="vt-anexo" href="{{ url_for('torre_tecnico.caixa_anexo', demanda_id=sel.demanda_id, n=a.n) }}" target="_blank" rel="noopener"><i class="ph ph-paperclip" aria-hidden="true"></i>{{ a.nome or 'anexo' }}</a>{% endfor %}</div>
+      {% for m in sel.passos %}{% set minha = m.evento in ('em_analise', 'pediu_informacao', 'respondeu') %}
+      {% if m.texto %}<div class="vt-msg{% if minha %} minha{% endif %}"><small>{{ 'Você' if minha else m.nome }} {{ m.rotulo }} · {{ m.quando_txt }}</small><p>{{ m.texto }}</p></div>
+      {% else %}<p class="vt-passo">{{ 'Você' if minha else m.nome }} {{ m.rotulo }} · {{ m.quando_txt }}</p>{% endif %}
+      {% endfor %}
+    </div>
+    {% if sel.pode and so_ve %}<p class="vt-pe">No modo técnico a demanda é só para consulta: quem responde é a pessoa.</p>
+    {% elif sel.pode %}
+    <form class="vt-resp" method="post" action="{{ url_for('torre_tecnico.caixa_passo', demanda_id=sel.demanda_id) }}" data-vt-resp>
+      <input type="hidden" name="codigo" value="{{ codigo_casca }}"><input type="hidden" name="novo_id" value="{{ novo_evento }}">
+      <label class="gc-rotulo" for="vt-texto">Resposta</label>
+      <textarea class="gc-campo" id="vt-texto" name="texto" rows="3" maxlength="{{ passo_max }}" placeholder="Escreva a quem pediu"></textarea>
+      <div class="vt-resp-b">
+        {% if 'em_analise' in sel.pode %}<button class="gc-btn gc-btn--fantasma" name="acao" value="em_analise">Colocar em análise</button>{% endif %}
+        <button class="gc-btn gc-btn--contorno" name="acao" value="pediu_informacao">Pedir informação</button>
+        <button class="gc-btn gc-btn--primario" name="acao" value="respondeu">Responder e finalizar</button>
+      </div>
+    </form>{% endif %}
+  </article>{% endif %}
+</div>
+{% elif ds is not none %}<section class="vt-card">{{ p.vazio('Nenhuma demanda respondida.' if fechadas else 'Nenhuma demanda aberta para você.') }}</section>{% endif %}
+{% endblock %}
+{% block fim %}<script src="{{ url_for('static', filename='tecnico.js') }}"></script>{% endblock %}

@@ -23,7 +23,7 @@ window.NexusDemandaNova = function (dlg) {
       .then(function (r) { return r.json(); })
       .then(function (j) {
         var lista = j.pessoas || [], setores = {};
-        if (!j.ok || !lista.length) {
+        if (!j.ok || !(lista.length || (j.tecnicos || []).length)) {
           erroPessoas.textContent = !j.ok ? 'Não li a lista de pessoas agora: feche e abra de novo em instantes.'
             : 'Ainda não há pessoas com setor no Nexus para receber demandas (Base → Acessos → Pessoas e setores).';
           erroPessoas.hidden = false;
@@ -31,6 +31,16 @@ window.NexusDemandaNova = function (dlg) {
           return;
         }
         carregou = true; erroPessoas.hidden = true;
+        // os técnicos de campo (25/12/2026): mais um setor na lista, com os temas do setor de quem pede (o servidor diz quais)
+        var tecs = j.tecnicos || [], dosTec = j.temas_do_tecnico || [];
+        if (tecs.length) {
+          lista = lista.concat(tecs);
+          temas = temas.concat(temas.filter(function (o) { return dosTec.indexOf(o.value) >= 0; }).map(function (o) {
+            var c = o.cloneNode(true);
+            c.setAttribute('data-setor', String(tecs[0].setor_id)); c.setAttribute('data-area', ''); c.setAttribute('data-repete', '1');
+            return c;
+          }));
+        }
         pessoas = lista.map(function (p) {
           setores[p.setor_id] = p.setor_nome;
           var o = document.createElement('option');
@@ -77,7 +87,7 @@ window.NexusDemandaNova = function (dlg) {
     // a área com gente marcada mostra só ela; sem ninguém marcado, o setor inteiro
     var soDaArea = area && todas.some(function (o) { return o.hasAttribute('data-areas') && o.getAttribute('data-setor') === base && naArea(o); });
     var lista = todas.filter(function (o) {
-      if (setor && o.getAttribute('data-setor') !== base) return false;
+      if (setor ? o.getAttribute('data-setor') !== base : o.hasAttribute('data-repete')) return false;
       if (o.hasAttribute('data-areas')) return !soDaArea || naArea(o);
       // o tema da área só na área; o do setor, só no setor
       return !o.hasAttribute('data-area') || !setor || (o.getAttribute('data-area') || '') === area;

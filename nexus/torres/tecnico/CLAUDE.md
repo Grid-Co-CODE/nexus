@@ -1,0 +1,73 @@
+# CLAUDE.md — a visão do técnico (torre `tecnico`, 25/12/2026)
+
+Levi (25/12/2026): o técnico de campo entra no Nexus pelo computador e vê só o que é dele: "receber caixa de entrada vindo do
+supervisor", "ver a programação semanal dele, da equipe dele", "ver as usinas, ver a localização das usinas no mapa. Elas não
+podem ver a própria localização", as rondas, a APR e a PT ("podem ver, mas não podem autorizar nenhuma"), os pontos e "um IA do
+Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** (aprovada com "Pode construir"). Executar a OS é a
+2ª etapa: espera as travas no servidor do App, o Nexus Field novo e o termo de LGPD. Desenho:
+`docs/superpowers/specs/2026-12-25-visao-do-tecnico-design.md`.
+
+## Quem entra
+
+- **Técnico = não tem setor e executa em alguma usina** (PCM › Técnicos por usina, `pcm/atribuicoes.py`, papel `executa`), achado
+  pelo e-mail EXATO de uma ficha do cadastro (`campo/tecnicos.py`); o e-mail repetido em duas fichas não é de ninguém. Quem tem
+  setor segue com o dele; quem também é gestor de contrato tem as duas visões. O login é o de sempre (Microsoft ou Fracttal).
+- **Nasce fechada:** as telas se marcam em Base › Acessos, no setor **Técnicos de campo** (`SID.TECNICOS`, 901, fora do
+  `dim_setor`, como o dos Clientes). Sem nenhuma marcada, o técnico continua no "Sem setor". As telas daqui (`Tela.do_tecnico`)
+  só aparecem nesse setor da matriz, e as outras não aparecem nele.
+- **Modo técnico:** o administrador escolhe um técnico no menu da conta e vê o Nexus dele, com todas as telas, marcadas ou
+  não. A demanda e a sugestão não se enviam nesse modo. O assistente responde (é como se confere a resposta), e o registro e o
+  gasto ficam com o código do administrador, não com o do técnico.
+
+## O recorte (a regra que não pode falhar)
+
+- O portão (`setor_telas.portao_tecnico`) só abre esta torre; o resto do Nexus é 403.
+- Cada rota tira a **pessoa** da sessão (`tecnico_da_sessao`) e as **usinas** do servidor (`usinas_do_tecnico`), nunca do
+  endereço. Usina, OS, ronda, PT, APR ou demanda de outra pessoa: **404**, igual à que não existe.
+- Sem ler as atribuições, o conjunto é vazio: a tela fecha, nunca abre tudo.
+- **O que é de colega e não aparece:** a nota da ronda (e a foto de capa, que a traz), as pendências da ronda, os pontos e o nome
+  de quem está no placar. O técnico vê só quanto falta para a posição de cima. O card da OS vale para qualquer OS das usinas
+  dele, então sai sem a capa da ronda, a APR e a PT (`os_completa.anexo_pessoal`, no card, no anexo e no PDF); as dele estão em
+  APR e PT.
+- **O PDF da APR é só o dele:** o anexo do Fracttal não diz de quem é; vale o que tem a hora da APR no nome (`apr_pdf`, `exata`).
+  Com a dele ainda na fila do App, a tela diz isso em vez de baixar a de um colega na mesma OS.
+- **A posição da pessoa não existe aqui:** o mapa é só das usinas, desenhado no servidor (a coordenada não vai em texto).
+- **Nenhuma rota decide PT.** A decisão é do supervisor, em `/t/campo/pt`, que o portão barra.
+
+## De onde vem cada tela (nenhuma conta nova)
+
+| Tela | Fonte |
+|---|---|
+| Início | as outras telas; o que falta fazer vem antes do que já foi feito |
+| Caixa de entrada | `comando/demandas.py`, só as demandas para a pessoa (`caixa.py`) |
+| Programação | o arquivo da semana do PCM (`pcm/fonte.py`): um cartão por OS, pessoa e dia; a equipe só nas usinas dele |
+| Minhas OS | a Manutenção da Visão do responsável (`campo/responsaveis.manutencao_fonte`, o retrato do Fracttal no banco); o título e o técnico, da lista central do OS Creator e, sem ela, da programação. A OS por dentro é o card do cliente (`campo/_os_card.html`, com `rota_os`) |
+| Minhas usinas | a lista "Minhas usinas" do App (`campo/perf_campo.py`) e o mapa do responsável (`campo/mapa_responsaveis.py`) |
+| Rondas | `campo/visao.rondas`; as fotos, `campo/ronda_fotos.py`, pelo endereço desta torre |
+| APR e PT | `campo/visao.pts` e o livro da APR do App: as que ele pediu e fez |
+| Meus pontos | o placar do App (`campo/visao.ranking_pontos`): o Nexus não recalcula |
+
+Cada fonte é isolada (`dados.Fontes`): a que falha vira "Não carregou agora: ..." na tela, sem derrubar as outras.
+"Em meu nome" = atribuída no Fracttal ou na programação. Devolvida é a que o App diz; atrasada, a régua do PCM (mais de 10 dias).
+
+## O assistente dos pontos (`assistente.py`)
+
+Só o Claude Haiku (os números são de uma pessoa: nada vai a IA grátis), com o extrato de quem pergunta e as regras do guia do App;
+o nome não vai. O gasto entra no teto do mês da Nexus IA, que é de todos: por isso, 20 perguntas por pessoa no dia. O que ele não
+responde vira uma sugestão em nome da pessoa ("Enviar às Sugestões"). Sem a chave do Claude, o botão não aparece.
+
+## A demanda para o técnico
+
+A regra está em `nexus/comando/NOVA_DEMANDA.md`, "O técnico de campo como destinatário". O técnico pode colocar em análise, pedir
+informação e responder; o número vermelho do menu é o das que esperam por ele.
+
+## O que já custou caro
+
+- Seguir no teste **o endereço que a tela escreveu**, não o que se imagina: o anexo da demanda contava do 0 e as fotos da ronda
+  pediam `.../fotos/fotos`. Os dois davam "Not Found" com a rota certa e testada.
+- A 1ª leitura dos técnicos depois de um reinício vai por trás e o clique espera no máximo 8 s (`tecnicos.ESPERA_S`): esperando
+  o banco sem prazo, vários técnicos juntos prenderiam as threads que atendem o Nexus inteiro.
+- A 1ª abertura depois de um reinício lê o banco (no PC, uns 10 s por tela); depois a conta fica pronta (`visao._ler`).
+- `tecnico.css` só entra nesta torre; Rondas soma o `campo.css`. Tela nova `do_tecnico` já fica fora da pré-carga.
+
+Prova: `tests/test_tecnico_visao_25_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).

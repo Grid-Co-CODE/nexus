@@ -26,6 +26,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from ..cadastro import setor_ids as SID
 from ..dados import livros
 from ..dados.conexao import banco as _banco
 from . import demandas_regras as R
@@ -439,6 +440,47 @@ def pessoas_com_setor() -> list[dict]:
     return sorted(out, key=lambda p: p["nome"].lower())
 
 
+def tecnicos_que_recebem() -> list[dict]:
+    """Os técnicos de campo que podem receber demanda (25/12/2026; Levi: "o técnico conseguir receber caixa de entrada
+    vindo do supervisor dele"), no formato de `pessoas_com_setor`: quem executa em alguma usina, não tem setor (com setor,
+    a pessoa já está na outra lista) e tem e-mail na ficha. Lista vazia enquanto a Caixa de entrada não está marcada para
+    os Técnicos de campo em Base › Acessos: a demanda iria a quem não tem onde ler."""
+    from ..auth import setor_telas as ST
+    from ..campo import tecnicos as TC
+    if "tecnico/caixa" not in ST.vigentes(ST._telas_no_clique(*_banco()).get("decisoes") or []).get(SID.TECNICOS, set()):
+        return []
+    com_setor = {p["hmac"] for p in pessoas_com_setor()}
+    out = []
+    for t in TC.lista(current_app):
+        h = TC.codigo(current_app, t["id"]).lower()
+        if h and h not in com_setor:
+            out.append({"hmac": h, "nome": t["nome"], "setor_id": SID.TECNICOS, "setor_nome": ST.SETOR_TECNICOS["nome"]})
+    return out
+
+
+def temas_para_tecnico(meu_setor: int | None) -> list[dict]:
+    """Os temas da demanda a um técnico: os do setor de quem manda. Setor sem tema próprio (ou o administrador sem setor)
+    usa os da Supervisão Campo, que já são o que se pede ao campo. O desligamento programado é pedido ao COS e fica fora."""
+    todos = [t for t in temas() if not t.get("area") and not t.get("desligamento")]
+    return ([t for t in todos if t["setor_id"] == meu_setor and meu_setor is not None]
+            or [t for t in todos if t["setor_id"] == SID.SUPERVISAO_CAMPO])
+
+
+def esperam(meu_hmac: str, hoje: date | None = None) -> int:
+    """Quantas demandas esperam a pessoa (a vez é de quem recebeu), pela cópia e sem decifrar nada: o número da Caixa de
+    entrada no menu do técnico. Sem a cópia, 0: nenhuma página espera o banco."""
+    lido, cod = copia(), (meu_hmac or "").lower()
+    if not lido or not cod:
+        return 0
+    hoje = hoje or datetime.now(_BRT).date()
+    eventos: dict[str, list[dict]] = {}
+    for e in lido["eventos"]:
+        eventos.setdefault(_txt(e.get("demanda_id")), []).append(e)
+    return sum(1 for l in lido["demandas"] if _txt(l.get("para_hmac")).lower() == cod
+               and R.estado(l, passos_validos(l, eventos.get(_txt(l.get("demanda_id")), [])),
+                            _int(l.get("prazo_dias_uteis")) or 0, hoje)["situacao"] in R.ABERTAS)
+
+
 def os_das_usinas(usina_ids) -> list[dict]:
     """As OS do retrato do Fracttal no banco (`nexus_os · fato_tarefa_os`: as abertas e em verificação) das usinas, uma
     por OS: [{os, usina_id, tipo, status}], a mais nova primeiro."""
@@ -591,7 +633,14 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
     setor_txt, _, area = _txt(form.get("para_setor_id")).partition(":")
     para_setor = _int(setor_txt)
     pessoas = {p["hmac"]: p for p in pessoas_com_setor()}
-    para = pessoas.get(para_hmac)
+    para, ao_tecnico = pessoas.get(para_hmac), para_setor == SID.TECNICOS
+    if ao_tecnico:
+        try:
+            para = next((p for p in tecnicos_que_recebem() if p["hmac"] == para_hmac), None)
+        except Exception as e:   # noqa: BLE001 — o banco fora: a recusa devolve o formulário com o texto, o 500 o perderia
+            raise Recusada("Não consegui ler os técnicos de campo agora. Tente de novo em instantes") from e
+        if not para:
+            raise Recusada("Escolha o técnico da lista: essa pessoa não recebe demanda como técnico de campo")
     if not para:
         raise Recusada("Escolha a pessoa da lista: essa pessoa não tem setor no Nexus")
     if para["setor_id"] != para_setor:
@@ -604,10 +653,13 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
             raise Recusada(f"{para['nome']} não recebe em {area.strip()}: escolha uma das pessoas da área")
     if para_hmac == quem["hmac"]:
         raise Recusada("A demanda é para outra pessoa: escolha quem vai receber")
-    tema = next((t for t in temas(para_setor) if t["tema_id"] == _txt(form.get("tema_id"))
+    meu = pessoas.get(quem["hmac"])
+    tema = next((t for t in (temas_para_tecnico(meu["setor_id"] if meu else None) if ao_tecnico else temas(para_setor))
+                 if t["tema_id"] == _txt(form.get("tema_id"))
                  and (t.get("area") or "").lower() == area.strip().lower()), None)
     if not tema:
-        raise Recusada(f"Escolha um dos temas de {area.strip() or para['setor_nome']}")
+        raise Recusada("Escolha um dos temas do seu setor" if ao_tecnico
+                       else f"Escolha um dos temas de {area.strip() or para['setor_nome']}")
     titulo = " ".join(_texto(form.get("titulo"), TITULO_MAX, "Escreva um título", "O título").split())
     descricao = _texto(form.get("descricao"), TEXTO_MAX, "Escreva a descrição", "A descrição")
     usinas = sorted({u for u in (_int(x) for x in (form.get("usinas") or [])) if u})
@@ -621,7 +673,6 @@ def abrir(form: dict, arquivos, usuario: dict) -> dict:
         raise Recusada(str(ex)) from None
     did = _txt(form.get("novo_id"))
     did = did if ID_DEMANDA.fullmatch(did) else novo_id("d")
-    meu = pessoas.get(quem["hmac"])
     with _TRAVA:
         t = _ler_abas()
         ja = next((l for l in t[ABA_DEMANDA] if _txt(l.get("demanda_id")) == did), None)
@@ -755,7 +806,7 @@ def lista(hoje: date | None = None, lido: dict | None = None) -> list[dict]:
     try:
         from ..auth import setor_telas as ST
         st = ST._setores_no_clique(*_banco())
-        nome_setor = {s["setor_id"]: s["nome"] for s in st.get("setores") or []}
+        nome_setor = {**{s["setor_id"]: s["nome"] for s in st.get("setores") or []}, SID.TECNICOS: ST.SETOR_TECNICOS["nome"]}
     except Exception:            # noqa: BLE001 — sem os setores, a linha sai sem o nome do setor
         nome_setor = {}
     usinas_de: dict[str, list[int]] = {}

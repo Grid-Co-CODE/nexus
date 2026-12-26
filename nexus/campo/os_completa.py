@@ -186,9 +186,21 @@ def _conta(subs: list) -> dict:
     return {"total": total, "feitas": feitas, "pct": pct, "classe": classe}
 
 
+# os anexos que o App grava em nome de uma pessoa: a capa da ronda (traz a nota de quem fez), a APR e a PT (a assinatura)
+_PESSOAIS = ("ronda ", "apr os ", "permissao de trabalho ")
+
+
+def anexo_pessoal(descricao) -> bool:
+    """O anexo avalia ou é assinado por uma pessoa? O técnico vê o card das OS da usina, também as de colega: para ele estes
+    não saem (25/12/2026); a APR e a PT dele estão na tela APR e PT."""
+    from ..texto import sem_acento
+    return sem_acento(descricao).startswith(_PESSOAIS)
+
+
 def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usina: list[str],
-           solicitacao: str = "") -> dict:
-    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela)."""
+           solicitacao: str = "", esconder=None) -> dict:
+    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela). `esconder(descrição)`: o
+    anexo que não sai para quem pede; os outros guardam o número que têm na OS."""
     from ..dados.fato_tarefa_os import ESTADO_TAREFA as CODIGO_ESTADO
     from ..texto import sem_acento
     ordem = sorted(tarefas, key=lambda x: D._int(x.get("id_work_orders_tasks")) or 0)
@@ -209,6 +221,8 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                   if _chave_foto(s.get("description"))}
     lista_anexos = []
     for i, a in enumerate(anexos):
+        if esconder and esconder(a.get("description")):
+            continue
         desc, _gps = nota_fracttal.descricao_da_foto(a.get("description"))
         valor = str(a.get("value") or "")
         tid = str(a.get("id_work_order_task") or "")
@@ -325,14 +339,15 @@ def _guardado(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
     return cru
 
 
-def _card(folio: int, cru: dict) -> dict:
+def _card(folio: int, cru: dict, esconder=None) -> dict:
     wid = D._int(cru["tarefas"][0].get("id_work_order"))
-    return montar(folio, cru["tarefas"], cru["subtarefas"], cru["anexos"], cru["nomes"], _solicitacao(wid))
+    return montar(folio, cru["tarefas"], cru["subtarefas"], cru["anexos"], cru["nomes"], _solicitacao(wid),
+                  esconder)
 
 
-def ler(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
+def ler(folio: int, usinas: set[int] | None, b, leitor=None, esconder=None) -> dict:
     """O card da OS `folio` para quem vê `usinas` (None = a Grid, todas)."""
-    return _card(folio, _guardado(folio, usinas, b, leitor))
+    return _card(folio, _guardado(folio, usinas, b, leitor), esconder)
 
 
 def _baixar(url: str) -> bytes:
@@ -344,10 +359,10 @@ def _baixar(url: str) -> bytes:
     return r.content
 
 
-def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None) -> tuple[bytes, str, str]:
+def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None, esconder=None) -> tuple[bytes, str, str]:
     """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador."""
     cru = _guardado(folio, usinas, b, leitor)
-    if not (0 <= i < len(cru["anexos"])):
+    if not (0 <= i < len(cru["anexos"])) or (esconder and esconder(cru["anexos"][i].get("description"))):
         raise OSDeOutro(folio)
     import requests
     r = requests.get(str(cru["anexos"][i].get("value") or ""), timeout=30)
@@ -392,14 +407,14 @@ def modelo_pdf(card: dict, cru: dict) -> tuple[dict, list, list]:
     return d, a_sub, a_os
 
 
-def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None) -> tuple[bytes, str]:
+def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None, esconder=None) -> tuple[bytes, str]:
     """(o PDF, o nome do arquivo): o PDF do OS Creator, sem os Recursos (custo)."""
     import os
     from concurrent.futures import ThreadPoolExecutor
     from ..torres.oscreator import ponte
     os_pdf = ponte.modulo_do_clone("os_web.os_pdf")
     cru = _guardado(folio, usinas, b, leitor)
-    card = _card(folio, cru)
+    card = _card(folio, cru, esconder)
     d, a_sub, a_os = modelo_pdf(card, cru)
     m = os_pdf.modelo(d, anexos_sub=a_sub, anexos_os=a_os, local=("", ", ".join(card["usinas"]), ""))
     m["recursos"] = False                   # a seção sai inteira (`os_pdf._gerar`): o recurso traz custo

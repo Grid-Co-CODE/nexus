@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='tecnico.css') }}">{% endblock %}
+{% block conteudo %}
+<div class="vt">
+  <header class="vt-cab">
+    <div>{% block cab %}{% endblock %}</div>
+    <div class="vt-cab-lado">{% block cab_lado %}{% endblock %}</div>
+  </header>
+  {% block corpo %}{% endblock %}
+</div>
+{% block fim %}{% endblock %}
+{% endblock %}

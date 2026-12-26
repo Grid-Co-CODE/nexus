@@ -28,6 +28,9 @@ SUPERVISOR_CONTRATO = 12
 # de cliente (`auth/clientes.py`). As telas dele se marcam em Base → Acessos como as de qualquer setor, mas só as que
 # recortam pelas usinas do cliente (`Tela.do_cliente`). Fora de TODOS de propósito: nenhuma tela é DONA dele
 CLIENTES = 900
+# o setor dos TÉCNICOS de campo (25/12/2026), do mesmo jeito: não mora no dim_setor; é quem executa em alguma usina pelo
+# PCM › Técnicos por usina e não tem setor (`campo/tecnicos.py`). Só as telas da visão do técnico (`Tela.do_tecnico`)
+TECNICOS = 901
 
 TODOS = frozenset({ENGENHARIA, PERFORMANCE, ZELADORIA, SEGURANCA, COS, SUPERVISAO_CAMPO, CHAMADOS, PCM, RESPONSAVEL_UFV,
                    SUPERVISOR_CONTRATO})

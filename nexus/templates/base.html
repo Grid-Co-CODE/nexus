@@ -27,7 +27,7 @@
   {% if minha_barra == 'icones' %}<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='barra-icones.css') }}">{% endif %}
   {# o card da OS do cliente abre numa janela por cima de qualquer tela dele (16/12/2026, static/cliente-os.js) #}
-  {% if vista_cliente %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
+  {% if vista_cliente or vista_tecnico %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
   <script src="{{ url_for('static', filename='cliente-os.js') }}" defer></script>{% endif %}
   {# o estilo que uma página só precisa antes de pintar (o Início do cliente, 23/12/2026) #}
   {% block cabeca %}{% endblock %}
@@ -272,7 +272,7 @@
      À direita, o Ativos (17/12/2026, Levi: "do lado direito de usinas vai ter um botão de ativos [...] vai levar para os
      ativos do Fracttal do OS Creator"): a tela Ativos Fracttal do OS Creator (/t/os/ativos), também numa aba nova,
      só para quem tem a tela no menu (o mesmo acesso de Base › Acessos) #}
-  {% if (session.usuario or session.admin) and not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
+  {% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
   {%- set atalho = namespace(ativos=none) %}{% for t in menu if t.id == 'os' %}{% for s in t.telas if s.id == 'ativos' %}{% set atalho.ativos = s.url %}{% endfor %}{% endfor %}
   {%- if atalho.ativos %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas topo-ativos" href="{{ raiz }}{{ atalho.ativos }}" target="_blank" rel="noopener" title="Os ativos do Fracttal numa aba nova"><i class="ph ph-cube" aria-hidden="true"></i><span>Ativos</span><span class="sr-only"> (abre numa aba nova)</span></a>{% endif %}{% endif %}
   <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><span class="bm-abre"><i class="ph ph-list"></i> Menu</span><span class="bm-fecha"><i class="ph ph-x"></i> Fechar</span></label>
@@ -312,9 +312,11 @@
       </form>
       {# a Personalização (23/12/2026): a barra lateral e a paleta de cores de cada pessoa; o cliente não tem. A Paleta Nexus
          (04/11/2026) mora lá dentro desde 25/12/2026, nos três pontos de cada paleta #}
-      {% if not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span>Personalização</span></a>{% endif %}
+      {% if not vista_cliente and not vista_tecnico %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span>Personalização</span></a>{% endif %}
       {# o Modo cliente (07/11/2026): o administrador vê o Nexus como o cliente escolhido no card #}
-      {% if session.admin and not cliente_modo %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-cliente><i class="ph ph-eye" aria-hidden="true"></i><span>Modo cliente</span></button>
+      {% if vista_tecnico and vista_tecnico.modo %}<form method="post" action="{{ raiz }}/t/base/modo-tecnico/sair" class="conta-modo-form"><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente"><i class="ph ph-eye-slash" aria-hidden="true"></i><span>Sair do modo técnico</span></button></form>
+      {% elif session.admin and not cliente_modo %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-cliente><i class="ph ph-eye" aria-hidden="true"></i><span>Modo cliente</span></button>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-tecnico><i class="ph ph-hard-hat" aria-hidden="true"></i><span>Modo técnico</span></button>
       {% elif cliente_modo %}<form method="post" action="{{ raiz }}/t/base/modo-cliente/sair" class="conta-modo-form"><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente"><i class="ph ph-eye-slash" aria-hidden="true"></i><span>Sair do modo cliente</span></button></form>{% endif %}
       <a class="gc-btn gc-btn--ui gc-btn--fantasma sair" href="{{ raiz }}/sair" aria-label="Sair"><i class="ph ph-sign-out"></i><span class="rotulo-sair">Sair</span></a>
     </div>
@@ -349,6 +351,22 @@
       <ul>{% for s in x.telas %}<li><a href="{{ raiz }}{{ s.url }}" class="com-conteudo" {% if caminho == s.url or caminho in s.filhas %}aria-current="page"{% endif %}>{{ s.nome }}</a></li>{% endfor %}</ul>
     </details>
     {% endif %}
+    {% endfor %}
+    </div>
+    {% elif vista_tecnico %}
+    {# o menu do técnico (25/12/2026): quem é e as telas dele, uma lista só; no Modo técnico do administrador, com o Sair #}
+    <div class="cli-menu-cab{% if vista_tecnico.modo %} modo-cliente-menu{% endif %}" title="{{ vista_tecnico.nome }}">
+      <p class="cli-menu-nome"><i class="ph ph-{{ 'eye' if vista_tecnico.modo else 'hard-hat' }}" aria-hidden="true"></i><span><b>{{ vista_tecnico.nome }}</b>{{ 'Modo técnico' if vista_tecnico.modo else 'Técnico de campo' }}</span></p>
+      {% if vista_tecnico.modo %}<form method="post" action="{{ raiz }}/t/base/modo-tecnico/sair">
+        <input type="hidden" name="codigo" value="{{ codigo_casca }}">
+        <button type="submit" class="item-inicio modo-cliente-sair" title="Sair do modo técnico"><i class="ph ph-sign-out" aria-hidden="true"></i><span>Sair do modo técnico</span></button>
+      </form>{% endif %}
+    </div>
+    <div class="cli-itens">
+    {% for x in vista_tecnico.itens %}
+    <a class="item-inicio cli-menu-item" href="{{ raiz }}{{ x.url }}" {% if caminho == x.url or caminho.startswith(x.prefixos) %}aria-current="page"{% endif %} title="{{ x.nome }}">
+      <i class="ph ph-{{ x.icone }}"></i><span>{{ x.nome }}</span>{% if x.conta %}<b class="menu-conta" title="{{ x.conta }} esperando você">{{ x.conta if x.conta < 100 else '99+' }}<span class="sr-only"> esperando você</span></b>{% endif %}
+    </a>
     {% endfor %}
     </div>
     {% else %}
@@ -402,7 +420,7 @@
     {% block conteudo %}{% endblock %}
   </main>
 
-  {% if not vista_cliente %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
+  {% if not vista_cliente and not vista_tecnico %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
   {# o clique no OS Creator abre os itens dele na hora e mostra a barra de carga (25/12/2026); a página dele já traz o script #}
   {% block os_abertura %}{% for t in menu if t.id == 'os' %}<script src="{{ url_for('static', filename='os-abertura.js') }}" defer></script>{% endfor %}{% endblock %}
   {# o pop-up do canto com os avisos do tempo real da Sala (08/12/2026, casca._perf_do_sino): para quem tem a Sala #}
@@ -425,12 +443,15 @@
   <script src="{{ url_for('static', filename='cliente-casca.js') }}" defer></script>
   {% endif %}
   {% if session.admin and cliente_modo %}<script src="{{ url_for('static', filename='ver-celular.js') }}" defer></script>{% endif %}
-  {% if session.admin and not cliente_modo %}
+  {% if session.admin and not cliente_modo and not vista_tecnico %}
   {# o card do Modo cliente (07/11/2026): na frente, com o fundo desfocado; a lista vem do cadastro quando ele abre #}
   {# montado pelo JavaScript ao abrir: um formulário em toda página de administrador entrava nas telas que conferem os
      formulários delas (o "abrir e salvar sem mexer" do Cadastro, a PT só de leitura) #}
   <dialog class="modo-cliente-card" id="modo-cliente-card" aria-labelledby="modo-cliente-titulo"
           data-lista="{{ raiz }}/t/base/modo-cliente/clientes" data-acao="{{ raiz }}/t/base/modo-cliente" data-codigo="{{ codigo_casca }}"></dialog>
+  {# o do Modo técnico (25/12/2026), no mesmo desenho e pelo mesmo script #}
+  <dialog class="modo-cliente-card" id="modo-tecnico-card" aria-labelledby="modo-tecnico-titulo"
+          data-lista="{{ raiz }}/t/base/modo-tecnico/lista" data-acao="{{ raiz }}/t/base/modo-tecnico" data-codigo="{{ codigo_casca }}"></dialog>
   <script src="{{ url_for('static', filename='modo-cliente.js') }}" defer></script>
   {% endif %}
 </div>

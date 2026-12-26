@@ -99,8 +99,8 @@ def inicio():
         das_prontas = [u for u in urls if u in prontas]
         cartoes.append({"torre": t, "url": das_prontas[0] if das_prontas else None, "prontas": len(das_prontas),
                         "total": len(urls)})
-    if liberadas is not None:
-        prontas = frozenset(u for u in prontas if u[3:] in liberadas)
+    das_torres = {t.id for t in torres}         # as prontas e as previstas contam as mesmas torres
+    prontas = frozenset(u for u in prontas if u.split("/")[2] in das_torres and (liberadas is None or u[3:] in liberadas))
     return render_template("inicio.html", torres=torres, cartoes=cartoes, total_prontas=len(prontas),
                            total_telas=sum(len([s for s in t.telas if liberadas is None or f"{t.id}/{s.id}" in liberadas])
                                            for t in torres),
@@ -186,10 +186,11 @@ def _painel_do_responsavel() -> str:
 
 
 def _torres_da_pessoa() -> list:
-    """Só as torres que o setor da pessoa vê (o administrador vê tudo)."""
+    """Só as torres que o setor da pessoa vê (o administrador vê tudo). A do técnico (25/12/2026) fica fora: fora do Modo
+    técnico ela não abre para ninguém."""
     liberadas = setor_telas.liberadas_do_menu()
-    return [t for t in current_app.extensions["nexus_torres"]
-            if liberadas is None or any(f"{t.id}/{s.id}" in liberadas for s in t.telas)]
+    return [t for t in current_app.extensions["nexus_torres"] if t.id != setor_telas.TORRE_TECNICO and
+            (liberadas is None or any(f"{t.id}/{s.id}" in liberadas for s in t.telas))]
 
 
 # ── Sugestões (24/10/2026) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -709,6 +710,36 @@ def _vista_cliente(menu: list[dict]) -> dict | None:
             "mes": f"{mes:%Y-%m}", "meses": setor_telas.meses_do_cliente()}
 
 
+# os ícones do menu do técnico, na ordem das telas da torre dele
+_ICONE_DO_TECNICO = {"inicio": "house", "caixa": "tray", "programacao": "calendar-blank", "os": "wrench",
+                     "usinas": "solar-panel", "rondas": "footprints", "seguranca": "shield-check", "pontos": "medal", "gestor": "clipboard-text"}
+
+
+def _caixa_do_tecnico() -> int:
+    """As demandas que esperam o técnico da sessão, para o número do menu dele. A leitura que falha não derruba a página."""
+    from ..campo import tecnicos
+    from ..comando import demandas
+    t = setor_telas.tecnico_da_sessao()
+    try:
+        return demandas.esperam(tecnicos.codigo(current_app, t["pessoa_id"])) if t and not demandas.faltam_chaves() else 0
+    except Exception:            # noqa: BLE001
+        current_app.logger.exception("menu do técnico: a conta da Caixa não saiu")
+        return 0
+
+
+def _vista_tecnico(menu: list[dict]) -> dict | None:
+    """O menu lateral do técnico (25/12/2026) e do administrador no Modo técnico: quem é, e uma lista só com as telas
+    dele, as da torre primeiro (o gestor de contrato que também executa em usina tem mais a Visão do gestor). None para
+    quem não é técnico."""
+    t = setor_telas.tecnico_da_sessao()
+    if not t:
+        return None
+    itens = [{"nome": s["nome"], "url": s["url"], "id": s["id"], "conta": s.get("conta"),
+              "icone": _ICONE_DO_TECNICO.get(s["id"], "circle"), "prefixos": s["prefixos"]}
+             for x in sorted(menu, key=lambda x: x["id"] != setor_telas.TORRE_TECNICO) for s in x["telas"]]
+    return {"nome": t["nome"], "modo": setor_telas.em_modo_tecnico(), "itens": itens}
+
+
 # ── o Modo cliente (07/11/2026) ──────────────────────────────────────────────────────────────────────────────────
 # Levi: "Ao clicar no nome deles e abrir o menu lateral ter um 'Modo Cliente' aí aparecer um card na frente dando um blur
 # de fundo pedindo para escolher o cliente. No menu lateral também tem que ter 'sair do modo cliente'". O administrador
@@ -769,6 +800,7 @@ def modo_cliente_entrar():
         cliente = None
     if not cliente:
         abort(400)
+    session.pop("modo_tecnico", None)
     session["modo_cliente"] = {"id": cliente["id"], "nome": cliente["nome"]}
     current_app.logger.info("Modo cliente: %s vendo como %s.", (session.get("usuario") or {}).get("email") or
                             "senha de administrador", cliente["nome"])
@@ -798,6 +830,46 @@ def modo_cliente_sair():
     return redirect(url_for("casca.inicio"), code=303)
 
 
+# ── o Modo técnico (25/12/2026): o administrador vê o Nexus como um técnico de campo veria (a visão do técnico) ──
+@bp.route("/t/base/modo-tecnico/lista")
+def modo_tecnico_lista():
+    """A lista do card de escolha (pedida só quando o card abre): quem executa em alguma usina."""
+    if not session.get("admin"):
+        abort(403)
+    from ..campo import tecnicos
+    try:
+        return jsonify(ok=True, itens=tecnicos.lista(current_app))
+    except Exception as ex:      # noqa: BLE001 — sem o banco, o card diz por quê
+        return jsonify(ok=False, itens=[], erro=f"Não consegui ler os técnicos no banco ({type(ex).__name__})")
+
+
+@bp.route("/t/base/modo-tecnico", methods=["POST"])
+def modo_tecnico_entrar():
+    if not session.get("admin") or not _form_da_casca_ok():
+        abort(403)
+    from ..campo import tecnicos
+    pid = request.form.get("escolha", type=int)
+    try:
+        t = next((x for x in tecnicos.lista(current_app) if x["id"] == pid), None)
+    except Exception:            # noqa: BLE001
+        t = None
+    if not t:
+        abort(400)
+    session.pop("modo_cliente", None)
+    session["modo_tecnico"] = {"id": t["id"], "nome": t["nome"]}
+    # o número da pessoa, e não o nome: o log do servidor não guarda nome de técnico
+    current_app.logger.info("Modo técnico: %s vendo como a pessoa %s.", _email_da_sessao() or "senha de administrador", pid)
+    return redirect(url_for("casca.inicio"), code=303)
+
+
+@bp.route("/t/base/modo-tecnico/sair", methods=["POST"])
+def modo_tecnico_sair():
+    if not _form_da_casca_ok():
+        abort(403)
+    session.pop("modo_tecnico", None)
+    return redirect(url_for("casca.inicio"), code=303)
+
+
 @bp.route("/t/menu/busca")
 def menu_busca():
     """O que a busca do menu lateral (14/11/2026, `static/menu-busca.js`) procura além dos nomes que já estão na página:
@@ -808,7 +880,7 @@ def menu_busca():
     manda ao Nexus a raiz, `/t/*`, `/entrar`, `/sair`, `/saude`, `/tema`, `/os/*` e `/static/*` (um `/menu/busca` caía
     na plataforma); `menu` não é torre, e a rota passa no portão de setor pelo `setor_telas.LIVRES` (devolve só o que
     a pessoa já vê no menu)."""
-    if session.get("via") == "cliente" or setor_telas.em_modo_cliente():
+    if session.get("via") == "cliente" or setor_telas.em_modo_cliente() or setor_telas.visao_de_tecnico():
         abort(403)
     a = setor_telas.acesso()
     menu = montar_menu(current_app.extensions["nexus_torres"], None, _telas_prontas(current_app),
@@ -1161,6 +1233,7 @@ def instalar_contexto(app) -> None:
         if request.path.startswith("/t/"):
             torre_atual = request.path[3:].split("/", 1)[0] or torre_atual
         a = setor_telas.acesso()
+        tecnico = setor_telas.visao_de_tecnico()
         # a tela que o administrador tem no Início dele (14/12/2026, a Visão gerencial: saiu do menu do Comando): com ela
         # aberta quem acende é o Início, e o Comando não abre sozinho com nenhum item aceso
         inicio_aceso = bool(a["tudo"]) and tela_no_inicio(app.extensions["nexus_torres"], request.path)
@@ -1168,15 +1241,17 @@ def instalar_contexto(app) -> None:
             torre_atual = None
         menu = montar_menu(app.extensions["nexus_torres"], torre_atual, _telas_prontas(app),
                            None if a["tudo"] else a["telas"],
-                           cliente=session.get("via") == "cliente" or setor_telas.em_modo_cliente())
+                           cliente=session.get("via") == "cliente" or setor_telas.em_modo_cliente(), tecnico=tecnico)
         # a 1ª tela da área, para onde leva o clique no símbolo: a mesma nas duas barras (personaliza.agrupar muda a ordem)
         for t in menu:
             t["primeira"] = (t["capa"] or t["telas"][0])["url"]     # a capa (o OS Creator) pode vir sem nenhum item
         barra = personaliza.barra()
         if barra == "icones":
             personaliza.agrupar(menu)
-        sino, sino_dem = _sino(), _sino_demandas()
-        personaliza.contar(menu, sino, sino_dem)          # o número vermelho do menu, a mesma conta do sino (23/12/2026)
+        # o técnico (25/12/2026) não tem os sinos: os avisos dele são o número na Caixa de entrada do menu
+        sino, sino_dem = (None, None) if tecnico else (_sino(), _sino_demandas())
+        # o número vermelho do menu, a mesma conta do sino (23/12/2026)
+        personaliza.contar(menu, sino, sino_dem, _caixa_do_tecnico() if tecnico else 0)
         return {
             "menu": menu,
             # a Personalização da pessoa (23/12/2026, casca/personaliza.py): a barra lateral e a paleta de cores
@@ -1198,19 +1273,21 @@ def instalar_contexto(app) -> None:
             # o sininho das demandas entre setores (12/11/2026), ao lado: ver `_sino_demandas`
             "sino_dem": sino_dem,
             # o aviso do Fora da programação ao setor citado (16/11/2026), ao lado do OS Creator: ver `_sino_fora`
-            "sino_fora": _sino_fora(),
+            "sino_fora": None if tecnico else _sino_fora(),
             # o aviso só do administrador (01/12/2026): as tarefas da semana sem usina do cadastro; ver `_sino_admin`
-            "sino_adm": _sino_admin(),
+            "sino_adm": None if tecnico else _sino_admin(),
             # o Modo cliente do administrador (07/11/2026): o cliente que ele está vendo, e o código dos formulários
             # (`cliente_modo`, não `modo_cliente`: a Visão do cliente passa o seu próprio `modo_cliente`, que venceria)
             "cliente_modo": session.get("modo_cliente") if setor_telas.em_modo_cliente() else None,
             # o que o cliente vê no menu lateral (08/11/2026, o mockup da Visão do cliente): o cliente e "Comando"
             "vista_cliente": _vista_cliente(menu),
-            "codigo_casca": _codigo_casca() if session.get("admin") or setor_telas.visao_de_cliente() else "",
+            # o menu do técnico e do Modo técnico (25/12/2026)
+            "vista_tecnico": _vista_tecnico(menu),
+            "codigo_casca": _codigo_casca() if session.get("admin") or tecnico or setor_telas.visao_de_cliente() else "",
             # o pop-up de login (24/11/2026, static/reentrar.js): a raiz, o e-mail para vir preenchido e se a porta é a
             # Microsoft (aí a senha do Fracttal não entra no Nexus)
             "reentrar": {"raiz": raiz(), "email": str((session.get("usuario") or {}).get("email") or ""),
                          "ms": _ms_ligado()},
             # o lembrete ao entrar do supervisor (11/12/2026): ver `_lembrete_insights`
-            "lembrete_insights": _lembrete_insights(),
+            "lembrete_insights": None if tecnico else _lembrete_insights(),
         }
