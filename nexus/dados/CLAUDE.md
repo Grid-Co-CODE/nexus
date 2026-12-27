@@ -582,6 +582,27 @@ corte não pesa nos 98% (`pct_usina_sem_ignoradas`). A qualidade conta `dia_fora
 ligadas: sem o corte, 0 linhas ligadas (todas cópia); com o corte, novembro inteiro (30 dias) e dezembro 16 dias do
 BD_Performance, nenhum dia em dobro, e as linhas das outras usinas iguais (51.847 usina × dia e 826.245 inversor × dia).
 
+## A aba antiga da usina na geração (27/12/2026; `geracao.antigas`, `catalogo.ABAS_ANTIGAS`)
+
+**Para quê.** Quando a planilha renomeia a aba de uma usina, a velha fica no banco (a API não apaga aba). As duas ligam à
+mesma usina e têm os mesmos números: `copias` desligava as DUAS, e a usina ficava sem geração (7 usinas em 27/12/2026,
+uma delas desde a troca de nome de dezembro). Em outras 2 os números não batiam e o dia contava em dobro.
+
+**Como.** A aba que parou sai da conta e a usina segue pela atual. Sai sozinha a cópia com o último dia de geração antes
+do da outra e sem nenhum dia que a outra não tenha: a próxima aba renomeada se resolve sem ninguém mexer. A que os
+números não provam (a SunPower e a "- Backup") é declarada em `ABAS_ANTIGAS`, e só vale se a atual cobrir todos os dias
+dela. As duas no mesmo último dia continuam sem ligar, para alguém decidir nas Ligações.
+- Os dias da aba antiga ficam no fato sem usina, com `MOTIVO_ABA_ANTIGA`: nada "encolhe" e não pesam nos 98%.
+- **A aba NÃO foi renomeada com "zz" no banco** (a convenção do Dashboard Thopen): a plataforma lê as abas do
+  `bd_performance` pelo nome e não pula o "zz". Aqui basta a regra.
+- **O inversor × dia dos meses travados fica como estava** (o `usina_id` dessas usinas, de 01/2025 a 11/2026): regravar
+  seriam 23 livros, e ninguém os lê. De dezembro/2026 em diante sai certo. O histórico do `nexus_kpi_usina_mes` também
+  não se refaz sozinho (entra uma vez).
+
+**Prova.** `tests/test_dados_geracao.py` (a renomeada, a que tem dia só dela, a declarada). Com as bases de verdade, só
+lendo: 55.245 linhas antes e depois, 1.351 dias de 7 usinas ganham a usina, 341 dias em dobro de 2 usinas saem, e nenhuma
+linha de outra usina muda.
+
 ## As regras (valem para todo dado novo)
 
 1. **Grão e tipo escritos antes de tudo** ("1 linha = …"; transação, foto periódica, foto acumulada ou sem medida).

@@ -2023,6 +2023,15 @@ VIGENCIA_DA_FONTE = (
 )
 
 
+# A aba da planilha que foi trocada por outra e ficou velha no banco (`geracao.antigas`; 27/12/2026). A cópia que parou se
+# acha sozinha pelos números; aqui só a que os números não provam: a SunPower tinha outros inversores (e o de 1.1 com o
+# número de série no lugar do nome), e a "- Backup" escreve o inversor de outro jeito. {(fonte, aba velha): aba atual}
+ABAS_ANTIGAS = {
+    ("bd_performance", "SunPower"): "Cascavel (Sunpower)",
+    ("bd_performance", "Ibirapuã I - Backup"): "Ibirapuã I",
+}
+
+
 # Os livros que o NEXUS grava (regra 10: nome `nexus_<assunto>`, para sempre; registrar AQUI antes de criar).
 LIVROS = (
     Livro("nexus_dimensoes", ("dim_data", "feriados_locais", "pessoas_historico", "usinas_historico",

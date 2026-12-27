@@ -62,7 +62,9 @@ def sem_apr_ou_pt() -> leitura.Leitura:
         hoje = visao._agora().date()
         if ABA not in abas:
             return {"livro_existe": False, "sem_pt": [], "sem_apr": [], "hoje": hoje, **visao._estrutura(b)}
-        aprs = visao._livro(LIVRO, ABA)
+        # a ordem do livro não quer dizer nada (o App mantém cada linha no lugar dela no banco, 27/12/2026): a mais nova
+        # primeiro, aqui e nos fechamentos, para o empate de dia e OS não trocar de lugar a cada hora
+        aprs = sorted(visao._livro(LIVRO, ABA), key=lambda x: (_txt(x.get("Criada em")), _txt(x.get("APR"))), reverse=True)
         quem = visao._quem() if aprs else {}
         sem_pt, por_os_tarefa, dias_da_os = [], set(), {}
         for x in aprs:
@@ -92,7 +94,7 @@ def sem_apr_ou_pt() -> leitura.Leitura:
         f = visao._fato("fechamento", b)
         # a "Hora do celular" (quando o técnico fez) do livro cru, junto ao fato pela chave dele
         cru = {D.chave_fechamento(a): a for a in visao._livro(*visao.C.ORIGEM_FECHAMENTOS)} if f["linhas"] else {}
-        for x in f["linhas"]:
+        for x in sorted(f["linhas"], key=lambda x: _txt(x.get("registrado_em")), reverse=True):
             os_ = _txt(x.get("os"))
             bruto = cru.get(_txt(x.get("fechamento_id"))) or {}
             quando = visao._dt(bruto.get("Hora do celular")) or visao._dt(x.get("registrado_em"))

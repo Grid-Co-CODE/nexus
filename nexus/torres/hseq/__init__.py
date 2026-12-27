@@ -841,6 +841,7 @@ def apr_pt_relatorio():
     if tipo != "pt":
         try:
             brutos = [x for x in visao._livro(APR.LIVRO, APR.ABA) if RAP._no_mes(APR._dia(x.get("Dia")), mes)]
+            brutos.sort(key=lambda x: (D._txt(x.get("Criada em")), D._txt(x.get("APR"))), reverse=True)
         except Exception:        # noqa: BLE001 — sem o livro da APR, o relatório sai com a seção vazia
             brutos = []
         b = visao._Base()
