@@ -241,6 +241,8 @@ def test_o_codigo_falado_com_espaco_e_o_da_usina(pk):
         assert IA.usina_pelo_codigo(t, codigos) == USINA, t
     assert IA.usina_pelo_codigo("inversor de CPP 1000", codigos) == "" and IA.usina_pelo_codigo("XCPP100", codigos) == ""
     assert IA.usina_pelo_codigo("CPP 100 e SMP200", codigos) == ""
+    # desde 24/12/2026 o código começa pelo cliente
+    assert IA.codigos_das_usinas([{"usina": USINA, "code": c} for c in ("CLNT-CPP100-INVR2.1", "CLNT-CPP100", "SMP200-TRK1")]) == {USINA: "CPP100"}
     pk.resposta["j"] = dict(RESPOSTA, usina="")
     assert _pedir(pk).get_json()["usina"] == USINA
 
