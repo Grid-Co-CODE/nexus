@@ -2339,6 +2339,7 @@ hora prevista de chegada, pelo App) estão FORA.
     `X-Nexus-Leitura-Ok: 1` não vale. Usina que o tempo real não traz é "Sem leitura", nunca parada. À noite a plataforma
     manda status ok com a causa "Sem sol (fora da janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às
     18:15, as 10 usinas da Athon). A última leitura de outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
+    A RenoGrid (SolarEdge) manda a hora em UTC, com "Z" no fim: o `ler_tempo_real` a põe em Brasília para todas as telas.
   - Performance do mês: o Gerencial, a mesma linha da Visão do responsável (`meta.prod_kwh` e `meta_kwh`). O do cliente é
     a **soma** da geração sobre a soma da meta, não a média dos % (a usina grande pesa mais).
   - Chamados de equipamento (desde 16/12/2026; até lá eram os chamados na distribuidora, do Andamento da Ronda COS):
@@ -4652,8 +4653,9 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
   a `causa` diz, nunca o `inv_off`. O que ela não julga sai "–", nunca 0. A usina sem leitura por string (`str_esp` 0) mostra
   só os inversores e diz "Sem leitura por string".
 - **O contrato com o App:** `sit` só tem os quatro valores que a página conhece (abaixo, sem_leitura, normal, sem_sol); a cor
-  vai no `grau` (parada, critico, atencao). O `pct` saiu do pacote: o App só o escreve quando existe. **Falta no App** (é do
-  chat dele): pintar o `grau` atencao de laranja (hoje todo Abaixo é vermelho) e trocar o rodapé, que ainda diz "menos de 85%".
+  vai no `grau` (parada, critico, atencao). O `pct` saiu do pacote. O App pinta pelo `grau` desde a v433 (27/12/2026):
+  "Abaixo" em vermelho, "Atenção" em laranja. `parados` e `faltam` nulos juntos = a plataforma não julga agora: o Conferir do
+  App depende disso.
 - **Sem dado não vira número:** sem a linha do tempo real, sem comunicação ou com a última leitura há mais de 60 min,
   "Sem leitura" e fora da conta; à noite, "Sem sol". A parada vale com a leitura velha: ela para de mandar porque parou. Com o
   `via_cos` (a fonte calou e o logger do COS lê a usina), a hora é a do COS. A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
@@ -4668,7 +4670,7 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
   real no máximo uma vez por minuto para todos). ETag: nada mudou = 304. CORS só para a origem do App. Nunca 500.
 - **Leve:** o estado é montado de 5 em 5 min e servido da memória; nada vai ao banco. Medido em 11/12 no PC: a lista de
   um técnico tem até 1,2 KB (6 usinas), a do administrador 24 KB (146), e montar a lista leva menos de 1 ms.
-- **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_perf_minhas_usinas.py` na pasta
+- **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_v419_minhas_usinas.py` na pasta
   do App de Campo.
 
 ## Almoxarifado (21/12/2026; o nome é só este desde 22/12, Levi: "Deixe apenas como almoxarifado"; `torres/campo/almox_supervisor.py`, `campo/almox_supervisor.html`)

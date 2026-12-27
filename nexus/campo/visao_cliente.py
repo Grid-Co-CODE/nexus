@@ -28,7 +28,7 @@ vai no fim, com "hoje", porque o fato das OS só guarda o dia), as paradas abert
 com a situação. As mesmas fontes da síntese, nenhuma leitura nova além da agenda de hoje (da mesma programação lida).
 """
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from ..dados import fatos as D
 from . import disponibilidade_cliente as DC
@@ -434,6 +434,19 @@ TR_VALIDADE_S = 120
 _TR = {"t": 0.0, "dados": None, "erro": ""}
 
 
+def _em_brasilia(linha: dict) -> dict:
+    """A linha com a `ultima_leitura` na hora de Brasília. A RenoGrid (SolarEdge) manda em UTC, com "Z" no fim; as outras
+    fontes já mandam a hora daqui. Sem isto a tela dizia "Leitura de 12:15" às 9h44 (27/12/2026)."""
+    s = str(linha.get("ultima_leitura") or "").strip()
+    if not s.endswith("Z"):
+        return linha
+    try:
+        d = datetime.fromisoformat(s[:-1]) - timedelta(hours=3)
+    except ValueError:
+        return linha
+    return dict(linha, ultima_leitura=f"{d:%Y-%m-%d %H:%M:%S}")
+
+
 def ler_tempo_real(cfg) -> dict:
     """{"usinas": [as linhas do tempo real], "cache_ts", "idade_s", "erro", "montando"} pela ponte só de leitura (`X-Nexus-Leitura`:
     a plataforma serve o que já montou e não fala com a API PV; o `force` nunca vai). Guardado 2 min: a Entrada da
@@ -459,7 +472,7 @@ def ler_tempo_real(cfg) -> dict:
                     out["erro"] = f"a plataforma respondeu {r.status_code} ao tempo real"
                 else:
                     d = r.json()
-                    out.update(usinas=[u for g in d.get("grupos") or [] for u in g.get("usinas") or []
+                    out.update(usinas=[_em_brasilia(u) for g in d.get("grupos") or [] for u in g.get("usinas") or []
                                        if isinstance(u, dict)],
                                cache_ts=str(d.get("cache_ts") or ""), idade_s=d.get("idade_s"),
                                montando=bool(d.get("aquecendo")))

@@ -360,6 +360,21 @@ def test_o_tempo_real_vem_pela_ponte_e_sem_ela_e_sem_leitura(monkeypatch):
     VC.limpar()
 
 
+def test_a_hora_em_utc_da_solaredge_vira_a_de_brasilia(monkeypatch):
+    """27/12/2026: as usinas da RenoGrid vêm "12:15:00Z" (UTC); às 9h44 o técnico lia "Leitura de 12:15", 3 h no futuro, e a
+    leitura parada nunca passava dos 60 min."""
+    from nexus.performance import ponte
+    corpo = {"grupos": [{"usinas": [_tr("UTC", "ok", lida="2026-12-27T12:15:00Z"), _tr("Virada", "ok", lida="2026-12-27T01:10:00Z"),
+                                    _tr("Local", "ok", lida="2026-12-27T09:40:22"), _tr("Sem hora", "sem_comm", lida=None),
+                                    _tr("Torta", "ok", lida="agoraZ")]}]}
+    monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, corpo))
+    VC.limpar()
+    us = VC.ler_tempo_real({"NEXUS_PLATAFORMA_URL": "https://plataforma.exemplo", "NEXUS_PLATAFORMA_TOKEN": "x"})["usinas"]
+    VC.limpar()
+    assert [u["ultima_leitura"] for u in us] == ["2026-12-27 09:15:00", "2026-12-26 22:10:00", "2026-12-27T09:40:22", None, "agoraZ"]
+    assert VC.status_da_usina(us[0], date(2026, 12, 27))["lido"] == "09:15"
+
+
 # ── a tela ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 @pytest.fixture
 def cliente_tela(manut, monkeypatch):
