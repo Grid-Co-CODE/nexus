@@ -44,9 +44,9 @@ def test_catalogo_declara_grao_estado_e_todas_as_dimensoes():
                    for p in f.parte_de), f.id
     r = catalogo.resumo()
     # a programação passou a gravar em 08/10 (decisão 7) e a geração em 11/10 (decisão 8); os três do almoxarifado
-    # (25/10/2026) ficam montados até a NEXUS_ALMOX_GRAVAR ligar a gravação depois do ensaio com o 1º ciclo real do App; os
+    # (25/10/2026) gravam desde 27/12/2026; os
     # chamados em aberto para o App viraram conformados com a 1ª foto no banco (08/11/2026)
-    assert r["conformados"] >= 6 and r["montados"] == 3
+    assert r["conformados"] >= 9 and r["montados"] == 0
     assert catalogo.POR_ID["geracao_usina_dia"].estado == catalogo.POR_ID["geracao_inversor_dia"].estado == "conformado"
     assert catalogo.POR_ID["programacao"].estado == "conformado"
     # a auditoria de 08/10: ronda e PT tinham o grão errado; checklist e avulsa viraram fonte do fato único de ronda
@@ -455,21 +455,24 @@ def test_dimensao_de_equipamento_so_grava_quando_muda(banco):
     api, cfg = banco
     r1 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 15, 40, tzinfo=BRT))
     r2 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 16, 40, tzinfo=BRT))
-    assert "nexus_equipamentos" in r1["gravado"] and "nexus_equipamentos" not in r2["gravado"]
-    assert r2["equipamento"]["mudou"] is False and "nexus_fatos" in r2["gravado"]
+    # a 2ª carga lê a programação que a 1ª gravou (fonte da dimensão desde 27/12/2026): só a contagem dela, na qualidade
+    assert "dim_equipamento" in r1["gravado"]["nexus_equipamentos"] and "nexus_fatos" in r2["gravado"]
+    assert r2["equipamento"]["abas"] == ["qualidade", "atualizacao"]
+    r2 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 17, 40, tzinfo=BRT))
+    assert "nexus_equipamentos" not in r2["gravado"] and r2["equipamento"]["mudou"] is False
     _aba(api, "pt_app_campo", "PT", [_pt("THPN-PRM200-INVR1.1"), _pt("THPN-PRM200-INVR9.9")])
-    r3 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 17, 40, tzinfo=BRT))
+    r3 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 18, 40, tzinfo=BRT))
     assert "nexus_equipamentos" in r3["gravado"]
     assert r3["equipamento"]["abas"] == ["dim_equipamento", "equipamento_apelido", "qualidade", "atualizacao"]
     # 06/12/2026: um código que a dimensão já tem aparece em mais uma fonte: muda só o `fontes_qtd` dele e a contagem da
     # fonte na qualidade. Vão só a qualidade e a atualização; a dimensão e os apelidos ficam como estão no banco
     dim_antes = livros.ler(BASE, api, "nexus_equipamentos", "dim_equipamento")
     _aba(api, "pt_app_campo", "PT", [_pt("THPN-PRM200-INVR1.1"), _pt("THPN-PRM200-INVR9.9"), _pt("THPN-PRM200-TRFR1")])
-    r4 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 18, 40, tzinfo=BRT))
+    r4 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 19, 40, tzinfo=BRT))
     assert r4["equipamento"]["abas"] == ["qualidade", "atualizacao"]
     assert set(r4["gravado"]["nexus_equipamentos"]) == {"qualidade", "atualizacao"}
     assert livros.ler(BASE, api, "nexus_equipamentos", "dim_equipamento") == dim_antes
-    r5 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 19, 40, tzinfo=BRT))
+    r5 = carga.rodar(cfg, api, agora=datetime(2026, 10, 5, 20, 40, tzinfo=BRT))
     assert "nexus_equipamentos" not in r5["gravado"] and r5["equipamento"]["abas"] == []
 
 

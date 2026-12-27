@@ -4017,7 +4017,8 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
   feita e removida em 04/10. Chave do Storage no ambiente não liga nada.
 - **O coletor do Fracttal está APOSENTADO** (05/10) e **saiu do código em 08/11/2026**: gastava a cota de 200/min da
   empresa inteira para chegar a uma nota que batia com a do painel do App em só 14% das tarefas (11,8 pontos de
-  diferença média). Ficam a LEITURA do livro `campo_nexus` (`banco_campo.ler_tudo`, a reserva da fonte sem a chave HMAC)
+  diferença média). Ficam a LEITURA do livro `campo_nexus` (`banco_campo.ler_tudo`, a reserva da fonte sem a chave HMAC; com o livro
+  retirado do banco, pedido de 27/12/2026, ela vem vazia e a tela volta ao App)
   e o `contexto_do_tecnico` em `coletor.py` (o `fonte_pg` decifra o nome com ele); a escrita, o laço, a ferramenta
   `coletar_campo.py` e o `NEXUS_CAMPO_COLETOR` saíram. Religar seria código novo: nunca no horário de campo, uma máquina
   só, e nunca o nome do técnico nem o endereço da usina em claro (o `items_log_description` do Fracttal traz o endereço).

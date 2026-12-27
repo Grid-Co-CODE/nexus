@@ -89,7 +89,9 @@ FONTES_BANCO = (
     ("fechamentos", "fechamentos_app_campo", "Fechamentos", "Código do ativo"),
     ("pt", "pt_app_campo", "PT", "Código do ativo"),
     ("rondas", "rondas_app_campo", "OS de ronda", "Ativo da usina no Fracttal"),
-    ("campo_nexus", "campo_nexus", "fechamentos", "codigo"),
+    # no lugar do `campo_nexus` (o coletor desligado em 05/10, a retirar do banco) desde 27/12/2026: o histórico inteiro da
+    # programação, que guarda o ativo das semanas que já saíram do arquivo do PCM. Medido: sai 1 código sem fato, entram 2
+    ("programacao", "nexus_programacao", "fato_programacao", "codigo_ativo"),
     ("de_para_trackers", "de_para_trackers", "De-Para Trackers", "Code Fracttal"),
 )
 

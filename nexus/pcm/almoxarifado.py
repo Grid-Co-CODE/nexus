@@ -9,7 +9,7 @@ histórico); o Nexus não chama o Fracttal.
 De onde vem cada parte:
 - o saldo, do ciclo mais novo dos livros do App quando os três (Ciclo, Itens, Saldo) são do mesmo ciclo e o ciclo leu
   90% da lista; senão, do último ciclo aplicado no histórico do Nexus (`nexus_almoxarifado`), com o aviso. Sem ciclo
-  aplicado no Nexus (o ensaio, antes da NEXUS_ALMOX_GRAVAR), o aviso e nenhum número: número pela metade não vai à tela;
+  aplicado no Nexus (o ensaio, NEXUS_ALMOX_GRAVAR=0), o aviso e nenhum número: número pela metade não vai à tela;
 - o almoxarifado de TESTE (NEXUS_ALMOX_TESTE_IDS, 26/10/2026: a prova das gravações do inventário no Fracttal) não entra
   em nada daqui: as linhas dele saem do Saldo DEPOIS de os três livros serem conferidos como inteiros (o ciclo conta as
   do teste nas "Linhas de saldo"), senão todo ciclo com o teste viraria "chegou pela metade";

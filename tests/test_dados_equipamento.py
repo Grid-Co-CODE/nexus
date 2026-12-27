@@ -286,6 +286,15 @@ def test_dimensao_montada_so_do_banco_e_o_id_sobrevive_ao_xlsx():
     assert not eq.mudou(tab, ler(eq.LIVRO, "atualizacao"))
 
 
+def test_nenhuma_fonte_da_dimensao_e_tabela_aposentada():
+    """27/12/2026: o `campo_nexus`, desligado em 05/10, ainda alimentava a dimensão. A leitura de aba que não existe volta
+    vazia, sem erro: retirada do banco, a fonte levaria os equipamentos dela calada."""
+    from nexus.dados import catalogo
+    fora = {(c.livro, a) for c in catalogo.CONHECIDAS if c.papel == "aposentada" for a in c.abas}
+    fora |= {tuple(f.livro.split(" · ")) for f in catalogo.FATOS if f.estado == "aposentado"}
+    assert not [f for f in eq.FONTES_BANCO if (f[1], f[2]) in fora]
+
+
 def _atu(tab):
     """A `atualizacao` como a carga lê do banco (uma linha, em dicionário)."""
     return [dict(zip(eq.CAB_ATUALIZACAO, tab["atualizacao"][1][0]))]

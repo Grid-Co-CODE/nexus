@@ -263,7 +263,7 @@ def _equipamentos(le: "_Leitor", cad: dict, dados_pcm, iso: str, maquina: str) -
     """(tabelas do `nexus_equipamentos` ou None, publicar?, relatório, equip) — `equip` é o que os fatos usam para pôr
     o `equipamento_id` (código -> (ID, por onde)).
 
-    Se uma fonte da dimensão falha (são 8 abas, o `campo_nexus` com ~11 mil linhas), a dimensão não é gravada nesta
+    Se uma fonte da dimensão falha (são 8 abas, a programação com ~27 mil linhas), a dimensão não é gravada nesta
     hora e os fatos ligam pelo índice da dimensão GRAVADA: o `fato_fechamento` não perde o `equipamento_id` (nem a
     hora) por causa de uma fonte que só a dimensão lê. Colisão de ID é o caso desenhado à parte: nem dimensão nem
     `equipamento_id` (seria juntar dois equipamentos num ID)."""
@@ -832,9 +832,9 @@ def gerar_almoxarifado(config, sessao=None, *, gravar=True, forcar=False, agora=
     pula, e o ciclo do dia se perderia). O portão daqui: um ciclo novo (pelo início) ou peças novas (o sha).
 
     Não grava (o relatório diz por quê, só contagens): sem os livros do App; com o livro do Nexus existente e a leitura
-    dele vazia (o histórico não encolhe; a trava `so_cresce` do `livros.publicar` confere de novo); sem a
-    NEXUS_ALMOX_GRAVAR=1 (Levi, 25/10/2026: o Nexus sobe antes do App, em ensaio, e a gravação liga depois do ensaio
-    com o 1º ciclo real). Ciclo incompleto (menos de 90% dos itens lidos) ou com chave repetida no saldo entra só
+    dele vazia (o histórico não encolhe; a trava `so_cresce` do `livros.publicar` confere de novo); com a
+    NEXUS_ALMOX_GRAVAR=0 (até 27/12/2026 era o contrário: só gravava com a chave em 1, que nunca chegou ao .env do
+    servidor, e dois meses de foto se perderam). Ciclo incompleto (menos de 90% dos itens lidos) ou com chave repetida no saldo entra só
     como recusado; livros do App de ciclos diferentes ou que chegaram pela metade (`conferir_ciclo`) não aplicam NESTA
     hora e não ficam vistos (a hora seguinte aplica). `medir` (o `--ensaio`): mede o ciclo do App mesmo já visto."""
     import requests
@@ -950,8 +950,8 @@ def gerar_almoxarifado(config, sessao=None, *, gravar=True, forcar=False, agora=
            "atualizacao": (F.CAB_ATUALIZACAO, [[iso, _maquina(), round(time.time() - t0, 1),
                                                 len(linhas_ciclo) + len(pecas), como_ler, aplicado, sha]])}
     rel.update(ciclos=len(linhas_ciclo), pecas=len(pecas))
-    if not gravar or str(config.get("NEXUS_ALMOX_GRAVAR") or "").strip() != "1":
-        return dict(rel, ensaio="montado com o dado real; nada gravado (a gravação liga com NEXUS_ALMOX_GRAVAR=1)")
+    if not gravar or str(config.get("NEXUS_ALMOX_GRAVAR") or "").strip() == "0":
+        return dict(rel, ensaio="montado com o dado real; nada gravado (pedido de ensaio ou NEXUS_ALMOX_GRAVAR=0)")
     if not config.get("GRIDCO_SQL_TOKEN"):
         return dict(rel, erro="sem GRIDCO_SQL_TOKEN: montado e não gravado")
     gravado, tok = {}, config["GRIDCO_SQL_TOKEN"]
