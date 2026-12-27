@@ -166,6 +166,20 @@
     {% endfor %}</tbody>
   </table></div>
   <p class="cad-pe">{{ origem }} A variável que cresce de uma coluna para a outra é a que está enchendo a máquina.</p>
+  {% if w.presas %}{% from "_explica.html" import explica %}
+  <div class="gc-titulo-explica rx-presas-titulo"><h3>Quem prende a memória já liberada</h3>
+    {% call explica('Como ler') %}<p>O Linux só recolhe a memória em páginas de 4 KB: um dado vivo segura a página inteira. “Prende” é o que voltaria à máquina se a variável ficasse num bloco só.</p>
+      <p>“Sem dono” é a memória ocupada em que a medida não achou nenhum dado vivo.</p>
+      <p>Medido poucas vezes por dia, com 1 h e com 4 h desde o último reinício, porque percorre os dados um a um.</p>{% endcall %}</div>
+  <p class="cad-pe">Medida das {{ w.presas.quando }}{% if w.presas.total_mb %}: de {{ w.presas.total_mb }} MB, {{ w.presas.tocadas_mb }} MB têm algum dado vivo e <strong>{{ w.presas.sem_dono_mb }} MB estão sem dono</strong>{% endif %}.{% if w.presas.parcial %} <strong class="rx-tom--alerta">Medida incompleta: parou no limite de tempo.</strong>{% endif %}</p>
+  <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-tabela rx-presas">
+    <thead><tr><th>Variável</th><th>Prende</th><th>Ocupa</th><th>Dados</th></tr></thead>
+    <tbody>{% for v in w.presas.linhas %}
+      <tr><td><span class="gc-dado">{{ v.nome }}</span></td><td class="gc-num">{% if v.ao_menos %}mais de {% endif %}{{ v.prende_mb|round|int }} MB</td><td class="gc-num">{{ v.dado_mb|round|int }} MB</td><td class="gc-num">{{ "{:,}".format(v.objetos)|replace(",", ".") }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% if w.presas.quem %}<p class="cad-pe">Funções em execução que mais ocupam: {% for q in w.presas.quem %}{{ q.nome }} ({{ q.mb|round|int }} MB){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  {% endif %}
   {% endif %}
 </section>
 {% endmacro %}

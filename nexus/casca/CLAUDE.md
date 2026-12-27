@@ -521,6 +521,10 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   bibliotecas (não há o que devolver); pedaço livre pequeno, em média abaixo de 4 KB (o trim só devolve página inteira);
   páginas grandes do Linux (ele remonta a de 2 MB por cima do que o trim devolveu); e quanto a última devolução tirou. O
   Nexus passou a devolver ANTES de medir, como a plataforma: medindo antes, o número somava o que o trim ainda ia tirar.
+  **Quem prende a memória já solta** (27/12/2026, `raio_x._presas`, só no worker): ~1,9 GB seguiam presos com ele parado,
+  e o tamanho da variável não diz quanto ela prende. A tabela conta as páginas de 4 KB que cada uma toca
+  (`medida_memoria.paginas_presas`, que o worker roda com 1 h e com 4 h no ar) e o que está "sem dono". O relatório sem a
+  medida abre sem a tabela. Prova: `tests/test_raio_x_quem_prende_27_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
   recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator e a pré-carga não contam. O

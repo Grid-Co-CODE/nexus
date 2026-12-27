@@ -670,6 +670,9 @@ details.csv-extra>.cad-sub{padding:0 14px 12px}
 .rx-tom--alerta{color:var(--alerta);font-weight:600}
 .rx-tom--critico{color:var(--critico);font-weight:600}
 .rx-medida-as{color:var(--mudo);font-size:12px;white-space:nowrap}
+.cad-secao>.gc-titulo-explica.rx-presas-titulo{display:flex;flex-wrap:nowrap;padding:16px 16px 0}
+.rx-presas-titulo>h3{margin:0;font-size:14px;line-height:20px}
+.rx-presas .gc-num{white-space:nowrap}
 
 /* Raio-X em abas, com cara de TV (16/11/2026, Levi: "deixa bem visual [...] bem cara de televisão"). Um nível de
    superfície (os ladrilhos e as seções direto no fundo); a cor é do estado (o parecer, o anel e a hora no teto ou na cota),

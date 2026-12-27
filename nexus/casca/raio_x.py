@@ -386,8 +386,27 @@ def _resumir(rel, agora: datetime | None = None):
             "rss_mb": rel.get("rss_mb"), "swap_mb": rel.get("swap_mb"), "parcial": bool(rel.get("parcial")),
             "antes_quando": antes_q.strftime("%H:%M") if antes_q else None,
             "rss_antes_mb": antes.get("rss_mb"), "swap_antes_mb": antes.get("swap_mb"), "conta": _conta(rel),
+            "presas": _presas(rel.get("presas")),
             "caches": [dict(c, antes_mb=ant.get(c.get("nome")), medida_as=_hora(c.get("medida_em")))
                        for c in (rel.get("caches") or [])[:10]]}
+
+
+def _presas(p) -> dict | None:
+    """Quem prende a memória já solta (27/12/2026; `medida_memoria.paginas_presas`, só no worker, com 1 h e 4 h no ar): por
+    variável, o que ela ocupa e o que voltaria ao Linux se coubesse num bloco só, da que mais prende para a que menos. E
+    `sem_dono_mb`: o que o processo ocupa sem nada vivo achado na página. None no relatório sem a medida."""
+    if not isinstance(p, dict) or not p.get("variaveis"):
+        return None
+    linhas = [dict(v, prende_mb=max(0, round(v["so_dela_mb"] - v["dado_mb"], 1))) for v in p["variaveis"]]
+    fora = p.get("fora") or {}
+    if fora.get("objetos"):
+        linhas.append(dict(fora, nome="Funções em execução", ao_menos=False,
+                           prende_mb=max(0, round(fora["so_dela_mb"] - fora["dado_mb"], 1))))
+    linhas.sort(key=lambda v: (-v["prende_mb"], -v["dado_mb"]))
+    total = p.get("total_mb")
+    return {"quando": _hora(p.get("quando")), "parcial": bool(p.get("parcial")), "total_mb": total, "linhas": linhas[:10],
+            "tocadas_mb": p.get("tocadas_mb"), "quem": fora.get("quem") or [],
+            "sem_dono_mb": max(0, total - p["tocadas_mb"]) if total and p.get("tocadas_mb") is not None else None}
 
 
 def _hora(quando):
