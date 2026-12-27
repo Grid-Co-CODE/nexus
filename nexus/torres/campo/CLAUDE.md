@@ -4641,14 +4641,22 @@ Nexus Field faz as duas pontas. Dentro da Ronda do App, ao lado da ronda de hoje
 as que pedem atenção primeiro, abre uma usina (os chamados de garantia dela) e confere a geração antes de ir embora. O
 Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem leve"; o celular só desenha.
 
-- **O número** é a parte das strings gerando agora (`strings_ativas / str_esp`), a régua da Sala de controle, do tempo
-  real que a Visão do cliente já lê pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as
-  usinas, sem pedido às fontes). Não existe "geração esperada agora" (medido em 11/12/2026); a decisão foi medir pelo que
-  o técnico conserta, e a nuvem, que derruba todas juntas, não vira "abaixo". A comparação de potência entre inversores
-  da mesma usina entra com a aba Inversores (Entrega 2, junto com a rota da plataforma que entrega o detalhe por
-  inversor de todas as usinas de uma vez). **Abaixo** é menos de 85% (Levi, 08/12); parada ou desligada é Abaixo com 0%.
+- **A cor é a da Sala de controle** (27/12/2026, Levi: "Pode trocar"): o `status` que a plataforma já decidiu, do tempo real que
+  a Visão do cliente lê pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as usinas, sem
+  pedido às fontes). **Vermelho:** usina parada, inversor parado ou 5 ou mais strings abaixo do esperado; **laranja:** de 1
+  a 4 strings; o inversor que rendeu abaixo do padrão dele também conta. No lugar da porcentagem, "N strings abaixo do
+  esperado" (o `strings_faltando` da plataforma, a soma por inversor). **Nunca refaça a conta aqui.** A de antes (menos de 85%
+  das strings gerando) deixava verde a usina com um inversor parado de dez (100%: a plataforma tira das esperadas as strings
+  dele), com 30 de 220 strings sem gerar (86%) e com a falta de um inversor paga pela sobra de outro.
+- **De noite e com pouca luz nada se acusa.** A plataforma manda `inv_off` igual ao total de inversores: os parados são os que
+  a `causa` diz, nunca o `inv_off`. O que ela não julga sai "–", nunca 0. A usina sem leitura por string (`str_esp` 0) mostra
+  só os inversores e diz "Sem leitura por string".
+- **O contrato com o App:** `sit` só tem os quatro valores que a página conhece (abaixo, sem_leitura, normal, sem_sol); a cor
+  vai no `grau` (parada, critico, atencao). O `pct` saiu do pacote: o App só o escreve quando existe. **Falta no App** (é do
+  chat dele): pintar o `grau` atencao de laranja (hoje todo Abaixo é vermelho) e trocar o rodapé, que ainda diz "menos de 85%".
 - **Sem dado não vira número:** sem a linha do tempo real, sem comunicação ou com a última leitura há mais de 60 min,
-  "Sem leitura" e fora da conta; à noite, "Sem sol". A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
+  "Sem leitura" e fora da conta; à noite, "Sem sol". A parada vale com a leitura velha: ela para de mandar porque parou. Com o
+  `via_cos` (a fonte calou e o logger do COS lê a usina), a hora é a do COS. A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
   deixariam usina boa como sem leitura.
 - **Os chamados** são os de garantia em aberto (`nexus_chamados_abertos`, regravado aqui de 10 em 10 min), com as duas
   OS e a coluna do quadro; é a fila da analista de garantia (o "no nome dela" do Levi; o nome não vai ao código). A linha

@@ -46,12 +46,10 @@ a.vt-l:hover,a.vt-u:hover,a.vt-pend:hover{background:var(--superficie-2)}
 .vt-card-cab+.vt-u,.vt-card-cab+.vt-pend{border-top:0}
 .vt-u b{font:600 13px/18px var(--font-sans)}
 .vt-u small{display:block;font-size:12px;line-height:16px;color:var(--mudo)}
-.vt-ger{display:inline-grid;grid-template-columns:78px 40px;gap:8px;align-items:center}
-.vt-barra{height:6px;border-radius:3px;background:var(--linha-forte);overflow:hidden}
-.vt-barra i{display:block;height:100%;border-radius:3px;background:var(--ok-cheio)}
-.vt-barra i.critico{background:var(--critico-cheio)}
-.vt-pct{font:600 13px/18px var(--font-sans);font-variant-numeric:tabular-nums;text-align:right}
-.vt-pct.critico{color:var(--critico)}
+/* o laranja da Sala de controle (de 1 a 4 strings abaixo): o semáforo da casa só tem verde, amarelo e vermelho */
+.gc-status--severo{color:var(--severo);background:var(--severo-suave)}
+.kb-kpi-v--severo{color:var(--severo)}
+.vt-obs{margin:0 0 14px;font-size:13px;line-height:18px;color:var(--mudo)}
 .vt-pend{display:flex;gap:12px;align-items:flex-start;padding:11px 16px;border-top:1px solid var(--linha);font-size:13px;line-height:18px;color:inherit;text-decoration:none}
 .vt-pend>i{font-size:18px;color:var(--mudo);margin-top:1px}
 .vt-pend.critico>i{color:var(--critico)}
@@ -150,7 +148,8 @@ a.vt-eq-p:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
 .vt-mapa-siglas text{font:600 13px var(--font-sans);fill:var(--mudo);text-anchor:middle;pointer-events:none}
 .vt-pino{stroke:var(--superficie);stroke-width:2;cursor:pointer}
 .vt-pino--critico{fill:var(--critico-cheio)}
-.vt-pino--alerta{fill:var(--alerta-cheio)}
+.vt-pino--severo{fill:var(--severo-cheio)}
+.vt-pino--neutro{fill:var(--mudo)}
 .vt-pino--ok{fill:var(--ok-cheio)}
 .vt-mapa a:hover .vt-pino,.vt-mapa a:focus-visible .vt-pino{stroke:var(--tinta);stroke-width:3}
 .vt-mapa a:focus-visible{outline:none}
@@ -159,7 +158,8 @@ a.vt-eq-p:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
 .vt-leg{display:flex;flex-wrap:wrap;gap:14px;margin:0;padding:12px 16px;font-size:12px;line-height:16px;color:var(--mudo)}
 .vt-leg span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--ok-cheio)}
 .vt-leg .vt-leg--critico::before{background:var(--critico-cheio)}
-.vt-leg .vt-leg--alerta::before{background:var(--alerta-cheio)}
+.vt-leg .vt-leg--severo::before{background:var(--severo-cheio)}
+.vt-leg .vt-leg--neutro::before{background:var(--mudo)}
 
 /* a Caixa de entrada */
 .vt-caixa{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr);gap:14px;align-items:start}

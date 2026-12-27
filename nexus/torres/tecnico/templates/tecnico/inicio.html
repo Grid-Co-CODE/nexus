@@ -9,7 +9,7 @@
 <p>A equipe são os técnicos das usinas do seu supervisor, com a usina em que cada um está hoje pela programação do PCM.</p>
 {{ p.t('Atrasada', 'programada há mais de 10 dias e ainda não feita, a régua do PCM') }}
 {{ p.t('Devolvida', 'voltou para correção; o motivo está na linha') }}
-{{ p.t('Usinas abaixo', 'menos de 85% das strings gerando agora') }}
+{{ p.t('Usinas abaixo', 'paradas, com inversor parado ou com string abaixo do esperado agora') }}
 {% endcall %}</div>
 {% endblock %}
 {% block cab_lado %}<span>{{ data_txt }}</span>{% endblock %}
@@ -23,7 +23,7 @@
 {{ kpi('Atrasadas', contas.atrasada if contas else none, href=L ~ '?sit=atrasada' if contas else '', tom='critico') }}
 {{ kpi('Devolvidas', contas.devolvida if contas else none, href=L ~ '?sit=devolvida' if contas else '', tom='alerta') }}
 {{ kpi('Pausadas', contas.pausada if contas else none, href=L ~ '?sit=pausada' if contas else '') }}
-{{ kpi('Usinas abaixo', us.contagens.abaixo if us and not us.aviso else none, ('de ' ~ us.linhas|length) if us and not us.aviso else 'sem leitura' if us else '', href=url_for('torre_tecnico.usinas') if us else '', tom='critico') }}
+{{ kpi('Usinas abaixo', us.contagens.abaixo if us and not us.aviso else none, ('de ' ~ us.linhas|length) if us and not us.aviso else 'sem leitura' if us else '', href=url_for('torre_tecnico.usinas') if us else '', tom='critico' if us and us.contagens.critico else 'severo') }}
 {% endcall %}
 {% if sem %}
 <section class="vt-card" aria-labelledby="vt-eq">
@@ -68,7 +68,7 @@
     <section class="vt-card" aria-labelledby="vt-us">
       <div class="vt-card-cab"><h2 id="vt-us">Minhas usinas agora</h2><a href="{{ url_for('torre_tecnico.usinas') }}">Ver todas</a></div>
       {% for u in us.linhas[:5] %}
-      <a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><span><b>{{ u.nome }}</b>{% if u.motivo %}<small>{{ u.motivo }}</small>{% endif %}</span>{{ p.barra(u) }}</a>
+      <a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><span><b>{{ u.nome }}</b>{% if u.motivo %}<small>{{ u.motivo }}</small>{% endif %}</span>{{ p.status(u.rotulo, u.cor) }}</a>
       {% else %}{{ p.vazio('Nenhuma usina ligada a você. Fale com o seu supervisor.') }}{% endfor %}
     </section>
     {% endif %}

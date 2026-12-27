@@ -46,12 +46,12 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 | Caixa de entrada | `comando/demandas.py`, só as demandas para a pessoa (`caixa.py`) |
 | Programação | o arquivo da semana do PCM (`pcm/fonte.py`), no MESMO kanban do Quadro do PCM (`pcm.quadro.montar` e `pcm/_quadro_kanban.html` com `so_leitura`), um cartão por tarefa; abre na equipe, e `?ver=minha` é só a dele |
 | Minhas OS | a Manutenção da Visão do responsável (`campo/responsaveis.manutencao_fonte`, o retrato do Fracttal no banco); o título e o técnico, da lista central do OS Creator e, sem ela, da programação. A OS por dentro é o card do cliente (`campo/_os_card.html`, com `rota_os`) |
-| Minhas usinas | a lista "Minhas usinas" do App (`campo/perf_campo.py`) e o mapa do responsável (`campo/mapa_responsaveis.py`) |
+| Minhas usinas | a lista "Minhas usinas" do App (`campo/perf_campo.py`), com a cor da Sala de controle (vermelho e laranja pelo `grau`; a regra está no `campo/CLAUDE.md`), e o mapa do responsável (`campo/mapa_responsaveis.py`) |
 | Rondas | `campo/visao.rondas`; as fotos, `campo/ronda_fotos.py`, pelo endereço desta torre |
 | APR e PT | `campo/visao.pts` e o livro da APR do App: as que ele pediu e fez |
 | Meus pontos | o placar do App (`campo/visao.ranking_pontos`): o Nexus não recalcula |
 
-Sem o tempo real, o aviso no alto diz por quê, uma vez (não em cada usina), e "Abaixo" sai "–", nunca 0. Depois de um reinício a
+Sem o tempo real, o aviso no alto diz por quê, uma vez (não em cada usina), e as contas de usina abaixo saem "–", nunca 0. Depois de um reinício a
 plataforma responde `aquecendo`, sem usina nenhuma: ela monta sozinha das 5h às 19h; à noite, só quando alguém abre a Sala de
 controle (a leitura do Nexus não dispara a montagem).
 
@@ -71,6 +71,8 @@ informação e responder; o número vermelho do menu é o das que esperam por el
 
 ## O que já custou caro
 
+- **Uma conta própria ao lado da que a plataforma já faz.** Até 27/12/2026 a usina ficava vermelha com menos de 85% das strings
+  gerando, e uma com inversor parado aparecia Normal. Quem decide a cor é o `status` da plataforma.
 - Seguir no teste **o endereço que a tela escreveu**, não o que se imagina: o anexo da demanda contava do 0 e as fotos da ronda
   pediam `.../fotos/fotos`. Os dois davam "Not Found" com a rota certa e testada.
 - A 1ª leitura dos técnicos depois de um reinício vai por trás e o clique espera no máximo 8 s (`tecnicos.ESPERA_S`): esperando

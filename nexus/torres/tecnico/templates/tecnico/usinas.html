@@ -5,7 +5,9 @@
 {% block cab %}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Minhas usinas</h1>
 {% call explica('Como ler') %}
-{{ p.t('Geração', 'strings gerando agora, das esperadas; abaixo de 85% pede atenção') }}
+<p>As cores são as da Sala de controle. De noite e com pouca luz, string e inversor não são julgados.</p>
+{{ p.t('Parada ou crítica', 'usina parada, inversor parado ou 5 ou mais strings abaixo do esperado') }}
+{{ p.t('Atenção', 'de 1 a 4 strings abaixo do esperado') }}
 {{ p.t('Sem leitura', 'a última leitura tem mais de 60 minutos') }}
 {{ p.t('Chamados', 'os de garantia em aberto com o fabricante') }}
 {{ p.t('Mapa', 'mostra só as usinas; a sua posição não aparece') }}
@@ -22,24 +24,24 @@
   <svg viewBox="{{ mapa.viewbox }}" role="group" aria-label="As suas usinas no mapa">
     <g class="vt-mapa-ufs">{% for f in mapa.ufs %}<path d="{{ f.d }}"/>{% endfor %}</g>
     <g class="vt-mapa-siglas" aria-hidden="true">{% for f in mapa.ufs if f.x %}<text x="{{ f.x }}" y="{{ f.y }}">{{ f.sigla }}</text>{% endfor %}</g>
-    {% for q in mapa.pontos %}<a href="{{ url_for('torre_tecnico.usina', usina_id=q.usina_id) }}" aria-label="{{ q.usina }}"><circle class="vt-pino vt-pino--{{ {'critico': 'critico', 'atencao': 'alerta'}.get(q.nivel, 'ok') }}" cx="{{ q.x }}" cy="{{ q.y }}" r="8"><title>{{ q.usina }}</title></circle></a>{% endfor %}
+    {% for q in mapa.pontos %}<a href="{{ url_for('torre_tecnico.usina', usina_id=q.usina_id) }}" aria-label="{{ q.usina }}"><circle class="vt-pino vt-pino--{{ 'severo' if q.nivel == 'atencao' else q.nivel }}" cx="{{ q.x }}" cy="{{ q.y }}" r="8"><title>{{ q.usina }}</title></circle></a>{% endfor %}
   </svg>
   <div class="vt-mapa-lado">
-    <p class="vt-leg"><span class="vt-leg--critico">Abaixo</span><span class="vt-leg--alerta">Sem leitura</span><span class="vt-leg--ok">Normal</span></p>
-    <ul>{% for u in us.linhas %}<li><a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><b>{{ u.nome }}</b>{{ p.barra(u) }}</a></li>{% endfor %}</ul>
+    <p class="vt-leg"><span class="vt-leg--critico">Parada ou crítica</span><span class="vt-leg--severo">Atenção</span><span class="vt-leg--ok">Normal</span><span class="vt-leg--neutro">Sem leitura ou sem sol</span></p>
+    <ul>{% for u in us.linhas %}<li><a class="vt-u" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><b>{{ u.nome }}</b>{{ p.status(u.rotulo, u.cor) }}</a></li>{% endfor %}</ul>
     {% if mapa.sem_coordenada %}<p class="vt-pe">Sem localização no cadastro: {{ mapa.sem_coordenada|join(', ') }}.</p>{% endif %}
   </div>
 </section>
 {% elif 'o mapa' not in faltou %}<section class="vt-card">{{ p.vazio('O mapa não carregou agora. A lista continua valendo.' if mapa and mapa.erro else 'Nenhuma das suas usinas tem localização no cadastro.') }}</section>{% endif %}
 {% elif us %}
-{% call faixa('As suas usinas agora', 4) %}
-{{ kpi('Usinas', us.linhas|length) }}{{ kpi('Abaixo', us.contagens.abaixo if not us.aviso else none, tom='critico') }}{{ kpi('Sem leitura', us.contagens.sem_leitura, tom='alerta') }}{{ kpi('Com chamado', us.linhas|selectattr('chamados')|list|length) }}
+{% call faixa('As suas usinas agora', 5) %}
+{{ kpi('Usinas', us.linhas|length) }}{{ kpi('Paradas ou críticas', us.contagens.critico if not us.aviso else none, tom='critico') }}{{ kpi('Em atenção', us.contagens.atencao if not us.aviso else none, tom='severo') }}{{ kpi('Sem leitura', us.contagens.sem_leitura) }}{{ kpi('Com chamado', us.linhas|selectattr('chamados')|list|length) }}
 {% endcall %}
 <section class="vt-card" data-paginas-caixa>
   <table class="vt-tab" data-paginas>
-    <thead><tr><th>Usina</th><th>Situação</th><th>Geração agora</th><th>Observação</th><th>Chamados</th><th>Leitura</th></tr></thead>
+    <thead><tr><th>Usina</th><th>Situação</th><th>Strings abaixo do esperado</th><th>Observação</th><th>Chamados</th><th>Leitura</th></tr></thead>
     <tbody>{% for u in us.linhas %}
-    <tr data-vt-ir="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><td><a class="vt-nome" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}">{{ u.nome }}</a></td><td data-rot="Situação">{{ p.status(u.rotulo, u.cor) }}</td><td data-rot="Geração agora">{% if u.pct is not none %}{{ p.barra(u) }}{% else %}–{% endif %}</td><td data-rot="Observação">{{ u.obs or '–' }}</td><td data-rot="Chamados">{{ u.chamados if u.chamados is not none else 'não lidos' }}</td><td data-rot="Leitura">{{ u.lido or '–' }}</td></tr>
+    <tr data-vt-ir="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}"><td><a class="vt-nome" href="{{ url_for('torre_tecnico.usina', usina_id=u.id) }}">{{ u.nome }}</a></td><td data-rot="Situação">{{ p.status(u.rotulo, u.cor) }}</td><td data-rot="Strings abaixo do esperado">{{ u.faltam if u.faltam is not none else '–' }}</td><td data-rot="Observação">{{ u.obs or '–' }}</td><td data-rot="Chamados">{{ u.chamados if u.chamados is not none else 'não lidos' }}</td><td data-rot="Leitura">{{ u.lido or '–' }}</td></tr>
     {% endfor %}</tbody>
   </table>
 </section>

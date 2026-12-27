@@ -20,7 +20,7 @@ from nexus.cadastro import setor_ids as SID
 from nexus.cadastro import setores as S
 from nexus.cadastro.cifra import Cofre
 from nexus.cadastro.ligacao_campo import codigo_da_pessoa
-from nexus.campo import perf_campo, tecnicos, visao
+from nexus.campo import mapa_responsaveis, perf_campo, tecnicos, visao
 from nexus.casca import _CODIGO_CASCA
 from nexus.comando import demandas as DM
 from nexus.comando import ia as IA
@@ -113,8 +113,9 @@ def campo(app, banco, tmp_path, monkeypatch):          # noqa: F811
 
 def _tempo_real():
     agora = visao._agora()
-    lida = {"ultima_leitura": agora.replace(tzinfo=None).isoformat(), "status": "ok", "str_esp": 100}
-    return {"agora": agora, "tr": {1: dict(lida, strings_ativas=60), 3: dict(lida, strings_ativas=97)}, "tr_erro": "", "nome": {1: "Altair", 2: "Brodowski 1", 3: "Coração 1"},
+    lida = {"ultima_leitura": agora.replace(tzinfo=None).isoformat(), "str_esp": 100, "qtd_inversores": 10, "inv_off": 0}
+    return {"agora": agora, "tr": {1: dict(lida, status="critico", strings_ativas=60, strings_faltando=40, causa="40 string(s) abaixo do esperado"),
+                                   3: dict(lida, status="ok", strings_ativas=97, strings_faltando=0, causa="Normal")}, "tr_erro": "", "nome": {1: "Altair", 2: "Brodowski 1", 3: "Coração 1"},
             "chamados": {}, "chamados_ok": True, "chamados_lido": "09:00", "todas": {1, 2, 3}, "responsavel": {},
             "atribs": {(1, 1, "executa"): {}, (1, 2, "executa"): {}, (2, 2, "executa"): {}, (3, 4, "executa"): {}}}
 
@@ -350,6 +351,36 @@ def test_a_observacao_da_usina_nao_repete_o_numero_de_chamados(eu, monkeypatch):
     monkeypatch.setattr(perf_campo, "estado", lambda cfg, forcar=False: est)
     linha = re.search(r"<tr data-vt-ir.*?</tr>", _html(eu, "/t/tecnico/usinas"), re.S).group(0)
     assert "chamado aberto" not in linha and '<td data-rot="Chamados">1</td>' in linha
+    # nem as strings, que têm coluna própria
+    assert '<td data-rot="Strings abaixo do esperado">40</td>' in linha and linha.count("abaixo do esperado") == 1
+
+
+def _com_tr(monkeypatch, **linha):
+    est = _tempo_real()
+    est["tr"] = {1: {**est["tr"][3], **linha}, 3: est["tr"][3]}
+    monkeypatch.setattr(perf_campo, "estado", lambda cfg, forcar=False: est)
+
+
+@pytest.mark.parametrize("linha, rotulo, cor, diz", [
+    ({"status": "critico", "inv_off": 1, "causa": "1 inversor(es) parado(s)"}, "Crítica", "critico", "1 de 10 inversores parados"),
+    ({"status": "atencao", "strings_faltando": 3, "causa": "3 string(s) abaixo do esperado"}, "Atenção", "severo", "3 strings abaixo do esperado"),
+    ({"status": "sem_producao", "strings_ativas": 0, "inv_off": 10, "causa": "Sem produção · 10/10 inversores parados"}, "Parada", "critico", "Usina parada"),
+    ({"status": "ok", "strings_ativas": 0, "inv_off": 10, "causa": "Sem sol na usina"}, "Sem sol", "neutro", "Sem sol agora"),
+    ({"status": "ok", "strings_ativas": 0, "inv_off": 10, "causa": "Baixa irradiância"}, "Normal", "ok", "Pouca luz agora")])
+def test_a_cor_da_usina_e_a_da_sala_de_controle(eu, monkeypatch, linha, rotulo, cor, diz):
+    """27/12/2026: a tela tinha uma conta própria (menos de 85% das strings) e deixava verde a usina com inversor parado."""
+    _com_tr(monkeypatch, **linha)
+    lista = re.search(r"<tr data-vt-ir.*?</tr>", _html(eu, "/t/tecnico/usinas"), re.S).group(0)
+    assert f'gc-status--{cor}">{rotulo}<' in lista
+    monkeypatch.setattr(mapa_responsaveis, "coordenadas", lambda: ({"1": (-20.93, -49.06, "SP")}, ""))
+    mapa = _html(eu, "/t/tecnico/usinas?ver=mapa")
+    assert f'vt-pino--{cor}"' in mapa and f'gc-status--{cor}">{rotulo}<' in mapa
+    assert diz in _txt(eu, "/t/tecnico/inicio")
+    pagina = _html(eu, "/t/tecnico/usinas/1")
+    assert f'gc-status--{cor}">{rotulo}<' in pagina
+    if rotulo in ("Sem sol", "Normal"):         # a falta de sol não acusa nada: nem número vermelho nem "10 de 10 parados"
+        assert "kb-kpi-v--" not in _main(pagina) and diz in pagina and "inversores parados" not in pagina
+    assert "%" not in lista
 
 
 @pytest.mark.parametrize("estado, aviso", [({"tr_montando": True}, "ainda não está pronto"), ({"tr_erro": "x"}, "não respondeu agora")])
@@ -361,8 +392,8 @@ def test_sem_o_tempo_real_a_tela_diz_por_que(eu, monkeypatch, estado, aviso):
     for url in ("/t/tecnico/usinas", "/t/tecnico/usinas?ver=mapa", "/t/tecnico/usinas/1", "/t/tecnico/inicio"):
         t = _txt(eu, url)
         assert t.count(aviso) == 1 and "não trouxe esta usina" not in t, url          # uma vez só, no alto, e não em cada linha
-    for url in ("/t/tecnico/usinas", "/t/tecnico/inicio"):
-        assert re.search(r"abaixo\s+–", _txt(eu, url), re.I), url                     # nunca 0: nada foi lido
+    for url, rotulo in (("/t/tecnico/usinas", "paradas ou críticas"), ("/t/tecnico/usinas", "em atenção"), ("/t/tecnico/inicio", "usinas abaixo")):
+        assert re.search(rotulo + r"\s+–", _txt(eu, url), re.I), rotulo                # nunca 0: nada foi lido
     assert "1 chamado aberto" in _txt(eu, "/t/tecnico/inicio")                        # o que se sabe continua
 
 

@@ -5,15 +5,19 @@ para o do Nexus Field em 11/12 ("manda para o Nexus Field toda a parte de perfor
 que ser muito bem feito"; todo o processamento fica no Nexus, "bem leve", e o celular só desenha o pacote pronto.
 
 ENTREGA 1 (este módulo): a lista das usinas de quem pede, a usina com os chamados, e o "Conferir geração agora".
-- O NÚMERO é a parte das strings gerando agora contra as esperadas (`strings_ativas / str_esp`), a mesma régua da Sala de
-  controle da plataforma, lida pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as
-  usinas, sem pedido às fontes). Não existe "geração esperada agora" em lugar nenhum (medido em 11/12/2026: a plataforma
-  só conta strings; a meta P50 é mensal ou diária). A decisão de 11/12 é medir pelo que o técnico conserta: a nuvem não
-  vira "abaixo", porque derruba todas as strings juntas e a conta delas não muda. A comparação de potência entre os
-  inversores da mesma usina entra com a aba Inversores (Entrega 2).
-- ABAIXO é menos de 85% (Levi, 08/12). Usina parada ou desligada também é Abaixo, com 0%.
+- A COR É A DA SALA DE CONTROLE (27/12/2026, Levi: "Pode trocar"): o `status` que a plataforma já decidiu, lido pela ponte
+  só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as usinas, sem pedido às fontes). Vermelho:
+  usina parada, inversor parado ou 5 ou mais strings abaixo do esperado; laranja: de 1 a 4 strings. O inversor que rendeu
+  abaixo do padrão dele também conta, como lá. Até aqui era uma conta própria, menos de 85% das strings gerando, e ela
+  escondia problema: a plataforma tira das esperadas as strings do inversor parado (um parado de dez dava 100%), 30 de
+  220 strings sem gerar davam 86%, e a sobra de um inversor pagava a falta de outro.
+- O QUE FALTA é o `strings_faltando` da plataforma (a soma por inversor), nunca `str_esp - strings_ativas`, e os
+  inversores parados são os que a `causa` diz: o `inv_off` vem com TODOS os inversores à noite e com pouca luz. O que a
+  plataforma não julga (sem sol, pouca luz, sem leitura por string) sai None, nunca 0.
 - SEM DADO NÃO VIRA NÚMERO: sem a linha do tempo real, sem comunicação, ou com a última leitura há mais de `VELHA_MIN`,
-  a usina é "Sem leitura" e fica fora da conta; nunca 0. À noite ("sem sol"), nem Abaixo nem número.
+  a usina é "Sem leitura" e fica fora da conta. A usina parada não: ela para de mandar porque parou.
+- O CONTRATO COM O APP: `sit` só tem os quatro valores que ele conhece (abaixo, sem_leitura, normal, sem_sol); o vermelho
+  e o laranja vão no `grau`. O `pct` saiu do pacote (o App só o escreve quando existe).
 - OS CHAMADOS são os de garantia em aberto (`nexus_chamados_abertos · fato_chamado_aberto`, que o próprio Nexus regrava de
   10 em 10 min a partir do OS Creator), com a Inspeção, a administrativa e a coluna do quadro (aguardando inspeção,
   chegou, ticket aberto). É a fila que a analista de garantia toca: o "o que está aberto no nome dela" do Levi. O nome
@@ -30,11 +34,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 import time
 from datetime import date, datetime, timedelta, timezone
 
-ABAIXO_PCT = 85
 VELHA_MIN = 60                  # a Entrada da plataforma é refeita de 30 em 30 min (5 min quando uma fonte atrasou), e a volta da tabela da API PV pode passar disso
 CHAMADOS_VELHOS_MIN = 30        # a mesma régua do App para a foto dos chamados
 VALIDADE_S = 300                # o estado é remontado de 5 em 5 min
@@ -43,6 +47,7 @@ _BRT = timezone(timedelta(hours=-3))
 
 COLUNA_ROTULO = {"aguardando_inspecao": "Aguardando inspeção", "chegaram": "Chegou", "ticket_aberto": "Ticket aberto"}
 ORDEM = {"abaixo": 0, "sem_leitura": 1, "normal": 2, "sem_sol": 3}
+ORDEM_GRAU = {"parada": 0, "critico": 1, "atencao": 2}
 
 
 def _agora() -> datetime:
@@ -68,72 +73,100 @@ def _num(v) -> float | None:
     return x if x == x else None          # NaN não é número
 
 
-def pct_strings(tr: dict | None) -> int | None:
-    """A parte das strings gerando, em % inteiro; None sem as duas contagens (ou sem nenhuma esperada)."""
-    if not tr:
-        return None
-    ativas, esp = _num(tr.get("strings_ativas")), _num(tr.get("str_esp"))
-    if ativas is None or not esp or esp <= 0:
-        return None
-    return max(0, min(100, round(100 * ativas / esp)))
+# o que a `causa` da plataforma diz (`_macro_causa`): "1 inversor(es) parado(s)", "Sem produção · 10/10 inversores parados",
+# "Baixa irradiância · 2 inversor(es) desligado(s)", "Inversor 1.6 a 84 % do padrão de 102 % (-18 pp, ontem) · +2 inversor(es)..."
+_RX_PARADOS = re.compile(r"(\d+)(?:/\d+)? inversor(?:es|\(es\)) (?:parado|desligado)")
+_RX_PADRAO = re.compile(r"(?:^|· )([^·]+?) a -?\d+ % do padrão de [^·(]*\([^·,]*, ([^)]+)\)")
+_RX_PADRAO_MAIS = re.compile(r"\+(\d+) inversor\(es\) abaixo do padrão")
+NAO_TROUXE = "A plataforma não trouxe esta usina agora."
+
+
+def _causa(tr: dict) -> str:
+    return str(tr.get("causa") or "").strip()
+
+
+def _diz(tr: dict, inicio: str) -> bool:
+    """A causa da usina começa assim. A de várias plantas soma os inversores e perde o porquê: vale a de todas as partes."""
+    partes = tr.get("partes") or []
+    return (_causa(tr).lower().startswith(inicio)
+            or bool(partes) and all(_causa(p).lower().startswith(inicio) for p in partes))
+
+
+def _do_padrao(causa: str) -> str:
+    """"Inversor 1.6 rendeu abaixo do padrão dele ontem, e mais 2" pela causa da plataforma; "" quando ela não fala disso."""
+    m = _RX_PADRAO.search(causa)
+    if not m:
+        return ""
+    quando, mais = m[2].strip(), _RX_PADRAO_MAIS.search(causa)
+    return (f"{m[1].strip()} rendeu abaixo do padrão dele {quando if quando == 'ontem' else 'em ' + quando}"
+            + (f", e mais {mais[1]}" if mais else ""))
 
 
 def situacao(tr: dict | None, agora: datetime) -> dict:
-    """{chave, pct, lido ("HH:MM" ou "dd/mm HH:MM"), idade_min} de uma usina pela linha do tempo real.
-    chave: "abaixo" | "normal" | "sem_leitura" | "sem_sol"."""
+    """{chave, grau, parados, faltam, nota, lido ("HH:MM" ou "dd/mm HH:MM"), idade_min} de uma usina pela linha do tempo real.
+    chave: "abaixo" | "normal" | "sem_leitura" | "sem_sol"; grau do abaixo: "parada" | "critico" (vermelhos) | "atencao"
+    (laranja). parados e faltam (inversores e strings) são None quando a plataforma não os julga agora."""
+    s = {"chave": "sem_leitura", "grau": "", "parados": None, "faltam": None, "nota": NAO_TROUXE, "lido": "", "idade_min": None}
     if not tr:
-        return {"chave": "sem_leitura", "pct": None, "lido": "", "idade_min": None}
-    quando = _lido(tr.get("ultima_leitura"))
-    idade = None if quando is None else max(0, int((agora - quando).total_seconds() // 60))
-    lido = ""
+        return s
+    # a fonte da usina calou e o logger do COS a lê agora (`via_cos`): a hora que vale é a do COS
+    cos = tr["via_cos"] if isinstance(tr.get("via_cos"), dict) else None
+    quando = _lido(f"{agora:%Y-%m-%d} {cos.get('lido')}" if cos else tr.get("ultima_leitura"))
     if quando is not None:
-        lido = f"{quando:%H:%M}" if quando.date() == agora.date() else f"{quando:%d/%m %H:%M}"
-    base = {"lido": lido, "idade_min": idade}
-    st = str(tr.get("status") or "")
-    causa = str(tr.get("causa") or "").lower()
-    if st == "ok" and causa.startswith("sem sol"):
-        return dict(base, chave="sem_sol", pct=None)
-    if st == "sem_comm" or idade is None or idade > VELHA_MIN:
-        return dict(base, chave="sem_leitura", pct=None)
-    if st in ("desligada", "sem_producao"):
-        return dict(base, chave="abaixo", pct=0)
-    pct = pct_strings(tr)
-    if pct is None:
-        # sem as contagens de strings, o status da plataforma decide, sem número
-        chave = "abaixo" if st in ("critico", "atencao") else ("normal" if st == "ok" else "sem_leitura")
-        return dict(base, chave=chave, pct=None)
-    return dict(base, chave="abaixo" if pct < ABAIXO_PCT else "normal", pct=pct)
+        s["idade_min"] = max(0, int((agora - quando).total_seconds() // 60))
+        s["lido"] = f"{quando:%H:%M}" if quando.date() == agora.date() else f"{quando:%d/%m %H:%M}"
+    st, causa = str(tr.get("status") or ""), _causa(tr)
+    if st == "ok" and _diz(tr, "sem sol"):
+        return dict(s, chave="sem_sol", nota="Sem sol agora.")
+    m = _RX_PARADOS.search(causa)
+    ditos = int(m[1]) if m else None
+    if st == "desligada":
+        return dict(s, chave="abaixo", grau="parada", nota="Usina desligada")
+    if st == "sem_producao":            # vale com a leitura velha também: ela para de mandar porque parou
+        return dict(s, chave="abaixo", grau="parada", parados=ditos, nota="Usina parada")
+    if st not in ("ok", "atencao", "critico") or s["idade_min"] is None or s["idade_min"] > VELHA_MIN:
+        nota = ("O supervisório parou de mandar dado. Pode ser a comunicação da usina." if st == "sem_comm"
+                else f"Última leitura às {s['lido']}." if s["lido"] else NAO_TROUXE)
+        return dict(s, nota=nota)
+    ativas, esp, off, total = (_num(tr.get(k)) for k in ("strings_ativas", "str_esp", "inv_off", "qtd_inversores"))
+    por_string = not cos and bool(esp) and not _diz(tr, "sem visão por string")
+    pouca_luz = _diz(tr, "baixa irradiância")
+    escuro = pouca_luz or (por_string and not ativas)     # nenhuma string gerando e a usina não está parada: é a luz
+    faltam = int(_num(tr.get("strings_faltando")) or 0) if por_string and not escuro else None
+    if st == "ok":
+        # verde com inversores fora: todos de uma vez é a luz; sem a leitura por string, os de fora aparecem sem acusar
+        parados = None if escuro or off is None or (off and (por_string or off == total)) else int(off)
+        nota = "Pouca luz agora" if pouca_luz else "" if por_string or escuro else "Sem leitura por string"
+        return dict(s, chave="normal", parados=parados, faltam=faltam, nota=nota)
+    parados = ditos if ditos is not None else None if escuro or cos else 0
+    nota = _do_padrao(causa)
+    if not nota and not parados and not faltam:
+        nota = "O COS tem alarme de inversor parado" if cos else causa
+    return dict(s, chave="abaixo", grau=st, parados=parados, faltam=faltam, nota=nota)
 
 
-NAO_TROUXE = "A plataforma não trouxe esta usina agora."
+def _conta(n, um: str, varios: str) -> str:
+    return f"{n} {um if n == 1 else varios}"
+
+
+def _strings(sit: dict) -> str:
+    return _conta(sit["faltam"], "string", "strings") + " abaixo do esperado" if sit["faltam"] else ""
 
 
 def motivo(tr: dict | None, sit: dict, n_chamados: int) -> str:
     """O motivo em uma linha, como o técnico lê: o que parou e o que já tem chamado."""
-    partes = []
-    if sit["chave"] == "sem_leitura":
-        if tr and str(tr.get("status") or "") == "sem_comm":
-            partes.append("O supervisório parou de mandar dado. Pode ser a comunicação da usina.")
-        elif tr and sit.get("lido"):
-            partes.append(f"Última leitura às {sit['lido']}.")
-        else:
-            partes.append(NAO_TROUXE)
-    elif sit["chave"] == "sem_sol":
-        partes.append("Sem sol agora.")
-    else:
-        inv_off, qtd = _num((tr or {}).get("inv_off")), _num((tr or {}).get("qtd_inversores"))
-        if inv_off:
-            partes.append(f"{int(inv_off)} de {int(qtd)} inversores parados" if qtd else f"{int(inv_off)} inversores parados")
-        ativas, esp = _num((tr or {}).get("strings_ativas")), _num((tr or {}).get("str_esp"))
-        if ativas is not None and esp and ativas < esp:
-            falta = int(esp - ativas)
-            partes.append(f"{falta} string{'s' if falta != 1 else ''} sem gerar")
-        trk = _num((tr or {}).get("trk_parados"))
-        if trk:
-            partes.append(f"{int(trk)} tracker{'s' if trk != 1 else ''} parado{'s' if trk != 1 else ''}")
+    partes = [sit["nota"]]
+    if sit["chave"] in ("abaixo", "normal"):
+        if sit["parados"]:
+            total = _num(tr.get("qtd_inversores"))
+            partes.append(f"{sit['parados']} de {int(total)} inversores parados" if total
+                          else _conta(sit["parados"], "inversor parado", "inversores parados"))
+        partes.append(_strings(sit))
+        trk = int(_num(tr.get("trk_parados")) or 0)
+        partes.append(_conta(trk, "tracker parado", "trackers parados") if trk else "")
     if n_chamados:
-        partes.append(f"{n_chamados} chamado{'s' if n_chamados != 1 else ''} aberto{'s' if n_chamados != 1 else ''}")
-    return " · ".join(partes)
+        partes.append(_conta(n_chamados, "chamado aberto", "chamados abertos"))
+    return " · ".join(p for p in partes if p)
 
 
 def chamados_por_usina(linhas, chave_base: str, nome_ativo, hoje: date) -> dict[int, list[dict]]:
@@ -183,23 +216,27 @@ def chamados_frescos(atualizacao: list[dict] | None, agora: datetime) -> tuple[b
 
 def linha_da_usina(uid: int, nome: str, tr: dict | None, chamados: list | None, agora: datetime,
                    chamados_ok: bool = True) -> dict:
-    """A linha da lista "Minhas usinas" (~150 bytes)."""
+    """A linha da lista "Minhas usinas" (~170 bytes)."""
     sit = situacao(tr, agora)
     n = len(chamados or ()) if chamados_ok else 0
-    return {"id": uid, "nome": nome, "sit": sit["chave"], "pct": sit["pct"], "lido": sit["lido"],
-            "motivo": motivo(tr, sit, n), "chamados": n if chamados_ok else None}
+    return {"id": uid, "nome": nome, "sit": sit["chave"], "grau": sit["grau"], "parados": sit["parados"],
+            "faltam": sit["faltam"], "lido": sit["lido"], "motivo": motivo(tr, sit, n), "chamados": n if chamados_ok else None}
 
 
 def ordenar(linhas: list[dict]) -> list[dict]:
-    """As que pedem atenção primeiro: Abaixo (a pior antes), Sem leitura, Normais, sem sol; o nome desempata."""
-    return sorted(linhas, key=lambda x: (ORDEM.get(x["sit"], 9), x["pct"] if x["pct"] is not None else 101,
-                                         str(x["nome"]).lower()))
+    """As que pedem atenção primeiro: a parada, as vermelhas e as laranjas (mais inversores e strings antes), Sem leitura,
+    Normais, sem sol; o nome desempata."""
+    return sorted(linhas, key=lambda x: (ORDEM.get(x["sit"], 9), ORDEM_GRAU.get(x["grau"], 9), -(x["parados"] or 0),
+                                         -(x["faltam"] or 0), str(x["nome"]).lower()))
 
 
 def contagens(linhas: list[dict]) -> dict:
-    c = {"abaixo": 0, "sem_leitura": 0, "normal": 0, "sem_sol": 0}
+    """Quantas em cada situação; o abaixo, também pela cor: critico (vermelho, com a parada) e atencao (laranja)."""
+    c = {"abaixo": 0, "sem_leitura": 0, "normal": 0, "sem_sol": 0, "critico": 0, "atencao": 0}
     for x in linhas:
-        c[x["sit"]] = c.get(x["sit"], 0) + 1
+        c[x["sit"]] += 1
+        if x["grau"]:
+            c["atencao" if x["grau"] == "atencao" else "critico"] += 1
     return c
 
 
@@ -286,15 +323,20 @@ def lista(est: dict, pid: int | None, modo: str, admin: bool) -> dict:
 
 
 def detalhe(est: dict, uid: int, inicio_tarefa: str = "") -> dict:
-    """O pacote de uma usina: a linha, as contagens do tempo real e os chamados (ou o aviso de que não foram lidos)."""
+    """O pacote de uma usina: a linha, as contagens do tempo real e os chamados (ou o aviso de que não foram lidos). A `causa` é
+    o que os números não dizem: o App escreve os inversores e os trackers, e ela depois."""
     tr = est["tr"].get(uid)
+    sit = situacao(tr, est["agora"])
     linha = linha_da_usina(uid, est["nome"].get(uid, f"Usina {uid}"), tr, est["chamados"].get(uid), est["agora"],
                            est["chamados_ok"])
     inteiros = lambda k: (int(_num((tr or {}).get(k))) if _num((tr or {}).get(k)) is not None else None)
+    ativas, esp = inteiros("strings_ativas"), inteiros("str_esp")
+    julga = ativas is not None and bool(esp) and (sit["faltam"] is not None or sit["grau"] == "parada")
+    sem_leitura = sit["chave"] == "sem_leitura" and str((tr or {}).get("status") or "") != "sem_comm"
     return {"usina": linha, "leitura": f"{est['agora']:%H:%M}",
-            "strings": {"ativas": inteiros("strings_ativas"), "esperadas": inteiros("str_esp")},
-            "inversores": {"parados": inteiros("inv_off"), "total": inteiros("qtd_inversores")},
+            "strings": {"ativas": ativas if julga else None, "esperadas": esp if julga else None},
+            "inversores": {"parados": sit["parados"], "total": inteiros("qtd_inversores")},
             "trackers": {"parados": inteiros("trk_parados"), "com_chamado": inteiros("trk_com_os")},
-            "causa": str((tr or {}).get("causa") or ""),
+            "causa": "" if sem_leitura else " · ".join(p for p in (sit["nota"], _strings(sit)) if p),
             "chamados": est["chamados"].get(uid, []) if est["chamados_ok"] else None,
             "chamados_lido": est["chamados_lido"], "chamados_ok": est["chamados_ok"]}

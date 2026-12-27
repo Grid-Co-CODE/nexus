@@ -251,8 +251,18 @@ def _tecnico_da_programacao(b) -> dict[int, tuple[str, int | None, str]]:
 
 
 # ── as usinas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-SITUACAO_USINA = {"abaixo": ("Abaixo", "critico"), "sem_leitura": ("Sem leitura", "alerta"), "normal": ("Normal", "ok"),
-                  "sem_sol": ("Sem sol", "neutro")}
+# as cores da Sala de controle: vermelho e laranja pelo `grau`; sem leitura e sem sol não são problema da usina
+SITUACAO_USINA = {"parada": ("Parada", "critico"), "critico": ("Crítica", "critico"), "atencao": ("Atenção", "severo"),
+                  "sem_leitura": ("Sem leitura", "neutro"), "normal": ("Normal", "ok"), "sem_sol": ("Sem sol", "neutro")}
+
+
+def _pintar(u: dict) -> None:
+    u["rotulo"], u["cor"] = SITUACAO_USINA[u["grau"] or u["sit"]]
+
+
+def _sem_as_contas(texto: str) -> str:
+    """O motivo sem as strings e os chamados, que têm coluna ou número próprio na tela."""
+    return " · ".join(t for t in texto.split(" · ") if not re.fullmatch(r"\d+ (chamados? abertos?|strings? abaixo do esperado)", t))
 
 
 def _aviso_do_tempo_real(est: dict) -> str:
@@ -271,11 +281,10 @@ def usinas(pid: int, uids: set[int]) -> dict:
     linhas = [x for x in P.lista(est, pid, "minhas", False)["usinas"] if x["id"] in uids]
     aviso = _aviso_do_tempo_real(est)
     for x in linhas:
-        x["rotulo"], x["cor"] = SITUACAO_USINA.get(x["sit"], ("Sem leitura", "alerta"))
+        _pintar(x)
         if aviso:       # o aviso no alto já explica: a mesma frase em cada linha só repete
-            x["motivo"] = " · ".join(t for t in (x["motivo"] or "").split(" · ") if t != P.NAO_TROUXE)
-        # na tabela o número de chamados tem coluna própria: a observação fica sem ele
-        x["obs"] = " · ".join(t for t in (x["motivo"] or "").split(" · ") if not re.fullmatch(r"\d+ chamados? abertos?", t))
+            x["motivo"] = " · ".join(t for t in x["motivo"].split(" · ") if t != P.NAO_TROUXE)
+        x["obs"] = _sem_as_contas(x["motivo"])
     return {"linhas": linhas, "leitura": f"{est['agora']:%H:%M}", "contagens": P.contagens(linhas),
             "aviso": aviso}
 
@@ -284,16 +293,16 @@ def usina(uid: int) -> dict:
     from ...campo import perf_campo as P
     est = P.estado(current_app.config)
     d = {**P.detalhe(est, uid), "aviso": _aviso_do_tempo_real(est)}
-    d["usina"]["rotulo"], d["usina"]["cor"] = SITUACAO_USINA.get(d["usina"]["sit"], ("Sem leitura", "alerta"))
+    _pintar(d["usina"])
+    d["obs"] = _sem_as_contas(d["causa"])
     return d
 
 
 def mapa(linhas: list[dict]) -> dict:
     """O mapa das usinas dele (nunca a posição da pessoa), desenhado no servidor: a coordenada não vira texto."""
     from ...campo import mapa_responsaveis as MR
-    nivel = {"abaixo": "critico", "sem_leitura": "atencao"}
     coords, erro = MR.coordenadas()
-    m = MR.desenho([{"usina_id": x["id"], "usina": x["nome"], "nivel": nivel.get(x["sit"], "ok")} for x in linhas], coords)
+    m = MR.desenho([{"usina_id": x["id"], "usina": x["nome"], "nivel": {"severo": "atencao"}.get(x["cor"], x["cor"])} for x in linhas], coords)
     return {**m, "erro": erro}
 
 

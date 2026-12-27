@@ -6,7 +6,6 @@
 {% macro dia(d) %}{% if d %}{{ d[8:10] }}/{{ d[5:7] }}{% else %}–{% endif %}{% endmacro %}
 {% macro falta(faltou) %}{% if faltou %}<p class="vt-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>Não carregou agora: {{ faltou|join(', ') }}. Recarregue a página em instantes.</p>{% endif %}{% endmacro %}
 {% macro vazio(texto) %}<p class="vt-vazio">{{ texto }}</p>{% endmacro %}
-{% macro barra(u) %}{% if u.pct is not none %}<span class="vt-ger"><span class="vt-barra" aria-hidden="true"><i class="{{ u.cor }}" style="width:{{ u.pct }}%"></i></span><span class="vt-pct{% if u.cor == 'critico' %} critico{% endif %}">{{ u.pct }}%</span></span>{% else %}<span class="mudo">{{ u.rotulo }}</span>{% endif %}{% endmacro %}
 {# a escolha de uma visão entre duas ou três: um link por opção, a escolhida com aria-current #}
 {% macro troca(rotulo, opcoes) %}<nav class="vt-seg" aria-label="{{ rotulo }}">{% for nome, url, sel in opcoes %}<a href="{{ url|na_raiz }}"{% if sel %} aria-current="page"{% endif %}>{{ nome }}</a>{% endfor %}</nav>{% endmacro %}
 {# um termo do "!": o nome e o que ele quer dizer, uma frase #}

@@ -1,6 +1,8 @@
 """A Performance no App de Campo (Minhas usinas, 11/12/2026): o cálculo puro do pacote (`nexus/campo/perf_campo.py`)."""
 from datetime import date, datetime, timedelta, timezone
 
+import pytest
+
 from nexus.campo import perf_campo as P
 from nexus.dados import fato_chamado_aberto as F
 
@@ -9,56 +11,132 @@ AGORA = datetime(2026, 12, 11, 14, 20, tzinfo=BRT)
 CHAVE = "chave-de-teste-hmac"
 
 
-def tr(status="ok", ativas=100, esp=100, lido="2026-12-11 14:10:00", **extra):
-    return {"status": status, "strings_ativas": ativas, "str_esp": esp, "ultima_leitura": lido, "causa": "", **extra}
+def tr(status="ok", ativas=100, esp=100, lido="2026-12-11 14:10:00", falta=None, **extra):
+    """A linha da usina como a plataforma manda: o `strings_faltando` já vem somado por inversor."""
+    d = {"status": status, "strings_ativas": ativas, "str_esp": esp, "ultima_leitura": lido, "causa": "Normal",
+         "strings_faltando": falta or 0, "inv_off": 0, "qtd_inversores": 10}
+    if falta:
+        d["causa"] = f"{falta} string(s) abaixo do esperado"
+    return {**d, **extra}
 
 
-def test_o_numero_e_a_parte_das_strings_gerando():
-    assert P.pct_strings(tr(ativas=59, esp=100)) == 59
-    assert P.pct_strings(tr(ativas=0, esp=40)) == 0
-    assert P.pct_strings(tr(ativas=10, esp=0)) is None           # sem string esperada não há conta
-    assert P.pct_strings({"strings_ativas": None, "str_esp": 10}) is None
-    assert P.pct_strings({"strings_ativas": float("nan"), "str_esp": 10}) is None
-    assert P.pct_strings(None) is None
+def _sit(t, agora=AGORA):
+    s = P.situacao(t, agora)
+    return s["chave"], s["grau"], s["parados"], s["faltam"]
 
 
-def test_abaixo_e_menos_de_85_e_85_ja_e_normal():
-    assert P.situacao(tr(ativas=84, esp=100), AGORA)["chave"] == "abaixo"
-    assert P.situacao(tr(ativas=85, esp=100), AGORA)["chave"] == "normal"
-    s = P.situacao(tr(ativas=59, esp=100), AGORA)
-    assert (s["chave"], s["pct"], s["lido"], s["idade_min"]) == ("abaixo", 59, "14:10", 10)
+# ── a cor é a da Sala de controle (27/12/2026): o status que a plataforma já decidiu ─────────────────────────────────
+def test_um_inversor_parado_e_critico_mesmo_com_as_strings_em_dia():
+    """A plataforma tira as strings do inversor parado das esperadas: a conta de antes (85% das strings) dava 100%, Normal."""
+    t = tr(status="critico", ativas=126, esp=126, inv_off=1, causa="1 inversor(es) parado(s)")
+    assert _sit(t) == ("abaixo", "critico", 1, 0)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "1 de 10 inversores parados"
+
+
+def test_de_1_a_4_strings_e_atencao_e_com_5_e_critico():
+    assert _sit(tr(status="atencao", ativas=216, esp=220, falta=4)) == ("abaixo", "atencao", 0, 4)
+    assert _sit(tr(status="critico", ativas=190, esp=220, falta=30)) == ("abaixo", "critico", 0, 30)       # 86%: antes, Normal
+
+
+def test_a_sobra_de_um_inversor_nao_paga_a_falta_de_outro():
+    t = tr(status="critico", ativas=220, esp=220, falta=5)
+    assert _sit(t) == ("abaixo", "critico", 0, 5)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "5 strings abaixo do esperado"
+    t = tr(status="atencao", ativas=220, esp=220, falta=1)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "1 string abaixo do esperado"
+
+
+def test_a_usina_parada_vem_antes_de_tudo_mesmo_com_a_leitura_velha():
+    """Ela para de mandar porque parou: a leitura de horas atrás não a esconde em "Sem leitura"."""
+    t = tr(status="sem_producao", ativas=0, inv_off=10, lido="2026-12-11 11:00:00", causa="Sem produção · 10/10 inversores parados")
+    assert _sit(t) == ("abaixo", "parada", 10, None)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "Usina parada · 10 de 10 inversores parados"
+    t = tr(status="desligada", ativas=0, causa="Usina desligada · texto do cadastro")
+    assert _sit(t)[:2] == ("abaixo", "parada") and P.motivo(t, P.situacao(t, AGORA), 0) == "Usina desligada"
+
+
+@pytest.mark.parametrize("causa, chave, nota", [
+    ("Sem sol na usina (fora da janela solar) — nada a julgar ao vivo", "sem_sol", "Sem sol agora."),
+    ("Baixa irradiância", "normal", "Pouca luz agora")])
+@pytest.mark.parametrize("esp", [100, 0])
+def test_a_falta_de_sol_nao_acusa_string_nem_inversor(causa, chave, nota, esp):
+    """De noite e com pouca luz a plataforma manda todos os inversores como parados: é a falta de sol."""
+    t = tr(ativas=0, esp=esp, inv_off=10, causa=causa)
+    assert _sit(t) == (chave, "", None, None)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == nota
+    est = dict(_estado(), tr={1: t})
+    d = P.detalhe(est, 1)
+    assert d["inversores"] == {"parados": None, "total": 10} and d["strings"] == {"ativas": None, "esperadas": None}
+
+
+def test_a_usina_de_varias_plantas_a_noite():
+    """A soma das plantas escreve "18 inversor(es) parado(s)" no fim da tarde, com a usina verde: vale a causa de cada uma."""
+    t = tr(ativas=0, inv_off=18, qtd_inversores=18, causa="18 inversor(es) parado(s)",
+           partes=[{"causa": "Sem sol na usina (fora da janela solar)"}, {"causa": "Sem sol na usina (fora da janela solar)"}])
+    assert _sit(t) == ("sem_sol", "", None, None)
+    t["partes"][1]["causa"] = "Baixa irradiância"
+    assert _sit(t) == ("normal", "", None, None)
+
+
+def test_com_pouca_luz_o_inversor_desligado_de_verdade_continua_critico():
+    t = tr(status="critico", ativas=0, inv_off=10, causa="Baixa irradiância · 2 inversor(es) desligado(s)")
+    assert _sit(t) == ("abaixo", "critico", 2, None)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "2 de 10 inversores parados"
+
+
+def test_a_usina_sem_leitura_por_string_mostra_so_os_inversores():
+    t = tr(ativas=0, esp=0, qtd_inversores=20, causa="Sem visão por string (combiner não exposta)")
+    assert _sit(t) == ("normal", "", 0, None)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "Sem leitura por string"
+    t["inv_off"] = 20                                    # todos de uma vez, com a usina verde: é a luz, não a parada
+    assert _sit(t) == ("normal", "", None, None)
+    assert _sit(tr(ativas=None, esp=None)) == ("normal", "", 0, None)
+
+
+def test_o_inversor_abaixo_do_padrao_dele():
+    causa = "Inversor 1.6 a 84 % do padrão de 102 % (-18 pp, ontem) · +2 inversor(es) abaixo do padrão"
+    t = tr(status="atencao", causa=causa)
+    assert _sit(t) == ("abaixo", "atencao", 0, 0)
+    assert P.motivo(t, P.situacao(t, AGORA), 0) == "Inversor 1.6 rendeu abaixo do padrão dele ontem, e mais 2"
+    # à noite ele continua valendo (é do dia de ontem), e o resto não é julgado
+    noite = tr(status="critico", ativas=0, inv_off=10, causa="Inversor 1.6 a 60 % do padrão de 102 % (-42 pp, 09/12)")
+    assert _sit(noite) == ("abaixo", "critico", None, None)
+    assert P.motivo(noite, P.situacao(noite, AGORA), 0) == "Inversor 1.6 rendeu abaixo do padrão dele em 09/12"
+
+
+def test_o_que_o_cos_leu_vale_quando_a_fonte_da_usina_calou():
+    """`via_cos`: a fonte não manda leitura nova, e o logger do COS lê a usina agora. A hora é a do COS."""
+    cos = {"lido": "14:05"}
+    ok = tr(lido="2026-12-11 09:30:00", ativas=None, inv_off=None, via_cos=cos, causa="A API PV não respondeu · o COS lê 8/10 inversores")
+    s = P.situacao(ok, AGORA)
+    assert (s["chave"], s["lido"], s["parados"], s["faltam"]) == ("normal", "14:05", None, None)
+    parou = tr(status="critico", lido="2026-12-11 09:30:00", ativas=None, inv_off=3, via_cos=cos,
+               causa="A API PV não respondeu · o COS lê 7/10 inversores, 800 kW às 14:05 · 3 inversor(es) parado(s)")
+    assert _sit(parou) == ("abaixo", "critico", 3, None)
+    alarme = dict(parou, inv_off=None, causa="A API PV não respondeu · alarme de parada no COS: inversor parado")
+    assert _sit(alarme) == ("abaixo", "critico", None, None)
+    assert P.motivo(alarme, P.situacao(alarme, AGORA), 0) == "O COS tem alarme de inversor parado"
 
 
 def test_sem_dado_nao_vira_numero():
-    assert P.situacao(None, AGORA) == {"chave": "sem_leitura", "pct": None, "lido": "", "idade_min": None}
-    s = P.situacao(tr(status="sem_comm", ativas=0), AGORA)
-    assert (s["chave"], s["pct"]) == ("sem_leitura", None)
+    s = P.situacao(None, AGORA)
+    assert (s["chave"], s["grau"], s["parados"], s["faltam"], s["lido"], s["idade_min"]) == ("sem_leitura", "", None, None, "", None)
+    assert _sit(tr(status="sem_comm", ativas=0)) == ("sem_leitura", "", None, None)
+    assert _sit(tr(status="situação nova")) == ("sem_leitura", "", None, None)
     # a leitura com mais de 60 min sai da conta, e a de outro dia leva a data
-    velha = P.situacao(tr(lido="2026-12-11 13:18:00"), AGORA)
-    assert (velha["chave"], velha["pct"], velha["lido"]) == ("sem_leitura", None, "13:18")
+    velha = P.situacao(tr(status="critico", falta=9, lido="2026-12-11 13:18:00"), AGORA)
+    assert (velha["chave"], velha["faltam"], velha["lido"]) == ("sem_leitura", None, "13:18")
     assert P.situacao(tr(lido="2026-12-11 13:28:00"), AGORA)["chave"] == "normal"         # 52 min ainda vale
     ontem = P.situacao(tr(lido="2026-12-10 17:40:00"), AGORA)
     assert (ontem["chave"], ontem["lido"]) == ("sem_leitura", "10/12 17:40")
     assert P.situacao(tr(lido=""), AGORA)["chave"] == "sem_leitura"
 
 
-def test_parada_e_abaixo_com_zero_e_a_noite_nao_e_abaixo():
-    assert P.situacao(tr(status="desligada", ativas=0), AGORA)["pct"] == 0
-    assert P.situacao(tr(status="sem_producao", ativas=0), AGORA)["chave"] == "abaixo"
-    noite = P.situacao(tr(causa="Sem sol (noite)", ativas=0), AGORA)
-    assert (noite["chave"], noite["pct"]) == ("sem_sol", None)
-
-
-def test_sem_as_contagens_o_status_decide_sem_numero():
-    assert P.situacao(tr(status="critico", ativas=None, esp=None), AGORA) == {
-        "chave": "abaixo", "pct": None, "lido": "14:10", "idade_min": 10}
-    assert P.situacao(tr(ativas=None, esp=None), AGORA)["chave"] == "normal"
-
-
 def test_o_motivo_em_uma_linha():
-    t = tr(ativas=92, esp=100, inv_off=1, qtd_inversores=12, trk_parados=4)
+    t = tr(status="critico", ativas=92, esp=100, falta=8, inv_off=1, qtd_inversores=12, trk_parados=4,
+           causa="1 inversor(es) parado(s) · 8 string(s) abaixo do esperado")
     assert P.motivo(t, P.situacao(t, AGORA), 3) == \
-        "1 de 12 inversores parados · 8 strings sem gerar · 4 trackers parados · 3 chamados abertos"
+        "1 de 12 inversores parados · 8 strings abaixo do esperado · 4 trackers parados · 3 chamados abertos"
     t = tr(status="sem_comm")
     assert P.motivo(t, P.situacao(t, AGORA), 0).startswith("O supervisório parou de mandar dado")
     assert P.motivo(None, P.situacao(None, AGORA), 1) == \
@@ -107,7 +185,9 @@ def test_quem_ve_o_que():
 
 def _estado():
     return {"agora": AGORA, "nome": {1: "Irecê 2", 2: "Fazenda Limão", 3: "Marialva", 4: "Boa Vista"},
-            "tr": {1: tr(ativas=59, esp=100, inv_off=1, qtd_inversores=12), 2: tr(ativas=71, esp=100),
+            "tr": {1: tr(status="critico", ativas=59, esp=100, falta=41, inv_off=1, qtd_inversores=12,
+                         causa="1 inversor(es) parado(s) · 41 string(s) abaixo do esperado"),
+                   2: tr(status="atencao", ativas=97, esp=100, falta=3),
                    3: tr(status="sem_comm"), 4: tr()},
             "tr_erro": "", "chamados": {1: [{"x": 1}, {"x": 2}, {"x": 3}]}, "chamados_ok": True, "chamados_lido": "14:10",
             "atribs": {(1, 10, "executa"): {}, (2, 10, "executa"): {}, (3, 10, "executa"): {}, (4, 10, "executa"): {}},
@@ -116,14 +196,27 @@ def _estado():
 
 def test_a_lista_vem_na_ordem_de_atencao_com_as_contagens_e_sem_pessoa():
     corpo = P.lista(_estado(), 10, "minhas", False)
-    assert [(u["nome"], u["sit"], u["pct"]) for u in corpo["usinas"]] == [
-        ("Irecê 2", "abaixo", 59), ("Fazenda Limão", "abaixo", 71), ("Marialva", "sem_leitura", None),
-        ("Boa Vista", "normal", 100)]
-    assert corpo["contagens"] == {"abaixo": 2, "sem_leitura": 1, "normal": 1, "sem_sol": 0}
+    assert [(u["nome"], u["sit"], u["grau"], u["faltam"]) for u in corpo["usinas"]] == [
+        ("Irecê 2", "abaixo", "critico", 41), ("Fazenda Limão", "abaixo", "atencao", 3), ("Marialva", "sem_leitura", "", None),
+        ("Boa Vista", "normal", "", 0)]
+    assert corpo["contagens"] == {"abaixo": 2, "sem_leitura": 1, "normal": 1, "sem_sol": 0, "critico": 1, "atencao": 1}
+    # o App no ar só conhece estes quatro valores de `sit` e escreve o `pct` quando ele existe: o laranja vai no `grau`
+    assert {u["sit"] for u in corpo["usinas"]} <= {"abaixo", "sem_leitura", "normal", "sem_sol"}
+    assert not any("pct" in u for u in corpo["usinas"])
     assert corpo["usinas"][0]["chamados"] == 3 and corpo["leitura"] == "14:20" and corpo["tem_equipe"] is False
     texto = str(corpo)
     assert "pessoa" not in texto and "@" not in texto
     assert len(str(corpo).encode()) < 3000
+
+
+def test_a_ordem_parada_critica_atencao():
+    linhas = [dict(P.linha_da_usina(i, n, t, None, AGORA)) for i, (n, t) in enumerate((
+        ("Atenção", tr(status="atencao", falta=4)), ("Dez strings", tr(status="critico", falta=10)),
+        ("Dois inversores", tr(status="critico", inv_off=2, causa="2 inversor(es) parado(s)")),
+        ("Cinco strings", tr(status="critico", falta=5)), ("Normal", tr()),
+        ("Parada", tr(status="sem_producao", ativas=0, inv_off=1, qtd_inversores=1, causa="Sem produção · 1/1 inversores parados"))))]
+    assert [x["nome"] for x in P.ordenar(linhas)] == ["Parada", "Dois inversores", "Dez strings", "Cinco strings", "Atenção", "Normal"]
+    assert P.contagens(linhas)["critico"] == 4                      # a parada conta no vermelho
 
 
 def test_chamados_sem_foto_fresca_nao_viram_zero():
@@ -136,8 +229,11 @@ def test_chamados_sem_foto_fresca_nao_viram_zero():
 
 def test_o_detalhe_da_usina():
     det = P.detalhe(_estado(), 1)
-    assert det["usina"]["pct"] == 59 and det["strings"] == {"ativas": 59, "esperadas": 100}
+    assert det["usina"]["faltam"] == 41 and det["strings"] == {"ativas": 59, "esperadas": 100}
     assert det["inversores"] == {"parados": 1, "total": 12} and len(det["chamados"]) == 3
+    # o App escreve os inversores e os trackers pelos números e depois a `causa`: ela traz só o que falta dizer
+    assert det["causa"] == "41 strings abaixo do esperado"
+    assert P.detalhe(_estado(), 4)["causa"] == ""
 
 
 def test_a_marca_do_conteudo_e_estavel():
@@ -146,8 +242,6 @@ def test_a_marca_do_conteudo_e_estavel():
 
 
 # ── as rotas (o HTTP): o token e o estado são trocados por fixos; o conferir do token já é provado no Mapa de equipe ──
-import pytest
-
 from nexus.campo.equipe import ORIGEM_APP
 from nexus.torres.campo import perf_tela as R
 
@@ -206,7 +300,7 @@ def test_so_a_usina_que_a_pessoa_ve(cliente, rotas):
 
 def test_o_conferir_e_post(cliente, rotas):
     r = cliente.post("/t/campo/perf/usina/1/conferir", headers=H)
-    assert r.status_code == 200 and r.get_json()["usina"]["pct"] == 59
+    assert r.status_code == 200 and r.get_json()["usina"]["faltam"] == 41
     # o GET não casa com a rota do POST: o portão de login responde (nunca o dado)
     assert cliente.get("/t/campo/perf/usina/1/conferir", headers=H).status_code in (302, 405)
 
