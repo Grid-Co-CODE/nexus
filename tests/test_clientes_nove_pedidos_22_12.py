@@ -358,7 +358,8 @@ def test_a_usina_sem_codigo_liga_pela_raiz_dela_no_fracttal():
     b.usinas, b.lig = usinas, F.Ligador(usinas, de_para, [], {})
 
     class Cat:
-        lista = ({"code": "BETA-SRZ100", "tipo": "Usina", "description": "Beta - Serra Azul - MT { BETA-SRZ100 }",
+        # no Fracttal a descrição da usina traz o endereço dela depois da sigla do estado (27/12/2026)
+        lista = ({"code": "BETA-SRZ100", "tipo": "Usina", "description": "Beta - Serra Azul - MT  Estrada Vicinal, km 9 - Zona Rural { BETA-SRZ100 }",
                   "usina": "Alfa - Serra Azul 1 - SP"},              # a usina do item-raiz pode vir trocada (mesmo final)
                  {"code": "BETA-SRZ100-INVR1", "tipo": "Inversor", "description": "Inversor 1", "usina": "x"},
                  {"code": "TESTE100-SKID1", "tipo": "Usina", "description": "SKID 1", "usina": ""})
@@ -383,6 +384,48 @@ def test_a_usina_que_o_cos_nao_liga_aparece_pelo_nome_e_nao_como_sem_ocorrencia(
     assert "Sem leitura das ocorrências: Brodowski 1." in html and "Coração" not in html
     monkeypatch.setattr(VCL, "usina_do_cos", original)
     assert "Sem leitura das ocorrências" not in _html(entrar(), "/t/cos/normalizacoes")
+
+
+def test_o_cliente_que_o_cos_nunca_registrou_fica_sem_leitura(cliente_tela, ocorrencias, entrar, banco, monkeypatch):  # noqa: F811
+    """27/12/2026: com a usina achada pelo nome no Fracttal, a tela passou a dizer "nenhuma ocorrência" ao cliente que o COS não
+    acompanha. Achar a usina não é acompanhá-la: enquanto o COS não registra nada dele, a tela segue "sem leitura"."""
+    from nexus.campo import chamados_do_cliente as CDC
+    from nexus.campo import visao
+    from nexus.cos import normalizacoes as NZ
+    from nexus.torres import cos as COS
+    from test_campo_visao import USINAS, _aba
+
+    class Cat:
+        lista = ({"code": "CLTX-ALT100", "tipo": "Usina", "description": "Cliente X - Altair - SP  Estrada Vicinal, km 9 { CLTX-ALT100 }"},
+                 {"code": "CLTX-BWK100", "tipo": "Usina", "description": "Cliente X - Brodowski 1 - SP  Rodovia, km 340 { CLTX-BWK100 }"})
+        por_codigo = {}
+    monkeypatch.setattr(CDC, "_catalogo", lambda: Cat)
+    _aba(banco, "cadastro_nexus", "de_para", [{"usina_id": n, "sistema": "Fracttal · Classificação 1", "chave_externa": f"Cliente X - {u} - SP"}
+                                              for n, u in ((1, "Altair"), (2, "Brodowski 1"))])
+    aberta = COS._andamento_cos(None, None)[0][0]
+    monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([], [], []))
+    outro = _n("r2", usina="Coração", usina_codigo="THPN-COR100", os="17002", cliente="OUTRO")
+
+    def tela(itens, com_codigo=()):
+        _aba(banco, "cadastro_nexus", "usinas", [dict(u, codigo=u["codigo"] if u["usina_id"] in com_codigo else None) if u["usina_id"] in (1, 2)
+                                                 else u for u in USINAS])
+        visao.limpar(); NZ.limpar()
+        _servir(monkeypatch, _resp(itens))
+        return _html(entrar(), "/t/cos/normalizacoes")
+    def cartao():
+        return entrar().get("/t/campo/cliente/inicio").get_json()["cartoes"]["/t/cos/normalizacoes"]
+    assert "As suas usinas ainda não têm leitura das ocorrências no COS." in tela([outro]) and cartao() == [None, "sem leitura"]
+    # uma ocorrência dele, de qualquer mês: o COS o acompanha, e as outras usinas são "nenhuma"
+    dele = _n("r9", usina="Altair", usina_codigo="CLTX-ALT100", os="17009", volta="2026-10-03T09:00:00-03:00")
+    html = tela([outro, dele])
+    assert "17009" in html and "Sem leitura das ocorrências" not in html and "ainda não têm leitura" not in html
+    assert cartao() == ["0", "em andamento"]
+    # a que tem o código no cadastro já era lida, e segue
+    assert "Sem leitura das ocorrências: Brodowski 1." in tela([outro], com_codigo=(1,)) and cartao() == ["0", "em andamento"]
+    # a primeira dele ainda em andamento, que por enquanto só a fotografia da Ronda traz: a tela a mostra, então há leitura
+    monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([dict(aberta, usina_codigo="CLTX-ALT100")], [], []))
+    html = tela([outro])
+    assert "17010" in html and "ainda não têm leitura" not in html and "Sem leitura das ocorrências" not in html
 
 
 def test_as_ocorrencias_do_mes_do_topo(cliente_tela, ocorrencias, entrar):  # noqa: F811

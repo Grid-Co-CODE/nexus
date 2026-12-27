@@ -2559,8 +2559,10 @@ Levi, com a foto do menu da Apolo. O esboço aprovado é local (`docs/mockups/mo
   - **A ligação** é `versao_cliente.usina_do_cos`: o código do cadastro e, sem ele, o item-raiz da usina no catálogo do
     Fracttal. **O caso que criou a regra:** as 4 usinas da Apolo não têm código no cadastro (21 das mobilizadas não têm), e a
     tela dizia "nenhuma ocorrência" com 41 no banco. Usa a DESCRIÇÃO do item-raiz: a `usina` dele sai do fim do código, que
-    dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`).
-  - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência.
+    dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`). A descrição traz o endereço da usina atrás do nome, e o corte é o
+    do catálogo (`ativos_foto._nome_no_caminho`); sem ele nenhuma ligava por aqui (27/12/2026: 140 das 210 usinas; com ele, 206).
+  - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência. O mesmo vale
+    para o cliente de quem o COS nunca registrou nada (27/12/2026): ligar pelo Fracttal não quer dizer que o COS acompanha. O cartão do Início dele diz o mesmo, e não "0 em andamento".
 - **Comando:** todas as usinas numa tabela só, quem precisa de atenção primeiro; e o **mapa** (`static/cliente-mapa.js`,
   `inicio_cliente.mapa`; desde 23/12/2026 mora no Início do cliente), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
   a de outro estado (a Goytacazes 1, do RJ, tem no cadastro uma do Ceará: 1 de 175), fica fora do desenho e é dita embaixo.

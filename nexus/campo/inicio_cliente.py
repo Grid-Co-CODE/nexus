@@ -174,6 +174,8 @@ def _ocorrencias(ctx):
     d = cos.ocorrencias_do_cliente(cfg, agora, NO.meses(agora)[0][0])       # as em andamento são de agora, em qualquer mês do topo
     if not d:
         return None
+    if d["minhas"] and len(d["sem_leitura"]) == len(d["minhas"]):
+        return [None, "sem leitura"]                # o COS não acompanha nenhuma usina dele: é o que a tela diz, e o 0 diria "nenhuma"
     return [_milhar(d["r"]["andamento"]), "em andamento, leitura parcial" if d["falta"] else "em andamento"]
 
 

@@ -572,6 +572,11 @@ def ocorrencias_do_cliente(cfg, agora, chave) -> dict | None:
     nomes = {uid: str(u.get("nome") or "") for uid, u in b.por_id.items()}
     minhas = ST.usinas_do_cliente() or set()
     usina_de, ligadas = VCL.usina_do_cos(b, CDC._catalogo())
+    todas = [*(andamento or ()), *(i for k in ("itens", "abertas") for i in (leitura.dados or {}).get(k) or ())]
+    if not p.carregando and not any(u in minhas for i in todas for u in VCL._usinas_da_ocorrencia(i, usina_de)):
+        # o COS nunca registrou nada deste cliente (27/12/2026): achar a usina no Fracttal não quer dizer que o COS a acompanha,
+        # e a tela dizia "nenhuma ocorrência" a quem ele não atende. Só fica a que tem o código no cadastro
+        ligadas = {uid for uid in minhas if usina_de((b.por_id.get(uid) or {}).get("codigo")) == uid}
     return {"r": VCL.ocorrencias(p.itens, usina_de, minhas, nomes), "falta": falta, "carregando": p.carregando, "b": b,
             "nomes": nomes, "minhas": minhas, "usina_de": usina_de, "leitura": leitura,
             # a usina que o COS não tem como ligar não é "sem ocorrência": sai dita pelo nome
