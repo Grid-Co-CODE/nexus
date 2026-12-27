@@ -258,6 +258,8 @@ a.np-tab:focus-visible{outline-offset:-3px}
   .np-barra [aria-current="page"] i{color:var(--verde-texto)}
   .np-barra [aria-current="page"] span{-webkit-text-stroke:.35px currentColor}            /* mais forte sem mudar a largura: os itens não andam */
   .np-barra a:focus-visible{outline-offset:-4px}
+  /* os avisos do tempo real cobriam 40% da tela, com a barra de baixo e o botão verde; eles seguem nas Notificações, no menu da conta */
+  .tr-pilha{display:none}
 }
 /* no computador o menu do Nexus fica ao lado e o Pocket é a coluna do meio */
 @media (min-width:821px){

@@ -253,3 +253,17 @@ def test_o_css_da_folha_que_fecha_e_da_tela_que_entra():
     que entra pela direita alargava a página e tirava a barra de baixo do lugar."""
     css = (PASTA / "pocket.css").read_text(encoding="utf-8")
     assert ".np-fechou :is(.topo,.np-palco,.np-inicio){pointer-events:none}" in css and "main.conteudo{overflow-x:clip}" in css
+
+
+def test_os_avisos_da_sala_nao_cobrem_o_pocket_no_celular():
+    """A pilha de avisos do tempo real (só o setor Performance a recebe) ocupava 40% da tela de 375 px, por cima da barra de baixo, do
+    Falar e do botão verde. No computador ela segue: a regra só vale até 820 px, e depois do nexus.css, que a desenha."""
+    css = (PASTA / "pocket.css").read_text(encoding="utf-8")
+    celular = css.split("@media (max-width:820px){", 1)[1].split("\n}", 1)[0]
+    assert ".tr-pilha{display:none}" in celular and css.count(".tr-pilha") == 1
+    raiz = PASTA.parents[1]
+    assert ".tr-pilha{position:fixed" in (raiz / "static" / "nexus.css").read_text(encoding="utf-8")
+    pagina = (raiz / "torres" / "oscreator" / "templates" / "oscreator" / "pocket.html").read_text(encoding="utf-8")
+    assert "pocket/pocket.css" in pagina.split("{% block cabeca %}", 1)[1].split("{% endblock %}", 1)[0]
+    base = (raiz / "templates" / "base.html").read_text(encoding="utf-8")
+    assert base.index("nexus.css") < base.index("{% block cabeca %}")

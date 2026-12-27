@@ -110,6 +110,9 @@ nova:** uma linha em `AREAS` (`nexus/pocket/__init__.py`) e outra em `TODAS` (`b
   aviso `close` da janela: por isso a página já se cala no clique que a fecha. Dois toques no "Pronto" criavam a OS de trás.
 - **A tela que entra pela direita não alarga a página** (`main.conteudo{overflow-x:clip}`, no `pocket.css`). Sem isso, no celular a barra de
   baixo sumia por um terço de segundo em cada troca, e o toque nela abria a usina que estava atrás.
+- **No celular não aparece a pilha de avisos do tempo real** (`sala-avisos.js`, que só o setor Performance recebe): três avisos cobriam
+  40% da tela de 375 px, com a barra de baixo, o Falar e o "Criar OS". Eles seguem nas Notificações, no menu da conta. A regra é só do
+  `pocket.css`, até 820 px: no computador, e nas outras telas do Nexus, a pilha continua.
 - **A cópia da SunOp:** ela responde com a que tem e só então a renova por trás. Com mais de 10 min a tela pede de novo a cada 3 s, até
   6 vezes; com mais de 30 ninguém aparece gerando por ela ("Sem leitura nova"). A hora da cópia vem sem o dia: a de ontem pedida na
   mesma hora só se descobre pela data da leitura dos inversores (`idadeDaCopia`).
