@@ -782,6 +782,13 @@ dela (na 1ª vez em cada navegador; o login pelo passe do Nexus é o passo segui
   (`AND.aquecer`, pelo `before_request` da torre). Medido com a Ronda COS a 0,8 s por leitura (14 leituras, como a Mesa):
   fria 11,2 s → 3,2 s; cópia vencida 11,2 s → 0 s; 5 pessoas na mesma leitura fria, 5 pedidos → 1. Nos testes tudo segue
   síncrono. Testes: `tests/test_cos_andamento_copia.py`.
+- **O COS mudo não prende o Nexus** (27/12/2026, `_pedir`, `MUDO_FALHAS` e `MUDO_S`): com o servidor de lá sem responder, cada leitura
+  espera o prazo inteiro e a tela faz várias em fila. Medido: 190 s por celular que abria o Nexus Pocket, e 20 aberturas por minuto
+  ocupavam as 32 linhas do Nexus. Depois de duas falhas seguidas sem resposta, as leituras dos 20 s seguintes falham na hora, com a
+  cópia de antes na tela; a primeira resposta solta tudo. Seguida é a do pedido que saiu depois da falha anterior: num pico, duas
+  leituras lentas que vencem juntas não calam as outras. O 502 e o 503 não contam, porque já voltam rápido. E a falha da leitura ao
+  vivo vale 5 s, nunca o prazo dela: "Ontem" aberto com o COS fora ficava uma hora sem a curva. Testes:
+  `tests/test_cos_andamento_leitura_presa.py`.
 - **A OS nova não é "Fechada"** (`nexus/cos/ocorrencias.py`, `OS_NOVA_MIN`): fora do Panorama e aberta há menos de 40 min
   (a varredura do Fracttal é de 30 em 30 min) é "Nova" e conta como em processo.
 - **A troca de tela sem piscar** (`cos/_fluido.html`, incluído no fim de cada tela do COS com a casca;

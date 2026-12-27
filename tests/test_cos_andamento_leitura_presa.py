@@ -7,8 +7,10 @@ nova saía até o Nexus reiniciar. Três portas fechadas aqui: o erro que não �
 cortado no meio vira FonteErro, e a leitura no ar há mais de NO_AR_MAX_S é dada como perdida. Nada vai à rede."""
 import gzip
 import http.client
+import io
 import threading
 import time
+import urllib.error
 
 import pytest
 
@@ -157,3 +159,118 @@ def test_a_resposta_cortada_vira_fonteerro(monkeypatch, resp, nome):
     monkeypatch.setattr(AND, "_abrir", lambda req, timeout=None: resp)
     with pytest.raises(AND.FonteErro, match=nome):
         AND._pedir(AND.Fonte(url=URL, chave="k"), "/api/nexus/geracao")
+
+
+# ── o COS que não responde não prende uma tela por leitura (27/12/2026) ───────────────────────────────────────────────
+# O caso: com o servidor do COS mudo, um celular que abria o Nexus Pocket prendia uma linha do Nexus por 190 s (uma leitura depois
+# da outra, cada uma esperando o prazo inteiro), e 20 aberturas por minuto paravam o Nexus de todos.
+
+@pytest.fixture
+def rede(monkeypatch):
+    """A rede de mentira: `r[0]` é o que ela responde (um corpo, ou o erro), e `idas`, quantas vezes se foi até ela."""
+    class Rede:
+        r, idas = [None], []
+
+        def pedir(self, url=URL):
+            try:
+                return AND._pedir(AND.Fonte(url=url, chave="k"), "/api/nexus/geracao")
+            except AND.FonteErro as ex:
+                return str(ex)
+    rede = Rede()
+    rede.r, rede.idas = [None], []
+
+    def abrir(req, timeout=None):
+        rede.idas.append(req.full_url)
+        if isinstance(rede.r[0], Exception):
+            raise rede.r[0]
+        return _Resp(rede.r[0])
+    monkeypatch.setattr(AND, "_abrir", abrir)
+    return rede
+
+
+def _passam(segundos):
+    with AND._trava:
+        AND._mudo.update({u: (n, q - segundos) for u, (n, q) in AND._mudo.items()})
+
+
+@pytest.mark.parametrize("erro", [urllib.error.URLError("sem rota"), TimeoutError("sem resposta"), ConnectionResetError("caiu")])
+def test_depois_de_duas_sem_resposta_as_seguintes_falham_na_hora(rede, erro):
+    rede.r[0] = erro
+    assert all(rede.pedir().startswith("o Andamento não respondeu") for _ in range(6)) and len(rede.idas) == 2
+    rede.pedir("http://outro:3002")                                # outro endereço não paga por este
+    assert len(rede.idas) == 3
+    _passam(AND.MUDO_S + 1)                                        # uma tentativa de tempo em tempo; a falha dela cala de novo
+    assert [rede.pedir() for _ in range(4)] and len(rede.idas) == 4
+    _passam(AND.MUDO_S + 1)
+    rede.r[0] = b'{"ok": 1}'                                       # voltou: a primeira resposta solta tudo
+    assert [rede.pedir() for _ in range(3)] == [{"ok": 1}] * 3
+    rede.r[0] = erro
+    assert rede.pedir() and rede.pedir() and len(rede.idas) == 9   # e a conta recomeça do zero
+
+
+def test_a_falha_sozinha_e_a_recusa_com_numero_nao_calam_nada(rede):
+    for _ in range(4):                                             # 16/12/2026: metade das conexões novas se perdia
+        rede.r[0] = urllib.error.URLError("perdida")
+        rede.pedir()
+        rede.r[0] = b"[]"
+        assert rede.pedir() == []
+    assert len(rede.idas) == 8
+    rede.r[0] = urllib.error.HTTPError(URL, 502, "", {}, io.BytesIO())
+    assert [rede.pedir() for _ in range(5)] == ["o Andamento respondeu 502"] * 5 and len(rede.idas) == 13
+
+
+def test_duas_que_ja_estavam_no_ar_contam_como_uma_falha(rede, monkeypatch):
+    """Num pico, duas leituras lentas vencem o prazo no mesmo instante, com o COS respondendo às outras."""
+    juntas = threading.Barrier(2)
+
+    def abrir(req, timeout=None):
+        rede.idas.append(req.full_url)
+        if len(rede.idas) <= 2:
+            juntas.wait(5)
+        raise TimeoutError("sem resposta")
+    monkeypatch.setattr(AND, "_abrir", abrir)
+    duas = [threading.Thread(target=rede.pedir) for _ in range(2)]
+    [t.start() for t in duas], [t.join(5) for t in duas]
+    assert len(rede.idas) == 2 and AND._mudo[URL][0] == 1
+    assert [rede.pedir() for _ in range(3)] and len(rede.idas) == 3      # a que saiu depois é a segunda, e aí cala
+
+
+def test_a_que_ja_estava_no_ar_nao_empurra_a_hora_da_falha(rede):
+    """Com leituras saindo o tempo todo, umas por cima das outras, a hora empurrada a cada falha nunca deixaria contar a segunda."""
+    antes = time.monotonic()
+    AND._anotar(URL, False, antes)
+    primeira = AND._mudo[URL]
+    AND._anotar(URL, False, antes - 5)
+    assert AND._mudo[URL] == primeira
+    AND._anotar(URL, False, time.monotonic())
+    assert AND._mudo[URL][0] == 2
+    _passam(AND.MUDO_S - 1)
+    AND._anotar(URL, False, antes - AND.MUDO_S - 5)                  # já calado: a que ainda estava no ar diz que ele segue sem responder
+    assert time.monotonic() - AND._mudo[URL][1] < 1
+
+
+def test_a_falha_de_um_dia_que_passou_nao_vale_uma_hora(monkeypatch):
+    respostas = [AND.FonteErro("o Andamento não respondeu"), {"ok": 1}]
+
+    def _pedir(f, caminho, timeout=None):
+        r = respostas.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+    monkeypatch.setattr(AND, "_pedir", _pedir)
+
+    def ler(depois=0.0):
+        with AND._ao_vivo_trava:
+            AND._ao_vivo.update({k: (v[0] - depois, *v[1:]) for k, v in AND._ao_vivo.items()})
+        return AND.ler_ao_vivo(CFG, AO_VIVO, AND.TTL_DIA_PASSADO_S)[0]
+    assert ler() is None and ler(1) is None and len(respostas) == 1      # logo em seguida, a mesma falha
+    assert ler(AND.FALHA_AO_VIVO_S) == {"ok": 1}
+    assert ler(AND.TTL_DIA_PASSADO_S - 60) == {"ok": 1}                  # e a leitura boa segue valendo a hora dela
+
+
+def test_limpar_a_copia_tambem_solta_o_cos_mudo(rede):
+    rede.r[0] = urllib.error.URLError("sem rota")
+    [rede.pedir() for _ in range(3)]
+    AND.limpar_cache()
+    rede.r[0] = b"{}"
+    assert rede.pedir() == {} and len(rede.idas) == 3

@@ -247,29 +247,57 @@ def _abrir(req: urllib.request.Request, timeout: float):
     return _Resposta(r.content, r.status_code)
 
 
+# O COS MUDO (27/12/2026, a revisão do Nexus Pocket). Com o servidor do COS sem responder (a conexão nem abre, ou abre e nada volta),
+# cada leitura espera o prazo dela, e uma tela faz várias em fila: um celular que abria o Pocket prendia uma linha do Nexus por
+# 190 s, e 20 aberturas por minuto paravam o Nexus de todos. Depois de MUDO_FALHAS seguidas sem resposta, as leituras dos MUDO_S
+# seguintes falham na hora, com o mesmo texto e a mesma cópia velha na tela. Uma falha só não cala nada (em 16/12 metade das
+# conexões novas se perdia), e a recusa com número (502, 503) não conta: ela já volta rápido.
+MUDO_FALHAS, MUDO_S = 2, 20.0
+_mudo: dict[str, tuple[int, float]] = {}              # endereço -> (falhas seguidas, a hora da última)
+
+
+def _anotar(url: str, respondeu: bool, comecou: float = 0.0) -> None:
+    """`comecou`: a hora em que saiu o pedido que falhou. O que já estava no ar quando a falha anterior veio não é "seguida": num
+    pico, duas leituras lentas que vencem juntas calariam todas as outras. Com o COS já calado, ela estica o silêncio."""
+    with _trava:
+        falhas, quando = _mudo.get(url, (0, 0.0))
+        if respondeu:
+            _mudo.pop(url, None)
+        elif comecou >= quando or falhas >= MUDO_FALHAS:
+            _mudo[url] = (falhas + 1, time.monotonic())
+
+
 def _pedir(f: Fonte, caminho: str, timeout: float = TIMEOUT_S):
     """GET com a chave no cabeçalho. O erro diz o que aconteceu em palavras, nunca a chave. O `timeout` maior é só da
     primeira carga das Normalizações (nexus/cos/normalizacoes.py: 360 itens levam ~2,4 s lá)."""
+    with _trava:
+        falhas, quando = _mudo.get(f.url, (0, 0.0))
+    comecou = time.monotonic()
+    if falhas >= MUDO_FALHAS and comecou - quando < MUDO_S:
+        raise FonteErro("o Andamento não respondeu")
     # O gzip (15/12/2026): a leitura ao vivo dos inversores tinha 1,78 MB de JSON, e em gzip 141 KB. O Andamento só
     # comprime quando o pedido diz que aceita; o urllib não diz sozinho, nem descomprime sozinho (`_corpo`).
     req = urllib.request.Request(f.url + caminho, headers={"X-Nexus-Chave": f.chave, "User-Agent": "Nexus-GridCo/1 (cos)",
                                                            "Accept-Encoding": "gzip"})
     try:
         with _abrir(req, timeout=timeout) as r:
-            return json.loads(_corpo(r).decode("utf-8"))
+            corpo = _corpo(r)
     except urllib.error.HTTPError as ex:
+        _anotar(f.url, True)
         motivo = {
             401: "o Andamento recusou a chave do Nexus",
             404: "o Andamento não tem este cliente, ou a rota do Nexus está desligada lá",
             503: "o Andamento ainda não tem leitura deste cliente",
         }.get(ex.code, f"o Andamento respondeu {ex.code}")
         raise FonteErro(motivo, ex.code) from None
-    except (urllib.error.URLError, TimeoutError, OSError) as ex:
+    except (urllib.error.URLError, TimeoutError, OSError, http.client.HTTPException, EOFError, zlib.error) as ex:
+        # as três últimas são a resposta cortada no meio (16/12/2026): `IncompleteRead`, o gzip pela metade (`EOFError`,
+        # `zlib.error`). Não são OSError nem ValueError, e escapavam daqui sem virar FonteErro.
+        _anotar(f.url, False, comecou)
         raise FonteErro(f"o Andamento não respondeu ({type(ex).__name__})") from None
-    except (http.client.HTTPException, EOFError, zlib.error) as ex:
-        # a resposta cortada no meio (16/12/2026): `IncompleteRead`, o gzip pela metade (`EOFError`, `zlib.error`). Não
-        # são OSError nem ValueError, e escapavam daqui sem virar FonteErro.
-        raise FonteErro(f"o Andamento não respondeu ({type(ex).__name__})") from None
+    _anotar(f.url, True)
+    try:
+        return json.loads(corpo.decode("utf-8"))
     except ValueError:
         raise FonteErro("o Andamento respondeu algo que não é JSON") from None
 
@@ -802,6 +830,7 @@ TTL_CURVA_INVERSORES_S = 60.0
 # como a curva); o de um dia que já passou não muda mais, e a mesma leitura serve uma hora.
 TTL_ENTRADAS_S = 60.0
 TTL_DIA_PASSADO_S = 3600.0
+FALHA_AO_VIVO_S = 5.0                  # a falha não vale o prazo da leitura: "Ontem" aberto com o COS fora ficava uma hora sem a curva
 _AO_VIVO_MAX = 200                     # chaves guardadas (as curvas são uma por usina e dia): o resto sai pela idade
 _ao_vivo: dict = {}
 _ao_vivo_no_ar: dict = {}
@@ -817,7 +846,7 @@ def ler_ao_vivo(config, caminho: str, ttl: float) -> tuple[dict | None, str]:
     chave = (f.url, caminho)
     with _ao_vivo_trava:
         c = _ao_vivo.get(chave)
-        if c and time.monotonic() - c[0] < ttl:
+        if c and time.monotonic() - c[0] < (ttl if c[1] is not None else min(ttl, FALHA_AO_VIVO_S)):
             return c[1], c[2]
         no_ar = _ao_vivo_no_ar.get(chave)
         if no_ar is not None and time.monotonic() - _ao_vivo_desde.get(chave, 0.0) > NO_AR_MAX_S:
@@ -936,6 +965,7 @@ def limpar_cache() -> None:
         _cache_clientes.clear()
         _falha.clear()
         _irmaos_em.clear()
+        _mudo.clear()
     with _ao_vivo_trava:
         _ao_vivo.clear()
         _ao_vivo_gz.clear()
