@@ -104,6 +104,24 @@ ESCURO_DE_SEMPRE = {
     # a faixa do bloco destacado da Visão geral (18/10/2026, Levi: "deixe 1/3 do que está", "uma cor só destacando a
     # área inteira"): o verde Grid a 10% já misturado na superfície da lista, opaco; token novo, nenhum valor mudou
     "--faixa-verde": "#24302b",
+    # o tema da Grid (27/12/2026, Levi: "faz todos" e a proposta da Grid como o padrão): só acréscimo, nenhum valor de antes mudou
+    "--tema-2": "#2f7fd6",
+    "--tema-sobre-2": "#06101f",
+    "--tema-2-suave": "rgba(47,127,214,.22)",
+    "--tema-fundo": "linear-gradient(0deg,var(--fundo),transparent 60%) 0 0/100% 300px no-repeat, "
+        "linear-gradient(200deg,transparent,var(--fundo) 62%) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(90deg,rgba(120,165,230,.10) 0 1px,transparent 1px 16px) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(90deg,rgba(163,217,0,.15) 0 2px,transparent 2px 96px) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(0deg,rgba(163,217,0,.15) 0 2px,transparent 2px 48px) 0 0/100% 300px no-repeat",
+    "--tema-menu": "transparent",
+    "--tema-cartao-linha": "var(--linha)",
+    "--tema-cartao-sombra": "none",
+    "--tema-botao-sombra": "none",
+    "--tema-marca": "linear-gradient(90deg,var(--verde) 0 34px,var(--tema-2) 34px 46px,transparent 46px)",
+    "--tema-cartao": "var(--tema-marca) 0 0/100% 3px no-repeat border-box,var(--superficie)",
+    "--tema-titulo": "var(--tinta)",
+    "--tema-titulo-sombra": "none",
+    "--tema-num-sombra": "none",
 }
 
 COR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
@@ -281,6 +299,8 @@ def test_css_do_nexus_sem_cor_fixa_fora_dos_tokens():
             for prop, valor in _declaracoes(corpo):
                 if bloco_de_tema and prop.startswith("--"):
                     continue
+                if prop.startswith("--font-"):              # o nome da letra não é cor ("Red Hat Text", 27/12/2026)
+                    continue
                 if COR.search(valor) or NOMES_DE_COR.search(valor):
                     erros.append(f"{arq.name}: {seletor} {{{prop}:{valor}}}")
     assert erros == [], "cor fixa fora dos tokens (use var(--token) e ponha o valor nos dois temas do nexus.css):\n" + \
@@ -355,7 +375,8 @@ def _razao(a, b):
 
 def _contrastes_do_claro():
     t = _tokens(SELETOR_CLARO)
-    c = {k: _rgba(v) for k, v in t.items()}
+    # os --tema-* são cores compostas (gradiente, sombra): o contraste deles se confere na tela (27/12/2026)
+    c = {k: _rgba(v) for k, v in t.items() if not k.startswith("--tema-")}
     superficies = ["--fundo", "--superficie", "--superficie-2", "--superficie-3"]
     casos = []
 

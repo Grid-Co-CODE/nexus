@@ -1307,7 +1307,7 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
 - **A amostra de cada barra** sai com as áreas da própria pessoa (`personaliza.amostra`) e se chama "Visual padrão" e
   "Visual alternativo": no desenho de tracinhos, com o nome "Ícones", o Levi não reconheceu a opção (25/12/2026). Os textos
   daqui são os de uma plataforma profissional, sem coloquial ("de sempre", "é a de sempre"): pedido dele no mesmo dia.
-- **As cores de cada paleta** abrem pelos três pontos do cartão, para todos (25/12/2026, Levi: "a pessoa clica em três pontos
+- **As cores de cada estilo** abrem pelos três pontos do cartão, para todos (25/12/2026, Levi: "a pessoa clica em três pontos
   de cada tema e vê a paleta"): um link para `/t/base/paleta?p=...`, que o script abre por cima da página. A Paleta Nexus saiu
   do menu da conta. O nome de cada cor para quem não programa é o `ROTULOS` do `paleta_tokens.py`.
 - **Barra de ícones** (`static/barra-icones.css`): é o MESMO menu com outra aparência, as mesmas telas e o mesmo destino no
@@ -1316,10 +1316,19 @@ como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
   à parte (`nexus.menu.icones`). Durante a busca e no celular ela é a lista.
   **O nome embaixo do símbolo aparece em toda altura de tela** (25/12/2026): na tela baixa a coluna aperta e, abaixo de uns
   620 px, rola; antes a legenda sumia no notebook a 100%.
-- **Paletas** (`static/paletas.css`): Grid, Fria, Quente, Dark, Cyberpunk e Indie, cada uma no escuro e no claro. Trocam só
-  fundo, texto e destaque; **o semáforo e as séries não mudam**, e nenhum destaque é âmbar, laranja vivo ou vermelho.
-  Token novo de fundo ou de destaque no `nexus.css` entra também nos blocos daqui. O OS Creator e a Zeladoria (molduras com
-  folha própria) seguem nas cores da Grid.
+- **Estilos visuais** (27/12/2026; até ali, "paletas"): Grid, Fria, Quente, Dark, Cyberpunk e Indie. Eram só cores, e o Levi
+  viu: "parece que passaram um filtro. Um filtro de cor por cima da tela". Hoje cada um tem letra, forma, cartão e fundo
+  próprios, e o da Grid é o padrão de todos (também do cliente e do técnico, que não têm a Personalização). Na página se chama
+  "Estilo visual" porque "Tema" já é o claro e escuro; o cookie segue `nexus_paleta`. Onde mora cada parte:
+  - `static/paletas.css`: só as cores, no escuro e no claro. **O semáforo e as séries não mudam**, e nenhum destaque é âmbar,
+    laranja vivo ou vermelho. Token novo de fundo ou de destaque no `nexus.css` entra também aqui.
+  - `static/temas.css`: a letra, a forma e o jeito das peças de cada um. Só carrega para quem escolheu um que não é o da Grid.
+  - `personaliza.FONTES`: as letras que a página pede ao Google, só as do estilo escolhido. O negrito que não está ali não é
+    fabricado (`font-synthesis-weight:none`): o título pedido em 800 sai no mais forte que o estilo tem.
+  - fim do `nexus.css`, "O cartão e o fundo do tema": como o estilo chega ao cartão sem mexer na folha de nenhuma área.
+  Nenhum estilo muda tamanho nem lugar. `--raio-md` fica um número só (há tela que compõe o canto com ele); quatro cantos
+  diferentes vão no `--tema-cartao-raio`. A Karla (Indie) desenha "1ª" como "1a": o "ª" e o "º" vêm da letra do aparelho.
+  O OS Creator, a Zeladoria e a Plataforma de Performance (molduras com folha própria) seguem no visual da Grid.
 - **O número vermelho do menu, para todos:** na área fechada, a soma; aberta, ao lado da tela, na coluna do ícone; no
   trilho, no canto do símbolo. É a conta do sino (`_sino` e `_sino_demandas`), para os dois nunca discordarem: a Caixa de
   entrada soma as demandas, os pedidos ao setor e as menções; as Contestações, as sem resposta do setor. Os insights não

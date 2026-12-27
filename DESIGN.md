@@ -84,6 +84,7 @@ Série não usa token de severidade (`--critico`, `--severo-cheio`...): a cor de
 | Número grande (`.gc-numeros .v`) | Poppins 600 | 27px / 32px |
 | Código, commit, carimbo (`.gc-dado`, `code`) | IBM Plex Mono (`--font-mono`) | 13px |
 
+A tabela é a do estilo Grid, o padrão; os outros cinco trocam as duas famílias no `static/temas.css`, sem mudar a medida.
 Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As fontes vêm do Google Fonts (Poppins
 400–700, Raleway 700–800, IBM Plex Mono 400–500), carregadas no `base.html`.
 
@@ -95,8 +96,12 @@ Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As
   dela (`.menu-voo`, o verde da tela pronta e a tela aberta, como no menu aberto); o clique no ícone leva à 1ª tela.
 - **Número no menu (23/12/2026):** `.menu-conta`, vermelho, só para o que espera a pessoa. Na área fechada, à direita do
   nome; aberta, ao lado da tela, na coluna do ícone; no trilho, no canto do símbolo. A regra em `nexus/casca/CLAUDE.md`.
-- **Barra de ícones e paletas (23/12/2026):** opções de cada pessoa na Personalização. A tela nova não precisa saber delas:
-  usando só `var(--token)`, ela já sai certa nas seis paletas. O semáforo é o mesmo em todas.
+- **Barra de ícones e estilos visuais (23 e 27/12/2026):** opções de cada pessoa na Personalização. São seis estilos (Grid, o
+  padrão, Fria, Quente, Dark, Cyberpunk e Indie), cada um com letra, forma, cartão e fundo próprios; o semáforo é o mesmo em
+  todos. A tela nova sai certa nos seis com três cuidados: cor, letra e raio só por `var(--token)`; o cartão que fica direto
+  na página é `.bloco`, `.kb-kpis` ou `.cn-tab`, ou tem a classe dele nas duas listas do fim do `nexus.css` ("O cartão e o
+  fundo do tema"); e nada depende da largura exata da Poppins. Texto sobre cor cheia usa o par `--*-cheio` com
+  `--sobre-cheio`: com `--alerta`, o número some no claro. Regra em `nexus/casca/CLAUDE.md`.
 - **Busca do menu (14/11/2026):** o campo no alto do menu, na altura de um item (`.menu-busca`); o achado em destaque
   é o texto mais forte com o sublinhado verde, sem fundo (`mark.menu-achado`); a pergunta que trouxe a tela vai embaixo
   do nome em letra menor (`.menu-pergunta`). No trilho sobra a lupa. Regra em `nexus/casca/CLAUDE.md`.

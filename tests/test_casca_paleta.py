@@ -21,7 +21,7 @@ def test_os_tres_pontos_de_cada_paleta(app, logado):
         pag = c.get("/t/base/personalizacao").get_data(as_text=True)
         for pid, nome, _ in P.PALETAS:
             assert f'data-ver-paleta href="/t/base/paleta?p={pid}"' in pag
-            assert f'aria-label="Ver as cores da paleta {nome}"' in pag
+            assert f'aria-label="Ver as cores do estilo {nome}"' in pag
 
 
 @pytest.mark.parametrize("pid,nome", [(o[0], o[1]) for o in P.PALETAS])
@@ -38,7 +38,7 @@ def test_cada_paleta_mostra_as_cores_dela(app, pid, nome):
     assert (esc["superficie"] == grid[0]["superficie"]) is (pid == "grid")
     assert (esc["critico"], cla["critico"]) == (grid[0]["critico"], grid[1]["critico"])      # o semáforo é o mesmo
     # em uso, só a etiqueta; as outras, o botão que troca
-    assert ("Usar esta paleta" in pag) is (pid != "grid") and ('name="paleta" value="%s"' % pid in pag) is (pid != "grid")
+    assert ("Usar este estilo" in pag) is (pid != "grid") and ('name="paleta" value="%s"' % pid in pag) is (pid != "grid")
 
 
 def test_a_da_grid_e_lida_do_css(app, logado):
@@ -50,7 +50,9 @@ def test_a_da_grid_e_lida_do_css(app, logado):
         esc, cla = PA.tokens()
     assert esc["fundo"] == "#090d18" and cla["fundo"] == "#ffffff"           # o escuro de sempre e o claro de agora
     assert f'<code style="color:{esc["tinta-2"]}">{esc["superficie"]}</code>' in pag
-    assert pag.count("<code>--") == len(esc)                                  # todo token, nenhum a mais
+    # todo token, nenhum a mais; fora os --tema-* (o desenho do fundo, a sombra), que não são uma cor só; a segunda cor é, e entra
+    amostras = [k for k in esc if not k.startswith("tema-") or k == "tema-2"]
+    assert pag.count("<code>--") == len(amostras) and "tema-2" in amostras
 
 
 def test_sem_login_nao_ve(app):

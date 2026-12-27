@@ -19,11 +19,13 @@
   <title>{% block titulo %}Nexus{% endblock %} · Grid Co.</title>
   {% include "_icone.html" %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  {# as letras do tema da pessoa (27/12/2026, casca/personaliza.fontes); a da Grid é a de todos #}
+  <link href="https://fonts.googleapis.com/css2?{{ minhas_fontes }}" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
   {# a Personalização da pessoa (23/12/2026, casca/personaliza.py): só quem escolheu carrega a folha #}
-  {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">{% endif %}
+  {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='temas.css') }}">{% endif %}
   {% if minha_barra == 'icones' %}<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='barra-icones.css') }}">{% endif %}
   {# o card da OS do cliente abre numa janela por cima de qualquer tela dele (16/12/2026, static/cliente-os.js) #}

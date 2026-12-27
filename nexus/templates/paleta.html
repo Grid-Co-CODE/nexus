@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Paleta {{ nome }}{% endblock %}
+{% block titulo %}Cores do estilo {{ nome }}{% endblock %}
 {% block conteudo %}
 {# As cores de uma paleta (04/11/2026, a Paleta Nexus; desde 25/12/2026 pelos três pontos de cada paleta da Personalização,
    que abre só o `.pal` daqui por cima da página): o escuro ao lado do claro, lidos do CSS a cada abertura (casca/paleta_tokens.py). As cores das amostras vêm do próprio CSS como valor de estilo: a página mostra os tokens, não os usa. #}
@@ -39,10 +39,10 @@
 {% endmacro %}
 <div class="pal">
   <a class="pal-volta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-arrow-left" aria-hidden="true"></i> Personalização</a>
-  <p class="gc-eyebrow">Paleta de cores</p>
+  <p class="gc-eyebrow">Cores do estilo</p>
   <div class="pal-cab"><h1 class="pal-titulo" id="pal-titulo">{{ nome }}</h1>
     {% if qual == minha_paleta %}<span class="cn-pill cn-ok">Em uso</span>
-    {% else %}<form method="post" action="{{ raiz }}/t/base/personalizacao"><button class="gc-btn gc-btn--ui gc-btn--primario" name="paleta" value="{{ qual }}">Usar esta paleta</button></form>{% endif %}</div>
+    {% else %}<form method="post" action="{{ raiz }}/t/base/personalizacao"><button class="gc-btn gc-btn--ui gc-btn--primario" name="paleta" value="{{ qual }}">Usar este estilo</button></form>{% endif %}</div>
   <p class="mudo pal-sub">{{ sub }}</p>
   <div class="pal-lado">{{ mini(escuro, escuro['barra'], 'escuro') }}{{ mini(claro, escuro['barra'], 'claro') }}</div>
   {% for g in grupos %}

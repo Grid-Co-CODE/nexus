@@ -21,7 +21,7 @@ GRUPOS = [
     ("Texto", "Sobre o cartão; o número é o contraste, mínimo 4,5:1",
      ["tinta", "tinta-2", "mudo", "fraco"], True),
     ("Destaque", "Botão, link e tela aberta: a cor de área, a de texto e a de foco",
-     ["verde", "verde-hover", "verde-suave", "verde-texto", "sobre-verde", "foco", "faixa-verde"], False),
+     ["verde", "verde-hover", "verde-suave", "verde-texto", "sobre-verde", "foco", "faixa-verde", "tema-2"], False),
     ("Semáforo (palavra)", "A cor da palavra de status, sobre o cartão",
      ["ok", "alerta", "severo", "critico", "erro", "info", "semcom", "laranja", "fogo-nasa"], True),
     ("Semáforo (fundo suave)", "O fundo da etiqueta de status",
@@ -49,7 +49,7 @@ ROTULOS = {
     "barra": "Barra superior", "linha": "Linha", "linha-forte": "Contorno", "tinta": "Texto principal", "tinta-2": "Texto de apoio",
     "mudo": "Texto discreto", "fraco": "Texto de menor destaque", "verde": "Botão principal", "verde-hover": "Botão ao passar o mouse",
     "verde-suave": "Fundo da tela aberta", "verde-texto": "Link e menu", "sobre-verde": "Texto do botão", "foco": "Contorno do foco",
-    "faixa-verde": "Faixa de destaque", "ok": "Em dia", "alerta": "Atenção", "severo": "Severo", "critico": "Crítico", "erro": "Erro",
+    "faixa-verde": "Faixa de destaque", "tema-2": "Segunda cor", "ok": "Em dia", "alerta": "Atenção", "severo": "Severo", "critico": "Crítico", "erro": "Erro",
     "info": "Informação", "semcom": "Sem comunicação", "laranja": "Laranja", "fogo-nasa": "Foco de calor",
 }
 ABERTOS = 4            # as superfícies, o texto, o destaque e o semáforo; o resto nasce fechado
@@ -118,7 +118,8 @@ def grupos(paleta: str = "grid") -> tuple[dict, dict, list[dict]]:
         return [{"nome": n, "rotulo": ROTULOS.get(n, ""), "texto": texto, "igual": esc[n].lower() == cla[n].lower(), "esc": lado(esc, n, texto),
                  "cla": lado(cla, n, texto)} for n in nomes if n in esc]
     out = [{"titulo": t, "sub": s, "linhas": linhas(ns, tx), "fechado": i >= ABERTOS} for i, (t, s, ns, tx) in enumerate(GRUPOS)]
-    resto = [k for k in esc if k not in vistos]
+    # os --tema-* são cores compostas (o desenho do fundo, o cartão, a sombra): não cabem numa amostra (27/12/2026)
+    resto = [k for k in esc if k not in vistos and not k.startswith("tema-")]
     out.append({"titulo": f"As outras transparências e o papel ({len(resto)} cores)", "sub": "",
                 "linhas": linhas(resto, False), "fechado": True})
     return esc, cla, out

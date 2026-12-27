@@ -22,15 +22,34 @@ BARRAS = (
     ("lista", "Visual padrão", "Áreas em lista, com as telas abaixo de cada uma."),
     ("icones", "Visual alternativo", "Áreas em coluna, com ícone e legenda. As telas são exibidas ao lado, em grupos."),
 )
-# as cores de cada uma: static/paletas.css (só fundo, texto e destaque; o semáforo é o mesmo em todas)
+# Os temas (27/12/2026). Nasceram em 23/12 como paletas, só a troca de cor, e o Levi viu: "parece que passaram um filtro. Um
+# filtro de cor por cima da tela". Agora cada um tem a letra, a forma e o fundo dele: as cores em static/paletas.css, o resto
+# em static/temas.css; o semáforo é o mesmo em todos. A chave do cookie segue `paleta`, para ninguém perder a escolha.
 PALETAS = (
-    ("grid", "Grid", "Azul-marinho com o verde da Grid. Paleta padrão."),
-    ("fria", "Fria", "Tons de azul-petróleo e gelo."),
-    ("quente", "Quente", "Tons de café e areia, com o verde da Grid."),
-    ("dark", "Dark", "Cinza neutro, com o verde da Grid."),
-    ("cyberpunk", "Cyberpunk", "Ciano neon nas linhas e nos botões."),
-    ("indie", "Indie", "Tons de pinho e pêssego."),
+    ("grid", "Grid", "Azul-marinho e verde, com a célula do painel solar ao fundo. Estilo padrão."),
+    ("fria", "Fria", "Vidro translúcido, cantos amplos e letra leve."),
+    ("quente", "Quente", "Luz de fim de tarde, cartões sem borda e cantos macios."),
+    ("dark", "Dark", "Preto, com linhas finas e destaque branco."),
+    ("cyberpunk", "Cyberpunk", "Cantos chanfrados, malha ao fundo, ciano e magenta."),
+    ("indie", "Indie", "Papel impresso, título com serifa e sombra deslocada."),
 )
+# A letra de cada tema no Google Fonts. Só os pesos daqui: o que uma tela pedir acima deles sai no mais forte que o tema tem.
+FONTES = {
+    "grid": ("Poppins:wght@400;500;600;700", "Raleway:wght@700;800"),
+    "fria": ("Red+Hat+Text:wght@400;500;600;700", "Red+Hat+Display:wght@400;500"),
+    "quente": ("Figtree:wght@400;500;600;700", "Bricolage+Grotesque:wght@600;700"),
+    "dark": ("Geist:wght@400;500;600",),
+    "cyberpunk": ("Chakra+Petch:wght@400;500;600;700",),
+    "indie": ("Karla:wght@400;500;600;700", "Young+Serif"),
+}
+MONO = "IBM+Plex+Mono:wght@400;500"
+
+
+def fontes(*temas: str) -> str:
+    """O pedido das letras ao Google Fonts (o que vem depois do `css2?`): as do tema da pessoa e a de número fixo. A
+    Personalização pede as dos seis."""
+    familias = [f for t in temas or ("grid",) for f in FONTES[t]] + [MONO]
+    return "family=" + "&family=".join(familias) + "&display=swap"
 
 
 def tem() -> bool:

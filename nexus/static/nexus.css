@@ -100,6 +100,21 @@
      biblioteca (verde) e o fundo do semáforo do RPN, iguais nos dois temas, como o resto do papel */
   --papel-preencher:#fbfbe8; --papel-sugerido:#eaf6dc;
   --papel-crit-suave:#fde2e2; --papel-alerta-suave:#fdf0d5; --papel-ok-suave:#e3f6ea;
+  /* o tema da pessoa (27/12/2026, casca/personaliza.py; Levi: "parece que passaram um filtro. Um filtro de cor por cima da
+     tela" e, vendo os seis como tema inteiro, "faz todos"). Os da Grid valem para todos: a célula do painel solar no alto da
+     página e o barramento, verde e azul, na quina do cartão. Os outros cinco trocam estes valores no paletas.css.
+     --tema-fundo: o desenho atrás da página; --tema-cartao, -linha e -sombra: o cartão; --tema-marca: o barramento, à parte
+     para o cabeçalho de tabela que cobre o cartão; --tema-2: a segunda cor */
+  --tema-2:#2f7fd6; --tema-sobre-2:#06101f; --tema-2-suave:rgba(47,127,214,.22);
+  --tema-fundo:linear-gradient(0deg,var(--fundo),transparent 60%) 0 0/100% 300px no-repeat,
+    linear-gradient(200deg,transparent,var(--fundo) 62%) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(90deg,rgba(120,165,230,.10) 0 1px,transparent 1px 16px) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(90deg,rgba(163,217,0,.15) 0 2px,transparent 2px 96px) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(0deg,rgba(163,217,0,.15) 0 2px,transparent 2px 48px) 0 0/100% 300px no-repeat;
+  --tema-menu:transparent; --tema-cartao-linha:var(--linha); --tema-cartao-sombra:none; --tema-botao-sombra:none;
+  --tema-marca:linear-gradient(90deg,var(--verde) 0 34px,var(--tema-2) 34px 46px,transparent 46px);
+  --tema-cartao:var(--tema-marca) 0 0/100% 3px no-repeat border-box,var(--superficie);
+  --tema-titulo:var(--tinta); --tema-titulo-sombra:none; --tema-num-sombra:none;
 }
 /* o navegador desenha a barra de rolagem, os campos e as listas nativas no tema da tela (12/11/2026, a revisão pelas
    diretrizes de interface web: sem isto, a lista nativa abria clara no tema escuro) */
@@ -176,6 +191,16 @@ html[data-tema="claro"]{color-scheme:light}
      biblioteca (verde) e o fundo do semáforo do RPN, iguais nos dois temas, como o resto do papel */
   --papel-preencher:#fbfbe8; --papel-sugerido:#eaf6dc;
   --papel-crit-suave:#fde2e2; --papel-alerta-suave:#fdf0d5; --papel-ok-suave:#e3f6ea;
+  --tema-2:#2f7fd6; --tema-sobre-2:#06101f; --tema-2-suave:rgba(47,127,214,.22);
+  --tema-fundo:linear-gradient(0deg,var(--fundo),transparent 60%) 0 0/100% 300px no-repeat,
+    linear-gradient(200deg,transparent,var(--fundo) 62%) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(90deg,rgba(20,60,120,.07) 0 1px,transparent 1px 16px) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(90deg,rgba(107,138,0,.14) 0 2px,transparent 2px 96px) 0 0/100% 300px no-repeat,
+    repeating-linear-gradient(0deg,rgba(107,138,0,.14) 0 2px,transparent 2px 48px) 0 0/100% 300px no-repeat;
+  --tema-menu:transparent; --tema-cartao-linha:var(--linha); --tema-cartao-sombra:none; --tema-botao-sombra:none;
+  --tema-marca:linear-gradient(90deg,var(--verde) 0 34px,var(--tema-2) 34px 46px,transparent 46px);
+  --tema-cartao:var(--tema-marca) 0 0/100% 3px no-repeat border-box,var(--superficie);
+  --tema-titulo:var(--tinta); --tema-titulo-sombra:none; --tema-num-sombra:none;
 }
 :root{
   --font-display:"Raleway","Poppins",system-ui,sans-serif;
@@ -183,6 +208,13 @@ html[data-tema="claro"]{color-scheme:light}
   --font-mono:"IBM Plex Mono","Cascadia Mono",Consolas,monospace;
   --raio-tag:6px; --raio-controle:8px; --raio-md:10px;
   --topo:60px;
+  /* a letra e a forma do tema (27/12/2026): iguais no escuro e no claro. Os outros cinco trocam no temas.css */
+  --tema-titulo-fonte:800 30px/36px var(--font-display); --tema-titulo-esp:-.01em;
+  --tema-num:var(--font-sans); --tema-num-peso:700; --tema-secao:var(--font-sans);
+  --tema-cartao-raio:4px 4px 10px 10px; --tema-quina:round; --tema-fundo-pos:absolute;
+  /* a cor inteira do cartão, para o que mora dentro dele: ver "O cartão e o fundo do tema", no fim deste arquivo */
+  --superficie-inteira:var(--superficie); --superficie-2-inteira:var(--superficie-2); --linha-inteira:var(--linha); --linha-forte-inteira:var(--linha-forte);
+  --raio-inteiro:var(--raio-md);
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--fundo);color:var(--tinta);font:400 14px/1.5 var(--font-sans)}
@@ -263,7 +295,7 @@ a{color:inherit}
 .gc-explica-bt{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1.5px solid var(--alerta);
   border-radius:50%;background:var(--alerta-suave);color:var(--alerta);font:800 14px/1 var(--font-sans);cursor:pointer;list-style:none}
 .gc-explica-bt::-webkit-details-marker{display:none}
-.gc-explica-bt:hover,.gc-explica[open] .gc-explica-bt{background:var(--alerta);color:var(--sobre-cheio)}
+.gc-explica-bt:hover,.gc-explica[open] .gc-explica-bt{background:var(--alerta-cheio);color:var(--sobre-cheio)}
 .gc-explica-bt:focus-visible{outline:2px solid var(--alerta);outline-offset:2px}
 .gc-explica-caixa{position:absolute;z-index:30;top:calc(100% + 8px);left:0;width:min(620px,calc(100vw - 32px));margin:0;
   padding:14px 18px 16px;border:1px solid var(--alerta);corner-shape:bevel;border-radius:14px;
@@ -385,7 +417,7 @@ a{color:inherit}
 .sug-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px}
 .sug-status .gc-campo{width:auto;min-width:170px}
 .sug-contador{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;
-  border-radius:999px;background:var(--alerta);color:var(--sobre-cheio);font:700 11px/1 var(--font-sans);font-variant-numeric:tabular-nums}
+  border-radius:999px;background:var(--alerta-cheio);color:var(--sobre-cheio);font:700 11px/1 var(--font-sans);font-variant-numeric:tabular-nums}
 @media (max-width:900px){.sug-topo,.sug-recebidas{grid-template-columns:minmax(0,1fr)}.sug-minhas-lista{max-height:none}
   .sug-setores{position:static;flex-direction:row;flex-wrap:wrap;order:-1}.sug-setores .sug-secao--lado{flex-basis:100%;height:auto}}
 .sug-form{display:grid;gap:16px}
@@ -483,7 +515,8 @@ a{color:inherit}
 .sug-responder .gc-btn{justify-self:start}
 
 /* Tipografia da casca */
-.titulo-pagina{font:800 30px/36px var(--font-display);letter-spacing:-.01em;margin:6px 0 10px}
+.titulo-pagina{font:var(--tema-titulo-fonte);letter-spacing:var(--tema-titulo-esp);text-shadow:var(--tema-titulo-sombra);margin:6px 0 10px}
+html[data-nexus] .titulo-pagina{color:var(--tema-titulo)}
 .lead{font-size:15px;line-height:1.6;color:var(--tinta-2);max-width:760px;margin:0}
 .mudo{color:var(--mudo)}
 .ui-kicker{font:700 10px/14px var(--font-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--mudo);margin:28px 0 12px}
@@ -509,7 +542,7 @@ a{color:inherit}
    fixos sobrava faixa vazia à direita dos nomes (Levi, 29/09: "muito grande"). */
 .corpo{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:calc(100vh - var(--topo))}
 .menu{width:max-content;min-width:176px;max-width:224px;border-right:1px solid var(--linha);padding:14px 8px 40px;position:sticky;top:var(--topo);
-  height:calc(100vh - var(--topo));overflow:auto}
+  height:calc(100vh - var(--topo));overflow:auto;background:var(--tema-menu)}
 .torre summary{display:flex;align-items:center;gap:10px;list-style:none;cursor:pointer;padding:8px 10px;
   border-radius:var(--raio-controle);font:600 13px/18px var(--font-sans);color:var(--tinta-2)}
 .torre summary::-webkit-details-marker{display:none}
@@ -922,9 +955,9 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .sino-bt{position:relative;list-style:none;cursor:pointer}
 .sino-bt::-webkit-details-marker{display:none}
 .sino-bt .ph{font-size:18px}
-.sino-n{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--alerta);
+.sino-n{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--alerta-cheio);
   color:var(--sobre-cheio);font:700 11px/18px var(--font-sans);text-align:center;font-variant-numeric:tabular-nums}
-.sino-n--critico{background:var(--critico);color:var(--sobre-cheio)}
+.sino-n--critico{background:var(--critico-cheio);color:var(--sobre-cheio)}
 .sino-caixa{position:absolute;right:0;top:calc(100% + 10px);z-index:40;width:min(420px,calc(100vw - 32px));background:var(--superficie);
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra);padding:14px 16px;color:var(--tinta)}
 .sino-t{margin:0 0 8px;font-size:13.5px}
@@ -1282,7 +1315,7 @@ mark.menu-achado{background:none;color:var(--tinta);font-weight:700;text-decorat
 .kb-kpi-rot{display:block;margin-bottom:6px;font:600 10.5px/1.3 var(--font-sans);letter-spacing:.08em;text-transform:uppercase;
   color:var(--tinta-2)}
 .kb-kpi-linha{display:flex;align-items:baseline;gap:10px;min-width:0}
-.kb-kpi-v{font:700 24px/1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kb-kpi-v{font:var(--tema-num-peso) 24px/1 var(--tema-num);color:var(--tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
 .kb-kpi-v--critico{color:var(--critico)}
 .kb-kpi-v--alerta{color:var(--alerta)}
 .kb-kpi-v--ok{color:var(--ok)}
@@ -1382,3 +1415,50 @@ table[data-copiavel] .tc-marc{background:color-mix(in srgb,var(--verde) 22%,tran
   .conteudo--moldura{padding:0}
   .porta,.coletas-casca{height:calc(100dvh - var(--topo))}
 }
+
+/* ─── O cartão e o fundo do tema (27/12/2026) ───
+   O tema chega ao cartão pelos tokens que ele já usa: no próprio cartão, --superficie, --linha e --raio-md passam a ser os do
+   tema (o vidro da Fria, a borda que some na Quente, o barramento da Grid), e o que mora dentro dele volta aos inteiros. Assim
+   nenhuma folha de área muda, e a severidade de cada tela (o fundo, a borda ou a sombra do crítico), que vem depois e usa os
+   tokens dela, continua valendo. Cartão dentro de cartão é simples: sem sombra nem desenho.
+   As duas listas são a mesma: os cartões que ficam direto na página, tirados das telas de verdade. Menu suspenso, janela e aviso
+   de severidade ficam de fora, e o cartão que já tem uma faixa de cor em cima (.kb-col, a coluna do quadro da Engenharia)
+   também. TELA NOVA: use .bloco, .kb-kpis ou .cn-tab, ou ponha a classe do cartão nas duas (test_personalizacao_23_12.py
+   confere que são iguais e que toda classe daqui existe). */
+:is(.bloco,.card-torre,.kb-kpis,.gc-numeros,.atu-mes,
+  .cn-tab,.cn-numeros,.cn-barra-filtros,.cn-cartao,.cn-painel,.cn-item,.cn-grupo,.cn-pt,.cn-kpi,.cn-idades,.cn-equipe,.cn-pend-cluster,
+  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
+  .cl-faixa,.cl-usina,.cl-painel,.cl-matriz,.cl-bloco,.us-cartao,.us-cli,.ip-pn,.ip-cartao,.ip-kpis,
+  .ins-lista,.ins-c,.cmu-quadro,.dm-lista,.pm-sec,.pu-painel,.inf-painel,.ia--embutida,.ct-det,.ctr-tab,.ctr-cal,.qc-folha,
+  .pcm-passo,.gs-semana,.gs-caminho,.pgn,.pgf,.pgc,.pg-kpi,.q-col,.q-pend,.q-gravadas,.rp-tabela,.tt-kpis,.pa-lado,.pa-painel,.pa-sec,.alm-painel,.inv-card,.inv-fluxo,.inv-tiles,.cu-card,.tr-plano,
+  .rp-card,.rp-prev,.porta,.eg-painel,.eg-bloco,.eg-ac-kpis,.zo-rola,.e-hist,.fr-caixa,.fr-kan-col,
+  .cad-rolagem,.cad-secao,.cad-painel,.cad-upload,.cad-numeros,.mb-cartao,.mt-caixa,.lig-card,.csv-grupo,.ac-nova,.ac-num,.rx-parecer,.rx-tile,.eqx-kpi,.eq-lista,.eq-fracttal,.dpx-fonte,
+  .dd-kpi,.dd-qual,.dd-moldura,.dd-dim-card,.dd-org-raiz,.dd-org-dim,.mx-secao,.vt-card){
+  --superficie:var(--tema-cartao); --linha:var(--tema-cartao-linha); --linha-forte:var(--tema-cartao-linha); --raio-md:var(--tema-cartao-raio);
+  --tema-marca-cab:var(--tema-marca); box-shadow:var(--tema-cartao-sombra); corner-shape:var(--tema-quina)}
+/* as faixas de número que nascem no tom de dentro */
+:is(.gc-numeros,.cn-numeros,.cad-numeros,.ins-c,.pgn){--superficie-2:var(--tema-cartao)}
+:is(.bloco,.card-torre,.kb-kpis,.gc-numeros,.atu-mes,
+  .cn-tab,.cn-numeros,.cn-barra-filtros,.cn-cartao,.cn-painel,.cn-item,.cn-grupo,.cn-pt,.cn-kpi,.cn-idades,.cn-equipe,.cn-pend-cluster,
+  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
+  .cl-faixa,.cl-usina,.cl-painel,.cl-matriz,.cl-bloco,.us-cartao,.us-cli,.ip-pn,.ip-cartao,.ip-kpis,
+  .ins-lista,.ins-c,.cmu-quadro,.dm-lista,.pm-sec,.pu-painel,.inf-painel,.ia--embutida,.ct-det,.ctr-tab,.ctr-cal,.qc-folha,
+  .pcm-passo,.gs-semana,.gs-caminho,.pgn,.pgf,.pgc,.pg-kpi,.q-col,.q-pend,.q-gravadas,.rp-tabela,.tt-kpis,.pa-lado,.pa-painel,.pa-sec,.alm-painel,.inv-card,.inv-fluxo,.inv-tiles,.cu-card,.tr-plano,
+  .rp-card,.rp-prev,.porta,.eg-painel,.eg-bloco,.eg-ac-kpis,.zo-rola,.e-hist,.fr-caixa,.fr-kan-col,
+  .cad-rolagem,.cad-secao,.cad-painel,.cad-upload,.cad-numeros,.mb-cartao,.mt-caixa,.lig-card,.csv-grupo,.ac-nova,.ac-num,.rx-parecer,.rx-tile,.eqx-kpi,.eq-lista,.eq-fracttal,.dpx-fonte,
+  .dd-kpi,.dd-qual,.dd-moldura,.dd-dim-card,.dd-org-raiz,.dd-org-dim,.mx-secao,.vt-card)>*{
+  --superficie:var(--superficie-inteira); --superficie-2:var(--superficie-2-inteira); --linha:var(--linha-inteira); --linha-forte:var(--linha-forte-inteira);
+  --raio-md:var(--raio-inteiro); --tema-cartao:var(--superficie-inteira); --tema-cartao-linha:var(--linha-inteira); --tema-cartao-raio:var(--raio-inteiro); --tema-cartao-sombra:none; --tema-marca:none}
+/* a tela que tirou o fundo do cartão (a faixa aberta da Caixa, a tabela das Usinas, a lista das Rondas no celular) tira também a sombra */
+:is(.cx-numeros,.cmu-tab,details.ins-lista,.eg-mesa-os-kpis,.cia-rolo .ia--embutida,.alm-painel[data-painel="fila"]){--tema-cartao-sombra:none}
+@media (max-width:900px){.rd-lista{--tema-cartao-sombra:none}}
+@media (max-width:640px){.tu-caixa{--tema-cartao-sombra:none}}
+/* a tabela de cabeçalho preso tem fundo próprio e cobre a quina do cartão: o barramento vai no primeiro título dela
+   (pelo --tema-marca-cab, que o cartão guarda; na tabela dentro de outro cartão ele é nenhum) */
+html :is(:is(.cn-tab,.cad-rolagem,.rp-prev)>table,.ctr-tab)>thead>tr:first-child>th:first-child{background-image:var(--tema-marca-cab);background-size:100% 3px;background-repeat:no-repeat}
+/* os que têm a quina em número na folha da área, e não no token */
+html :is(.kb-kpis,.cn-equipe,.pn-kpi,.vc-numeros,.me-bloco,.apq-coluna,.rd-lista,.us-cartao,.us-cli,.ip-pn,.ip-cartao,.ip-kpis,.ctr-tab,.ctr-cal,.qc-folha,.alm-painel,.inv-card,.inv-fluxo,.inv-tiles,.cu-card,.eg-painel,.eg-bloco,.eg-ac-kpis,.dd-kpi,.dd-qual,.dd-moldura,.dd-dim-card,.dd-org-raiz,.dd-org-dim){border-radius:var(--tema-cartao-raio)}
+/* o desenho atrás da página: numa camada própria, embaixo de tudo, para o conteúdo não ganhar contexto de empilhamento (o menu
+   suspenso de uma tela não pode ficar preso atrás do topo) */
+html[data-nexus] body::before{content:"";position:var(--tema-fundo-pos);inset:0;z-index:-1;pointer-events:none;background:var(--tema-fundo)}
+@media print{html[data-nexus] body::before{display:none}}

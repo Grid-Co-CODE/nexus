@@ -2,14 +2,17 @@
 {% from "_explica.html" import explica %}
 {% block titulo %}Personalização{% endblock %}
 {# A Personalização (23/12/2026, casca/personaliza.py): cada cartão é um botão de formulário e mostra a miniatura da escolha.
-   A da barra lateral sai com as áreas da própria pessoa (`amostra`); a da paleta, com as cores dela (o `data-paleta` no próprio
-   cartão, static/paletas.css). Os três pontos da paleta abrem as cores dela por cima (25/12/2026, Levi: "a pessoa clica em
-   três pontos de cada tema e vê a paleta"): é um link para /t/base/paleta, que o script abre numa janela; sem ele, vira a
-   página. Escolher não precisa de JavaScript. #}
-{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
+   A da barra lateral sai com as áreas da própria pessoa (`amostra`); a do estilo (o tema, 27/12/2026: aqui se chama estilo
+   porque "Tema" já é o claro e o escuro, no menu da conta) é uma tela pequena com a letra, o fundo, o cartão e o botão dele: o
+   `data-paleta` no próprio cartão traz os tokens (static/paletas.css e static/temas.css). Os três pontos abrem as cores por
+   cima (25/12/2026, Levi: "a pessoa clica em três pontos de cada tema e vê a paleta"): é um link para /t/base/paleta, que o
+   script abre numa janela; sem ele, vira a página. Escolher não precisa de JavaScript. #}
+{% block cabeca %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?{{ fontes_de_todos }}">
+{% if minha_paleta == 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='temas.css') }}">{% endif %}
 {% if minha_barra != 'icones' %}<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">{% endif %}
 <style>
-  .ps-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;max-width:1040px;margin:12px 0 32px}
+  .ps-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:1040px;margin:12px 0 32px}
   .ps-grade--barra{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ps-cartao{position:relative;display:flex}
   .ps-op{display:flex;flex-direction:column;gap:0;width:100%;padding:0;overflow:hidden;text-align:left;cursor:pointer;color:var(--tinta);
@@ -25,12 +28,21 @@
   .ps-txt .ps-sub{grid-column:1/-1;color:var(--tinta-2)}
   /* os três pontos: por cima do cartão, ao lado do nome, para não ser um botão dentro do outro */
   .ps-cartao--mais .ps-txt{padding-right:46px}
-  .ps-mais{position:absolute;top:118px;right:8px;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--tinta-2);
+  .ps-mais{position:absolute;top:154px;right:8px;display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--tinta-2);
     font-size:20px;text-decoration:none}
   .ps-mais::after{content:"";position:absolute;inset:-6px}
   .ps-mais:hover{background:var(--superficie-3);color:var(--tinta)}
   .ps-mais:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
-  .ps-mini{display:flex;height:112px;background:var(--fundo);border-bottom:1px solid var(--linha)}
+  /* a miniatura do estilo: o fundo, a letra do título, o cartão com o número e o botão, com os tokens dele */
+  .ps-mini{display:flex;height:148px;background:var(--tema-fundo);background-color:var(--fundo);border-bottom:1px solid var(--linha);font-synthesis-weight:none}
+  .ps-am,.ps-op,.ps-mini{overflow:hidden}
+  .ps-tela{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:10px 14px;padding:14px 18px 18px 16px}
+  .ps-tela .ps-h{grid-column:1/-1;font:var(--tema-titulo-fonte);font-size:21px;line-height:26px;letter-spacing:var(--tema-titulo-esp);color:var(--tema-titulo);text-shadow:var(--tema-titulo-sombra)}
+  .ps-tela .ps-k{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:9px 11px 10px;background:var(--tema-cartao);
+    border:1px solid var(--tema-cartao-linha);border-radius:var(--tema-cartao-raio);corner-shape:var(--tema-quina);box-shadow:var(--tema-cartao-sombra)}
+  .ps-tela .ps-n{font:var(--tema-num-peso) 19px/22px var(--tema-num);font-variant-numeric:lining-nums;color:var(--tinta);text-shadow:var(--tema-num-sombra)}
+  .ps-tela .ps-b{padding:2px 9px;font:600 10.5px/15px var(--font-sans);background:var(--verde);color:var(--sobre-verde);border-radius:var(--raio-controle);corner-shape:var(--tema-quina);box-shadow:var(--tema-botao-sombra)}
+  .ps-tela .ps-r{font:400 11px/15px var(--font-sans);color:var(--mudo)}
   .ps-corpo i{display:block;border-radius:3px}
   .ps-corpo{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;gap:8px;padding:12px}
   .ps-corpo .ps-tit{grid-column:1/-1;width:55%;height:7px;background:var(--tinta);opacity:1}
@@ -38,7 +50,7 @@
   .ps-cx i{width:70%;height:5px;background:var(--tinta-2);opacity:1}
   .ps-cx .ps-bt{width:34px;height:10px;border-radius:4px;background:var(--verde)}
   .ps-ic{flex:none;display:flex;flex-direction:column;align-items:center;gap:7px;width:34px;padding:12px 9px;background:var(--barra);border-right:1px solid var(--linha)}
-  .ps-ic i{display:block;width:16px;height:11px;border-radius:4px;background:var(--verde-texto);opacity:.8}.ps-ic i.on{background:var(--verde);opacity:1}
+  .ps-ic i{display:block;width:16px;height:11px;border-radius:4px;background:var(--mudo);opacity:.6}.ps-ic i.on{background:var(--verde);opacity:1}
   /* a amostra de cada barra, com as áreas da pessoa: o desenho do menu de verdade, menor */
   .ps-am{position:relative;display:flex;height:272px;overflow:hidden;background:var(--fundo);border-bottom:1px solid var(--linha);font:500 12px/16px var(--font-sans)}
     .ps-am .ps-corpo{grid-template-rows:auto 92px 1fr;gap:12px;padding:16px}.ps-am .ps-tit{height:9px}
@@ -58,8 +70,9 @@
   .ps-vo .ps-vt{font-weight:600;font-size:13px;color:var(--tinta)}.ps-vo .ps-vg{padding-top:7px;font-size:11px;font-weight:600;color:var(--mudo)}
   .ps-cel{display:none}
   @media (max-width:820px){.ps-cel{display:block;margin:4px 0 0}}
+  @media (max-width:900px){.ps-grade{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media (max-width:640px){.ps-grade,.ps-grade--barra{grid-template-columns:1fr}}
-  /* as cores de uma paleta, por cima da página */
+  /* as cores de um estilo, por cima da página */
   .ps-ver{width:min(960px,calc(100vw - 32px));max-height:min(860px,calc(100dvh - 48px));padding:0;border:1px solid var(--linha-forte);
     border-radius:var(--raio-md);background:var(--fundo);color:var(--tinta);box-shadow:0 18px 48px var(--sombra)}
   .ps-ver::backdrop{background:var(--veu)}
@@ -74,9 +87,9 @@
 <p class="gc-eyebrow">Sua conta</p>
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Personalização</h1>
   {% call explica('Como vale') %}<p><b>Onde vale.</b> As preferências ficam salvas neste navegador. Em outro computador, selecione-as novamente.</p>
-  <p><b>Claro e escuro.</b> Todas as paletas têm as duas versões. A troca é feita em Tema, no menu da conta.</p>
-  <p><b>O que não muda.</b> As cores de alerta são iguais em todas as paletas. O OS Creator e a Zeladoria mantêm as cores da Grid.</p>{% endcall %}</div>
-<p class="lead">Defina a barra lateral e as cores do Nexus neste navegador.</p>
+  <p><b>Claro e escuro.</b> Todos os estilos têm as duas versões. A troca é feita em Tema, no menu da conta.</p>
+  <p><b>O que não muda.</b> As cores de alerta são iguais em todos os estilos. O OS Creator, a Zeladoria e as telas da Plataforma de Performance mantêm o visual da Grid.</p>{% endcall %}</div>
+<p class="lead">Defina a barra lateral e o estilo visual do Nexus neste navegador.</p>
 {% macro corpo() %}<span class="ps-corpo"><i class="ps-tit"></i><span class="ps-cx"><i></i><i class="ps-bt"></i></span><span class="ps-cx"><i></i><i class="ps-bt"></i></span></span>{% endmacro %}
 <form method="post" action="{{ raiz }}/t/base/personalizacao">
   <h2 class="ui-kicker" id="ps-barra">Barra lateral</h2>
@@ -93,15 +106,15 @@
     </button>
     {% endfor %}
   </div>
-  <h2 class="ui-kicker" id="ps-paleta">Paleta de cores</h2>
+  <h2 class="ui-kicker" id="ps-paleta">Estilo visual</h2>
   <div class="ps-grade" role="group" aria-labelledby="ps-paleta">
     {% for id, nome, sub in paletas %}
     <div class="ps-cartao ps-cartao--mais">
       <button class="ps-op" name="paleta" value="{{ id }}" aria-pressed="{{ 'true' if id == minha_paleta else 'false' }}">
-        <span class="ps-mini" data-paleta="{{ id }}" aria-hidden="true"><span class="ps-ic"><i></i><i class="on"></i><i></i><i></i></span>{{ corpo() }}</span>
+        <span class="ps-mini" data-paleta="{{ id }}" aria-hidden="true"><span class="ps-ic"><i></i><i class="on"></i><i></i><i></i></span><span class="ps-tela"><span class="ps-h">Usinas</span><span class="ps-k"><span class="ps-n">98,4%</span><span class="ps-r">Disponível</span></span><span class="ps-k"><span class="ps-n">12</span><span class="ps-b">Abrir</span></span></span></span>
         <span class="ps-txt"><b>{{ nome }}</b><span class="ps-uso">{{ 'Em uso' if id == minha_paleta else 'Usar' }}</span><span class="ps-sub">{{ sub }}</span></span>
       </button>
-      <a class="ps-mais" data-ver-paleta href="{{ raiz }}/t/base/paleta?p={{ id }}" title="Ver as cores da paleta" aria-label="Ver as cores da paleta {{ nome }}"><i class="ph ph-dots-three-vertical" aria-hidden="true"></i></a>
+      <a class="ps-mais" data-ver-paleta href="{{ raiz }}/t/base/paleta?p={{ id }}" title="Ver as cores do estilo" aria-label="Ver as cores do estilo {{ nome }}"><i class="ph ph-dots-three-vertical" aria-hidden="true"></i></a>
     </div>
     {% endfor %}
   </div>

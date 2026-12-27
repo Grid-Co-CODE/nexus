@@ -605,14 +605,15 @@ def tema():
 
 @bp.route("/t/base/personalizacao", methods=["GET", "POST"])
 def personalizacao():
-    """A Personalização (23/12/2026, `casca/personaliza.py`): a barra lateral e a paleta de cores de cada pessoa. De todo
+    """A Personalização (23/12/2026, `casca/personaliza.py`): a barra lateral e o tema de cada pessoa. De todo
     setor (`setor_telas.LIVRES`), menos o cliente. Sem JavaScript: o clique num cartão é um formulário, grava o cookie e volta
     para a página já com a escolha aplicada."""
     if not personaliza.tem():
         abort(403)
     if request.method == "GET":
         return render_template("personalizacao.html", barras=personaliza.BARRAS, paletas=personaliza.PALETAS,
-                               amostra=personaliza.amostra)
+                               amostra=personaliza.amostra,
+                               fontes_de_todos=personaliza.fontes(*(o[0] for o in personaliza.PALETAS)))
     for campo, cookie, opcoes in (("barra", personaliza.COOKIE_BARRA, personaliza.BARRAS),
                                   ("paleta", personaliza.COOKIE_PALETA, personaliza.PALETAS)):
         escolha = request.form.get(campo, "")
@@ -1229,10 +1230,11 @@ def instalar_contexto(app) -> None:
         personaliza.contar(menu, sino, sino_dem, _caixa_do_tecnico() if tecnico else 0)
         return {
             "menu": menu,
-            # a Personalização da pessoa (23/12/2026, casca/personaliza.py): a barra lateral e a paleta de cores
+            # a Personalização da pessoa (23/12/2026, casca/personaliza.py): a barra lateral e o tema, com as letras dele
             # (com "minha" no nome: há telas com uma macro `barra` e uma variável `paleta` delas)
             "minha_barra": barra,
             "minha_paleta": personaliza.paleta(),
+            "minhas_fontes": personaliza.fontes(personaliza.paleta()),
             "inicio_aceso": inicio_aceso,
             # o Nexus Pocket no menu do celular: o endereço, para quem tem alguma opção dele
             "pocket": _POCKET if nexus_pocket.areas() else "",

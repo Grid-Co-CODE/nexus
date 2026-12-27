@@ -32,7 +32,8 @@ def _html(html: str) -> str:
 def test_sem_escolher_nada_e_o_nexus_de_sempre(logado):
     html = logado.get("/").get_data(as_text=True)
     assert "data-barra" not in _html(html) and "data-paleta" not in _html(html)
-    assert "paletas.css" not in html and "barra-icones.css" not in html and "duotone" not in html
+    assert "paletas.css" not in html and "temas.css" not in html and "barra-icones.css" not in html and "duotone" not in html
+    assert "family=Poppins" in html and "Karla" not in html                        # as letras da Grid, e só elas
     assert "data-grupo" not in html.split("<script", 1)[0] and "data-grupo" not in _menu(html)
     # o caminho, no menu da conta
     conta = html[html.index('class="conta-caixa"'):html.index("</header>")]
@@ -204,6 +205,79 @@ def test_contraste_de_cada_paleta(paleta, tema):
     pares += [("sobre-verde", "verde"), ("sobre-verde", "verde-hover")]
     ruins = [(x, f, PT.contraste(t[x], t[f])) for x, f in pares if PT.contraste(t[x], t[f]) < 4.5]
     assert ruins == []
+
+
+@pytest.mark.parametrize("tema", ["escuro", "claro"])
+@pytest.mark.parametrize("paleta", [p[0] for p in P.PALETAS])
+def test_a_palavra_do_alerta_le_na_etiqueta(paleta, tema):
+    """27/12/2026: com o cartão mais claro da Fria, "Agir agora" caía a 4,1:1 dentro da etiqueta. A palavra não muda de cor em
+    tema nenhum, então é o cartão que tem de ser escuro (ou claro) o bastante."""
+    t = {**_bases()[tema], **_blocos()[(paleta, tema)]}
+
+    def sobre(cima, baixo):
+        (c, a), (b, _a) = PT._rgb(cima), PT._rgb(baixo)
+        return "#%02x%02x%02x" % tuple(round(c[i] * a + b[i] * (1 - a)) for i in range(3))
+    ruins = {x: r for x in ("ok", "alerta", "severo", "critico", "info", "semcom")
+             if (r := PT.contraste(t[x], sobre(t[f"{x}-suave"], t["superficie"]))) < 4.5}
+    assert ruins == {}
+
+
+# ── os temas inteiros (27/12/2026, Levi: "parece que passaram um filtro"): a letra, a forma e o cartão de cada um ──
+def _css(nome):
+    return re.sub(r"/\*.*?\*/", "", (ESTATICO / nome).read_text(encoding="utf-8"), flags=re.S)
+
+
+def _formas() -> dict:
+    return {p: {k: v.strip() for k, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", corpo)}
+            for p, corpo in re.findall(r'(?m)^\[data-paleta="(\w+)"\]\{([^{}]*)\}', _css("temas.css"))}
+
+
+def test_todo_tema_tem_a_letra_e_a_forma_e_a_grid_e_a_do_nexus_css():
+    f = _formas()
+    assert list(f) == [p[0] for p in P.PALETAS] and len({frozenset(v) for v in f.values()}) == 1
+    raiz = {k: v.strip() for c in re.findall(r"(?m)^:root\{([^{}]*)\}", _css("nexus.css")) for k, v in re.findall(r"--([\w-]+)\s*:\s*([^;]+);", c)}
+    assert f["grid"] == {k: raiz[k] for k in f["grid"]}
+    # dois temas com a mesma letra de título ou o mesmo canto de cartão voltariam a ser "um filtro"
+    assert len({v["font-display"] for v in f.values()}) == len(f) == len({v["tema-cartao-raio"] for v in f.values()})
+
+
+def test_o_raio_e_um_numero_so():
+    """Há tela que compõe o canto (`0 0 var(--raio-md) var(--raio-md)`): um token com quatro números a deixaria sem canto. O
+    cartão com quatro cantos diferentes usa o --tema-cartao-raio."""
+    assert [(p, k) for p, v in _formas().items() for k in ("raio-tag", "raio-controle", "raio-md") if not re.fullmatch(r"\d+px", v[k])] == []
+
+
+def test_as_letras_de_cada_tema_sao_as_que_a_pagina_pede(logado):
+    for paleta, forma in _formas().items():
+        for token in ("font-sans", "font-display"):
+            familia = re.match(r'(?:"Ordinais",)?"([^"]+)"', forma[token]).group(1).replace(" ", "+")
+            assert any(f.split(":")[0] == familia for f in P.FONTES[paleta]), (paleta, familia)
+    logado.set_cookie("nexus_paleta", "indie")
+    html = logado.get("/").get_data(as_text=True)
+    assert "family=Karla" in html and "Young+Serif" in html and "IBM+Plex+Mono" in html and "Poppins" not in html.split("</head>")[0]
+    assert html.index("nexus.css") < html.index("paletas.css") < html.index("temas.css")
+    # a Personalização mostra os seis, cada um com a letra dele
+    pag = logado.get(PAGINA).get_data(as_text=True)
+    assert all(f.split(":")[0] in pag for fs in P.FONTES.values() for f in fs)
+
+
+def test_a_lista_dos_cartoes_do_tema():
+    """O tema chega ao cartão pela lista do fim do nexus.css, que aparece duas vezes (o cartão e o que mora nele)."""
+    css = _css("nexus.css")
+    cartao, filhos = [re.sub(r"\s", "", x) for x in re.findall(r"(?m)^:is\(((?:\.[\w-]+,?\s*){20,})\)(?:>\*)?\{", css)]
+    assert cartao == filhos
+    classes = [c[1:] for c in cartao.split(",")]
+    assert len(classes) == len(set(classes))
+    raiz = ESTATICO.parent
+    folhas = " ".join([css[:css.index(":is(.bloco,")]] + [f.read_text(encoding="utf-8") for f in ESTATICO.rglob("*.css") if f.name != "nexus.css"]
+                      + [f.read_text(encoding="utf-8") for f in raiz.rglob("templates/**/*.html")])
+    assert [c for c in classes if not re.search(rf"\.{c}(?![\w-])", folhas)] == [], "classe que não existe mais: tire das duas listas"
+
+
+def test_nenhum_tema_mexe_no_semaforo_pela_folha_de_formas():
+    css = _css("temas.css")
+    assert re.findall(r"--(?:ok|alerta|severo|critico|erro|info|semcom)[\w-]*\s*:", css) == []
+    assert re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", css) == []
 
 
 def test_nenhum_fundo_lilas():
