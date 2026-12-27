@@ -80,7 +80,7 @@ GRUPOS = {
              ("Dados", ("governanca", "qualidade", "chaves-fontes")),
              ("Acesso e avisos", ("acessos", "emails-automaticos", "notificacoes", "como-usar"))],
     "os": [("Consultar", ("historico", "ativos")),
-           ("Abrir OS", ("performance", "cos", "pcm", "chamados", "tradicional", "solicitacao", "clonagem", "pocket"))],
+           ("Abrir OS", ("performance", "cos", "pcm", "chamados", "tradicional", "solicitacao", "clonagem"))],
 }
 
 

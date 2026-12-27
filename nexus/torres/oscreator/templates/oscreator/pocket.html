@@ -1,38 +1,109 @@
 {% extends "base.html" %}
 {% from "_explica.html" import explica %}
-{# O OS Creator Pocket (Levi, 23/12/2026: "uma nova seção separada, focada no OS Creator, versão Pocket, versão de celular
-   [...] só os elementos mais essenciais"; as partes: "solicitação, criar OS, histórico"). Página do Nexus, sem a moldura
-   do OS Creator: o desenho e os passos moram no oscreator-pocket.js, a voz no oscreator-pocket-voz.js, e quem lê e grava
-   são as rotas do OS Creator em /os/api. Feita a 375 px; no computador, a mesma coluna no meio da tela. #}
+{# O Nexus Pocket (Levi, 27/12/2026): o Nexus de celular. Abre com a marca se desenhando e os cartões das cinco opções; a usina
+   escolhida ou dita vale para todas. Nasceu como OS Creator Pocket (23/12/2026: "versão Pocket, versão de celular [...] só os
+   elementos mais essenciais"), que hoje é uma das opções e segue inteiro em #pk.
+   Quem pinta: static/pocket/casa.js (a troca de tela) e um arquivo por área; o OS Creator, no oscreator-pocket.js. O que a
+   pessoa vê vem de `areas` (nexus/pocket): só as opções que o acesso dela já dá. #}
 {% block titulo %}{{ tela.nome }}{% endblock %}
+{% block marca_sufixo %}<span class="np-sufixo"> Pocket</span>{% endblock %}
 {% block classe_conteudo %}pk-conteudo{% endblock %}
-{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='oscreator-pocket.css') }}">{% endblock %}
+{% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='oscreator-pocket.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='pocket/pocket.css') }}">
+  <script>
+    // antes de pintar: a página já nasce no início (sem piscar a tela de uma área) e, na 1ª vez de cada acesso, na abertura
+    (function (c, uma) {
+      if (uma || !/^#?(inicio|$)/.test(location.hash.split("?")[0])) return;
+      c.add("np-casa");
+      try { if (sessionStorage.getItem("nexus.pocket.aberto") !== "1") c.add("np-abrindo"); } catch (e) { c.add("np-abrindo"); }
+    })(document.documentElement.classList, {{ (areas|length < 2)|tojson }});
+  </script>{% endblock %}
 {% block conteudo %}
-<div class="pk" id="pk">
-  <div class="gc-titulo-explica pk-alto">
-    <button type="button" class="pk-ico" id="pk-voltar" aria-label="Voltar" title="Voltar" hidden><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
-    <h1 class="titulo-pagina" id="pk-titulo" tabindex="-1">{{ tela.nome }}</h1>
-    {% call explica('Entenda esta tela') %}
-      <p><b>Solicitação.</b> Pede ao PCM, à Performance ou à Engenharia. É a mesma Nova solicitação do OS Creator.</p>
-      <p><b>Criar OS.</b> Cria a OS direto no Fracttal, pelas atividades da Performance ou do zero. Com vários inversores ou trackers, sai uma OS só, com uma tarefa por ativo.</p>
-      <p><b>Falar.</b> A fala vira texto pelo próprio navegador (Chrome ou Safari). A IA preenche a ficha com ele, e nada é enviado sem você tocar em enviar.</p>
-      <p><b>Histórico, Solicitações.</b> O que você pediu ao PCM, e se virou OS. O que você pede à Performance e à Engenharia já nasce como OS: fica em OS.</p>
-      <p><b>Histórico, OS.</b> As dos últimos 30 dias, com a data em que foram criadas. Toque numa OS para abrir o mesmo card do OS Creator.</p>
-    {% endcall %}
+<canvas class="np-campo" id="np-campo" aria-hidden="true"></canvas>
+<section class="np-inicio" id="np-inicio" aria-label="Início do Nexus Pocket">
+  <h1 class="np-pergunta" id="np-pergunta"><span>O que você</span> <span>quer ver?</span></h1>
+  <nav class="np-cartoes" id="np-cartoes" aria-label="Opções"></nav>
+  <div class="np-lugar-usina" id="np-lugar-inicio">
+    <div class="np-usina" id="np-usina">
+      <button type="button" class="np-qual" id="np-qual"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><span id="np-nome">Escolher a usina</span></button>
+      <a class="np-tirar" id="np-tirar" href="#inicio" data-troca aria-label="Ver todas as usinas" title="Ver todas as usinas" hidden><i class="ph ph-x" aria-hidden="true"></i></a>
+      <button type="button" class="np-falar" id="np-falar"></button>
+    </div>
   </div>
-  <div class="pk-partes" id="pk-partes" role="tablist" aria-label="Partes do OS Creator Pocket">
-    <button type="button" role="tab" id="pk-aba-solic" aria-controls="pk-corpo" aria-selected="true" data-parte="solic"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>Solicitação</button>
-    <button type="button" role="tab" id="pk-aba-os" aria-controls="pk-corpo" aria-selected="false" data-parte="os"><i class="ph ph-clipboard-text" aria-hidden="true"></i>Criar OS</button>
-    <button type="button" role="tab" id="pk-aba-hist" aria-controls="pk-corpo" aria-selected="false" data-parte="hist"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i>Histórico</button>
+</section>
+
+<div class="np-palco" id="np-palco" hidden>
+  <div class="pk np-tela" id="np-tela" hidden>
+    <div class="gc-titulo-explica pk-alto">
+      <button type="button" class="pk-ico np-voltar" id="np-voltar" aria-label="Voltar" title="Voltar" hidden><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
+      <h1 class="titulo-pagina" id="np-titulo" tabindex="-1"></h1>
+      {% call explica('Entenda esta tela') %}<div id="np-explica"></div>{% endcall %}
+    </div>
+    <div class="np-lugar-usina" id="np-lugar-tela"></div>
+    <div class="pk-corpo" id="np-corpo"></div>
+    <div class="pk-pe" id="np-pe" hidden></div>
   </div>
-  <p class="sr-only" id="pk-fala" role="status"></p>
-  <div class="pk-corpo" id="pk-corpo" role="tabpanel" aria-labelledby="pk-aba-solic"><p class="pk-espera"><span class="pk-gira" aria-hidden="true"></span>Carregando</p></div>
-  <div class="pk-pe" id="pk-pe" hidden></div>
+
+  {# o OS Creator #}
+  <div class="pk" id="pk" hidden>
+    <div class="gc-titulo-explica pk-alto">
+      <button type="button" class="pk-ico" id="pk-voltar" aria-label="Voltar" title="Voltar" hidden><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
+      <h1 class="titulo-pagina" id="pk-titulo" tabindex="-1">OS Creator</h1>
+      {% call explica('Entenda esta tela') %}
+        <p><b>Solicitação.</b> Pede ao PCM, à Performance ou à Engenharia. É a mesma Nova solicitação do OS Creator no computador.</p>
+        <p><b>Criar OS.</b> Cria a OS direto no Fracttal, pelas atividades da Performance ou do zero. Com vários inversores ou trackers, sai uma OS só, com uma tarefa por ativo.</p>
+        <p><b>Falar.</b> A fala vira texto pelo próprio navegador (Chrome ou Safari). A IA preenche a ficha com ele, e nada é enviado sem você tocar em enviar.</p>
+        <p><b>Histórico, Solicitações.</b> O que você pediu ao PCM, e se virou OS. O que você pede à Performance e à Engenharia já nasce como OS: fica em OS.</p>
+        <p><b>Histórico, OS.</b> As dos últimos 30 dias, com a data em que foram criadas. Toque numa OS para abrir o mesmo card do computador.</p>
+      {% endcall %}
+    </div>
+    <div class="np-abas" id="pk-partes" role="tablist" aria-label="Partes do OS Creator">
+      <button type="button" role="tab" id="pk-aba-solic" aria-controls="pk-corpo" aria-selected="true" data-parte="solic">Solicitação</button>
+      <button type="button" role="tab" id="pk-aba-os" aria-controls="pk-corpo" aria-selected="false" data-parte="os">Criar OS</button>
+      <button type="button" role="tab" id="pk-aba-hist" aria-controls="pk-corpo" aria-selected="false" data-parte="hist">Histórico</button>
+    </div>
+    <p class="sr-only" id="pk-fala" role="status"></p>
+    <div class="pk-corpo" id="pk-corpo" role="tabpanel" aria-labelledby="pk-aba-solic"></div>
+    <div class="pk-pe" id="pk-pe" hidden></div>
+  </div>
+
+  <nav class="np-barra" id="np-barra" aria-label="Opções do Nexus Pocket"></nav>
 </div>
+
+{# a abertura: o símbolo da Grid em três traços (cada máscara é o caminho de um deles) e o nome embaixo #}
+<div class="np-abre" id="np-abre" role="status" aria-label="Abrindo o Nexus Pocket">
+  <svg viewBox="0 0 560 560" aria-hidden="true">
+    <defs>
+      <mask id="np-m1" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="np-traco" d="M36 205A244 244 0 0 1 524 205"/></mask>
+      <mask id="np-m2" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="np-traco" d="M70 236H300"/></mask>
+      <mask id="np-m3" maskUnits="userSpaceOnUse" x="-20" y="-20" width="600" height="600"><path class="np-traco" d="M268 322H518A240 240 0 0 1 40 268"/></mask>
+    </defs>
+    <g mask="url(#np-m1)"><path d="M13.7 193.5A280 280 0 0 1 546.3 193.5H459.2A199 199 0 0 0 100.8 193.5Z"/></g>
+    <g mask="url(#np-m2)"><path d="M100.8 193.5H219C231 193.5 238 199 243 208L280 280H81A199 199 0 0 1 100.8 193.5Z"/></g>
+    <g mask="url(#np-m3)"><path d="M280 280H560A280 280 0 0 1 0 280H81A199 199 0 0 0 459.2 366.5H341C329 366.5 322 361 317 352Z"/></g>
+  </svg>
+  <b class="np-abre-nome" id="np-abre-nome" aria-hidden="true"><span>N</span><span>e</span><span>x</span><span>u</span><span>s</span></b>
+</div>
+
+<dialog class="np-ouve" id="np-ouve" aria-labelledby="np-ouve-estado">
+  <div class="np-ouve-folha">
+    <p class="np-ouve-l"><span id="np-ouve-estado" role="status"></span><span class="gc-num" id="np-ouve-t" aria-hidden="true"></span></p>
+    <div class="np-ouve-onda" id="np-ouve-onda" aria-hidden="true"></div>
+    <p class="np-ouve-dito" id="np-ouve-dito" aria-live="polite"></p>
+    <div class="np-ouve-pe" id="np-ouve-pe"></div>
+  </div>
+</dialog>
+<dialog class="pk-folha" id="np-folha" aria-labelledby="np-folha-t"></dialog>
 <dialog class="pk-folha" id="pk-folha" aria-labelledby="pk-folha-t"></dialog>
-<noscript><p class="aviso">O OS Creator Pocket precisa de JavaScript.</p></noscript>
-{% include "oscreator/card_os_abrir.html" %}
+<noscript><p class="aviso">O Nexus Pocket precisa de JavaScript.</p></noscript>
+<script type="application/json" id="np-dados">{{ {"areas": areas}|tojson }}</script>
+{% if "os" in areas %}{% include "oscreator/card_os_abrir.html" %}{% endif %}
 <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
 <script src="{{ url_for('static', filename='oscreator-pocket-voz.js') }}"></script>
-<script src="{{ url_for('static', filename='oscreator-pocket.js') }}" data-login="{{ '/os/login'|na_raiz }}?next={{ ('/os/_nexus/card/voltar?de=/t/os/pocket')|urlencode }}"></script>
+<script src="{{ url_for('static', filename='foto-zoom.js') }}"></script>
+{% for f in ("base", "campo", "entender", "grafico", "foto", "usinas", "abertura", "casa", "plataforma", "tempo-contas", "tempo", "tempo-usina", "analise", "ocorrencias", "rondas") %}
+<script src="{{ url_for('static', filename='pocket/' ~ f ~ '.js') }}"></script>
+{% endfor %}
+<script src="{{ url_for('static', filename='oscreator-pocket.js') }}" data-login="{{ '/os/login'|na_raiz }}?next={{ ('/os/_nexus/card/voltar?de=/t/os/pocket%23os')|urlencode }}"></script>
+<script>window.NP.comecar();</script>
 {% endblock %}

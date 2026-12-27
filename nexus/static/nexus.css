@@ -83,6 +83,11 @@
   --cli-mapa-terra:#1d2a47; --cli-mapa-area:#17315f; --cli-mapa-celula:rgba(170,195,240,.20);
   --cli-mapa-divisa:rgba(180,200,235,.26); --cli-mapa-contorno:rgba(196,231,85,.75); --cli-mapa-halo:#0d1527;
   --cli-disp-pronta:#758a32; --cli-marca:#9fcc3a; --cli-cartao-sombra:rgba(0,0,0,.65);
+  /* o Nexus Pocket (27/12/2026, static/pocket): o campo de trackers (céu, chão e as mesas), a sombra dos cartões suspensos e o
+     cinza das barras e linhas que não pedem nada, para a cor sobrar para o alerta */
+  --np-ceu:#13254a; --np-chao:#0a1120; --np-painel:#132a55; --np-painel-luz:#234a8f; --np-painel-costas:#0d1831;
+  --np-painel-linha:rgba(170,195,240,.20); --np-poste:rgba(150,175,220,.16); --np-neutra:#7d8aa6; --np-trilho:rgba(255,255,255,.10);
+  --np-sombra:rgba(0,0,0,.70); --np-cartao:#161d30;
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;
@@ -156,6 +161,9 @@ html[data-tema="claro"]{color-scheme:light}
   --cli-mapa-terra:#d6dde8; --cli-mapa-area:#a9c1e6; --cli-mapa-celula:rgba(255,255,255,.55);
   --cli-mapa-divisa:rgba(40,60,100,.25); --cli-mapa-contorno:#5f7f00; --cli-mapa-halo:#eef2f8;
   --cli-disp-pronta:#6d8a18; --cli-marca:#8fbf2a; --cli-cartao-sombra:rgba(15,23,42,.28);
+  --np-ceu:#dfe8f4; --np-chao:#eef2f7; --np-painel:#b9c9e2; --np-painel-luz:#7f9fcf; --np-painel-costas:#d3dcea;
+  --np-painel-linha:rgba(255,255,255,.55); --np-poste:rgba(60,85,130,.20); --np-neutra:#6d7a92; --np-trilho:rgba(15,23,42,.10);
+  --np-sombra:rgba(15,23,42,.34); --np-cartao:#ffffff;
   /* a chuva do radar (29/11/2026), igual nos dois temas: a escala do RainViewer, a cor que a camada do mapa pinta */
   --radar-1:#7fd3ff; --radar-2:#2a8cff; --radar-3:#1749d6; --radar-4:#ffd23f; --radar-5:#ff8a1f; --radar-6:#ff3b3b;
   --radar-7:#c2185b;
@@ -540,9 +548,10 @@ a{color:inherit}
 .os-abrindo-caixa p{margin:10px 0 0;font:400 12px/18px var(--font-sans);color:var(--mudo)}
 .os-abrindo-caixa p button{display:flex;margin-top:10px}
 @media (prefers-reduced-motion:reduce){.os-abrindo.saindo,.os-abrindo-trilho i{transition:none}}
-/* a tela só do celular no menu (`Tela.so_celular`, 25/12/2026, o OS Creator Pocket) */
-@media (min-width:821px){li.so-celular{display:none}}
-/* a porta do OS Creator Pocket em cima da moldura do OS Creator, só no celular (23/12/2026) */
+/* o Nexus Pocket no menu, embaixo do Início, só no celular (27/12/2026). O !important é pela barra de ícones, que põe
+   display:flex no .item-inicio com mais força (barra-icones.css) */
+@media (min-width:821px){.item-inicio.item-pocket{display:none!important}}
+/* a porta do Nexus Pocket em cima da moldura do OS Creator, só no celular (23/12/2026) */
 .os-porta-pocket{display:none}
 @media (max-width:820px){
   .conteudo--moldura:has(.os-porta-pocket){flex-direction:column}

@@ -197,6 +197,22 @@ def test_o_modo_cliente_do_administrador(app, dados, cliente_tela, logado):
     assert logado.get("/t/base/acessos").status_code == 200
 
 
+def test_o_cliente_nao_tem_o_nexus_pocket(app, dados, cliente_tela, logado):
+    """27/12/2026: nem com as Rondas e as Ocorrências marcadas para o cliente, que são duas das opções dele."""
+    with app.test_request_context():
+        ST.gravar(SID.CLIENTES, ["campo/cliente", "campo/rondas", "cos/normalizacoes"], ST.telas_do_cliente_possiveis(), dados,
+                  "http://pg.falso", app.extensions["nexus_dados_sessao"], "admin@exemplo.test")
+    ST.limpar()
+    html = logado.get("/t/base/acessos").get_data(as_text=True)
+    codigo = re.search(r'data-codigo="([^"]+)"', html.split('id="modo-cliente-card"', 1)[1]).group(1)
+    assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "1"}).status_code == 303
+    for url in ("/t/os/pocket", "/t/os/pocket/dados/usinas", "/t/campo/rondas/pocket", "/t/cos/normalizacoes/pocket",
+                "/t/performance/sala-de-controle/pocket"):
+        r = logado.get(url, headers={"Sec-Fetch-Dest": "empty"})
+        assert (r.status_code, r.get_json()) == (403, {"ok": False, "erro": "Fora do seu acesso."}), url
+    assert "/t/os/pocket" not in logado.get("/t/campo/cliente").get_data(as_text=True)
+
+
 def test_quem_nao_e_administrador_nao_entra_no_modo(app, dados, cliente_tela):
     c = app.test_client()
     with c.session_transaction() as s:

@@ -9,6 +9,6 @@
       // (_raiz_js.html, já carregado quando isto roda; o `url` que o servidor manda já vem com o prefixo)
       var rota = typeof nexusRota === "function" ? nexusRota : function (c) { return c; };
       var u = new URL(url || rota("/entrar"), location.origin);
-      u.searchParams.set("next", w.location.pathname + w.location.search);
+      u.searchParams.set("next", w.location.pathname + w.location.search + w.location.hash);      // o #: a tela do Nexus Pocket
       w.location.href = u.pathname + u.search;
     };

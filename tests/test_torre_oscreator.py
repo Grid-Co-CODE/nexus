@@ -7,8 +7,10 @@ falam com o Fracttal (login, arquivos, redirecionamentos) — nenhum teste aqui 
 import hashlib
 import hmac
 import logging
+import re
 import types
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -25,7 +27,7 @@ def _torre_os():
 
 def test_cada_tela_da_torre_abre_o_os_creator_na_secao_dela(logado):
     torre = _torre_os()
-    # o OS Creator Pocket (23/12/2026) é página do Nexus, sem a moldura: `tests/test_oscreator_pocket_23_12.py`
+    # o Nexus Pocket (27/12/2026) é página do Nexus, sem a moldura: `tests/test_pocket_acesso_27_12.py`
     assert {t.id for t in torre.telas} - {"pocket"} == set(DESTINOS)
     for tela in torre.telas:
         if tela.id == "pocket":
@@ -257,6 +259,9 @@ def test_a_volta_do_login_do_fracttal_cai_na_tela_de_origem(app, logado):
     r = logado.get("/os/_nexus/card/voltar?de=/t/pcm/gestao%3Fmodo%3Dplano")
     assert r.status_code == 302 and r.headers["Location"] == "/t/pcm/gestao?modo=plano"
     assert logado.get("/os/_nexus/card/voltar?de=//exemplo.invalid/x").headers["Location"] == "/"
+    # o Nexus Pocket (27/12/2026) abre no começo: quem entrou pelo OS Creator dele volta ao OS Creator, pelo `#os` do endereço
+    entrar = parse_qs(urlsplit(re.search(r'data-login="([^"]+)"', logado.get("/t/os/pocket").get_data(as_text=True)).group(1)).query)["next"][0]
+    assert logado.get(entrar).headers["Location"] == "/t/os/pocket#os"
     from nexus.torres.oscreator import ponte
     clone = ponte.clone(app)
     # o módulo do CLONE (`os_web`, depois de o `ponte.clone` pôr a pasta dele no sys.path): importar pelo pacote do Nexus
@@ -265,6 +270,7 @@ def test_a_volta_do_login_do_fracttal_cai_na_tela_de_origem(app, logado):
     from os_web import rotas
     with clone.test_request_context():
         assert rotas._destino_local("/os/_nexus/card/voltar?de=/t/pcm/gestao") == "/os/_nexus/card/voltar?de=/t/pcm/gestao"
+        assert rotas._destino_local(entrar) == entrar
 
 
 def test_o_card_da_os_pelo_numero(app, logado):

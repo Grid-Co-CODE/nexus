@@ -74,8 +74,9 @@ def _torres():
 
 
 def _todas_as_telas() -> set[str]:
-    """As que um setor pode marcar; as da visão do técnico (25/12/2026) só se marcam no setor Técnicos de campo."""
-    return {ST.chave(t.id, s.id) for t in _torres() for s in t.telas if not s.do_tecnico}
+    """As que um setor pode marcar; as da visão do técnico (25/12/2026) só se marcam no setor Técnicos de campo, e a que
+    acompanha outras (`Tela.acompanha`, o Nexus Pocket) não se marca: segue a marca delas."""
+    return {ST.chave(t.id, s.id) for t in _torres() for s in t.telas if not s.do_tecnico and not s.acompanha}
 
 
 def _ler_setores():
@@ -108,7 +109,7 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
     st, tl = _ler_setores()
     torres = _torres()
     # as da visão do técnico (25/12/2026) são só do setor Técnicos de campo: não contam no menu dos outros
-    todas = {ST.chave(t.id, s.id) for t in torres for s in t.telas if not s.do_tecnico}
+    todas = _todas_as_telas()
     do_tecnico = ST.telas_do_tecnico_possiveis()
     prontas = _telas_prontas(app)
     matriz = ST.vigentes(tl["decisoes"])
@@ -146,7 +147,7 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                   # do cliente leva o aviso "falta o filtro" e não abre para ele até o filtro dela ficar pronto
                   "falta_filtro": bool(sel and sel.get("cliente")) and not s.do_cliente}
                  # a tela só do cliente (a Visão do cliente, 09/11/2026) não se marca para um setor da Grid
-                 for s in t.telas if s.do_tecnico == bool(sel and sel.get("tecnico"))
+                 for s in t.telas if not s.acompanha and s.do_tecnico == bool(sel and sel.get("tecnico"))
                  and (not s.so_do_cliente or (sel and sel.get("cliente")))]
         if not telas:
             continue

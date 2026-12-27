@@ -89,6 +89,12 @@ ESCURO_DE_SEMPRE = {
     # a folha do FMEA e da causa raiz da Engenharia (29/10/2026): tokens novos, nenhum valor de antes mudou
     "--papel-preencher": "#fbfbe8", "--papel-sugerido": "#eaf6dc", "--papel-crit-suave": "#fde2e2",
     "--papel-alerta-suave": "#fdf0d5", "--papel-ok-suave": "#e3f6ea",
+    # o campo de trackers, os cartões suspensos e o cinza das barras do Nexus Pocket (27/12/2026): tokens novos, nenhum
+    # valor de antes mudou
+    "--np-ceu": "#13254a", "--np-chao": "#0a1120", "--np-painel": "#132a55", "--np-painel-luz": "#234a8f",
+    "--np-painel-costas": "#0d1831", "--np-painel-linha": "rgba(170,195,240,.20)", "--np-poste": "rgba(150,175,220,.16)",
+    "--np-neutra": "#7d8aa6", "--np-trilho": "rgba(255,255,255,.10)", "--np-sombra": "rgba(0,0,0,.70)",
+    "--np-cartao": "#161d30",
     # as camadas de calor do Mapa de risco (09/10/2026): tokens novos, nenhum valor de antes mudou
     "--calor-risco-1": "#503f2b", "--calor-risco-2": "#724a26", "--calor-risco-3": "#985224", "--calor-risco-4": "#bf582b",
     "--calor-risco-5": "#e75b3c", "--calor-densidade-1": "#5e3420", "--calor-densidade-2": "#8a3c19",

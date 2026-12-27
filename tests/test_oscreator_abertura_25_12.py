@@ -1,6 +1,6 @@
 """A abertura do OS Creator (25/12/2026, Levi: "não está aparecendo a barra de carregamento desse início. E ele só expande as
 outras abas disponíveis clicáveis só depois que carrega o início [...] Ele já é para expandir e aí já vai carregando o início
-ali por fora") e o OS Creator Pocket só no menu do celular ("ele deve ficar visível só na visão do celular").
+ali por fora") e o Nexus Pocket só no menu do celular ("ele deve ficar visível só na visão do celular").
 
 O que se vê (o menu abrindo no clique, a barra que segue de uma página à outra) se prova no navegador; aqui, as contas da barra
 no node, onde o script entra e que o abas.js que a ponte entrega pega a barra da página."""
@@ -59,9 +59,9 @@ def test_a_tela_que_abre_na_casca_segue_com_a_barra_da_pagina(logado):
 
 
 def test_o_pocket_so_no_menu_do_celular(logado):
-    telas = {s["id"]: s["so_celular"] for t in montar_menu(descobrir_torres(), None) if t["id"] == "os" for s in t["telas"]}
-    assert telas.pop("pocket") is True and telas and not any(telas.values())
+    # desde 27/12/2026 ele é o Nexus de celular: um item à parte, embaixo do Início, fora da área do OS Creator
+    assert "pocket" not in {s["id"] for t in montar_menu(descobrir_torres(), None) if t["id"] == "os" for s in t["telas"]}
     menu = logado.get("/t/os/inicio").get_data(as_text=True).split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
-    assert menu.count('class="so-celular"') == 1
-    assert '/t/os/pocket"' in menu.split('class="so-celular"', 1)[1].split("</li>", 1)[0]
-    assert "@media (min-width:821px){li.so-celular{display:none}}" in (RAIZ / "static/nexus.css").read_text(encoding="utf-8")
+    assert menu.count("/t/os/pocket") == 1
+    assert menu.index('href="/"') < menu.index('class="item-inicio item-pocket" href="/t/os/pocket"') < menu.index('data-torre="')
+    assert "@media (min-width:821px){.item-inicio.item-pocket{display:none!important}}" in (RAIZ / "static/nexus.css").read_text(encoding="utf-8")

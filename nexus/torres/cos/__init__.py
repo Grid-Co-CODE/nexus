@@ -38,6 +38,7 @@ from ...cos import os_abertas as OA
 from ...cos import religamentos as RE
 from ...cos import religamentos_pdf as RP
 from ...cos import turno as TU
+from ...pocket import frase, ocorrencias as PK
 from ...prefixo import na_raiz
 from ..modelo import Tela, Torre
 from ..moldura import _de_outro_site, registrar_molduras
@@ -677,6 +678,101 @@ def normalizacoes():
         operador=operador, tecnico=tecnico, falha=falha, situacao=situacao, situacao_filtro=NO.SITUACAO_FILTRO,
         erros_andamento=erros_andamento, status_filtro=NO.STATUS_FILTRO, lido=_lido([leitura, *lidas_andamento]),
         url=_url)
+
+
+# ── Nexus Pocket: as Ocorrências no celular (27/12/2026) ─────────────────────────────────────────────────────────────
+# Debaixo de /t/cos/normalizacoes/: o portão dá a quem tem a tela Ocorrências, e recusa o cliente e o técnico.
+def _ligar_as_usinas():
+    """(usinas_de(item) -> [usina_id], {usina_id: nome}, {as que o COS consegue ligar}, aviso): a ligação da versão do
+    cliente (`versao_cliente.usina_do_cos`). Sem o cadastro a lista segue, com o nome que o COS escreveu."""
+    from ...campo import chamados_do_cliente as CDC
+    from ...campo import versao_cliente as VCL
+    from ...campo import visao
+    try:
+        b = visao._Base()
+        usina_de, ligadas = VCL.usina_do_cos(b, CDC._catalogo())
+        nomes = {uid: str(u.get("nome") or "").strip() for uid, u in b.por_id.items()}
+    except Exception as e:      # noqa: BLE001 — o cadastro fora não derruba a lista
+        _log.warning("Ocorrências do Pocket: não consegui ligar as usinas (%s)", type(e).__name__)
+        return (lambda i: []), {}, set(), "Não foi possível ler o cadastro das usinas agora."
+    return (lambda i: sorted({u for u in VCL._usinas_da_ocorrencia(i, usina_de) if u})), nomes, ligadas, ""
+
+
+def _ler_para_o_pocket(cfg, agora) -> dict:
+    """As leituras da tela Ocorrências, com o que o celular precisa saber delas (o que veio e a idade da mais velha)."""
+    leitura = NO.ler(cfg, agora)
+    # a `leitura` vai junto: sem ela, a ocorrência aberta da operação assistida não entra
+    andamento, leituras, erros = _andamento_cos(cfg, agora, leitura)
+    todas, fotos = [leitura, *leituras], [x.dados for x in leituras[:(len(leituras) - 1) // 2] if x.dados]
+    lidas = [x.lido_em for x in todas if x.lido_em]
+    return {"leitura": leitura, "andamento": andamento, "fotos": fotos, "panorama": bool(leituras and leituras[-1].dados),
+            "erros": erros, "lido": _lido(todas), "idade_s": max(0, int(agora.timestamp() - min(lidas))) if lidas else None,
+            "carregando": bool((leitura.dados or {}).get("carregando"))}
+
+
+SEM_COS = "A leitura do COS ainda não está ligada neste servidor."
+
+
+@bp.route("/normalizacoes/pocket")
+def ocorrencias_do_pocket():
+    """As Ocorrências para o Nexus Pocket: `?usina=<usina_id>`, `?mes=AAAA-MM` (só as normalizadas) e `?pagina=` (até ela). Só lê."""
+    if ST.visao_de_cliente():
+        abort(403)
+    if not (request.args.get("usina") or "0").isdigit():
+        abort(400)                                      # senão a resposta seria a de todas as usinas, como se fosse a dela
+    cfg, agora = current_app.config, AND.agora()
+    if not AND.fonte(cfg).ligada:
+        return _do_andamento(200, {"ligada": False, "avisos": [SEM_COS]})
+    x = _ler_para_o_pocket(cfg, agora)
+    leitura, fotos, erros = x["leitura"], x["fotos"], x["erros"]
+    usinas_de, nomes, ligadas, aviso = _ligar_as_usinas()
+    usina, mes = request.args.get("usina", type=int), NO.mes_pedido(request.args.get("mes"), agora)
+    corpo = PK.lista(leitura, x["andamento"], agora, usinas_de, nomes, usina, mes,
+                     request.args.get("pagina", 1, type=int), x["panorama"])
+    A, N = corpo["andamento"], corpo["normalizadas"]
+    # a usina que nenhuma fotografia trouxe não é "sem ocorrência": é "sem leitura" (a régua de Comando › Usinas). A da
+    # operação assistida nunca vem na fotografia: as abertas dela chegam pela leitura das normalizações
+    A["lida"] = bool(fotos) and (usina is None or A["total"] > 0 or any(
+        usina in usinas_de({"usina_codigo": u.get("codigo")}) for d in fotos for u in d.get("usinas") or [])
+        or not x["carregando"] and any(n.get("fora_do_escopo_oem") and usina in usinas_de(n)
+                                       for n in (leitura.dados or {}).get("itens") or []))
+    A["parcial"] = bool(erros) and usina is None        # falta a fotografia de um cliente: a contagem de todas é pela metade
+    # na 1ª carga depois do reinício chegam as mais antigas antes: o mês vazio ainda não quer dizer nada. Nem o da usina que o
+    # COS nunca registrou e que nenhuma fotografia trouxe: pode ser de um cliente que ele não atende
+    N["lida"] = leitura.dados is not None and (N["total"] > 0 or not x["carregando"] and (usina is None or usina in ligadas and (
+        A["lida"] or any(usina in usinas_de(n) for n in leitura.dados.get("itens") or []))))
+    avisos = [aviso] if aviso else []
+    if leitura.erro:
+        avisos.append(frase(leitura.erro)
+                      + (f" As normalizadas são as lidas até as {x['lido']}." if leitura.velha else ""))
+    if x["carregando"]:
+        avisos.append("Carregando o histórico: já chegaram as mais antigas, faltam as mais novas.")
+    if not fotos:
+        avisos.append("Não foi possível ler as ocorrências em andamento agora.")
+    elif erros:
+        avisos.append(frase("Faltam as em andamento de parte dos clientes: " + "; ".join(erros)))
+    return _do_andamento(200, {
+        "ligada": True, "lido": x["lido"], "idade_s": x["idade_s"], "carregando": x["carregando"], "avisos": avisos,
+        "usina": usina, "usina_nome": nomes.get(usina, "") if usina else "",
+        "mes": mes, "mes_nome": next(m[1] for m in NO.meses(agora) if m[0] == mes), **corpo})
+
+
+@bp.route("/normalizacoes/pocket/<registro>")
+def ocorrencia_do_pocket(registro):
+    """A ficha de uma ocorrência, pelo `registro` da Ronda COS. Leva os dois nomes e o texto livre do turno: só na tela."""
+    if ST.visao_de_cliente():
+        abort(403)
+    cfg, agora = current_app.config, AND.agora()
+    if not AND.fonte(cfg).ligada:
+        return _do_andamento(503, {"erro": SEM_COS})
+    x = _ler_para_o_pocket(cfg, agora)
+    i = PK.achar(registro, x["leitura"], x["andamento"], agora)
+    if not i:
+        falta = not x["fotos"] or x["erros"] or not x["leitura"].dados or x["carregando"]
+        return _do_andamento(503 if falta else 404, {
+            "erro": "Não foi possível ler esta ocorrência agora." if falta else "Esta ocorrência não está mais na lista do COS."})
+    usinas_de, nomes, _ligadas, _aviso = _ligar_as_usinas()
+    return _do_andamento(200, {"lido": x["lido"], "ficha": PK.ficha(i, usinas_de(i), nomes, x["panorama"])})
 
 
 # ── Mesa do operador e Desempenho da equipe (05/11/2026) ─────────────────────────────────────────────────────────────

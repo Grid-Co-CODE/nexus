@@ -3624,7 +3624,9 @@ dia por este pedido.
   citando só usina ou só cliente a depende do que encontrar").
 - **O código da usina:** a IA recebe cada usina com o código dela (o começo do código dos ativos, o "CPP100" de
   "CPP100-INVR2.2", `solic_ia.codigos_das_usinas`), e o código escrito no pedido acha a usina sozinho, valendo mais que o
-  palpite da IA (na prova no ar, "o inversor 2.2 de CPP100" voltava sem cliente e sem usina).
+  palpite da IA (na prova no ar, "o inversor 2.2 de CPP100" voltava sem cliente e sem usina). Desde 24/12/2026 o código do
+  ativo começa pelo cliente, e a conta o pula (`ativos_central._COM_CLIENTE`): lendo só o 1º pedaço, ela achava 3 das 244
+  usinas, e ninguém percebeu até o Falar do Nexus Pocket usar a mesma lista (27/12/2026).
 - **O ativo de nome igual vence o empate** ("Inversor 1.1" contra "Disjuntor do Inversor 1.1"), e no PCM vem a
   Classificação 1 (o impacto): a do tema, senão a que a IA propõe da lista do Fracttal; a pessoa troca.
 - **O tipo de equipamento do pedido filtra os ativos** (Levi: "Se eu pedi a inspeção de inversor então o tipo de
@@ -4128,18 +4130,23 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
 `test_oscreator_historico_recorte_23_12.py` e `test_paginas_lista_js.py`; no navegador, 1440x900, 1366x640, 1920x1000 e
 390x844, nos dois temas, com OS inventadas: sem rolagem no computador e sem erro no console.
 
-## OS Creator Pocket: a versão de celular (23/12/2026)
+## O OS Creator dentro do Nexus Pocket (de 23 a 27/12/2026, o OS Creator Pocket)
 
 - **O pedido** (Levi): "crie uma nova seção separada, focada no OS Creator, versão Pocket, versão de celular [...] só os
   elementos mais essenciais"; as três partes: "solicitação, criar OS, histórico"; no Histórico, "o número da OS, ativo e
   descrição [...] e talvez a data da criação. Aí ela clicando em cima da OS, ela consegue ver as mesmas informações".
-- **Onde mora:** `/t/os/pocket`, página do Nexus sem a moldura do clone (`templates/oscreator/pocket.html`,
-  `nexus/static/oscreator-pocket.{js,css}` e `oscreator-pocket-voz.js`). O item é o último do menu da torre e só existe no
-  menu do celular (`Tela.so_celular`, 25/12/2026, Levi: "ele deve ficar visível só na visão do celular"); o endereço abre
-  em qualquer lugar. No celular, uma faixa verde em cima do OS Creator leva a ela (`abrir.html`,
-  `.os-porta-pocket`); no computador a faixa não aparece e nada mudou.
-- **Quem vê:** quem já tem alguma tela do OS Creator (`Tela.com_a_torre`, `nexus/auth/setor_telas.py`), sem marcar nada em
-  Base → Acessos. É a mesma ferramenta noutro formato, não um acesso novo.
+- **Onde mora:** é uma das cinco opções do Nexus Pocket (`/t/os/pocket#os`; a página, o menu e quem vê estão em
+  `nexus/pocket/CLAUDE.md`), para quem tem alguma tela do OS Creator. O código é `nexus/static/oscreator-pocket.{js,css}` e
+  `oscreator-pocket-voz.js`. No celular, uma faixa verde em cima do OS Creator leva a ele (`abrir.html`, `.os-porta-pocket`); no
+  computador a faixa não aparece.
+- **A usina em foco do Pocket** chega pronta: a ficha nova já vem com ela, a frase da Solicitação a cita, e o Histórico abre só com
+  as OS dela, com "Ver todas" ao lado. O filtro é o nome exato do catálogo, com o cliente (`pocket_web.Busca`): pelo texto, "Campo
+  Alto 1" trazia a OS da Campo Alto 2 que tivesse um 1 em qualquer lugar. O Criar OS do inversor, do tracker, da estação e da ronda
+  entra por `NP.criarOs({u, ativo, atividade, obs, evento, codes})`, com a ficha preenchida (`fichaPronta`); nada é criado sem o toque
+  da pessoa, e a ficha que ela deixou pela metade só se perde se ela escolher começar outra (`pelaMetade` e `qualDelas`). O voltar dessa
+  ficha leva à tela do equipamento, num passo só (a marca `direto` do histórico, em `nexus/pocket/CLAUDE.md`). A sessão do Nexus que acaba abre o login por cima, como nas outras opções, e a
+  tela segue sozinha depois dele; só a do Fracttal passa pela tela de entrar. A OS criada fica na memória da aba por 2 h
+  (`lembrarCriadas`), para a tela do equipamento já a mostrar.
 - **Quem grava são as rotas de sempre**, com o mesmo corpo das telas de computador: `/os/api/solic/criar`,
   `/os/api/solicitacao/<setor>/criar`, `/os/api/performance/criar` e `/os/api/tradicional/criar`. O Pocket não tem rota de
   gravação, e não deve ganhar: é nelas que moram a ocorrência do ticket de string e tracker, a etiqueta e as datas. Mudou o
@@ -4158,8 +4165,8 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
 - **O desenho** (Levi, 25/12/2026, vendo a 1ª versão: "muita cara de IA [...] Muito cardzinho arredondado, essa borda só de um
   lado pintado"): nada de caixa em volta das coisas, nem pílula, nem borda de um lado; linhas finas de ponta a ponta, a ficha
   como numa OS de papel (o campo à esquerda, o valor à direita) e um botão verde por vez, o próximo passo, embaixo, no
-  polegar. O Falar é uma onda sonora no lugar do microfone, e ela cresce quando o navegador ouve a pessoa. As três partes são a
-  barra de baixo no celular. O topo é o do Nexus no celular
+  polegar. O Falar é uma onda sonora no lugar do microfone, e ela cresce quando o navegador ouve a pessoa. As três partes são
+  abas em cima do conteúdo (a barra de baixo é a das cinco opções do Pocket). O topo é o do Nexus no celular
   (`nexus/casca/CLAUDE.md`); só aqui ele sai junto com a rolagem, para sobrar tela. Com o teclado aberto, a tela encolhe pelo `visualViewport` e o "Preencher com IA" fica logo acima dele. Na ficha, o que
   ninguém disse (vazio ou o valor de sempre) sai em letra leve; em negrito, o que a pessoa ou a IA pôs.
 - **A IA de criar OS** (`/os/api/solic/ia/os`): a pessoa diz a atividade, os ativos, a usina e o responsável, e a ficha volta
@@ -4191,5 +4198,5 @@ Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_pagina
   contam como criadas.
 - **Fora, de propósito:** Fila do PCM, Chamados, COS, Clonagem, temas e subtarefas padrão, OS já realizada, etiquetas,
   classificações extras e OS pai (só se a IA a trouxer). Para isso, o OS Creator de computador.
-- **Prova:** `tests/test_oscreator_pocket_23_12.py` (o que a tela lê, a IA e quem vê) e
+- **Prova:** `tests/test_oscreator_pocket_23_12.py` (o que a tela lê e a IA), `test_pocket_acesso_27_12.py` (quem vê) e
   `tests/test_oscreator_pocket_voz_js_23_12.py` (a voz no Node, um caso por navegador).

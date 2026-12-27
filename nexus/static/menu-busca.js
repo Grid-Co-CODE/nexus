@@ -72,7 +72,7 @@
   var conta = document.getElementById("menu-busca-conta");
   var limpa = caixa.querySelector(".menu-busca-limpa");
   var nada = menu.querySelector(".menu-busca-nada");
-  var inicio = menu.querySelector(".item-inicio");
+  var inicio = menu.querySelector(".item-inicio"), pocket = menu.querySelector(".item-pocket");     // o Pocket só existe no celular
 
   // o índice começa com os nomes que a página já tem; a pergunta e as telas de dentro chegam do /t/menu/busca
   var torres = [].map.call(menu.querySelectorAll(".torre"), function (d) {
@@ -162,6 +162,7 @@
       t.telas.forEach(function (s) { s.li.hidden = s.dentro; s.a.textContent = s.nome; });
     });
     if (inicio) inicio.hidden = false;
+    if (pocket) pocket.hidden = false;
     nada.hidden = true;
     conta.hidden = true;
     limpa.hidden = true;
@@ -185,10 +186,7 @@
     limpa.hidden = false;
     var nTelas = 0, nAreas = 0;
     torres.forEach(function (t) {
-      // a tela só do celular (o OS Creator Pocket) não está no menu do computador: também não conta aqui
-      var achou = t.telas.map(function (s) {
-        return s.li.classList.contains("so-celular") && window.innerWidth > 820 ? 0 : achar(ps, t.nome, s.fora && s.fora.nome, s.nome, s.pergunta);
-      });
+      var achou = t.telas.map(function (s) { return achar(ps, t.nome, s.fora && s.fora.nome, s.nome, s.pergunta); });
       // a de dentro achada traz a de fora junto, sem destaque, para se ver onde ela abre
       var mostra = achou.map(function (x) { return x > 0; });
       t.telas.forEach(function (s, i) { if (achou[i] && s.dentro) mostra[t.telas.indexOf(s.fora)] = true; });
@@ -214,7 +212,8 @@
       });
     });
     if (inicio) inicio.hidden = !ps.every(function (p) { return "inicio".indexOf(p) >= 0; });
-    nada.hidden = nTelas > 0 || (inicio && !inicio.hidden);
+    if (pocket) pocket.hidden = !ps.every(function (p) { return "nexus pocket celular".indexOf(p) >= 0; });
+    nada.hidden = nTelas > 0 || (inicio && !inicio.hidden) || !!(pocket && pocket.offsetParent);
     // com o pedido no caminho, o "nenhuma" ainda pode mudar (a palavra pode estar na pergunta): espera a resposta
     nada.textContent = pedido && !chegou ? "Procurando…"
       : "Nenhuma tela com “" + q + "”. Tente outra palavra ou só o começo dela.";

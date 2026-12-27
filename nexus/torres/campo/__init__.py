@@ -2391,3 +2391,5 @@ from . import aprovacao_verificacao  # noqa: E402,F401
 from . import perf_tela  # noqa: E402,F401
 # o Almoxarifado (21/12/2026): o inventário e as peças das usinas do supervisor, só leitura
 from . import almox_supervisor  # noqa: E402,F401
+# as Rondas no Nexus Pocket (27/12/2026): as rotas JSON do celular, em rondas_pocket_tela.py
+from . import rondas_pocket_tela  # noqa: E402,F401

@@ -78,6 +78,13 @@ ficha das usinas (`usinas.responsavel_om_id`, `_responsavel_logado_pelo_cadastro
 "Todos" vai como "*" (os links da tela o levam adiante: sem ele, o próximo clique voltaria ao padrão) e quem não é
 responsável de usina (o administrador, o coordenador) abre em todas. Prova: `tests/test_campo_filtro_responsavel_0911.py`.
 
+**As Rondas no Nexus Pocket (27/12/2026; `rondas_pocket_tela.py`, conta em `nexus/pocket/rondas.py`).** Quatro rotas só de leitura
+debaixo de `/t/campo/rondas/pocket`, para o portão conferir a marca das Rondas: a lista (as últimas e as usinas sem ronda), as de
+uma usina, uma ronda e as fotos dela. A chave é o `ronda_id` do fato, e não a OS: a ronda sem OS e a avulsa não têm número. Sem
+filtro, quem é responsável, supervisor de campo ou gestor recebe as dele, como na tela. As fotos custam um pedido ao Fracttal: só
+com a ronda aberta. O `visao.resposta_da_ronda` deixa de achar o checklist de parte das rondas; o Pocket contorna no
+`pocket.rondas.checklist`, e as telas do computador seguem com a falta. Prova: `tests/test_pocket_rondas_27_12.py`.
+
 Fora daqui: a "APR e PT" da torre HSEQ responde outra pergunta (OS de risco sem APR ou PT assinada).
 
 ## Ranking de pontos (13/10/2026)
@@ -2336,7 +2343,9 @@ hora prevista de chegada, pelo App) estão FORA.
 - **Nenhuma conta nova; cada número é o da tela dona**:
   - Status: o tempo real da plataforma (`/api/entrada/tempo-real`) pela ponte SÓ DE LEITURA (`ler_tempo_real`, guardado
     2 min): a plataforma serve o que já montou e não fala com a API PV (a SunOp é paga). A resposta sem o
-    `X-Nexus-Leitura-Ok: 1` não vale. Usina que o tempo real não traz é "Sem leitura", nunca parada. À noite a plataforma
+    `X-Nexus-Leitura-Ok: 1` não vale. A leitura é uma só para a Visão do cliente, o App e o Nexus Pocket: por isso espera 20 s,
+    e não 150 (a plataforma presa prendia os três), e devolve também o `fonte_id` e o `strings_ts` (a hora da cor; 27/12/2026). Usina que o
+    tempo real não traz é "Sem leitura", nunca parada. À noite a plataforma
     manda status ok com a causa "Sem sol (fora da janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às
     18:15, as 10 usinas da Athon). A última leitura de outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
     A RenoGrid (SolarEdge) manda a hora em UTC, com "Z" no fim: o `ler_tempo_real` a põe em Brasília para todas as telas.

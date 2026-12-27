@@ -97,23 +97,28 @@ def linha_curta(l: dict, fmt) -> dict:
 class Busca(historico_recorte.Recorte):
     """A busca do celular: todas as palavras, em qualquer ordem e sem acento (na fala e no teclado do celular o acento falta).
     Como os filtros do Histórico, vale antes do teto de 2.000 OS (`ler_lista(recorte=)`). Só a partir de 3 letras: quando a
-    lista central não cobre o período, cada busca diferente é uma leitura do Fracttal."""
+    lista central não cobre o período, cada busca diferente é uma leitura do Fracttal.
+    A usina em foco no Nexus Pocket (27/12/2026) é filtro exato, com o cliente: pelo texto, "Campo Alto 1" trazia a OS da Campo
+    Alto 2 que tivesse um 1 em qualquer lugar."""
 
-    def __init__(self, texto=""):
-        super().__init__(busca=IA.norm(texto))
+    def __init__(self, texto="", usina="", cliente=""):
+        super().__init__({"usina": [usina], "cliente": [cliente]}, IA.norm(texto))
         self.palavras = self.busca.split()
 
     def __bool__(self):
-        return len(self.busca) >= 3
+        return len(self.busca) >= 3 or bool(self.campos["usina"])
 
     @property
     def chave(self) -> tuple:
-        return ("pocket", self.busca)            # a mesma frase no Histórico do computador acha outras OS
+        return ("pocket", self.busca, *self.campos["usina"], *self.campos["cliente"])      # a mesma frase no Histórico do computador acha outras OS
 
     def sem_tarefa(self) -> "Busca":
         return self
 
     def serve(self, linha) -> bool:
+        usinas_, nome = self.campos["usina"], linha.get("usina") or ""
+        if usinas_ and not {nome, usina_curta(nome)} & usinas_ or self.campos["cliente"] and linha.get("cliente") not in self.campos["cliente"]:
+            return False
         texto = IA.norm(historico_recorte.texto_da(linha))
         return all(p in texto for p in self.palavras)
 
@@ -126,7 +131,7 @@ def _paginar(linhas: list, n: int, curta) -> dict:
 
 def pagina(linhas: list, busca: Busca, n: int, fmt) -> dict:
     """A página `n` (de 1) das linhas que a busca acha."""
-    if busca.palavras:
+    if busca.palavras or busca.campos["usina"]:
         linhas = [l for l in linhas if busca.serve(l)]
     return _paginar(linhas, n, lambda l: linha_curta(l, fmt))
 
@@ -151,10 +156,11 @@ def solicitacao_curta(s: dict) -> dict:
             "data": sw.data_br(s.get("data")), "criado_por": s.get("criado_por") or ""}
 
 
-def pagina_solic(linhas: list, texto: str, n: int) -> dict:
-    """A página `n` das solicitações da pessoa que têm todas as palavras de `texto` (a situação entre elas: "sem os")."""
-    ps, curtas = IA.norm(texto).split(), [solicitacao_curta(s) for s in linhas]
-    achou = [c for c in curtas if all(p in IA.norm(" ".join(c[k] for k in (
+def pagina_solic(linhas: list, texto: str, n: int, usina: str = "", cliente: str = "") -> dict:
+    """A página `n` das solicitações da pessoa que têm todas as palavras de `texto` (a situação entre elas: "sem os").
+    `usina` é o nome curto, que dois clientes podem repetir: o `cliente` separa."""
+    ps, curtas = IA.norm(texto).split(), [solicitacao_curta(s) for s in linhas if not cliente or s.get("cliente") in (None, "", "—", cliente)]
+    achou = [c for c in curtas if (not usina or c["usina"] == usina) and all(p in IA.norm(" ".join(c[k] for k in (
         "id", "situacao", "status", "ativo", "usina", "descricao", "detalhes"))) for p in ps)]
     return _paginar(achou, n, lambda c: c)
 

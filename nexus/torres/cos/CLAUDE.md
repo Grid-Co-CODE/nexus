@@ -402,8 +402,17 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
 
 **A versão do cliente (22/12/2026).** O cliente (e o administrador no Modo cliente) abre o mesmo endereço na versão dele
 (`_ocorrencias_do_cliente`, `cos/ocorrencias_cliente.html`; a leitura é `ocorrencias_do_cliente()`, a mesma do cartão do Início dele): as usinas dele no mês do topo, sem pessoas, texto do turno,
-conferência nem CSV, com a disponibilidade por dia, filtros próprios e Excel. Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
+conferência nem CSV, com a disponibilidade por dia, filtros próprios e Excel. Cliente de quem o COS nunca registrou ocorrência é "sem leitura",
+e não "nenhuma": achar a usina no Fracttal não quer dizer que o COS a acompanha (27/12/2026). Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
 junto. A ligação da usina sem código no cadastro está em "Os nove pedidos" de `nexus/torres/campo/CLAUDE.md`.
+
+**No Nexus Pocket (27/12/2026).** `/t/cos/normalizacoes/pocket` (`?usina=`, `?mes=`, `?pagina=`) e `/pocket/<registro>`, só JSON e só
+leitura, sobre as mesmas leituras e a mesma conta do painel (`nexus/pocket/ocorrencias.py`). A lista não leva nome de pessoa nem o
+texto do turno: só a ficha, uma por vez. `lida: false` quer dizer sem leitura, e a tela mostra um traço em vez de zero (a usina da
+operação assistida nunca vem na fotografia: conta como lida quando as normalizações chegaram e trazem alguma dela; e o mês sem nenhuma
+só é "nenhuma" na usina que o COS já registrou ou que está numa fotografia). `parcial: true`,
+que faltou a fotografia de algum cliente. `?usina=`
+que não é número responde 400. Mudou o item do `normalizacoes.painel`? Confira o `ocorrencias.py` junto. Prova: `tests/test_cos_pocket.py`.
 
 ## Mesa do operador e Desempenho da equipe: as mesas da R04 (05/11/2026)
 

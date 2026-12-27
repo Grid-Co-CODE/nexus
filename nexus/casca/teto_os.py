@@ -12,7 +12,8 @@ pediria a T.I. (o serviço e o Caddy); o mesmo efeito sai daqui de dentro:
 - o pedido do OS Creator que chega com o teto cheio espera até ESPERA_S por uma vaga e, sem ela, volta na hora com 503
   ("o OS Creator está ocupado esperando o Fracttal"): a tela (HTML) se recarrega sozinha em alguns segundos; o pedido de
   dados recebe o recado em JSON. A thread é solta na hora, em vez de entrar na fila do Nexus inteiro;
-- os arquivos estáticos do OS Creator (`/os/static/`) e a pré-carga não contam;
+- os arquivos estáticos do OS Creator (`/os/static/`), a página e os dados do Nexus Pocket (`/t/os/pocket`) e a pré-carga
+  não contam;
 - o Raio-X (`/t/base/raio-x`) mostra quantas vagas estão em uso e quantos pedidos voltaram;
 - o 503 nasce aqui, antes do Flask, então o `casca/uso_os.py` (o uso das telas por hora, 31/10/2026) não o vê pelos
   ganchos do pedido: ele se pendura em `Teto.ao_recusar` e é avisado a cada recusa. `do_os_creator` é a régua única de
@@ -35,7 +36,7 @@ CHAVE = "nexus_teto_os"
 TETO = 16
 ESPERA_S = 3.0
 _DO_OS = ("/os/", "/t/os/")
-_LIVRES = ("/os/static/",)
+_LIVRES = ("/os/static/", "/t/os/pocket")      # o Nexus Pocket mora na torre, mas lê o Nexus, não o Fracttal (27/12/2026)
 _PRE_CARGA = "HTTP_X_NEXUS_PRE_CARGA"     # o cabeçalho da pré-carga (auth/pre_carga.CABECALHO)
 _LOG_S = 30.0
 RECADO = "O OS Creator está ocupado esperando o Fracttal. Tente de novo em alguns segundos."

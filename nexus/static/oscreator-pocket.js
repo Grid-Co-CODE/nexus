@@ -1,5 +1,7 @@
-/* O OS Creator Pocket (23/12/2026, templates/oscreator/pocket.html): a versão de celular do OS Creator, em três partes, a
-   Solicitação, o Criar OS e o Histórico. Cada pedido tem três passos: dizer (por voz ou escrito), conferir a ficha e enviar.
+/* O OS Creator dentro do Nexus Pocket (23/12/2026, templates/oscreator/pocket.html): a versão de celular dele, em três partes,
+   a Solicitação, o Criar OS e o Histórico. Cada pedido tem três passos: dizer (por voz ou escrito), conferir a ficha e enviar.
+   - Desde 27/12/2026 é uma das cinco áreas do Nexus Pocket: a casa (static/pocket/casa.js) diz quando entrar e sair, qual parte
+     abrir e a usina em foco. O Fracttal só é lido na 1ª entrada aqui: quem veio ver o tempo real não precisa do login dele.
    - Quem cria são as rotas de sempre do OS Creator, com o mesmo corpo das telas de computador (solic.html, solic_eng.js,
      perf.js, tradicional.js): a ocorrência do ticket, as etiquetas e as datas seguem as regras de lá.
    - A IA só preenche a ficha. O que ela não resolveu fica em amarelo, nunca com o valor de antes calado, e nada sai sem o
@@ -10,7 +12,7 @@
    - O texto que vem do servidor entra por textContent (a função `h`), nunca como HTML. */
 (function () {
   "use strict";
-  var eu = document.currentScript, LOGIN = eu.dataset.login;
+  var eu = document.currentScript, LOGIN = eu.dataset.login, NP = window.NP, dentro = false;
   function el(id) { return document.getElementById(id); }
   var corpo = el("pk-corpo"), pe = el("pk-pe"), folha = el("pk-folha"), titulo = el("pk-titulo"), voltar = el("pk-voltar"), partes = el("pk-partes"), fala = el("pk-fala");
   var NOME = titulo.textContent, CHAVE = "nexus.oscreator.pocket", MB = 1048576;
@@ -58,11 +60,12 @@
   /* o pedido ao OS Creator ("pocket/inicio" é /os/api/pocket/inicio). Sem o login do Fracttal, o pop-up de login da casca
      abre por cima e nada se perde: a leitura segue sozinha; o envio (`envio`) volta à ficha, e a pessoa toca de novo */
   function pedir(caminho, op, envio) {
-    return window.nexusPedir(nexusRota("/os/api/") + caminho, op).then(function (r) {
+    return window.nexusPedir(nexusRota("/os/api/") + caminho, Object.assign({redirect: "manual"}, op)).then(function (r) {
       if (r) return r;
       throw new TypeError("a resposta chegou sem o corpo");
     }).catch(function (e) {
       if (!e.status && e.name === "TypeError") { e.message = "Sem internet agora. O que você escreveu está guardado."; e.semRede = true; }
+      if (e.status === 0) e.status = 401;                       // o salto do portão ao login: a sessão do Nexus já tinha acabado
       if (e.status !== 401) throw e;
       // sem `login`, é a sessão do Nexus que acabou junto: o nexusPedir já abriu o pop-up, e aqui se espera o mesmo
       return entrar(e.login ? "os" : "nexus").then(function (entrou) {
@@ -74,13 +77,14 @@
     });
   }
   /* o pop-up mora na página, e a folha (dialog modal) o cobriria: ela se fecha e volta como estava */
-  var entrando = false;
+  var entrando = false, qualLogin = "os";
   function entrar(tipo) {
     var aberta = folha.open;
+    tipo = qualLogin = tipo || qualLogin;
     if (!window.nexusReentrar) return Promise.resolve(false);
     entrando = true;
     if (aberta) folha.close();
-    return window.nexusReentrar({tipo: tipo || "os"}).then(function (ok) {
+    return window.nexusReentrar({tipo: tipo}).then(function (ok) {
       entrando = false;
       if (ok && aberta && !folha.open) folha.showModal();
       return ok;
@@ -114,13 +118,11 @@
       E.parte = g.parte; E.solic = g.solic; E.os = g.os; E.hist.visao = g.visao || "criadas"; E.hist.tipo = g.tipo || "solic";
       ["solic", "os"].forEach(function (p) {
         var s = E[p], n = (g.fotos || {})[p];
-        if (s.passo === "pronto") { E[p] = p === "os" ? novoOs() : novoSolic(s.setor); return; }
+        if (s.passo === "pronto") { if (s.visto) E[p] = p === "os" ? novoOs() : novoSolic(s.setor); return; }      // o número que ninguém viu espera
         if (s.saindo) { s.saindo = false; s.incerto = s.setor || "os"; }       // a página saiu do ar no meio do envio
         if (n) s.avisos = (n === 1 ? ["A foto não voltou. Escolha de novo."] : ["As " + n + " fotos não voltaram. Escolha de novo."]).concat(s.avisos);
       });
     }
-    var pedida = {"#solicitacao": "solic", "#criar": "os", "#historico": "hist"}[location.hash];
-    if (pedida) E.parte = pedida;
   }
   function guardar() {
     try {
@@ -128,6 +130,30 @@
         fotos: {solic: fotos.solic.length, os: fotos.os.length}}));
     } catch (e) { /* cheio: segue sem */ }
   }
+  /* as OS criadas aqui há pouco. A Performance só as vê na varredura seguinte do Fracttal, de 30 em 30 min, e até lá o mesmo inversor
+     oferecia criar outra. `nomes`: o do Fracttal e o do tempo real, que no tracker são diferentes */
+  var CRIADAS = "nexus.pocket.criadas", criadas = [];
+  try { criadas = JSON.parse(sessionStorage.getItem(CRIADAS)) || []; } catch (e) { /* sem a memória da aba: vale a varredura */ }
+  function cod(v) { return String(v || "").replace(/\s+/g, "").toUpperCase(); }
+  function lembrarCriadas(s, folios, juntas) {
+    var l = s.f.ativos, uma = folios.length === 1 && (juntas || l.length === 1);
+    if (!uma && folios.length !== l.length) return;                  // parte falhou: não se sabe qual OS é de qual ativo
+    l.forEach(function (a, i) {
+      criadas.push({usina: s.f.usina, code: cod(a.code), nomes: [norm(a.curto)].concat(s.pronta && s.pronta.id === a.id ? norm(s.pronta.ativo) : []), os: folios[uma ? 0 : i], status: "criada às " + agora().slice(11), em: Date.now()});
+    });
+    criadas = criadas.slice(-40);
+    try { sessionStorage.setItem(CRIADAS, JSON.stringify(criadas)); } catch (e) { /* idem */ }
+    NP.esquecer("conferir-"); NP.esquecer("osperf:");
+  }
+  /* a OS criada aqui para este equipamento da usina `u`, até 2 h depois: {os, status}. `codigos`: os do ativo no Fracttal, que a Performance sabe */
+  NP.osCriada = function (u, nome, codigos) {
+    var us = (NP.usinas.de(u) || {}).os || [], alvo = norm(nome), cs = codigos.map(cod).filter(Boolean);
+    return criadas.filter(function (c) {
+      return Date.now() - c.em < 7200000 && us.indexOf(c.usina) >= 0 && (c.nomes.indexOf(alvo) >= 0 || cs.some(function (k) { return c.code.slice(-k.length) === k; }));
+    }).pop() || null;
+  };
+  /* por que a usina em foco não tem nome no OS Creator: a ligação ainda não veio, ou ela não está mesmo lá */
+  function semFracttal() { return (NP.lido("usinas") || {sem_os: true}).sem_os ? " não pôde ser ligada ao Fracttal agora" : " não está na lista do Fracttal"; }
   function P() { return E[E.parte]; }
   function usinaDe(nome) { return C.usinas.filter(function (u) { return u.usina === nome; })[0]; }
   function atividade() { return C.atividades.filter(function (a) { return a.chave === E.os.f.atividade; })[0]; }
@@ -290,7 +316,7 @@
 
   // ── a tela ─────────────────────────────────────────────────────────────────
   function focar() {                                // a linha que a pessoa abriu volta a ter o foco, para teclado e leitor de tela
-    if (!foco || folha.open || entrando || document.activeElement.closest("#pk-partes")) return;
+    if (!foco || folha.open || entrando || document.querySelector(".nx-reentrar") || document.activeElement.closest("#pk-partes")) return;      // o login aberto: a senha caía na linha de trás
     var alvo = [].filter.call(corpo.querySelectorAll("[data-campo]"), function (b) { return b.dataset.campo === foco; })[0];
     if (alvo) alvo.focus({preventScroll: true});
   }
@@ -312,18 +338,20 @@
       if (sim) corpo.setAttribute("aria-labelledby", b.id);
     });
     partes.hidden = ficha; voltar.hidden = !ficha || !!ocupado;
+    if (dentro) NP.semBarra(ficha);                 // na ficha, o rodapé é do botão de enviar
     titulo.textContent = !ficha ? NOME : E.parte === "os" ? "Criar OS" : "Solicitação " + (E.solic.setor === "pcm" ? "ao PCM" : "à " + C.setores[E.solic.setor].nome);
     pe.hidden = true;
     if (ocupado) { por(corpo, [espera(ocupado.texto), ocupado.parar && h("div", {"class": "pk-fim"}, botao("Cancelar", "", "contorno", ocupado.parar))]); fala.textContent = ocupado.texto; }
     else if (E.parte === "hist") telaHist();
     else ({dizer: telaDizer, ficha: telaFicha, pronto: telaPronto})[P().passo]();
     // o passo mudou: a página volta ao alto, e o foco vai ao título (é por ele que o leitor de tela sabe que mudou)
-    if (passoVisto && passoVisto !== passo && !document.activeElement.closest("#pk-partes")) { foco = ""; window.scrollTo(0, 0); titulo.focus({preventScroll: true}); }
+    if (dentro && passoVisto && passoVisto !== passo && !document.activeElement.closest("#pk-partes")) { foco = ""; window.scrollTo(0, 0); titulo.focus({preventScroll: true}); }
     passoVisto = passo;
     focar();
   }
   function telaLogin() {
     ocupado = null; pe.hidden = true; partes.hidden = true; voltar.hidden = true; titulo.textContent = NOME;
+    if (dentro) NP.semBarra(false);                 // a ficha escondia a barra, e quem não quer entrar agora ficava sem saída
     por(corpo, [h("p", {"class": "pk-recado"}, "Entre com a sua conta do Fracttal para pedir, criar e consultar OS."),
       h("div", {"class": "pk-fim"}, h("a", {"class": "gc-btn gc-btn--primario pk-cheio", href: LOGIN, onclick: function (e) {
         if (!window.nexusReentrar) return;
@@ -332,33 +360,39 @@
       }}, "Entrar no Fracttal"))]);
   }
   partes.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-parte]"); if (!b || !C || ocupado) return;
+    var b = e.target.closest("[data-parte]"); if (!b || !C || ocupado || b.dataset.parte === E.parte) return;
     if (E.parte !== "hist" && P().passo === "pronto") limpar();
-    E.parte = b.dataset.parte;
-    if (E.parte !== "hist" && P().passo === "ficha") marcarVolta();
-    pintar();
+    NP.trocar({a: "os", u: NP.R.u, aba: b.dataset.parte});           // a parte mora no endereço: a volta de outra área abre nela
   });
   partes.addEventListener("keydown", function (e) {
     var d = {ArrowRight: 1, ArrowLeft: -1}[e.key], bs = [].slice.call(partes.children); if (!d) return;
     var b = bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length]; b.focus(); b.click();
   });
-  /* o voltar do celular: fecha o card, fecha a folha, sai da ficha; só depois sai da tela */
-  function marcarVolta() { if (!(history.state && history.state.pk)) history.pushState({pk: 1}, ""); }
+  /* o voltar do celular: fecha o card, fecha a folha, sai da ficha; só depois sai da tela. A ficha que abriu pelo botão de outra tela
+     (`direto`) volta para ela, com a OS guardada: a pessoa não passou pelo início do OS Creator, e a seta parava nele. A marca mora no
+     passo de baixo do histórico: vale também depois de recarregar a página ou de passar por outra opção */
+  function marcarVolta(direto) {
+    if (history.state && history.state.pk) return;
+    history.replaceState(direto ? {direto: 1} : null, ""); history.pushState({pk: 1}, "");
+  }
   window.addEventListener("popstate", function () {
-    if (!C) return;
-    var card = document.querySelector(".nexus-card-os");
-    if (card) { window.NexusOsCard.fechar(); if (E.parte !== "hist") marcarVolta(); return; }
-    if (folha.open) { fecharFolha(); return marcarVolta(); }
-    if (ocupado) return marcarVolta();
+    if (!C || !dentro || NP.rotaDe(location.hash).a !== "os") return;            // a volta para outra área é da casa
+    var card = document.querySelector(".nexus-card-os"), direto = !!(history.state && history.state.direto);
+    if (card) { window.NexusOsCard.fechar(); if (E.parte !== "hist") marcarVolta(direto); return; }
+    if (folha.open) { fecharFolha(); return marcarVolta(direto); }
+    if (ocupado) return marcarVolta(direto);
     if (E.parte === "hist") return;
-    if (P().passo === "ficha") { P().passo = "dizer"; pintar(); } else if (P().passo === "pronto") { limpar(); pintar(); }
+    if (P().passo === "ficha") P().passo = "dizer"; else if (P().passo === "pronto") limpar(); else return;
+    if (direto) history.back(); else pintar();
   });
   voltar.addEventListener("click", function () { if (history.state && history.state.pk) history.back(); else { P().passo = "dizer"; pintar(); } });
-  function irAFicha() { P().passo = "ficha"; marcarVolta(); pintar(); }
+  function irAFicha() { P().passo = "ficha"; if (dentro) marcarVolta(); pintar(); }
 
   function telaDizer() {
-    var s = P(), solic = E.parte === "solic", temFicha = !!(s.f.usina || s.f.titulo || s.f.ativos.length);
-    var fala_ = dizerOuEscrever(s.texto, solic ? "Fale ou escreva: o que fazer, em qual ativo e em qual usina?" : "Fale ou escreva: qual atividade, em quais ativos, em qual usina e com quem?", function (t) { s.texto = t; guardar(); },
+    var s = P(), solic = E.parte === "solic", emFoco = s.f.usina && s.f.usina === s.doFoco ? usinaDe(s.f.usina) : null, temFicha = !!((s.f.usina && !emFoco) || s.f.titulo || s.f.ativos.length);
+    var dica = emFoco ? (solic ? "Fale ou escreva: o que fazer e em qual ativo de " + emFoco.curta + "?" : "Fale ou escreva: qual atividade, em quais ativos de " + emFoco.curta + " e com quem?")
+      : solic ? "Fale ou escreva: o que fazer, em qual ativo e em qual usina?" : "Fale ou escreva: qual atividade, em quais ativos, em qual usina e com quem?";
+    var fala_ = dizerOuEscrever(s.texto, dica, function (t) { s.texto = t; guardar(); },
       C.ia ? "Preencher com IA" : "Continuar", C.ia ? function () { preencher(s.texto, false); } : semIa);
     por(corpo, [
       solic && escolha("Para qual setor", ["pcm", "performance", "engenharia"].map(function (k) { return [k, C.setores[k].nome]; }), s.setor, trocarSetor),
@@ -386,7 +420,7 @@
     if (k === v.setor) return;
     foco = k;
     outros[v.setor] = {f: v.f, pop: v.pop, motivo: v.motivo};
-    n = E.solic = Object.assign(novoSolic(k), outros[k], {texto: v.texto, ia: v.ia, incerto: v.incerto, outros: outros});
+    n = E.solic = Object.assign(novoSolic(k), outros[k], {texto: v.texto, ia: v.ia, incerto: v.incerto, doFoco: v.doFoco, outros: outros});
     delete outros[k];
     ["usina", "ativos", "titulo", "descricao", "evento", "urgente"].forEach(function (c) { n.f[c] = v.f[c]; });
     acertarTema(); pintar();
@@ -395,6 +429,7 @@
     fotos[E.parte].forEach(function (x) { URL.revokeObjectURL(x.url); });
     fotos[E.parte] = [];
     if (E.parte === "solic") E.solic = novoSolic(E.solic.setor); else E.os = novoOs();
+    aplicarFoco();
   }
 
   // ── a IA ───────────────────────────────────────────────────────────────────
@@ -716,9 +751,13 @@
     if (!s.incerto) return "";
     var pcm = s.incerto === "pcm";
     return h("div", {"class": "pk-aviso", role: "alert"}, h("p", {}, "O envio caiu no meio, e o pedido pode ter saído. Confira antes de enviar de novo."),
-      botao("Ver no Histórico", "", "contorno", function () { E.hist.velho = true; verNoHistorico(pcm ? "solic" : "os"); }));
+      botao("Ver no Histórico", "", "contorno", function () { E.hist.velho = true; verNoHistorico(pcm ? "solic" : "os", s.f.usina); }));
   }
-  function verNoHistorico(tipo) { E.hist.tipo = tipo; E.hist.visao = "criadas"; E.hist.busca = ""; E.parte = "hist"; pintar(); }
+  /* a OS criada noutra usina que não a em foco: o Histórico abre sem usina, senão ela não aparece nele */
+  function verNoHistorico(tipo, usina) {
+    E.hist.tipo = tipo; E.hist.visao = "criadas"; E.hist.busca = "";
+    NP.trocar({a: "os", u: !usina || usina === usinaEmFoco() ? NP.R.u : "", aba: "hist"});
+  }
   function telaFicha() {
     var s = P(), L = linhas(), os = E.parte === "os", rolagem = window.scrollY, pcm = !os && s.setor === "pcm";
     var falta = L.filter(function (l) { return l.falta; }), nota = resumo(), prep = preparando[E.parte];
@@ -798,6 +837,7 @@
       var msg = [r.mensagem].concat(r.avisos || []).filter(Boolean).join("\n"), mais = (r.detalhes || []).filter(function (d) { return msg.indexOf(d) < 0; });
       s.resultado = {mensagem: [msg].concat(mais).join("\n"), alerta: !!(r.falhas || r.pendentes || r.anexos_falhas || r.alerta || (r.detalhes || []).length), folios: (r.folios || []).filter(Boolean).map(String), numeros: (r.numeros || []).filter(Boolean).map(String)};
       s.passo = "pronto";
+      if (s.resultado.folios.length) lembrarCriadas(s, s.resultado.folios, parte === "solic" || agrupa());
       if (parte === "os" && r.comentario) comentarNaPlataforma(r.comentario, s.f.usina);
       E.hist.velho = true;
     }).catch(function (e) {
@@ -852,8 +892,12 @@
         body: JSON.stringify({chave: "", usina: usina || "", tipo: c.tipo || "", criadas: c.criadas, quem: C.quem || ""})}).catch(function () { /* sem a plataforma aqui */ });
     } catch (e) { /* idem */ }
   }
+  /* o número da OS só conta como visto com o celular na tela: chegando com a pessoa em outro app, ele espera por ela */
+  function foiVisto() { if (dentro && !document.hidden && C && E.parte !== "hist" && P().passo === "pronto" && !P().visto) { P().visto = true; guardar(); } }
+  document.addEventListener("visibilitychange", foiVisto);
   function telaPronto() {
-    var r = P().resultado, os = E.parte === "os", ns = r.numeros || [];
+    var r = P().resultado, usina = P().f.usina, os = E.parte === "os", ns = r.numeros || [];
+    foiVisto();
     // o número grande: é ele que a pessoa passa adiante. A OS diz "OS 23000"; a solicitação ao PCM, "Nº 5000"
     var numero = r.folios.length ? "OS " + r.folios.join(", ") : ns.length ? "Nº " + ns.join(", ") : "";
     por(corpo, [h("div", {"class": "pk-pronto"},
@@ -862,10 +906,13 @@
     h("div", {"class": "pk-fim"},
       r.folios.length > 0 && botao(r.folios.length > 1 ? "Ver no Histórico" : "Ver a OS " + r.folios[0], "", "primario", function () {
         if (r.folios.length < 2) return abrirCard(function (n) { return window.NexusOsCard.abrirFolio(r.folios[0], n); });
-        limpar(); verNoHistorico("os");
+        limpar(); verNoHistorico("os", usina);
       }),
-      !r.folios.length && ns.length > 0 && botao("Ver no Histórico", "", "primario", function () { limpar(); verNoHistorico("solic"); }),
-      botao(os ? "Criar outra OS" : "Nova solicitação", "", r.folios.length || ns.length ? "contorno" : "primario", function () { limpar(); pintar(); }))]);
+      !r.folios.length && ns.length > 0 && botao("Ver no Histórico", "", "primario", function () { limpar(); verNoHistorico("solic", usina); }),
+      botao(os ? "Criar outra OS" : "Nova solicitação", "", r.folios.length || ns.length ? "contorno" : "primario", function () {
+        limpar(); pintar();
+        if (history.state && history.state.pk) history.back();      // o passo da ficha sai junto: com ele ali, o primeiro voltar não fazia nada
+      }))]);
     fala.textContent = r.mensagem;
   }
 
@@ -874,7 +921,11 @@
   function abrirCard(abrir, mudou) {
     var alterada = false;
     marcarVolta();
-    abrir({aoFechar: function (m) { if ((m || alterada) && mudou) mudou(); }});
+    abrir({aoFechar: function (m) {
+      NP.surda();
+      if ((m || alterada) && mudou) mudou();
+      if (E.parte === "hist" && history.state && history.state.pk) history.back();        // fechado no X: o passo era do card
+    }});
     // fechado pelo voltar do celular, o card não diz se a OS mudou: aqui se ouve o mesmo aviso que ele ouve
     var c = document.querySelector(".nexus-card-os");
     if (c) c.addEventListener("load", function () { try { c.contentDocument.addEventListener("os:alterada", function () { alterada = true; }); } catch (e) { /* fechou antes de abrir */ } });
@@ -898,13 +949,16 @@
   }
   function telaHist() {
     var H = E.hist, solic = H.tipo === "solic", lista = h("div", {"class": "pk-lista"});
+    clearTimeout(tBusca);                      // a busca digitada já vai nesta leitura; a que esperava sairia para a lista de antes, e esta ficaria em "Buscando"
     var campo = h("input", {type: "search", "class": "gc-campo", placeholder: "Número, ativo ou usina", "aria-label": solic ? "Buscar solicitação" : "Buscar OS", autocomplete: "off", enterkeyhint: "search", value: H.busca, oninput: function () {
       H.busca = campo.value; clearTimeout(tBusca); tBusca = setTimeout(function () { carregar(1); }, 700);
     }});
     por(corpo, [
       escolha("O que ver", [["solic", "Solicitações"], ["os", "OS"]], H.tipo, function (v) { H.tipo = foco = v; pintar(); }),
       !solic && escolha("Quais OS", VISOES, H.visao, function (v) { H.visao = foco = v; pintar(); }, true),
-      h("div", {"class": "pk-busca"}, campo, h("button", {type: "button", "class": "pk-ico", "aria-label": "Atualizar a lista", title: "Atualizar", onclick: function () { carregar(1, "atualizar"); }}, ico("arrows-clockwise"))), lista]);
+      h("div", {"class": "pk-busca"}, campo, h("button", {type: "button", "class": "pk-ico", "aria-label": "Atualizar a lista", title: "Atualizar", onclick: function () { carregar(1, "atualizar"); }}, ico("arrows-clockwise"))),
+      H.foco ? h("p", {"class": "np-lido"}, h("span", {}, "Só " + H.foco.curta), h("button", {type: "button", onclick: function () { NP.trocar({a: "os", u: "", aba: "hist"}); }}, "Ver todas"))
+        : NP.R.u && h("p", {"class": "np-lido"}, "De todas as usinas: " + ((NP.usinas.de(NP.R.u) || {}).nome || "a usina escolhida") + semFracttal() + "."), lista]);
     function dia(d) { return d.slice(6, 10) === agora().slice(0, 4) ? d.slice(0, 5) : d.slice(0, 10); }       // o ano só quando não é este
     function linhaSolic(s) {
       return h("li", {}, h("button", {type: "button", "class": "pk-linha pk-os", onclick: function () { fichaDaSolicitacao(s); }},
@@ -931,11 +985,11 @@
         h("span", {"class": "pl-conta"}, d.paginas > 1 ? d.por_pagina + " por página" : contar(d.total)));
     }
     function carregar(pagina, extra) {
-      var n = ++nPedido, par = {busca: H.busca.trim(), pagina: pagina}, tem = !!lista.querySelector(".pl-pe"), troca = tem && pagina !== H.pagina;
+      var n = ++nPedido, par = Object.assign({busca: H.busca.trim(), pagina: pagina}, H.foco && {usina: H.foco.curta, cliente: H.foco.cliente}), tem = !!lista.querySelector(".pl-pe"), troca = tem && pagina !== H.pagina;
       function deNovo() { return botao("Tentar de novo", "", "contorno", function () { carregar(pagina, "atualizar"); }); }
       if (!solic) par.visao = H.visao;
       if (extra) par[solic ? "atualizar" : extra] = 1;
-      H.pagina = pagina;
+      H.pagina = pagina; H.qual = qual();
       if (tem && extra !== "atualizar") lista.setAttribute("aria-busy", "true"); else por(lista, [espera(solic ? "Buscando as solicitações" : "Buscando as OS")]);     // a lista de antes fica até a nova chegar
       pedir((solic ? "pocket/solicitacoes?" : "pocket/historico?") + q(par)).then(function (d) {
         if (n !== nPedido) return;
@@ -944,29 +998,133 @@
         por(lista, [
           aviso(d.erro), d.erro && !d.linhas.length && deNovo(),
           direta && botao("Abrir a OS " + so, "arrow-square-out", "contorno", function () { abrirCard(function (o) { window.NexusOsCard.abrirFolio(so, o); }); }),
-          d.linhas.length ? h("ul", {"class": "pk-linhas pk-hist"}, d.linhas.map(solic ? linhaSolic : linhaOs)) : !d.erro && h("p", {"class": "pk-recado"}, (solic ? "Nenhuma solicitação sua ao PCM" : "Nenhuma OS nos últimos " + d.dias + " dias") + (H.busca.trim() ? " com essa busca." : ".")),
+          d.linhas.length ? h("ul", {"class": "pk-linhas pk-hist"}, d.linhas.map(solic ? linhaSolic : linhaOs)) : !d.erro && h("p", {"class": "pk-recado"}, (solic ? "Nenhuma solicitação sua ao PCM" : "Nenhuma OS nos últimos " + d.dias + " dias") + (H.foco ? " em " + H.foco.curta : "") + (H.busca.trim() ? " com essa busca." : ".")),
           d.linhas.length > 0 && pes(pagina, d)]);
+        NP.devolver();
         fala.textContent = d.erro || contar(d.total) + (d.paginas > 1 ? ", página " + pagina + " de " + d.paginas : "");
         if (troca) { var b = lista.querySelector('.pl-n[aria-current="page"]'); if (b) b.focus({preventScroll: true}); lista.scrollIntoView({block: "start"}); }
       }).catch(function (e) {
         if (n === nPedido && !e.tratado) por(lista, [aviso(e.message, true), deNovo()]);
       }).then(function () { if (n === nPedido) lista.removeAttribute("aria-busy"); });
     }
+    /* a mesma lista de antes (a pessoa foi a outra tela e voltou) abre na página em que estava; a outra, e a que ganhou uma OS nova, na primeira */
+    function qual() { return JSON.stringify([H.tipo, H.visao, H.busca.trim(), H.foco && H.foco.usina]); }
     var velho = H.velho; H.velho = false;
-    carregar(1, velho ? "mudou" : "");
+    carregar(!velho && H.qual === qual() ? H.pagina : 1, velho ? "mudou" : "");
   }
 
-  // ── começar ────────────────────────────────────────────────────────────────
-  function comecar() {
-    window.nexusPedir(nexusRota("/os/api/") + "pocket/inicio").then(function (d) {
-      C = d; desvio = Date.parse(d.agora + ":00Z") - Date.now();
-      restaurar();
-      if (E.parte !== "hist" && P().passo === "ficha") marcarVolta();
-      pintar();
-    }).catch(function (e) {
-      if (e.login) return telaLogin();
-      por(corpo, [aviso(e.status ? e.message : "Sem internet agora.", true), botao("Tentar de novo", "", "contorno", function () { por(corpo, [espera("Carregando")]); comecar(); })]);
+  // ── a área do Nexus Pocket ─────────────────────────────────────────────────
+  /* a usina em foco pelo nome dela na lista do OS Creator, que é a chave de tudo aqui */
+  function usinaEmFoco() {
+    var u = NP.R.u && NP.usinas.de(NP.R.u), achou = u && C.usinas.filter(function (c) { return (u.os || []).indexOf(c.usina) >= 0; })[0];
+    return achou ? achou.usina : "";
+  }
+  /* a usina em foco filtra o Histórico, e entra na ficha enquanto a pessoa não pôs outra */
+  function aplicarFoco() {
+    var nome = usinaEmFoco();
+    E.hist.foco = nome ? usinaDe(nome) : null;
+    [E.solic, E.os].forEach(function (s) {
+      if (s.passo !== "dizer" || s.f.ativos.length || (s.f.usina && s.f.usina !== s.doFoco)) return;
+      s.f.usina = s.doFoco = nome;
     });
   }
-  comecar();
+  /* o ativo do Fracttal deste equipamento, com a regra da Sala de controle: pelo código que a Performance já sabe (o do catálogo termina com
+     ele); sem código, pelo nome ou pelo número do fim ("Inversor 2.18"). O tracker só pelo código: o número dele se repete entre os skids.
+     Vale quando é um só: com dois, quem escolhe é a pessoa */
+  function ativoDoPedido(lista, o) {
+    var alvo = norm(o.ativo), fim = numero(alvo), cs = (o.codes || []).map(cod).filter(Boolean), i, l;
+    function numero(t) { return (t.match(/(\d+(?:\.\d+)?)\s*$/) || [])[1]; }
+    function so(l) { return l.length === 1 ? l[0] : null; }
+    for (i = 0; i < cs.length; i++) {
+      l = lista.filter(function (a) { return cod(a.code).slice(-cs[i].length) === cs[i]; });
+      if (l.length) return so(l) || so(l.filter(function (a) { return cod(a.code) === cs[i]; }));
+    }
+    if (cs.length && o.atividade === "tracker") return null;
+    l = lista.filter(function (a) { return norm(a.curto) === alvo; });
+    if (l.length) return so(l);
+    if (o.atividade === "etm") return so(lista);
+    return fim ? so(lista.filter(function (a) { return !conjunto(a) && numero(norm(a.curto)) === fim; })) : null;
+  }
+  /* a OS que nasce de outra área. Do tempo real, a ficha já vem com a usina, a atividade, o ativo e a observação; de uma ronda, só com a usina.
+     `s.pronta`: o que veio preenchido, para saber depois se a pessoa mexeu */
+  function fichaPronta(o) {
+    var s, f;
+    fotos.os.forEach(function (x) { URL.revokeObjectURL(x.url); });
+    fotos.os = []; E.parte = "os"; s = E.os = novoOs(); f = s.f;
+    if (!o.ativo) { aplicarFoco(); return; }
+    s.passo = "ficha"; s.pronta = {obs: o.obs || "", ativos: "", ativo: o.ativo, id: null, evento: o.evento || ""};
+    f.usina = usinaEmFoco(); f.atividade = o.atividade; f.observacao = o.obs || ""; f.evento = o.evento || "";
+    if (!f.usina) { s.avisos = ["Esta usina" + semFracttal() + ". Escolha a usina."]; return; }
+    lerAlvos().then(function (d) {
+      if (E.os !== s || f.ativos.length) return;
+      var a = ativoDoPedido(d.ativos, o);
+      if (a) { f.ativos = [a]; s.pronta.id = a.id; s.pronta.ativos = nomes(f.ativos); } else s.avisos = [d.erro || "O ativo " + o.ativo + " não foi encontrado nesta usina. Escolha na lista."];
+      contarStrings(); repintar("os");
+    }).catch(function () { /* a linha Ativos fica em amarelo, e a pessoa escolhe */ });
+  }
+  /* a OS que a pessoa começou: o que ela disse, escreveu ou escolheu. A ficha que veio pronta e ninguém mexeu não conta */
+  function pelaMetade(s) {
+    var f = s.f, p = s.pronta || {obs: "", ativos: "", evento: ""};
+    return s.passo !== "pronto" && !!(s.texto.trim() || f.titulo || f.responsavel || fotos.os.length || f.observacao !== p.obs || nomes(f.ativos) !== p.ativos || f.evento !== p.evento || !f.ocorrencia || Object.keys(f.qtds).length);
+  }
+  /* há uma OS pela metade e a pessoa pediu outra: quem decide é ela */
+  function qualDelas(o, direto) {
+    var s = E.os, f = s.f, foco_ = usinaDe(usinaEmFoco()), que = f.ativos.length ? nomes(f.ativos) : f.titulo || s.texto.trim();
+    abrirFolha("Criar OS", h("p", {"class": "pk-recado"}, "Há uma OS pela metade" + (f.usina ? " em " + (usinaDe(f.usina) || {curta: f.usina}).curta : "") + (que ? ": " + (que.length > 90 ? que.slice(0, 88) + "…" : que) : "") + ". Começar outra apaga a ficha e as fotos dela."),
+      [botao(o.ativo ? "Começar a " + (o.atividade === "etm" ? "da estação" : "do " + o.ativo) : "Começar outra" + (foco_ ? " em " + foco_.curta : ""), "", "primario", function () { fecharFolha(); fichaPronta(o); if (E.os.passo === "ficha") marcarVolta(direto); pintar(); }),
+        botao("Continuar a que estava", "", "fantasma", function () {
+          var u = ((NP.lido("usinas") || {}).usinas || []).filter(function (x) { return (x.os || []).indexOf(f.usina) >= 0; })[0];
+          fecharFolha(); E.parte = "os";
+          // quem reabre a ficha é o `chegar`: a troca do endereço também dispara o voltar da ficha
+          retomar = !(f.titulo || f.responsavel || f.ativos.length || f.observacao || fotos.os.length) ? "" : direto ? "direto" : "aqui";
+          if (u && String(u.id) !== String(NP.R.u || "")) NP.trocar({a: "os", u: u.id, aba: "os"}); else chegar(NP.R);      // a usina em foco volta a ser a dela
+        })]);
+  }
+  /* `deFora`: veio de outra área, ou a página abriu aqui; trocar de aba dentro do OS Creator não pergunta nada */
+  function chegar(r, deFora) {
+    var o = NP.osPedida, nome, outra, sai, pergunta, direto;
+    NP.osPedida = null;
+    if (o && String(o.u || "") !== String(r.u || "")) o = null;       // o pedido ficou de outra usina: a pessoa saiu antes de a área abrir
+    if (r.aba && E[r.aba]) E.parte = r.aba;
+    direto = !!o || retomar === "direto";
+    if (retomar) { retomar = ""; P().passo = "ficha"; }
+    if (deFora && E.parte !== "hist" && P().passo === "pronto" && P().visto) limpar();       // o número já foi visto, e está no Histórico
+    // a OS ainda está saindo, ou saiu com a pessoa em outra tela: antes de qualquer outra, o número dela
+    sai = E.os.saindo || (E.os.passo === "pronto" && !E.os.visto);
+    if (sai && (o || E.parte === "os")) { E.parte = "os"; o = null; }
+    aplicarFoco();
+    nome = usinaEmFoco(); outra = !sai && deFora && E.parte === "os" && !!nome && !!E.os.f.usina && E.os.f.usina !== nome;
+    pergunta = (o || outra) && pelaMetade(E.os);
+    if (pergunta) qualDelas(o || {u: r.u}, direto);                   // com ela aberta, o passo do histórico é o da resposta
+    else {
+      if (o || outra) fichaPronta(o || {u: r.u});
+      if (E.parte !== "hist" && P().passo === "ficha") marcarVolta(direto);
+      else if ((E.parte === "hist" || P().passo === "dizer") && history.state && history.state.pk) history.back();        // era de uma ficha que já saiu: o primeiro voltar não fazia nada
+    }
+    pintar();
+  }
+  var lendo = false, retomar = "";
+  function comecar() {
+    if (lendo) return;
+    lendo = true;
+    por(corpo, [espera("Carregando")]);
+    Promise.all([window.nexusPedir(nexusRota("/os/api/") + "pocket/inicio", {redirect: "manual"}), NP.R.u ? NP.usinas.ler().catch(function () { /* sem a lista, a usina se escolhe na ficha */ }) : null]).then(function (x) {
+      C = x[0]; desvio = Date.parse(C.agora + ":00Z") - Date.now();
+      restaurar();
+      if (dentro) chegar(NP.R, true);
+    }).catch(function (e) {
+      // a sessão do Nexus acabou: o pop-up abre por cima, como nas outras opções, e a tela segue sozinha depois dele
+      if (!e.login && (e.status === 0 || e.status === 401)) return entrar("nexus").then(function (entrou) { if (!entrou) telaLogin(); return entrou; });
+      if (e.login) { qualLogin = "os"; return telaLogin(); }
+      por(corpo, [aviso(e.status ? e.message : "Sem internet agora.", true), botao("Tentar de novo", "", "contorno", comecar)]);
+    }).then(function (entrou) { lendo = false; if (entrou) comecar(); });
+  }
+  NP.area("os", {
+    cartao: function (u) { return {v: null, d: u ? "Criar OS nesta usina" : "Solicitar, criar e consultar"}; },
+    entrar: function (r) { var deFora = !dentro; dentro = true; if (C) chegar(r, deFora); else comecar(); },
+    sair: function () { dentro = false; passoVisto = ""; NP.osPedida = null; if (escuta) escuta.cortar(); fecharFolha(); }      // o pedido que não chegou a abrir não fica para a próxima vez
+  });
+  /* o botão "Criar OS do Inversor 1.3" das outras áreas. `o`: {u, ativo, atividade, obs, evento: "AAAA-MM-DDTHH:MM", codes: [o código do ativo no
+     Fracttal]}; só com `u`, uma OS em branco nesta usina */
+  NP.criarOs = function (o) { NP.osPedida = o; NP.vai({a: "os", u: o.u, aba: "os"}); };
 })();

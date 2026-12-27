@@ -279,7 +279,7 @@ def test_a_secao_mostra_os_setores_e_a_arvore_do_menu(app, setores, logado):
     assert re.search(r'<span class="nome">Administrador</span>\s*<span class="det">%d de ' % n_todos, html)
     # a Caixa de entrada é de todo setor (03/11/2026): marcada e presa, como a do dono. A tela só do cliente (a Visão do
     # cliente, 09/11/2026) não se marca para um setor da Grid, nem as da visão do técnico (25/12/2026)
-    assert html.count('<input type="checkbox" name="tela"') + html.count('<input type="checkbox" data-do-setor')         == sum(len([s for s in t.telas if not s.so_do_cliente and not s.do_tecnico]) for t in app.extensions["nexus_torres"])
+    assert html.count('<input type="checkbox" name="tela"') + html.count('<input type="checkbox" data-do-setor')         == sum(len([s for s in t.telas if not s.so_do_cliente and not s.do_tecnico and not s.acompanha]) for t in app.extensions["nexus_torres"])
     assert "Todo setor vê esta tela sem marcar" in html
     assert 'value="performance/coletas/recoleta"' in html and 'value="cos/mesa"' in html
     adm = logado.get(URL + f"?setor={ADMINISTRADOR}").get_data(as_text=True)                  # o setor "Administrador": caixas
@@ -404,7 +404,8 @@ def test_acessos_enxuta_07_11(app, setores, logado):
         # depois: "recolha todos os setores mesmo... pode ter um botão de expandir todos também!"
         visiveis = caixa.split('<details class="ace-mais">')[0]
         assert visiveis.count("<li>") == 0 and '<details class="ace-mais">' in caixa
-        n = len([s for s in t.telas if not s.so_do_cliente])        # a só do cliente fica fora (09/11/2026)
+        # a só do cliente fica fora (09/11/2026), e a que segue a marca de outras, o Nexus Pocket (27/12/2026)
+        n = len([s for s in t.telas if not s.so_do_cliente and not s.acompanha])
         assert f"Ver {n} tela" in caixa and caixa.count("<li") == n
     adm = html[html.index('aria-labelledby="ace-admins"') - 60:]
     assert adm.startswith('<details class="cad-secao ace-secao ace-recolhe"', adm.index("<details")) and " open" not in adm[:120]

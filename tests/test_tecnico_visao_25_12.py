@@ -166,7 +166,8 @@ def test_o_tecnico_entra_no_inicio_dele_e_o_resto_fica_fechado(app, eu):
     r = eu.get("/")
     assert r.status_code == 302 and r.headers["Location"].endswith("/t/tecnico/inicio")
     for url in ("/t/campo/pt", "/t/campo/responsaveis", "/t/pcm/quadro", "/t/comando/caixa-de-entrada", "/t/campo/cliente/os/901",
-                "/t/base/acessos", "/os/", "/t/tecnico", "/t/campo/ranking"):
+                "/t/base/acessos", "/os/", "/t/tecnico", "/t/campo/ranking", "/t/os/pocket", "/t/os/pocket/dados/usinas",
+                "/t/campo/rondas/pocket", "/t/performance/sala-de-controle/pocket"):
         assert eu.get(url).status_code == 403, url
     menu = eu.get("/t/tecnico/inicio").get_data(as_text=True).split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert {u for u in re.findall(r'href="(/t/[^"]+)"', menu)} == {f"/t/tecnico/{t}" for t in TELAS}

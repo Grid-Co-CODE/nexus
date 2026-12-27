@@ -13,6 +13,12 @@
 
 | Coletas (aba da Validação de dados desde 09/12/2026) | desde 11/11/2026: o Conversor Grid Co. do backoffice (o .exe) dentro do Nexus: Arquivos, Resultado e Furos de coleta. O BD vem do banco com o mapa de fórmulas que a coleta sobe (livro `bd_formulas`); sem ele, o BD em Excel solto junto. A saída é a planilha para colar, nada vai ao BD. Desde 16/11/2026 tem a sub-aba **Furos de coleta** (`/coletas/furos-de-coleta`): o relatório R01 da analista calculado pelo Nexus (banco + COS), com a validação de todos no servidor | `coletas_tela.py` e `furos_tela.py` (rotas), `performance/coletas_furos.html` com `static/coletas-furos.js` (a aba dos furos), `performance/coletas.html` (a casca com o "!") e `performance/coletas_app.html` (GERADO da tela do .exe por `ferramentas/portar_tela_conversor.py`), `nexus/static/coletas/furos.js` (gerado): leia `nexus/performance/coletas/CLAUDE.md` |
 
+**A Sala de controle no Nexus Pocket (27/12/2026).** `/t/performance/sala-de-controle/pocket` (`sala_tela.py`, conta em
+`nexus/pocket/tempo.py`) devolve a lista do Tempo real já ligada ao Registro mestre, com a cor da Sala, pela leitura que a Visão do
+cliente já guarda (`visao_cliente.ler_tempo_real`); `?conferir=1` relê a plataforma, no máximo uma vez por minuto para todos. A
+usina aberta, as curvas e a Análise o celular pede direto à plataforma, com o passe da moldura. A régua do inversor e do tracker
+é copiada da `sala_controle.html`: mudou lá, muda em `static/pocket/tempo-contas.js`. O resto em `nexus/pocket/CLAUDE.md`.
+
 **A ordem do menu** (22/12/2026, a lista do dono: "Refaz a ordem no nexus"): Sala de controle, Análise das usinas, Análise
 de inversores, Visão gerencial, Validação de dados, Limitações de potência, Rondas de Trackers, Comentários e Quadro da
 equipe. Mora na `_ORDEM_DO_MENU` de `__init__.py` (o mesmo jeito da torre COS), separada do mapa da porta única, cuja ordem

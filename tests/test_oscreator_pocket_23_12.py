@@ -9,7 +9,7 @@ import json
 import pytest
 from test_oscreator_solic_engenharia import JWT, USINA, api, cli  # noqa: F401  (fixture)
 
-from os_web import historico_recorte, lista_central, pocket_web as P, rotas, solic_ia as IA, solic_web as sw
+from os_web import historico_recorte, lista_central, pocket_web as P, rotas, rotas_acomp, solic_ia as IA, solic_web as sw
 
 USINA_2 = "Cliente Y - Usina Teste 2 - UF"
 ASSETS = [
@@ -75,6 +75,8 @@ def test_o_clone_aberto_pelo_current_app_ve_as_chaves_do_nexus(monkeypatch):
     app = create_app({"NEXUS_SECRET_KEY": "k", "NEXUS_SENHA_ADMIN": "s", "ANTHROPIC_API_KEY": "sk-ant-teste"})
     for gancho in ("CHAVE", "LIBERADO", "REGISTRAR"):
         monkeypatch.setattr(IA, gancho, None)
+    # abrir o clone aponta a pasta de dados deste PC; sem devolver, o quadro de Garantias dos testes seguintes lia a cópia de verdade
+    monkeypatch.setitem(rotas_acomp._DISCO, "pasta", rotas_acomp._DISCO["pasta"])
     with app.app_context():
         clone = ponte.clone(current_app)
     with clone.test_request_context("/"):
@@ -185,6 +187,16 @@ def test_so_as_da_pessoa_e_quem_grava_esquece_a_lista(sols):
 @pytest.mark.parametrize("busca, ids", [("tracker", 8), ("20011", 1), ("nao virou", 1), ("usina teste FUSIVEL", 12), ("nada disso", 0)])
 def test_a_busca_das_solicitacoes(sols, busca, ids):
     assert sols.get("/os/api/pocket/solicitacoes", query_string={"busca": busca}).get_json()["total"] == ids
+    assert sols.get("/os/api/pocket/solicitacoes", query_string={"busca": busca, "usina": "Usina Teste 1"}).get_json()["total"] == ids
+    assert sols.get("/os/api/pocket/solicitacoes", query_string={"busca": busca, "usina": "Usina Teste 2"}).get_json()["total"] == 0
+
+
+def test_duas_usinas_com_o_mesmo_nome_nao_misturam_as_solicitacoes(sols, monkeypatch):
+    """O nome curto se repete em dois clientes; a solicitação sem cliente gravado não some do filtro."""
+    linhas = [_sol(3), _sol(2, cliente="Cliente Y"), _sol(1, cliente="—")]
+    monkeypatch.setattr(api, "list_minhas_solicitacoes", lambda conta=None, limite=120: [dict(x) for x in linhas])
+    j = sols.get("/os/api/pocket/solicitacoes", query_string={"usina": "Usina Teste 1", "cliente": "Cliente X", "atualizar": "1"}).get_json()
+    assert [s["id"] for s in j["linhas"]] == ["3", "1"]
 
 
 def test_as_visoes_sao_as_do_os_creator(hist):
@@ -211,6 +223,18 @@ def test_a_busca_vale_antes_do_teto_de_2000(hist):
     assert r.chave != historico_recorte.Recorte(busca=r.busca).chave
     hist.get("/os/api/pocket/historico?busca=fu")
     assert not hist.lidos[-1][4]["recorte"]                # pouca letra: não gasta uma leitura do Fracttal
+
+
+def test_a_usina_em_foco_filtra_pelo_nome_exato(hist):
+    """27/12/2026: pelo texto, "Usina Teste 1" trazia a OS da Usina Teste 2 que tivesse um 1 no ativo ou no número."""
+    outra = _os(500, usina="Cliente X - Usina Teste 2 - UF", ativo="Inversor 1.1")
+    irma = _os(501, cliente="Cliente Y", usina="Usina Teste 1")                                  # o mesmo nome noutro cliente
+    hist.lista.linhas += [outra, irma]
+    j = hist.get("/os/api/pocket/historico", query_string={"usina": "Usina Teste 1", "cliente": "Cliente X"}).get_json()
+    r = hist.lidos[-1][4]["recorte"]
+    assert j["total"] == 71 and r and r.serve(_os(1)) and r.serve(_os(1, usina="Usina Teste 1")) and not r.serve(outra) and not r.serve(irma)
+    assert r.chave != P.Busca("", "Usina Teste 2", "Cliente X").chave                            # a lista guardada de uma não serve à outra
+    assert hist.get("/os/api/pocket/historico", query_string={"usina": "Usina Teste 2", "cliente": "Cliente X", "busca": "inversor"}).get_json()["total"] == 1
 
 
 def test_a_lista_que_nao_veio_diz_o_erro(hist, monkeypatch):
@@ -342,16 +366,9 @@ def test_o_pocket_abre_sem_moldura_e_o_computador_segue_no_inicio(logado):
     from nexus.torres import descobrir_torres
     torre = next(t for t in descobrir_torres() if t.id == "os")
     # o clique no ícone do menu recolhido abre a 1ª tela: no computador, continua o Início do OS Creator
-    assert torre.telas[-1].id == "pocket" and torre.telas[-1].nome == "OS Creator Pocket"
+    assert torre.telas[-1].id == "pocket" and torre.telas[-1].nome == "Nexus Pocket"
     r = logado.get("/t/os/pocket")
     h = r.get_data(as_text=True)
     assert r.status_code == 200 and "os-moldura" not in h and "oscreator-pocket.js" in h
     for txt in ("Solicitação", "Criar OS", "Histórico"):
         assert txt in h
-
-
-def test_quem_tem_uma_tela_do_os_creator_ve_o_pocket(logado):
-    from nexus.auth import setor_telas as ST
-    with logado.application.app_context():
-        assert "os/pocket" in ST.com_as_de_fora({"os/historico"})
-        assert "os/pocket" not in ST.com_as_de_fora({"campo/equipe"})

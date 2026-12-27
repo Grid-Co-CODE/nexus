@@ -13,13 +13,6 @@
 .pk-ico{flex:none;width:44px;height:44px;border:0;border-radius:var(--raio-controle);background:none;color:var(--tinta);font-size:22px;display:grid;place-items:center;cursor:pointer}
 #pk-voltar{margin:-7px 0 -7px -10px}
 
-/* as três partes: no celular, a barra de baixo; no computador, em cima do conteúdo */
-.pk-partes{display:flex;gap:24px}
-.pk-partes button{min-height:44px;padding:0;border:0;background:none;color:var(--mudo);font:500 16px/24px var(--font-sans);cursor:pointer}
-.pk-partes i{display:none}
-.pk-partes button[aria-selected="true"]{color:var(--tinta);font-weight:700}
-.pk-partes button[aria-disabled="true"],.pk-partes button[aria-disabled="true"] i{color:var(--fraco);cursor:default}
-
 .pk-corpo{flex:1;display:flex;flex-direction:column;gap:16px;padding-bottom:16px}
 .pk-fim{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-top:8px}
 
@@ -167,13 +160,7 @@
   body:not(:has(.abre-menu:checked)) .topo{position:relative}                /* aqui o topo sai com a rolagem: a altura é da ficha */
   .corpo{min-height:0}
   .pk{min-height:calc(var(--alto,100dvh) - 76px)}                /* os 56 px do topo e os 20 px do conteúdo */
-  .pk-partes{order:3;position:sticky;bottom:0;z-index:5;gap:0;margin:0 -16px;padding-bottom:env(safe-area-inset-bottom);background:var(--fundo);border-top:1px solid var(--linha)}
-  .pk-partes button{flex:1;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;line-height:18px}
-  .pk-partes i{display:block;font-size:24px}
-  .pk-partes button[aria-selected="true"] i{color:var(--verde-texto)}
-  .pk-partes button[aria-disabled="true"] i{color:var(--fraco)}
-  .pk-partes button:focus-visible{outline-offset:-4px}
-  .pk--teclado .pk-partes,.pk--teclado .pk-fim>.gc-btn--fantasma{display:none}
+  .pk--teclado .pk-fim>.gc-btn--fantasma{display:none}
   .pk--teclado .pk-texto{min-height:88px}
   body:has(.pk--teclado) .topo{display:none}
   .pk--teclado{min-height:calc(var(--alto,100dvh) - 20px)}

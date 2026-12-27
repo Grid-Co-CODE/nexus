@@ -51,13 +51,11 @@ class Tela:
     # torre no menu vira o link dela (`montar_menu`, chave `capa`). A permissão em Base › Acessos não muda; quem não a tem
     # vê a torre como as outras (o clique só abre e fecha os itens)
     capa: bool = False
-    # a tela que acompanha a torre (23/12/2026, o OS Creator Pocket, a versão de celular das mesmas telas): quem tem
-    # qualquer outra tela da torre a vê sem marca, como a de fora de um relatório (`auth/setor_telas.com_as_de_fora`)
-    com_a_torre: bool = False
-    # a tela que só aparece no menu do CELULAR (25/12/2026, o OS Creator Pocket; Levi: "ele deve ficar visível só na visão do
-    # celular, tá? Não deve ficar aparecendo no [OS Creator] normal"): a largura decide, no CSS (`li.so-celular`). O endereço
-    # abre em qualquer lugar
-    so_celular: bool = False
+    # a tela que mostra OUTRAS noutro formato (27/12/2026, o Nexus Pocket, a versão de celular): não se marca em Base →
+    # Acessos nem é item da torre; abre para quem tem uma das telas daqui, "torre/tela", ou "torre/" para qualquer uma dela
+    # (`auth/setor_telas.pode`). Até 27/12/2026 a chave dela entrava no acesso da pessoa, e quem só tem as Rondas ganharia a
+    # torre inteira do OS Creator junto
+    acompanha: tuple[str, ...] = ()
     # a tela da visão do técnico (25/12/2026, a torre `tecnico`): só no menu do técnico e do administrador no Modo técnico, e
     # só o setor Técnicos de campo a marca em Base › Acessos. Toda rota dela recorta pela pessoa da sessão
     do_tecnico: bool = False

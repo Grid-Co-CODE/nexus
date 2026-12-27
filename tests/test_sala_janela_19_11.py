@@ -125,7 +125,7 @@ def test_o_entrar_dentro_da_sala_roda_no_node(cliente):
 const casos = {};
 function roda(nome, monta) {
   const r = {trocou: null, sala: null, classe: []};
-  const self = {}, topo = {location: {pathname: "/t/performance/sala-de-controle", search: "?u=1",
+  const self = {}, topo = {location: {pathname: "/t/performance/sala-de-controle", search: "?u=1", hash: "",
     replace: u => { r.trocou = u; }}};
   const sala = monta(r, topo, self);
   self.top = topo; self.self = self; self.parent = sala || topo;

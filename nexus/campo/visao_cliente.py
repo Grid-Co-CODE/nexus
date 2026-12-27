@@ -431,6 +431,7 @@ def opcoes_de_cliente(grupos: dict[int, list], nome_cliente: dict) -> list[tuple
 
 # ── a leitura do tempo real pela ponte só de leitura (o único pedido à plataforma desta tela) ─────────────────────────
 TR_VALIDADE_S = 120
+TR_TEMPO_S = 20            # a rota serve o que já está montado: quem não responde em 20 s não segura a trava de todos (eram 150)
 _TR = {"t": 0.0, "dados": None, "erro": ""}
 
 
@@ -448,7 +449,8 @@ def _em_brasilia(linha: dict) -> dict:
 
 
 def ler_tempo_real(cfg) -> dict:
-    """{"usinas": [as linhas do tempo real], "cache_ts", "idade_s", "erro", "montando"} pela ponte só de leitura (`X-Nexus-Leitura`:
+    """{"usinas": [as linhas do tempo real, cada uma com o `fonte_id` do grupo dela], "cache_ts" (a montagem: trackers e ETM),
+    "strings_ts" (o recálculo da cor), "idade_s", "erro", "montando"} pela ponte só de leitura (`X-Nexus-Leitura`:
     a plataforma serve o que já montou e não fala com a API PV; o `force` nunca vai). Guardado 2 min: a Entrada da
     plataforma é refeita de 30 em 30 min. Sem a ponte configurada, ou sem resposta: `erro` e nenhuma usina (a tela diz
     "sem leitura", nunca parada). `montando`: a plataforma reiniciou e ainda não montou a leitura (`aquecendo`): responde
@@ -461,20 +463,22 @@ def ler_tempo_real(cfg) -> dict:
         if _TR["dados"] is not None and _t.monotonic() - _TR["t"] < TR_VALIDADE_S:
             return _TR["dados"]
         url, token = cfg.get("NEXUS_PLATAFORMA_URL"), cfg.get("NEXUS_PLATAFORMA_TOKEN")
-        out = {"usinas": [], "cache_ts": "", "idade_s": None, "erro": "", "montando": False}
+        out = {"usinas": [], "cache_ts": "", "strings_ts": "", "idade_s": None, "erro": "", "montando": False}
         if not url or not token:
             out["erro"] = "o tempo real da plataforma não está ligado neste servidor"
         else:
             try:
-                r = ponte.enviar(**ponte.montar_pedido(url, token, "GET", "/api/entrada/tempo-real", [], None, None))
+                pedido = ponte.montar_pedido(url, token, "GET", "/api/entrada/tempo-real", [], None, None)
+                r = ponte.enviar(**dict(pedido, timeout=TR_TEMPO_S))
                 ok = {str(k).lower(): v for k, v in r.headers.items()}.get("x-nexus-leitura-ok") == "1"
                 if r.status_code != 200 or not ok:
                     out["erro"] = f"a plataforma respondeu {r.status_code} ao tempo real"
                 else:
                     d = r.json()
-                    out.update(usinas=[_em_brasilia(u) for g in d.get("grupos") or [] for u in g.get("usinas") or []
-                                       if isinstance(u, dict)],
-                               cache_ts=str(d.get("cache_ts") or ""), idade_s=d.get("idade_s"),
+                    out.update(usinas=[dict(_em_brasilia(u), fonte_id=str(g.get("fonte_id") or ""))
+                                       for g in d.get("grupos") or [] for u in g.get("usinas") or [] if isinstance(u, dict)],
+                               cache_ts=str(d.get("cache_ts") or ""), strings_ts=str(d.get("strings_ts") or ""),
+                               idade_s=d.get("idade_s"),
                                montando=bool(d.get("aquecendo")))
             except Exception as e:      # noqa: BLE001 — sem o tempo real, a tela segue com "sem leitura"
                 out["erro"] = f"o tempo real não respondeu ({type(e).__name__})"

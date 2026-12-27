@@ -527,9 +527,10 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   medida abre sem a tabela. Prova: `tests/test_raio_x_quem_prende_27_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
-  recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator e a pré-carga não contam. O
-  resto do Nexus nunca fica sem thread por causa dele. Separar o OS Creator num serviço próprio pediria a T.I. (serviço e
-  Caddy); o teto dá o mesmo efeito sem ela. O 503 nasce antes do Flask, então o uso das telas (`casca/uso_os.py`) não o vê
+  recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator, a pré-carga e o Nexus Pocket
+  (`/t/os/pocket`, que lê outras áreas) não contam; as `/os/api/pocket/*` contam. O resto do Nexus nunca fica sem thread por
+  causa dele. Separar o OS Creator num serviço próprio pediria a T.I. (serviço e Caddy); o teto dá o mesmo efeito sem ela. O
+  503 nasce antes do Flask, então o uso das telas (`casca/uso_os.py`) não o vê
   pelos ganchos do pedido: o `uso_os.ligar` pendura `uso_os.recusado` em `Teto.ao_recusar` (por isso liga DEPOIS do teto), e
   `teto_os.do_os_creator(environ)` é a régua única de "pedido do OS Creator" (do teto e do uso).
 - **No OS Creator** (README da torre, 14/10/2026): a tela inicial não espera mais o selo do Fracttal, e as contagens da
@@ -719,7 +720,8 @@ gravar=True)`); o `create_app`, o PC e os testes seguem sem ele.
   falha da medição vai ao log em debug.
 - **Toda rota do Flask marca a origem do contador do Fracttal** (`fracttal_conta.origem(rota normalizada)`), e a marca sai
   no `teardown`, mesmo se o pedido quebrar (senão a thread do waitress levaria a rota ao pedido seguinte). Já o uso só
-  mede `/os/*` e `/t/os/*` de quem entrou (`teto_os.do_os_creator`: sem os estáticos, a pré-carga e quem não tem sessão).
+  mede `/os/*` e `/t/os/*` de quem entrou (`teto_os.do_os_creator`: sem os estáticos, a pré-carga, a página do Nexus Pocket e
+  quem não tem sessão).
 - **Rota normalizada** (`normalizar_rota`): sem a query; segmento só de dígitos vira `<n>` (`/os/os/16995` → `/os/os/<n>`)
   e id opaco (uuid, hex de 8 ou mais, `s` + hex, token de `token_urlsafe` com dígito) vira `<id>`. Palavra de rota não
   muda: `tests/test_casca_uso_os.py::test_nenhuma_palavra_de_rota_vira_id` varre todo trecho fixo das rotas do Nexus e
@@ -1066,11 +1068,12 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   como as outras, e quem só tem ela vê a torre sem itens. Na barra de ícones não há link dentro do símbolo: o clique segue o
   `data-primeira`, que é o endereço da capa (`data-capa`). O clique abre os itens dela na hora, sem esperar a página nova, e
   mostra a barra de 0 a 100% (25/12/2026, `static/os-abertura.js`; `nexus/torres/oscreator/README.md`, "A abertura").
-- **Tela que vem com a torre (23/12/2026, o OS Creator Pocket).** `Tela.com_a_torre`: quem tem qualquer tela da torre
-  liberada vê esta também, sem marcá-la (`com_as_de_fora`). É para o mesmo recurso noutro formato, não para tela nova.
-- **Tela só do celular no menu (25/12/2026, o OS Creator Pocket).** `Tela.so_celular`: o item sai no HTML com a classe
-  `so-celular`, que o CSS esconde acima de 820 px (o servidor não sabe a largura), e a busca do menu também não o conta ali.
-  O endereço abre em qualquer lugar.
+- **Tela que mostra outras noutro formato (27/12/2026, o Nexus Pocket).** `Tela.acompanha`: não se marca em Base → Acessos nem
+  é item da torre; abre para quem tem uma das telas da lista ("torre/tela", ou "torre/" para qualquer uma dela). A chave dela
+  nunca entra no acesso da pessoa: `os/pocket` ali abriria o OS Creator inteiro. No lugar do `com_a_torre` e do `so_celular`.
+- **O Nexus Pocket no menu (27/12/2026).** Item próprio embaixo do Início, só até 820 px (`.item-pocket`, no HTML pelo contexto
+  `pocket`; o `!important` é pela barra de ícones, que põe `display:flex` com mais força). Com ele aberto nenhuma área se abre.
+  A busca do menu o acha por "nexus", "pocket" e "celular".
 - **Tela que o administrador tem no Início (14/12/2026, a Visão gerencial).** `Tela.no_inicio` tira o item do menu e
   da busca do menu de quem vê tudo (`montar_menu` com `liberadas` None); com a tela aberta a casca acende o Início e não
   abre a torre (`torres.tela_no_inicio` -> `inicio_aceso`, `base.html`). O setor que a tem marcada segue com o item, e
@@ -1826,6 +1829,10 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
   CR, e o cabeçalho saía `//outro.site/x` (na raiz, a pessoa entrava com a senha do Fracttal e caía num site de fora;
   debaixo do /nexus o prefixo escondia). LF e CR davam 500. Prova: `tests/test_auth_next.py`, nos dois modos. O
   `_login_next` da plataforma tinha a mesma régua (o lado de lá se alinha à parte).
+- **O `#` do endereço no login (27/12/2026).** O navegador não manda ao servidor o que vem depois do `#`: o link de uma tela do Nexus Pocket
+  (`/t/os/pocket#tempo?u=12`) voltava do login no início dele. O `entrar.html` junta o `#` ao `next` de cada caminho de entrada
+  (`entrar-destino`), e o pop-up e a troca para a janela inteira também o levam. Vale para toda tela do Nexus; quem confere o destino
+  segue sendo o `next_seguro`.
 - **`[hidden]{display:none!important}`** no CSS: um `display:flex` vencia o `hidden` e o filtro "não filtrava" (01/10).
   Visível se confere pela geometria (`getBoundingClientRect`), não pelo atributo.
 - **`<html data-nexus>`** + script anti-moldura: o OS Creator embutido não pode abrir o Nexus dentro do iframe dele.

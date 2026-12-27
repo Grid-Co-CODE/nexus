@@ -503,10 +503,20 @@ def com_as_de_fora(telas: set[str]) -> set[str]:
         if decl and decl.dentro_de and chave(torre_id, decl.dentro_de) not in out:
             out.add(chave(torre_id, decl.dentro_de))
             falta.append(chave(torre_id, decl.dentro_de))
-    # a que acompanha a torre (`Tela.com_a_torre`, 23/12/2026): o OS Creator Pocket, de quem já tem uma tela do OS Creator
-    com_tela = {t.partition("/")[0] for t in out}
-    out |= {chave(t.id, s.id) for t in torres.values() if t.id in com_tela for s in t.telas if s.com_a_torre}
-    return out
+    # a que acompanha outras (`Tela.acompanha`) não é marca de ninguém: a gravada antes de 27/12/2026 não vale sozinha
+    return {k for k in out if not acompanha(k)}
+
+
+def acompanha(k: str) -> tuple[str, ...]:
+    """As telas que a tela `k` mostra noutro formato (`Tela.acompanha`, o Nexus Pocket); vazio nas outras."""
+    torre_id, _, tela_id = k.partition("/")
+    return next((s.acompanha for t in current_app.extensions.get("nexus_torres", []) if t.id == torre_id
+                 for s in t.telas if s.id == tela_id), ())
+
+
+def tem_alguma(telas: set[str], de: tuple[str, ...]) -> bool:
+    """A pessoa tem uma das telas de `de` ("torre/tela", ou "torre/" para qualquer uma da torre)?"""
+    return any(t == d or (d.endswith("/") and t.startswith(d)) for t in telas for d in de)
 
 
 def telas_do_email(cfg, email: str) -> set[str]:
@@ -552,9 +562,9 @@ TELAS_DA_PAGINA_DA_OS = ("engenharia/equipe", "performance/equipe", "chamados/ga
 
 
 def pode(caminho: str, telas: set[str]) -> bool:
-    """O caminho abre para quem tem estas telas? A tela segue a marca dela; o resto da torre (dados, sub-rotas), quem tem
-    ao menos uma tela da torre; o OS Creator em /os/ (fora as ações /os/_nexus/), quem tem uma tela da torre OS; o
-    resto, sim."""
+    """O caminho abre para quem tem estas telas? A tela segue a marca dela (a que acompanha outras, a marca delas); o resto da
+    torre (dados, sub-rotas), quem tem ao menos uma tela da torre; o OS Creator em /os/ (fora as ações /os/_nexus/), quem tem
+    uma tela da torre OS; o resto, sim."""
     if caminho.startswith("/os/") and not caminho.startswith("/os/_nexus/"):
         return any(t.startswith("os/") for t in telas)
     if PAGINA_DA_OS.match(caminho):
@@ -563,7 +573,8 @@ def pode(caminho: str, telas: set[str]) -> bool:
     if torre_id is None or torre_id in TORRES_EXTINTAS:
         return True
     if tela:
-        return tela in telas
+        de = acompanha(tela)
+        return tem_alguma(telas, de) if de else tela in telas
     return any(t.startswith(torre_id + "/") for t in telas)
 
 

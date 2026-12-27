@@ -113,7 +113,7 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
             return descendentes_de(t, pai)
 
         telas = [{"id": s.id, "nome": s.nome, "url": f"/t/{t.id}/{s.id}", "pronta": f"/t/{t.id}/{s.id}" in prontas,
-                  "pergunta": s.pergunta, "so_celular": s.so_celular,
+                  "pergunta": s.pergunta,
                   "filhas": [f"/t/{t.id}/{f.id}" for f in descendentes(s.id)],
                   # o item acende também nas sub-rotas dele e das telas por dentro (09/12/2026: o Satélite, em
                   # /t/performance/etm/satelite, acende a Validação de dados; desde 22/12/2026 vale para todo item: as
@@ -122,7 +122,7 @@ def montar_menu(torres: list[Torre], torre_atual: str | None, prontas: frozenset
                   "dentro": [{"nome": f.nome, "url": f"/t/{t.id}/{f.id}", "pergunta": f.pergunta,
                               "pronta": f"/t/{t.id}/{f.id}" in prontas}
                              for f in descendentes(s.id) if ve(t, f)]}
-                 for s in t.telas if not s.dentro_de and not s.capa and ve_o_item(t, s)
+                 for s in t.telas if not s.dentro_de and not s.capa and not s.acompanha and ve_o_item(t, s)
                  and not (s.no_inicio and liberadas is None)]
         # a tela que o clique no nome da torre abre (`Tela.capa`, 23/12/2026, o Início do OS Creator): não é item. Quem só
         # tem ela liberada segue vendo a torre

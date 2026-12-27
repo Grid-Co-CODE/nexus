@@ -69,7 +69,7 @@
   </button>
   <a class="marca" href="{{ raiz }}/">
     <img src="{{ url_for('static', filename='grid-h-branco.png') }}" alt="Grid Co.">
-    <span class="marca-nexus">Nexus</span>
+    <span class="marca-nexus">Nexus{% block marca_sufixo %}{% endblock %}</span>
   </a>
   {# o vão que empurra o resto do topo para a direita (era o "Setor:", que foi para o menu da conta em 03/11/2026) #}
   <span class="topo-espaco"></span>
@@ -388,6 +388,10 @@
     <a class="item-inicio" href="{{ raiz }}/" {% if caminho == '/' or inicio_aceso %}aria-current="page"{% endif %} title="Início">
       <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-house"></i><span>Início</span>
     </a>
+    {# o Nexus de celular (27/12/2026): só no celular, porque no computador as telas são estas mesmas, inteiras #}
+    {% if pocket %}<a class="item-inicio item-pocket" href="{{ raiz }}{{ pocket }}" {% if caminho == pocket %}aria-current="page"{% endif %} title="Nexus Pocket">
+      <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-device-mobile"></i><span>Nexus Pocket</span>
+    </a>{% endif %}
     {% macro conta_menu(n) %}<b class="menu-conta" title="{{ n }} esperando você">{{ n if n < 100 else '99+' }}<span class="sr-only"> esperando você</span></b>{% endmacro %}
     {% for t in menu %}
     {# Verde = a torre já tem tela com conteúdo (progresso, Levi 04/10/2026). #}
@@ -406,7 +410,7 @@
       </summary>{% endif %}
       <ul{% if minha_barra == 'icones' %} data-nome="{{ t.nome }}"{% endif %}>
         {% for s in t.telas %}
-        <li{% if s.so_celular %} class="so-celular"{% endif %}{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
+        <li{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>

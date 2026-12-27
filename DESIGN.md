@@ -13,7 +13,7 @@ arquivo diz quais usar, para quê e as regras que os testes cobram. Regra mudou:
   Cor nova = token novo nos DOIS blocos do `nexus.css`, com o valor do escuro e o do claro. `tests/test_tema.py` cobra.
 - **Sem emoji na interface.** Severidade é cor e palavra juntas ("Agir agora" em vermelho, nunca só a bolinha).
 - **Tudo em pt-BR**, inclusive comentários, `title` e `aria-label`.
-- **Sem animação decorativa**; `prefers-reduced-motion` desliga toda transição.
+- **Sem animação decorativa**; `prefers-reduced-motion` desliga toda transição. A exceção é a abertura do Nexus Pocket, pedida pelo Levi.
 - **No claro nada esmaece por opacidade** (linha concluída, cartão cancelado): vira `--superficie-2` com texto `--mudo`,
   porque a opacidade derrubava o contraste a 2,4–3,5:1 no branco.
 - **Verde Grid é superfície, não texto, no claro:** o `#a9db21` dá 1,6:1 no branco. Texto verde é sempre `--verde-texto`.
@@ -113,6 +113,9 @@ Número em coluna ou em cartão leva `.gc-num` (algarismos de largura igual). As
   - tabela em que só a 1ª coluna cabe: `cn-tab cn-tab--cartao` faz de cada linha um cartão, e o `data-rot` da célula é o
     rótulo que o cabeçalho escondido deixou de dizer (Colaboradores, Acionamentos).
   A tela que usa `zoom` para diminuir a letra no computador volta a `zoom:1` aqui. O que se toca numa tabela tem 36px.
+- **O Nexus Pocket (27/12/2026)** é a versão de celular à parte, com o desenho dela: linhas finas de ponta a ponta, sem cartão fora
+  do início, e os tokens `--np-*` do `nexus.css` nos dois temas. O movimento dela sai do JavaScript (`element.animate`), e não do
+  CSS, que o navegador zera quando as animações do Windows estão desligadas (é o caso do PC do Levi). A regra em `nexus/pocket/CLAUDE.md`.
 - **De 821 a 1180px:** o menu estreita (196px) e o setor do topo encolhe.
 - **Até 1180px:** o botão de tema mostra só o ícone.
 - **A prova é a 375px:** nenhuma rolagem lateral da página (tabela larga rola dentro da própria caixa).

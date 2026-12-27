@@ -11,6 +11,7 @@ from functools import lru_cache
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from .. import pocket as nexus_pocket
 from ..auth import destino_seguro, setor_telas
 from ..prefixo import na_raiz, raiz
 from ..torres import montar_menu, tela_no_inicio, telas_com_conteudo
@@ -153,6 +154,9 @@ def _painel_do_responsavel() -> str:
         return na_raiz("/t/campo/responsaveis")
     except Exception:       # noqa: BLE001 — o Início não quebra por causa do atalho
         return ""
+
+
+_POCKET = "/t/os/pocket"
 
 
 def _torres_da_pessoa() -> list:
@@ -1207,7 +1211,8 @@ def instalar_contexto(app) -> None:
         # a tela que o administrador tem no Início dele (14/12/2026, a Visão gerencial: saiu do menu do Comando): com ela
         # aberta quem acende é o Início, e o Comando não abre sozinho com nenhum item aceso
         inicio_aceso = bool(a["tudo"]) and tela_no_inicio(app.extensions["nexus_torres"], request.path)
-        if inicio_aceso:
+        # o Nexus Pocket (27/12/2026) é um item à parte, embaixo do Início: com ele aberto nenhuma área se abre
+        if inicio_aceso or request.path == _POCKET:
             torre_atual = None
         menu = montar_menu(app.extensions["nexus_torres"], torre_atual, _telas_prontas(app),
                            None if a["tudo"] else a["telas"],
@@ -1229,6 +1234,8 @@ def instalar_contexto(app) -> None:
             "minha_barra": barra,
             "minha_paleta": personaliza.paleta(),
             "inicio_aceso": inicio_aceso,
+            # o Nexus Pocket no menu do celular: o endereço, para quem tem alguma opção dele
+            "pocket": _POCKET if nexus_pocket.areas() else "",
             # o setor da pessoa, no topo (Base → Acessos → Pessoas e setores); o administrador sem setor não mostra nada
             "setor": a["setor"],
             "caminho": request.path,

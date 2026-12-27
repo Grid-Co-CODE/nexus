@@ -44,7 +44,7 @@ def historico():
     modo, conta = P.VISOES.get(request.args.get("visao") or "criadas", P.VISOES["criadas"])
     hoje = trad.agora_brt().date()
     de, ate = (hoje - dt.timedelta(days=P.DIAS_HISTORICO)).isoformat(), hoje.isoformat()
-    busca = P.Busca(request.args.get("busca") or "")
+    busca = P.Busca(*(request.args.get(c) or "" for c in ("busca", "usina", "cliente")))
     lista, linhas, _info, erro = rotas.ler_lista(modo, conta, None, de, ate, None, forcar=request.args.get("atualizar") == "1",
                                                  mudou=request.args.get("mudou") == "1",
                                                  central=lista_central.periodo_valido(de, ate), recorte=busca)
@@ -62,7 +62,8 @@ def _pagina() -> int:
 def solicitacoes():
     """O que a pessoa pediu ao PCM, e se virou OS. A solicitação à Performance e à Engenharia já nasce como OS: está nas OS."""
     linhas = rotas_solic.minhas(P.MAX_SOLICITACOES, forcar=request.args.get("atualizar") == "1")
-    return jsonify(P.pagina_solic(linhas, request.args.get("busca") or "", _pagina()))
+    return jsonify(P.pagina_solic(linhas, request.args.get("busca") or "", _pagina(), request.args.get("usina") or "",
+                                  request.args.get("cliente") or ""))
 
 
 @bp.route("/api/solic/ia/os", methods=["POST"])
