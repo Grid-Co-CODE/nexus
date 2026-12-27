@@ -125,7 +125,9 @@ def situacao(tr: dict | None, agora: datetime) -> dict:
     if st == "sem_producao":            # vale com a leitura velha também: ela para de mandar porque parou
         return dict(s, chave="abaixo", grau="parada", parados=ditos, nota="Usina parada")
     if st not in ("ok", "atencao", "critico") or s["idade_min"] is None or s["idade_min"] > VELHA_MIN:
-        nota = ("O supervisório parou de mandar dado. Pode ser a comunicação da usina." if st == "sem_comm"
+        # a SunOp pausada (domingo, teto do dia; 27/12/2026): quem parou foi a leitura da Performance, não a usina
+        nota = ("Leitura pausada hoje." + (f" Última leitura: {s['lido']}." if s["lido"] else "") if tr.get("fonte_pausada")
+                else "O supervisório parou de mandar dado. Pode ser a comunicação da usina." if st == "sem_comm"
                 else f"Última leitura às {s['lido']}." if s["lido"] else NAO_TROUXE)
         return dict(s, nota=nota)
     ativas, esp, off, total = (_num(tr.get(k)) for k in ("strings_ativas", "str_esp", "inv_off", "qtd_inversores"))

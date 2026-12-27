@@ -79,6 +79,9 @@ def status_da_usina(tr: dict | None, hoje: date | None = None) -> dict:
     if st == "ok" and causa.lower().startswith("sem sol"):
         rot, tom, peso = SEM_SOL
         chave = "sem_sol"
+    elif st == "sem_comm" and tr.get("fonte_pausada"):     # a leitura é que está pausada (a SunOp no domingo), não a usina
+        rot, tom, peso = SEM_LEITURA
+        chave = "sem_leitura"
     else:
         rot, tom, peso = STATUS.get(st, (st or "sem leitura", "neutro", 1))
         chave = {"sem_producao": "parada", "desligada": "parada", "sem_comm": "sem_com", "critico": "perda",

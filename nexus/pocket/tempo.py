@@ -17,7 +17,7 @@ _BRT = timezone(timedelta(hours=-3))
 SEV = {"sem_producao": 0, "critico": 1, "atencao": 2, "desligada": 2, "sem_comm": 3, "ok": 5, "sem_sol": 5}
 ALERTA = ("sem_producao", "critico", "atencao", "sem_comm")
 FORA_DA_SALA = frozenset({"salenergia"})            # a Sala esconde esta fonte (sala_controle.html, `FORA_DA_SALA`): nunca tem leitura
-DE_AGORA = ("status", "causa", "strings_faltando", "ultima_leitura", "via_cos", "fonte_sem_resposta", "tabela_de")
+DE_AGORA = ("status", "causa", "strings_faltando", "ultima_leitura", "via_cos", "fonte_sem_resposta", "fonte_pausada", "tabela_de")
 _RX_PARADA = re.compile(r"(\d+)/(\d+) inversores parados")
 LINHA_MAX = 90            # o motivo da usina desligada é texto livre de quem a marcou, com até 300 caracteres na plataforma
 
@@ -80,6 +80,8 @@ def texto(u, agora: datetime, plantas=()) -> str:
         if u.get("fonte_sem_resposta"):
             return "A fonte não respondeu agora"
         lido = _hora(u.get("ultima_leitura"), agora)
+        if u.get("fonte_pausada"):                  # "SunOp pausada (domingo)": ninguém leu a usina, ela não calou
+            return u["fonte_pausada"] + (f", última leitura {lido}" if lido else "")
         return f"Sem leitura desde {lido}" if lido else "Sem leitura"
     if st == "sem_producao":
         m = _RX_PARADA.search(causa)
@@ -148,7 +150,9 @@ def _linha(us: list[dict], agora: datetime) -> dict:
             if not p.get("velha"):
                 y.update(st=situacao(p), texto=texto(p, agora),
                          lido=_cos(p).get("lido") if _cos(p) else _hora(p.get("ultima_leitura"), agora))
-    if _depois(causa) and not ruins and (st == "sem_comm" or st == "desligada" and x["texto"] != _depois(causa)):
+    if st == "sem_comm" and u.get("fonte_pausada"):     # quem parou foi a leitura da Performance (a SunOp no domingo): não é alerta
+        x["pausada"] = True
+    elif _depois(causa) and not ruins and (st == "sem_comm" or st == "desligada" and x["texto"] != _depois(causa)):
         x["det"] = _depois(causa)
     return x
 
@@ -178,7 +182,7 @@ def montar(usinas_tr: list[dict], b, nomes, agora: datetime) -> dict:
     ordem = lambda x: (SEV[x["st"]], -x["sf"], x["trk_os"] - x["trk"], x["nome"].casefold())
     linhas.sort(key=ordem)
     soltas.sort(key=ordem)
-    n = {k: sum(x["st"] == k for x in linhas + soltas) for k in SEV}
+    n = {k: sum(x["st"] == k and not x.get("pausada") for x in linhas + soltas) for k in SEV}
     return {"usinas": linhas, "sem_ligacao": soltas,
             "contagens": dict(n, alerta=sum(n[k] for k in ALERTA), total=len(linhas) + len(soltas))}
 

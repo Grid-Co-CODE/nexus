@@ -139,6 +139,10 @@ def test_o_motivo_em_uma_linha():
         "1 de 12 inversores parados · 8 strings abaixo do esperado · 4 trackers parados · 3 chamados abertos"
     t = tr(status="sem_comm")
     assert P.motivo(t, P.situacao(t, AGORA), 0).startswith("O supervisório parou de mandar dado")
+    # com a SunOp pausada (domingo, teto do dia) quem parou foi a leitura da Performance: não acusa a comunicação da usina
+    t = tr(status="sem_comm", lido="2026-12-10 23:38:00", fonte_pausada="SunOp pausada (domingo)")
+    s = P.situacao(t, AGORA)
+    assert (s["chave"], P.motivo(t, s, 0)) == ("sem_leitura", "Leitura pausada hoje. Última leitura: 10/12 23:38.")
     assert P.motivo(None, P.situacao(None, AGORA), 1) == \
         "A plataforma não trouxe esta usina agora. · 1 chamado aberto"
 

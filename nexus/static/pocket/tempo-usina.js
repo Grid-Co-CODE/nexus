@@ -128,7 +128,7 @@
   function telaInversores(t, x, u, onde, conta) {
     var o = lerInversores(u);
     function pinta(d, quieto) {
-      var a = avaliar(u, d), R = a.R, U = a.U;
+      var a = avaliar(u, d), R = a.R, U = a.U, A = C.abaInversores([R]);
       function grupo(nome, L, tom) {
         return L.length ? [NP.sec(nome, L.length, tom), NP.comMais(L.map(function (i) {
           return umInversor(i, R.cheia, {a: "tempo", u: t.r.u, det: u.pid + "~" + i.id}, i.sit.nota.indexOf(nome) ? i.sit.nota : "");      // "Sem geração agora" já está no título do grupo
@@ -136,7 +136,7 @@
       }
       conta(d);
       NP.por(onde, NP.leituraDas(C.horaDaLeitura(U), function () { NP.reler(this, o.chave, function () { return o.pedir(U.min > 15 || !!d.sem_tabela); }, pinta); }), U.aviso && NP.aviso(U.aviso),
-        U.inv.length ? [grupo("Com alerta", R.alerta, C.abaInversores([R]).tom || "semcom"), grupo("Gerando", R.gerando, "ok"), grupo(a.noite ? "Sem sol" : "Sem geração", R.parado)]
+        U.inv.length ? [grupo(x.pausada && A.texto === "Sem leitura" ? A.texto : "Com alerta", R.alerta, A.tom || "semcom"), grupo("Gerando", R.gerando, "ok"), grupo(a.noite ? "Sem sol" : "Sem geração", R.parado)]
           : NP.vazio(!d.sem_tabela ? "A fonte não trouxe os inversores desta usina." : R.noite ? "Sem sol agora. A leitura dos inversores volta ao amanhecer."
             : "Sem leitura dos inversores agora. O botão Atualizar consulta a fonte e pode levar até um minuto."));
       if (quieto) return;

@@ -55,7 +55,10 @@ nova:** uma linha em `AREAS` (`nexus/pocket/__init__.py`) e outra em `TODAS` (`b
 - **Falta de leitura não é defeito do equipamento,** e não pode virar "Com alerta" com o botão de criar OS. Três casos parecem defeito e
   não são; o quarto, parecido, é. Todos em `tempo-contas.js`:
   - *A SunOp pausada* (todo domingo e no teto do dia): a usina inteira chega muda. O motivo vem no `sunop_pausa` da análise da estação ou
-    no `erro` do 502, e a aba diz "SunOp pausada". A pausa também não lê o dia que passou.
+    no `erro` do 502, e a aba diz "SunOp pausada". A pausa também não lê o dia que passou. Na lista ela vem da plataforma como
+    `sem_comm` com `fonte_pausada` (27/12/2026) e ganha `pausada`: tem a seção "Leitura pausada", com a hora da última leitura, e fica
+    fora do "N usinas com alerta", como na Sala. A que já estava muda antes da pausa vem sem a marca e segue contada. Aberta, ela
+    junta os inversores em "Sem leitura", e não em "Com alerta".
   - *A madrugada:* antes das 7h a GreenYellow e a Apolo respondem todos os trackers "parados", sem amplitude (128 de 128 às 2h33 de
     27/12/2026). Ninguém girou ainda: "Sem sol agora".
   - *A curva guardada de ontem:* a estação que ainda não leu hoje devolve a da véspera, com os sinais dela. A tela diz de que dia é e

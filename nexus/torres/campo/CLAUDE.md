@@ -2345,9 +2345,10 @@ hora prevista de chegada, pelo App) estão FORA.
     2 min): a plataforma serve o que já montou e não fala com a API PV (a SunOp é paga). A resposta sem o
     `X-Nexus-Leitura-Ok: 1` não vale. A leitura é uma só para a Visão do cliente, o App e o Nexus Pocket: por isso espera 20 s,
     e não 150 (a plataforma presa prendia os três), e devolve também o `fonte_id` e o `strings_ts` (a hora da cor; 27/12/2026). Usina que o
-    tempo real não traz é "Sem leitura", nunca parada. À noite a plataforma
-    manda status ok com a causa "Sem sol (fora da janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às
-    18:15, as 10 usinas da Athon). A última leitura de outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
+    tempo real não traz é "Sem leitura", nunca parada; a da SunOp pausada (`fonte_pausada`; 27/12/2026) também, e não "Sem
+    comunicação", que o cliente leria como defeito dele. À noite a plataforma manda status ok com a causa "Sem sol (fora da
+    janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às 18:15, as 10 usinas da Athon). A última leitura de
+    outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
     A RenoGrid (SolarEdge) manda a hora em UTC, com "Z" no fim: o `ler_tempo_real` a põe em Brasília para todas as telas.
   - Performance do mês: o Gerencial, a mesma linha da Visão do responsável (`meta.prod_kwh` e `meta_kwh`). O do cliente é
     a **soma** da geração sobre a soma da meta, não a média dos % (a usina grande pesa mais).
@@ -4669,8 +4670,10 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
   "Abaixo" em vermelho, "Atenção" em laranja. `parados` e `faltam` nulos juntos = a plataforma não julga agora: o Conferir do
   App depende disso.
 - **Sem dado não vira número:** sem a linha do tempo real, sem comunicação ou com a última leitura há mais de 60 min,
-  "Sem leitura" e fora da conta; à noite, "Sem sol". A parada vale com a leitura velha: ela para de mandar porque parou. Com o
-  `via_cos` (a fonte calou e o logger do COS lê a usina), a hora é a do COS. A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
+  "Sem leitura" e fora da conta; à noite, "Sem sol". Com a SunOp pausada (`fonte_pausada`: domingo, teto do dia; 27/12/2026) a
+  frase é "Leitura pausada hoje. Última leitura: 26/12 23:38.", e não a de que o supervisório parou: quem parou foi a leitura da
+  Performance. A parada vale com a leitura velha: ela para de mandar porque parou. Com o `via_cos` (a fonte calou e o logger do
+  COS lê a usina), a hora é a do COS. A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
   deixariam usina boa como sem leitura.
 - **Os chamados** são os de garantia em aberto (`nexus_chamados_abertos`, regravado aqui de 10 em 10 min), com as duas
   OS e a coluna do quadro; é a fila da analista de garantia (o "no nome dela" do Levi; o nome não vai ao código). A linha

@@ -56,6 +56,10 @@ def _p(pid, nome, status="ok", causa="Normal", **k):
     ("sem_comm", "Sem comunicação", {"ultima_leitura": "2026-12-27T07:05:00"}, "sem_comm", "Sem leitura desde 07:05"),
     ("sem_comm", "Sem comunicação", {"ultima_leitura": None}, "sem_comm", "Sem leitura"),
     ("sem_comm", "A API PV não respondeu agora · última leitura 09:50", {"fonte_sem_resposta": True}, "sem_comm", "A fonte não respondeu agora"),
+    # a Performance não leu a usina porque a SunOp está pausada (domingo, teto do dia): não é a usina que calou
+    ("sem_comm", "SunOp pausada (domingo) · última leitura 26/12 23:38",
+     {"fonte_pausada": "SunOp pausada (domingo)", "ultima_leitura": "2026-12-26 23:38:00"}, "sem_comm",
+     "SunOp pausada (domingo), última leitura 26/12 23:38"),
     ("sem_comm", "A API PV deixou de listar esta usina · última leitura em 20/12 16:10", {}, "sem_comm", "A fonte deixou de listar esta usina"),
     ("desligada", "Usina desligada · OS 12345 de religamento aberta", {}, "desligada", "OS 12345 de religamento aberta"),
     ("desligada", "Usina desligada", {}, "desligada", ""),
@@ -339,12 +343,37 @@ vm.runInThisContext("(function (window) {" + fs.readFileSync(%s, "utf8") + "})")
 """
 
 
+def _cena(d) -> dict:
+    js = Path(__file__).resolve().parent.parent / "nexus" / "static" / "pocket" / "tempo.js"
+    p = subprocess.run(["node", "-e", CENA % (json.dumps(d), json.dumps(str(js)))], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="sem o Node")
+def test_a_usina_da_sunop_pausada_nao_e_alerta(leitura):
+    """Todo domingo as usinas que só a SunOp lê entravam em "Sem comunicação" e somavam no "N usinas com alerta" do início: quem
+    parou foi a leitura da Performance, não a usina. A que calou de verdade segue contada."""
+    pausada = _u("Serra Alta", 21480, "sem_comm", "SunOp pausada (domingo) · última leitura 26/12 23:38",
+                 fonte_pausada="SunOp pausada (domingo)", ultima_leitura="2026-12-26 23:38:00")
+    muda = _u("Vale Claro", "9001", "sem_comm", "Sem comunicação", ultima_leitura="2026-12-24 09:12:00")
+    leitura.responde = Resposta(dict(ENTRADA, grupos=[{"fonte_id": "athon", "usinas": [pausada, muda]}]))
+    d, frase = T.lista(leitura.cfg), "SunOp pausada (domingo), última leitura 26/12 23:38"
+    assert {x["nome"]: (x["st"], x.get("pausada"), x["texto"]) for x in d["usinas"]} == {
+        "Serra Alta 1": ("sem_comm", True, frase), "Vale Claro": ("sem_comm", None, "Sem leitura desde 24/12 09:12")}
+    assert [d["contagens"][k] for k in ("sem_comm", "alerta", "total")] == [1, 1, 2]
+    assert not [x for x in d["usinas"] if x.get("det")]                     # o aviso da usina aberta é o texto, que já diz a pausa e a hora
+    r = _cena(d)
+    assert r["todas"] == {"v": 1, "d": "usina com alerta"} and r["depois"] == {"texto": "Leitura pausada", "tom": "semcom"}
+    assert r["uma"] == {"v": "Leitura pausada", "d": frase, "tom": "semcom", "texto": True}
+    mudas, pausadas = [x for x in r["lista"][-1] if x]
+    assert mudas == [["sec", "Sem comunicação", 1, "semcom"], [["Vale Claro", "Sem leitura desde 24/12 09:12", 42]]]
+    assert pausadas[0] == ["sec", "Leitura pausada", 1, "semcom"]
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="sem o Node")
 def test_o_cartao_a_folha_e_a_lista(leitura):
-    js = Path(__file__).resolve().parent.parent / "nexus" / "static" / "pocket" / "tempo.js"
-    p = subprocess.run(["node", "-e", CENA % (json.dumps(T.lista(leitura.cfg)), json.dumps(str(js)))], capture_output=True, text=True, encoding="utf-8", timeout=30)
-    assert p.returncode == 0, p.stderr
-    r = json.loads(p.stdout)
+    r = _cena(T.lista(leitura.cfg))
     texto = "1 inversor parado, 6 strings abaixo do esperado"
     assert r["antes"] is None and r["depois"] == {"texto": "Crítico", "tom": "critico"}
     assert r["todas"] == {"v": 1, "d": "usina com alerta"} and r["uma"] == {"v": "Crítico", "d": texto, "tom": "critico", "texto": True}

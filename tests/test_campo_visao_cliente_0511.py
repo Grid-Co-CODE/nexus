@@ -30,6 +30,8 @@ def test_o_status_para_quem_le():
     assert VC.status_da_usina(_tr("x", "sem_producao"))["tom"] == "critico"
     assert VC.status_da_usina(_tr("x", "atencao"))["rotulo"] == "Gerando com perda"
     assert VC.status_da_usina(_tr("x", "sem_comm"))["rotulo"] == "Sem comunicação"
+    pausada = VC.status_da_usina(dict(_tr("x", "sem_comm"), fonte_pausada="SunOp pausada (domingo)"))
+    assert (pausada["rotulo"], pausada["tom"], pausada["chave"]) == ("Sem leitura", "neutro", "sem_leitura")
     assert VC.status_da_usina(_tr("x", "critico"))["lido"] == "14:20"
     # a última leitura de outro dia leva a data (na bancada: "última leitura 22:43" era de ontem)
     assert VC.status_da_usina(_tr("x", "sem_comm", lida="2026-11-04 22:43:00"), date(2026, 11, 5))["lido"] == "04/11 22:43"

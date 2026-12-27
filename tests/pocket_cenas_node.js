@@ -197,6 +197,12 @@ var CENAS = {
     var n = 0, T = await abre("#tempo?u=1&aba=inversores", {"/api/sunop/plant/": function () { n++; return {fonte_strings: "SunOp", cache_ts: hora(n > 1 ? 0 : 95) + ":00", inversores: [Object.assign(inversor(1, 8), {active_power: n > 1 ? 90 : 12})]}; }});
     assert.ok(!/kW/.test(T.texto("np-corpo")), T.texto("np-corpo")); await T.espera(3200); eq(n, 2); assert.ok(/90/.test(T.texto("np-corpo")), T.texto("np-corpo"));
   },
+  async "a usina da SunOp pausada diz a pausa e não acusa inversor nenhum"() {
+    var frase = "SunOp pausada (domingo), última leitura 26/12 23:38", T = await abre("#tempo?u=1", {
+      "sala-de-controle/pocket": {lido: "10:40", montagem: "10:30", aviso: "", contagens: {alerta: 0, sem_sol: 0, ok: 0}, sem_ligacao: [], usinas: [{id: "1", nome: "Serra Um", st: "sem_comm", pausada: true, texto: frase, plantas: [{f: "athon", pid: "PL1", u: "Serra Um"}]}]},
+      "/api/sunop/plant/": {fonte_strings: "SunOp", cache_ts: "19:30:00", idade_s: 54600, retido: true, erro_releitura: "SunOp pausada (domingo)", inversores: [1, 3].map(function (k) { return Object.assign(inversor(k, 0), {active_power: 0, strings_ativas: 0, diferenca: -4, ultima_leitura: "2026-12-26 19:28"}); })}}), v;
+    await T.espera(200); v = T.texto("np-corpo"); assert.ok(v.indexOf(frase) >= 0 && /Sem leitura/.test(v) && !/Com alerta|sem corrente|Sem geração/.test(v), v); eq(T.pedidos("/api/sunop/plant/").length, 1);
+  },
   async "o cartão da entrada não mostra o número de outra usina"() {
     var T = await abre("#inicio?u=1", {"normalizacoes/pocket": function (op, q) { return new Promise(function (r) { setTimeout(r, q.get("usina") === "2" ? 300 : 1, ocorrencias(true, [{}, {}].slice(0, q.get("usina") === "2" ? 1 : 2))); }); }}, {sessao: {"nexus.pocket.aberto": "1"}});
     function v() { return T.no("np-cartoes").querySelector('[data-area="ocorrencias"]').querySelector(".np-v").textContent; }
