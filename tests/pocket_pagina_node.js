@@ -28,7 +28,7 @@ global.setTimeout = (f, ms, ...x) => marca(f, ms, false, x);
 global.setInterval = (f, ms, ...x) => marca(f, ms, true, x);
 global.clearTimeout = global.clearInterval = (id) => { fila = fila.filter((t) => t.id !== id); };
 Date.now = () => COMECO + Math.floor(agora);
-const cronometro = {now: () => agora};
+const cronometro = {now: () => agora};                                             // o do navegador; cada página diz ainda se foi recarregada
 exports.fecharTudo = () => { fila = []; };                                           // a cena acabou: as páginas dela param
 
 class Evento {
@@ -180,11 +180,12 @@ exports.abrir = function (o) {
     set hash(v) { v = v[0] === "#" ? v : "#" + v; if (v === H[i].hash) return; H.length = i + 1; H.push({hash: v, state: null}); i++; setTimeout(avisa, 0, true); },
     replace(v) { if (v === H[i].hash) return; H[i] = {hash: v, state: null}; setTimeout(avisa, 0, true); }};
   const hist = {scrollRestoration: "auto", get length() { return H.length; }, get state() { return H[i].state; }, pushState(s) { H.length = i + 1; H.push({hash: H[i].hash, state: s}); i++; }, replaceState(s) { H[i].state = s; },
-    back() { setTimeout(() => { if (i < 1) return; const antes = H[i].hash; i--; avisa(H[i].hash !== antes); }, 0); }};
+    back() { setTimeout(() => { if (i < 1) return; const antes = H[i].hash; i--; avisa(H[i].hash !== antes); }, 0); },
+    forward() { setTimeout(() => { if (i > H.length - 2) return; const antes = H[i].hash; i++; avisa(H[i].hash !== antes); }, 0); }};
   function loja(g) { return {getItem: (k) => (k in g ? g[k] : null), setItem: (k, v) => { g[k] = String(v); }, removeItem: (k) => { delete g[k]; }}; }
 
   Object.assign(W, {document: doc, location: loc, history: hist, localStorage: loja({}), sessionStorage: loja(o.sessao || {}), scrollY: 0, scrollTo(x, y) { W.scrollY = y; }, innerWidth: 375, innerHeight: 700, devicePixelRatio: 1,
-    performance: cronometro, requestAnimationFrame: (f) => setTimeout(() => f(cronometro.now()), 16), cancelAnimationFrame: clearTimeout, matchMedia: () => ({matches: false, addEventListener() {}}), getComputedStyle: (q) => ({opacity: q.opaco == null ? "1" : q.opaco, getPropertyValue: () => "#000"}),
+    performance: {now: cronometro.now, getEntriesByType: () => [{type: o.passos ? "reload" : "navigate"}]}, requestAnimationFrame: (f) => setTimeout(() => f(cronometro.now()), 16), cancelAnimationFrame: clearTimeout, matchMedia: () => ({matches: false, addEventListener() {}}), getComputedStyle: (q) => ({opacity: q.opaco == null ? "1" : q.opaco, getPropertyValue: () => "#000"}),
     nexusRota: (x) => x, nexusPedir: o.pedir, NexusOsCard: {abrirFolio(f) { W.abriu = f; }, fechar() {}}, PaginasLista: {casas: () => [1]}, FotoZoom: {ligar: () => ({voltar() {}, perto: () => false, tecla: () => false})}, nexusReentrar: o.reentrar, SpeechRecognition: o.fala, ResizeObserver: class { observe() {} disconnect() {} }, console: console, setTimeout: (f, ms, ...x) => setTimeout(f, (ms || 0) / (o.pressa || 1), ...x), clearTimeout: clearTimeout,
     setInterval: setInterval, clearInterval: clearInterval, URLSearchParams: URLSearchParams, URL: Object.assign(URL, {revokeObjectURL() {}, createObjectURL: () => "blob:x"}), AbortController: AbortController, FormData: FormData, fetch: () => Promise.reject(new TypeError("sem rede"))});
   W.window = W;
@@ -204,7 +205,7 @@ exports.abrir = function (o) {
 
   const no = (id) => doc.getElementById(id);
   function aVista(x) { for (let n = x; n instanceof No; n = n.parentNode) if (n.hidden || (n.tagName === "DIALOG" && !n.open)) return false; return true; }
-  const T = {W: W, NP: W.NP, doc: doc, no: no, espera: espera, hash: () => loc.hash, passos: () => H.slice(0, i + 1), voltar: () => { hist.back(); return espera(); }, texto: (id) => { const e = no(id); return e && aVista(e) ? e.textContent : ""; },
+  const T = {W: W, NP: W.NP, doc: doc, no: no, espera: espera, hash: () => loc.hash, passos: () => H.slice(0, i + 1), voltar: () => { hist.back(); return espera(); }, avancar: () => { hist.forward(); return espera(); }, texto: (id) => { const e = no(id); return e && aVista(e) ? e.textContent : ""; },
     // os botões que a pessoa vê em `id`
     botoes: (id) => no(id).querySelectorAll("button").filter(aVista).map((x) => x.textContent || x.getAttribute("aria-label")),
     async tocar(texto, id) {

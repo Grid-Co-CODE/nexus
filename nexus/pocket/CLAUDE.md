@@ -99,7 +99,9 @@ nova:** uma linha em `AREAS` (`nexus/pocket/__init__.py`) e outra em `TODAS` (`b
 - **O voltar nunca cai num passo que não faz nada.** `pilha` (`casa.js`) espelha o histórico do navegador, e `rolagens` guarda onde cada passo
   ficou. A ida passa por um link ou pelo `NP.vai` (é o que o `indo` marca); toda outra mudança de endereço é volta. O X da usina e a opção
   acesa da barra não empilham: com a lista logo atrás, o X é o próprio voltar, e ela abre no ponto em que estava. O voltar também fecha o
-  Menu, que cobre a tela toda. A página recarregada com uma janela aberta tira o passo dela.
+  Menu, que cobre a tela toda. A página recarregada com uma janela aberta tira o passo dela. O celular descarrega a aba em segundo plano:
+  `pilha` e `rolagens` ficam no sessionStorage (`nexus.pocket.passos`), e a página que recarrega volta no mesmo ponto; quem chega por um
+  link começa do zero. `frente` são os passos de que a pessoa voltou, para o avançar do navegador (o gesto do iPhone) contar como ida.
 - **O segundo toque não cai no que estava atrás da folha.** Ela some no primeiro, e quem toca duas vezes criava a OS sem querer: o "Criar OS"
   aparecia debaixo do dedo. Por 400 ms depois de uma janela fechar, a tela de trás não ouve (`np-fechou`). O cartão da OS não é um
   `dialog`: quem o abre chama a `NP.surda` ao fechar. O toque no nome do topo também (o segundo saía para o

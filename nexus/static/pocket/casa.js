@@ -6,7 +6,8 @@
   var h = NP.h, el = NP.el, raiz = document.documentElement;
   var palco = el("np-palco"), tela = el("np-tela"), telaOs = el("pk"), corpo = el("np-corpo"), pe = el("np-pe"), titulo = el("np-titulo"), voltar = el("np-voltar"), barra = el("np-barra");
   var lugar = el("np-lugar-tela"), usinaBar = el("np-usina"), marca = document.querySelector(".topo .marca");
-  var atual = null, pilha = [], rolagens = [], trocando = false, indo = null;                   // pilha: os endereços do histórico até aqui; rolagens: onde cada um ficou
+  var atual = null, trocando = false, indo = null;
+  var pilha = [], rolagens = [], frente = [];                                      // os endereços do histórico até aqui, onde cada um ficou, e os de que a pessoa voltou
   NP.R = null;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";       // quem devolve a rolagem é a tela, depois de pintada
 
@@ -14,7 +15,8 @@
   /* a janela aberta por cima (a folha, o Falar, a foto) tem um passo só dela no histórico: a rota que ela escolhe entra no lugar dele.
      `indo`: o endereço para onde a pessoa foi, por um link ou uma escolha. O que muda o endereço sem passar por ele é o voltar */
   function comJanela() { return !!(history.state && history.state.janela); }
-  NP.vai = function (r) { var e = NP.endereco(r); if (e === location.hash) return; indo = e; if (comJanela()) location.replace(e); else location.hash = e; };
+  function mesma(x, y) { return NP.endereco(valida(NP.rotaDe(x))) === NP.endereco(valida(NP.rotaDe(y))); }      // sem nada no endereço é o início, ou a única opção que a pessoa tem
+  NP.vai = function (r) { var e = NP.endereco(r); if (mesma(e, location.hash)) return; indo = e; if (comJanela()) location.replace(e); else location.hash = e; };
   NP.trocar = function (r) {                                                       // sem empilhar: a aba, o dia e o mês
     if (NP.endereco(r) === location.hash) return;
     trocando = true; location.replace(NP.endereco(r));
@@ -27,7 +29,7 @@
     if (!a.hasAttribute("data-troca")) { indo = e; return; }
     ev.preventDefault();
     // o X que leva à lista de onde a pessoa veio é o voltar: a lista abre no ponto em que estava, sem um passo repetido no histórico
-    if (pilha.length > 1 && NP.endereco(NP.rotaDe(pilha[pilha.length - 2])) === e) history.back(); else NP.trocar(NP.rotaDe(e));
+    if (pilha.length > 1 && mesma(pilha[pilha.length - 2], e)) history.back(); else NP.trocar(NP.rotaDe(e));
   });
   function acima(r) { return r.det ? {a: r.a, u: r.u, aba: r.aba, mes: r.mes} : {a: r.a}; }
   voltar.addEventListener("click", function () { if (pilha.length > 1) history.back(); else NP.trocar(acima(NP.R)); });
@@ -106,7 +108,7 @@
   NP.pintar = function (r, modo) {
     var antes = NP.R || {}, a = NP.areaDe(r.a), os = r.a === "os", def = NP.areas[r.a], aberto = document.querySelector(".gc-explica[open]");
     // só o dia ou o mês mudou: a seta tem de seguir debaixo do dedo. Jogada ao topo, o segundo toque caía no nome e saía da tela
-    var fica = !os && ["a", "u", "aba", "det"].every(function (k) { return r[k] === antes[k]; }), y = window.scrollY, seta = fica && corpo.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
+    var fica = !os && modo !== "volta" && ["a", "u", "aba", "det"].every(function (k) { return r[k] === antes[k]; }), y = window.scrollY, seta = fica && corpo.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
     if (aberto) aberto.open = false;
     if (atual) atual.viva = false;
     if (antes.a === "os" && !os && NP.areas.os.sair) NP.areas.os.sair();
@@ -184,14 +186,26 @@
     if (r.a !== "inicio" && !NP.areaDe(r.a)) r = {a: "inicio", u: r.u};            // opção que o acesso não dá, ou endereço velho
     return r.a === "inicio" && NP.AREAS.length === 1 ? Object.assign(NP.rotaDe(""), {a: NP.AREAS[0].id}) : r;      // uma opção só: direto nela
   }
+  /* o celular descarrega a aba em segundo plano. A página que volta sabe o que há atrás dela e onde cada lista ficou; sem isso o X abria
+     a lista no alto, e o voltar seguinte não fazia nada. Quem chega por um link começa do zero */
+  var PASSOS = "nexus.pocket.passos";
+  function guardar() { try { sessionStorage.setItem(PASSOS, JSON.stringify([pilha, rolagens])); } catch (e) { /* sem a memória da aba */ } }
+  function deAntes() {
+    var n = performance.getEntriesByType("navigation")[0], g = null;
+    try { g = JSON.parse(sessionStorage.getItem(PASSOS)); } catch (e) { /* idem */ }
+    if (!g || !n || n.type === "navigate" || g[0][g[0].length - 1] !== location.hash) return false;
+    pilha = g[0]; rolagens = g[1]; return true;
+  }
   function mudou() {
     var novo = location.hash, r = valida(NP.rotaDe(novo)), casa = raiz.classList.contains("np-casa"), modo = "", i = pilha.lastIndexOf(novo);
     if (i >= 0 && i === pilha.length - 1) { trocando = false; return; }            // o segundo aviso do mesmo endereço: a tela já é a dele
     rolagens[pilha.length - 1] = window.scrollY;
     if (trocando) pilha[pilha.length - 1] = novo;
-    else if (indo === novo) pilha.push(novo);
-    else { modo = "volta"; if (i < 0) { pilha = [novo]; rolagens = []; } else pilha = pilha.slice(0, i + 1); }       // i < 0: um passo de antes de a página recarregar
-    trocando = false; indo = null;
+    else if (indo === novo) { rolagens.length = pilha.length; pilha.push(novo); frente = []; }
+    else if (i < 0 && frente[0] === novo) pilha.push(frente.shift());              // o avançar do navegador
+    else if (i < 0) { modo = "volta"; pilha = [novo]; rolagens = []; frente = []; }      // um passo que esta página não conhece
+    else { modo = "volta"; frente = pilha.splice(i + 1).concat(frente); }
+    trocando = false; indo = null; guardar();
     fecharJanelas();
     if (r.a === "inicio") { if (casa) NP.casa.repintar(r); else NP.casa.pousar(r); return; }
     if (casa && !r.det) NP.casa.voar(r); else { if (casa) NP.casa.sair(); NP.pintar(r, modo); }
@@ -201,7 +215,7 @@
      dizia "3 feitas hoje" das rondas de ontem */
   var saiu = 0;
   function aVolta() {
-    if (document.hidden) { saiu = Date.now(); return; }
+    if (document.hidden) { saiu = Date.now(); rolagens[pilha.length - 1] = window.scrollY; guardar(); return; }
     if (Date.now() - saiu < 60000 || !NP.R || document.querySelector("dialog[open]")) return;
     if (NP.R.a === "inicio") return NP.casa.repintar(NP.R);
     var t = atual;
@@ -218,9 +232,9 @@
     if (history.state && (history.state.janela || history.state.card)) history.back();      // recarregou com a janela ou o card aberto: o passo dele sai
     window.addEventListener("hashchange", mudou);
     document.addEventListener("visibilitychange", aVolta);
-    var r = valida(NP.rotaDe(location.hash));
-    pilha.push(location.hash);
+    var r = valida(NP.rotaDe(location.hash)), recarregou = deAntes();
+    if (!recarregou) { pilha.push(location.hash); guardar(); }
     NP.usinas.carregar();
-    if (r.a === "inicio") NP.casa.abrir(r); else { NP.casa.sair(); NP.pintar(r); }
+    if (r.a === "inicio") NP.casa.abrir(r); else { NP.casa.sair(); NP.pintar(r, recarregou ? "volta" : ""); }
   };
 })(window.NP);

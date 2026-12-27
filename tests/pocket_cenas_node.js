@@ -317,6 +317,9 @@ var CENAS = {
     for (n = 1; n < 4; n++) { T.NP.vai({a: "ocorrencias", u: String(n)}); await T.espera(100); eq([T.W.scrollY, T.passos().length], [0, 2]); await tira(T); eq([T.hash(), T.W.scrollY, T.passos().length], ["#ocorrencias", 900, 1]); }
     // no tempo real a aba é da usina, e a lista não tem aba: o X da aba Trackers também é o voltar
     T = await abre("#tempo"); T.W.scrollTo(0, 700); T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); await T.tocar("Trackers", "np-corpo"); eq(T.hash(), "#tempo?u=1&aba=trackers"); await tira(T); eq([T.hash(), T.W.scrollY, T.passos().length], ["#tempo", 700, 1]);
+    // com o mês trocado lá dentro, a lista do X é outra: ela entra no lugar, e o voltar acha a do mês atual onde ela ficou
+    T = await abre("#analise"); T.W.scrollTo(0, 900); T.NP.vai({a: "analise", u: "1"}); await T.espera(100); T.NP.trocar({a: "analise", u: "1", mes: "2026-11"}); await T.espera(100); await tira(T); eq([T.hash(), T.passos().length], ["#analise?mes=2026-11", 2]);
+    T.W.scrollTo(0, 200); await T.voltar(); eq([T.hash(), T.W.scrollY], ["#analise", 900]);
     // no início, aberto sem nada no endereço, idem
     T = await abre("", null, {sessao: {"nexus.pocket.aberto": "1"}}); T.NP.vai({a: "inicio", u: "2"}); await T.espera(100); eq(T.no("np-nome").textContent, "Vale Dois"); await tira(T); eq([T.hash(), T.no("np-nome").textContent, T.passos().length], ["", "Escolher a usina", 1]);
     // quem chegou direto na usina não tem lista atrás: ela entra no lugar
@@ -338,6 +341,28 @@ var CENAS = {
   async "recarregar com a janela aberta não deixa um passo morto no histórico"() {
     var T = await abre("#tempo"), n; T.NP.vai({a: "ocorrencias"}); await T.espera(100); n = T.passos().length; await T.toque(T.no("np-qual")); eq(T.passos().length, n + 1);
     T = await abre("", null, {passos: T.passos()}); eq([T.hash(), T.passos().length, T.W.history.state], ["#ocorrencias", n, null]); await T.voltar(); eq(T.hash(), "#tempo");
+  },
+  async "a página que o celular descarregou volta sabendo o que há atrás dela"() {
+    var guarda = {}, T; function x() { return T.toque(T.no("np-tirar")); } function onde() { return [T.hash(), T.W.scrollY, T.passos().length]; }
+    async function recarrega(semAviso) { if (!semAviso) { T.doc.hidden = true; T.doc.dispatchEvent(new P.Evento("visibilitychange")); } T = await abre(T.hash(), null, {sessao: guarda, passos: T.passos()}); }
+    T = await abre("#rondas", null, {sessao: guarda}); T.NP.vai({a: "tempo"}); await T.espera(100); T.W.scrollTo(0, 900); T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); T.W.scrollTo(0, 300);
+    await recarrega(); eq(onde(), ["#tempo?u=1", 300, 3]);                         // no ponto em que a pessoa estava
+    await x(); eq(onde(), ["#tempo", 900, 2]); await T.voltar(); eq(T.hash(), "#rondas");
+    // a seta do inversor, idem: um passo só
+    T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); T.NP.vai({a: "tempo", u: "1", det: "PL1~INV_3"}); await T.espera(100); await recarrega(true); await T.toque(T.no("np-voltar")); eq([T.hash(), T.passos().length], ["#tempo?u=1", 2]);
+    await T.voltar(); eq(T.hash(), "#rondas");                                     // (true: a que caiu sem avisar)
+    // quem abre o Pocket de novo por um link, na mesma aba, não herda o caminho da vez anterior: o X sairia do Pocket
+    T.NP.vai({a: "tempo"}); await T.espera(100); T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); T = await abre("#tempo?u=1", null, {sessao: guarda}); await x(); eq([T.hash(), T.passos().length], ["#tempo", 1]);
+  },
+  async "o avançar do navegador é ida, e a lista de trás segue no ponto dela"() {
+    var T = await abre("#tempo"); T.W.scrollTo(0, 900); T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); T.NP.vai({a: "tempo", u: "1", det: "PL1~INV_3"}); await T.espera(100);
+    await T.voltar(); await T.voltar(); eq([T.hash(), T.W.scrollY], ["#tempo", 900]); await T.avancar(); await T.avancar(); eq(T.NP.R.det, "PL1~INV_3");
+    await T.toque(T.no("np-voltar")); eq([T.hash(), T.passos().length], ["#tempo?u=1", 2]); await T.toque(T.no("np-tirar")); eq([T.hash(), T.W.scrollY, T.passos().length], ["#tempo", 900, 1]);
+  },
+  async "quem tem uma opção só abre direto nela, e o X da usina é o voltar"() {
+    var T = await abre("", null, {areas: ["tempo"]}); T.W.scrollTo(0, 600); T.NP.vai({a: "tempo", u: "1"}); await T.espera(100); await T.toque(T.no("np-tirar")); eq([T.hash(), T.W.scrollY, T.passos().length], ["", 600, 1]);
+    // e dizer "todas as usinas" no início aberto pelo menu não empilha o início sobre ele
+    T = await abre("", null, {sessao: {"nexus.pocket.aberto": "1"}}); T.NP.vai({a: "inicio"}); await T.espera(100); eq(T.passos().length, 1);
   },
   async "o segundo toque de quem fecha uma janela não cai no que estava atrás dela"() {
     var T = await abre("#ocorrencias"), raiz = T.doc.documentElement; function surda() { return raiz.classList.contains("np-fechou"); }
