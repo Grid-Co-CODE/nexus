@@ -1167,6 +1167,12 @@ def _hm(iso) -> str:
     return d.strftime("%H:%M") if d else ""
 
 
+def _saiu(p) -> bool:
+    """A pessoa está Desligada ou excluída no cadastro: não responde mais por usina."""
+    return (str(p.get("status") or "").strip().lower() == "desligado"
+            or str(p.get("excluido") or "").strip().lower() == "sim")
+
+
 def _tecnicos_por_equipe(b: _Base) -> dict:
     """{equipe_id: [nome curto dos técnicos]} pelo cadastro de pessoas, com a regra de `_Base._time` (colaborador de
     campo da equipe que não está Desligado). O nome é decifrado na hora (NEXUS_CHAVE_CADASTRO); sem a chave, as listas
@@ -1174,12 +1180,10 @@ def _tecnicos_por_equipe(b: _Base) -> dict:
     ids = {}
     for p in b.pessoas:
         eid = D._id(p.get("equipe_id"))
-        if (not eid or str(p.get("vinculo") or "").strip() != CAMPO
-                or str(p.get("status") or "").strip().lower() == "desligado"
-                or str(p.get("excluido") or "").strip().lower() == "sim"):
+        if not eid or str(p.get("vinculo") or "").strip() != CAMPO or _saiu(p):
             continue
         ids.setdefault(eid, set()).add(D._id(p.get("pessoa_id")))
-    nomes = b._nomes({pid for s in ids.values() for pid in s}, b.pessoas)
+    nomes = b.nomes({pid for s in ids.values() for pid in s})
     return {eid: sorted({nomes[pid] for pid in pids if nomes.get(pid)}) for eid, pids in ids.items()}
 
 
@@ -1213,13 +1217,21 @@ def _registro_da_cobertura(b: _Base, cobertura: list[dict], ligadas: list[dict])
       ronda inteiro (`ligadas`): ele já une o livro de rondas do App, as avulsas e a carga única do checklist das
       rondas sem OS (`nexus_rondas_checklist`), inclusive a ronda que já saiu da janela de 90 dias do App;
     - `tecnicos` (nomes curtos) e `n_tecnicos`: os técnicos da equipe da usina, pelo cadastro;
+    - `tecnico_da_usina`: o técnico da ficha da usina (`tecnico_om_id`; o Mural de rondas, 28/12/2026), vazio sem ele ou se
+      ele já saiu (em 28/12, 2 das 90 usinas do Mural tinham na ficha um Desligado). Não é o `tecnico` da linha, que é quem
+      fez a última ronda;
     - `ultima_os`: a última OS fechada pelo App na usina (`_ultima_os_por_usina`).
     Devolve desde quando vai o registro (o dia mais antigo do fato), que o indicador diz no `title`."""
     com_ronda = {r["usina_id"] for r in ligadas if r["usina_id"]}
     datas = [r["data"] for r in ligadas if _DATA_ISO.match(r["data"] or "")]
+    na_casa = {D._id(p.get("pessoa_id")) for p in b.pessoas if not _saiu(p)}
+    da_ficha = {c["usina_id"]: D._id((b.por_id.get(c["usina_id"]) or {}).get("tecnico_om_id")) for c in cobertura}
+    da_ficha = {uid: pid if pid in na_casa else None for uid, pid in da_ficha.items()}
+    b.nomes(set(da_ficha.values()))         # todos de uma vez; os da equipe e os da última OS aproveitam a mesma leitura
     tecnicos, ultima_os = _tecnicos_por_equipe(b), _ultima_os_por_usina(b)
     for c in cobertura:
         eid = D._id((b.por_id.get(c["usina_id"]) or {}).get("equipe_id"))
+        c["tecnico_da_usina"] = b.nome_da_pessoa(da_ficha[c["usina_id"]], "Técnico")
         c["nunca"] = c["usina_id"] not in com_ronda
         c["tecnicos"] = tecnicos.get(eid, [])
         c["n_tecnicos"] = (b.time.get(eid) or {}).get("tecnicos", 0)

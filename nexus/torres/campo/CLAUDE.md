@@ -354,6 +354,35 @@ decisões, 766 rondas, zeladoria vazia.
 
 As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
 
+### Mural de rondas (28/12/2026; `campo/mural_rondas.py`, `campo/_rondas_mural.html`, `?aba=mural`)
+
+Levi: "usinas sem rondas a mais de 7 dias e usinas sem rondas técnico e supervisor de campo responsável e supervisor de
+contrato"; "plotar uma visão de Kanban por supervisor de campo e por supervisor de contrato. E aí conseguir cobrar cada um
+ali individualmente [...] algo que não fuja do padrão do Nexus". É a 3ª opção do seletor das Rondas, no mesmo miolo.
+- **Quem entra:** a usina de ronda COBRADA (a E1 fora) sem ronda há `DIAS_SEM_RONDA_ALERTA` dias ou mais (7, a régua do
+  resto do Nexus), ou que nunca teve. As faixas são nunca, 30 ou mais, 14 a 29 e 7 a 13 (`FAIXAS`), e a cor é a da tabela
+  "Usinas sem ronda": vermelho de 14 dias em diante, amarelo antes. Nenhuma conta nova: sai de `visao.rondas()["cobertura"]`.
+- **De quem é:** supervisor de campo = o Responsável O&M da ficha (`responsavel_om_id`); supervisor de contrato = o Gestor
+  de contrato (`gestor_contrato_id`), como no Almoxarifado. O Supervisor de Campo da REGIÃO não serve: em 28/12 estava vago
+  nas 92 usinas pendentes. Técnico = o da ficha (`tecnico_om_id`); sem ele, ou se ele já saiu (2 usinas em 28/12), os da
+  equipe, escritos como "Equipe: ...", e nunca quem fez a última ronda, que pode nem ser da usina.
+- **Quadro** (`por=campo|contrato`): uma coluna por pessoa, quem deve mais primeiro, "Sem supervisor" por último. Agrupa
+  pessoas, não estados: não se arrasta. No celular a pessoa vem fechada e abre no toque. **Lista** (`ver=lista`): as mesmas
+  usinas em páginas. Os cinco números (`faixa=`) e os Filtros valem nas duas, e o Baixar planilha leva a lista à vista.
+- **Copiar cobrança:** a mensagem pronta com as usinas à vista na coluna. Só copia: o Nexus não envia nada nem grava que
+  cobrou. Sem telefone nem e-mail. A mensagem nunca mostra um pedaço como se fosse tudo: com filtro, ganha a linha
+  "Recorte: ..."; com a busca, o `campo-rondas.js` tira as linhas escondidas e escreve "2 de 18 (só as da busca ...)". O
+  corte conta com uma linha "- " por usina na ordem dos cartões: mudou o texto em `cobranca`, confira o script.
+- **O filtro do login** (`_papeis_das_rondas`): quem tem um papel só vê as usinas dele nos dois agrupamentos (o supervisor
+  de contrato, por campo, vê quem ele cobra), e quem é só gestor abre por contrato. Quem é responsável de umas usinas e
+  gestor de outras abriria vazio com os dois juntos: vale o do agrupamento de agora. O formulário manda todas as listas,
+  com o nome que o login marcou; o parâmetro que só repete o login não conta como escolha e sai dos links das abas e dos
+  agrupamentos. Sem isso, um Aplicar e a troca de aba abriam o mural vazio ou com as usinas de outro gestor.
+- **O voltar da página da usina** leva ao mural como ele estava, pelo Referer (`_volta_ao_mural`).
+- **Medido em 28/12/2026** (banco real): 90 a 92 de 135 usinas (a ronda feita na manhã tira a usina), 9 que nunca tiveram;
+  9 supervisores de campo e 4 de contrato; 59 das 92 com técnico na ficha.
+- Prova: `tests/test_campo_mural_rondas_28_12.py` e as fotos (1440x900, 1536x695 e 375 px, escuro e claro).
+
 ### Ronda não cobrada: a E1 (11/12/2026)
 
 Levi: "Gostaria que o app parasse de cobrar ronda de usinas da E1, tanto nos indicadores quanto no app de campo." O App
@@ -421,7 +450,7 @@ de Campo muda no repositório dele; aqui, o Nexus.
   - **O botão Filtros do Histórico de OS** (`filtros-os.js`): Mostrar (as rondas ou as usinas sem ronda), Dia, Usina,
     Cliente, Equipe, Responsável O&M, Duração, Qualidade, Pendência, Região do Brasil, Região de campo e Gestor. Os três que
     vêm do login têm o "sem filtro" em `*`.
-  - **Rondas | Trackers.** Os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com quantos ele
+  - **Rondas | Trackers | Mural** (o Mural, desde 28/12/2026: seção "Mural de rondas", acima). Os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com quantos ele
     respondeu. Levi: "são separados mesmo [...] Eu achei bom".
   - **A lista em páginas do tamanho da tela** (`paginas-lista.js`), uma linha por ronda (38 px), sem avatar nem barra, cor
     só no que pede ação, ordem no cabeçalho. As linhas vêm TODAS no HTML (423 em 23/12: 528 KB, 0,2 s com a conta quente);

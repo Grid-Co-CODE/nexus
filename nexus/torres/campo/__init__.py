@@ -29,7 +29,7 @@ from ...campo import responsaveis_graficos as campo_graficos
 from ...campo import verificacao as campo_verif
 from ...campo import painel_relatorio as campo_relatorio
 from ...campo import regras_app, visao
-from ...campo import decisao_pt, pt_fracttal, ronda_avulsa, ronda_checklist, ronda_fotos
+from ...campo import decisao_pt, mural_rondas, pt_fracttal, ronda_avulsa, ronda_checklist, ronda_fotos
 from ...cadastro import setor_ids as SID
 from ...performance.clima import fontes as _FONTES
 from ..modelo import Tela, Torre
@@ -1290,7 +1290,9 @@ def pt_assinar(numero):
 # Rondas enxuta (Levi, 03/11/2026: "tem filtro em cima e filtro na tabela, tá uma bagunça"; "Menos é mais!"): saíram
 # o Painel, a Sujidade e vegetação e o Quem ronda, e a Sem ronda virou filtro dos Registros ("Sem ronda some e vira um
 # filtro de registros"). O endereço antigo de cada aba cai nos Registros (o da Sem ronda, no filtro)
-ABAS_RONDAS = (("registros", "Rondas"), ("trackers", "Trackers"))
+# O Mural (Levi, 28/12/2026: "tenha esse mural de rondas para acompanhamento"): as usinas sem ronda há 7 dias ou mais, por
+# supervisor de campo ou de contrato (nexus/campo/mural_rondas.py)
+ABAS_RONDAS = (("registros", "Rondas"), ("trackers", "Trackers"), ("mural", "Mural"))
 # o que os Registros mostram além das rondas feitas: as usinas sem ronda no período (o padrão do filtro), há 7 dias ou
 # mais, ou nunca em todo o registro (a tabela da antiga aba Sem ronda)
 FILTROS_SEM_RONDA = ("sem", "atrasadas", "nunca")
@@ -1320,6 +1322,51 @@ def _ordem_do_nome(nome) -> str:
     """Ordem alfabética sem acento e sem caixa ("Águas" junto de "Aguas", não no fim da lista)."""
     import unicodedata
     return unicodedata.normalize("NFKD", str(nome or "")).encode("ascii", "ignore").decode().lower()
+
+
+PAPEIS_DO_FILTRO = ("regiao_campo", "gestor", "responsavel")
+
+
+def _papeis_das_rondas(aba) -> tuple[str, dict, dict, list[str]]:
+    """(o agrupamento do Mural, os filtros de papel das Rondas e dos Trackers, os do Mural, os do endereço que só repetem o
+    login). Nas Rondas, os do login valem juntos, como sempre. No Mural, quem é responsável de umas usinas e gestor de
+    contrato de outras abriria vazio com os dois: vale só o do agrupamento de agora. Quem tem um papel só segue nas usinas
+    dele nos dois agrupamentos (o supervisor de contrato vê, por campo, quem ele cobra), e quem é só gestor abre por
+    contrato. A região do login do Supervisor de Campo não corta o Mural.
+    O endereço vence, menos quando só repete o que a aba já faria sozinha: o formulário manda todas as listas, com o nome
+    que o login marcou, e na troca de aba ou de agrupamento esse nome virava escolha (28/12/2026: o Mural abria vazio, ou
+    com as usinas de outro gestor). As que só repetem saem dos links da barra (`repetidos`)."""
+    papel, por = papel_da_sessao(), request.args.get("por")
+    gestor = papel.get("gestor", "") if papel.get("papel") == "gestor" else ""
+    regiao = (papel.get("regioes") or [""])[0] if papel.get("papel") == "supervisor_campo" else ""
+    responsavel = _responsavel_logado_pelo_cadastro()
+    if por not in mural_rondas.PAPEIS:
+        por = "contrato" if gestor and not responsavel else "campo"
+    dois = bool(gestor and responsavel)
+    nas_rondas = dict(zip(PAPEIS_DO_FILTRO, (regiao, gestor, responsavel)))
+    no_mural = {"regiao_campo": "", "gestor": "" if dois and por == "campo" else gestor,
+                "responsavel": "" if dois and por == "contrato" else responsavel}
+    aqui, escolhidos, repetidos = no_mural if aba == "mural" else nas_rondas, {}, []
+    for nome in PAPEIS_DO_FILTRO:
+        if (v := request.args.get(nome)) is not None:
+            v = "" if v == TODOS else v
+            if v == aqui[nome]:
+                repetidos.append(nome)
+            else:
+                escolhidos[nome] = v
+    return por, {**nas_rondas, **escolhidos}, {**no_mural, **escolhidos}, repetidos
+
+
+PARAMETROS_DO_MURAL = {"aba", "por", "ver", "faixa", "usina", "cliente", "equipe", "regiao", "q", *PAPEIS_DO_FILTRO}
+
+
+def _volta_ao_mural() -> dict:
+    """O agrupamento, a faixa e os filtros do Mural de onde a pessoa veio, para o voltar da página da usina (vazio se ela
+    não veio dele). Só pelo caminho das Rondas e só os parâmetros daqui: o resto do Referer não entra."""
+    from urllib.parse import parse_qsl, urlsplit
+    ref = urlsplit(request.referrer or "")
+    args = {k: v for k, v in parse_qsl(ref.query) if k in PARAMETROS_DO_MURAL}
+    return args if ref.path == url_for("torre_campo.rondas") and args.get("aba") == "mural" else {}
 
 
 def _ordem_sem_ronda(c):
@@ -1352,8 +1399,9 @@ def rondas_do_cliente() -> tuple[dict, bool]:
 def rondas():
     """Cobertura, duração e qualidade da ronda dos últimos 30 dias, no padrão de tela de 23/12/2026 (Levi: "O padrão de
     KPI é o mesmo que está em chamados e garantias. O padrão de filtros é o mesmo que está no OS Creator histórico de
-    OS"): cinco números numa faixa baixa, que filtram a lista; uma busca e o botão Filtros; as Rondas ou os Trackers; e
-    a lista em páginas do tamanho da tela. A troca é no lugar (static/campo-rondas.js), com a conta sempre daqui.
+    OS"): cinco números numa faixa baixa, que filtram a lista; uma busca e o botão Filtros; as Rondas, os Trackers ou o
+    Mural (28/12/2026); e a lista em páginas do tamanho da tela. A troca é no lugar (static/campo-rondas.js), com a conta
+    sempre daqui.
     `csv=1` baixa a lista de agora, com os mesmos filtros e a busca."""
     dias = DIAS_RONDAS
     from ...auth import setor_telas
@@ -1363,16 +1411,16 @@ def rondas():
                                mes_nome=setor_telas.nome_do_mes(setor_telas.mes_do_cliente()), erro=erro)
     leitura = visao.rondas()
     d = leitura.dados
-    regiao, regiao_campo, gestor = request.args.get("regiao", ""), _regiao_campo(), _gestor()
+    regiao = request.args.get("regiao", "")
     # cliente pelo cadastro (Levi, 05/10: "filtro por cliente e a cobertura das rondas das UFVs do cliente. Essas usinas
     # tem que bater com as mesmas do registro mestre"): filtra as rondas E a base da cobertura
     cliente, equipe = request.args.get("cliente", ""), request.args.get("equipe", "")
     # usina, Responsável O&M e equipe (Levi, 13/10/2026: "deve dar para filtrar cliente, usina, responsável e
     # equipe!"). O responsável é o da ficha da usina (`usinas.responsavel_om_id`), o mesmo da Central; a usina vai pelo
     # id do cadastro (o nome do livro do App não é chave)
-    responsavel, usina = _responsavel(), request.args.get("usina", "")
+    usina = request.args.get("usina", "")
     pedida = request.args.get("aba") or ""
-    aba = "trackers" if pedida == "trackers" else "registros"
+    aba = pedida if pedida in ("trackers", "mural") else "registros"
     cob = request.args.get("cob", "") if request.args.get("cob") in FILTROS_SEM_RONDA else ""
     if pedida in ("sem", "cobertura") and not cob:
         cob = "sem"                         # o endereço da antiga aba Sem ronda (e da Cobertura de antes dela)
@@ -1385,9 +1433,12 @@ def rondas():
     nota = "baixa" if request.args.get("nota") == "baixa" or ind == "qualidade" else ""
     dur = dur if dur in ("curta", "longa") else ""
 
-    def filtra(lista, sem_usina=False):
+    por, papeis_das_rondas, papeis_do_mural, repetidos = _papeis_das_rondas(aba)
+    papeis_da_aba = papeis_do_mural if aba == "mural" else papeis_das_rondas
+
+    def filtra(lista, sem_usina=False, papeis=papeis_das_rondas):
         return [x for x in lista if (not regiao or x.get("regiao_br") == regiao)
-                and _do_papel(x, regiao_campo, gestor, responsavel)
+                and _do_papel(x, **papeis)
                 and (not cliente or x.get("cliente") == cliente)
                 and (not equipe or x.get("equipe") == equipe)
                 and (sem_usina or not usina or str(x.get("usina_id") or "") == usina)]
@@ -1397,6 +1448,15 @@ def rondas():
     mobilizadas = d.get("mobilizadas") or []
     painel = visao.painel_rondas(filtra(d.get("todas") or []), cobertura, dias, d.get("hoje") or visao._agora().date().isoformat())
     k = painel["kpi"]
+    # o filtro da própria pessoa da coluna não é recorte: é a coluna
+    do_outro = ("supervisor de contrato", papeis_do_mural["gestor"]) if por == "campo" else (
+        "supervisor de campo", papeis_do_mural["responsavel"])
+    nome_da_usina = next((c["usina"] for c in d.get("cobertura") or [] if str(c["usina_id"]) == usina), usina)
+    recorte = [f"{rot} {v}" for rot, v in (("usina", nome_da_usina), ("cliente", cliente), ("equipe", equipe), do_outro,
+                                           ("região", regiao), ("região de campo", papeis_do_mural["regiao_campo"])) if v]
+    # montado em toda aba (são ~130 linhas já na memória): o seletor diz o total do mural também de fora dele
+    mural = mural_rondas.montar(filtra(d.get("cobertura") or [], papeis=papeis_do_mural), por, request.args.get("faixa", ""),
+                                request.args.get("ver", ""), date.fromisoformat(painel["hoje"]), recorte)
     lim, dia_de_hoje = k["dur_min"], date.fromisoformat(painel["hoje"])
     desde = {"hoje": (0, 0), "ontem": (1, 1), "7": (0, 6)}.get(dia)
     palavras = visao._norm_nome(q).split()
@@ -1424,6 +1484,18 @@ def rondas():
         import io
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
+        if aba == "mural":
+            w.writerow(["Usina", "Cliente", "Cidade", "Estado", "Equipe", "Técnico", "Supervisor de campo",
+                        "Supervisor de contrato", "Dias sem ronda", "Última ronda", "Última OS", "Data da última OS"])
+            for x in (x for x in mural["lista"] if achou(x, *mural_rondas.CAMPOS_DA_BUSCA)):
+                o = x["ultima_os"] or {}
+                w.writerow([x["usina"], x["cliente"], x["cidade"], x["uf"], x["equipe"],
+                            x["tecnico"] + (" (da equipe)" if x["tecnico_da_equipe"] else ""), x["campo"], x["contrato"],
+                            "" if x["dias"] >= 999 else x["dias"],
+                            x["ultima"] or ("nunca" if x["faixa"] == "nunca" else "sem data"), o.get("os") or "",
+                            o.get("data") or ""])
+            return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                            headers={"Content-Disposition": 'attachment; filename="mural-de-rondas.csv"'})
         # a planilha é a lista que está na tela: com as usinas sem ronda à vista, são elas (23/12/2026)
         if cob and aba == "registros":
             w.writerow(["Usina", "Cidade", "Estado", "Equipe", "Técnicos", "Região de campo", "Supervisor de campo",
@@ -1452,7 +1524,7 @@ def rondas():
     # as usinas do filtro: as mobilizadas (e as que tiveram ronda) que passam pelos OUTROS filtros — escolher o cliente
     # ou o responsável encurta a lista de usinas; a escolhida fica sempre
     nomes_usina = {}
-    for x in filtra(mobilizadas, sem_usina=True) + filtra(d.get("todas") or [], sem_usina=True):
+    for x in filtra(mobilizadas, True, papeis_da_aba) + filtra(d.get("todas") or [], True, papeis_da_aba):
         if x.get("usina_id") and x.get("usina"):
             nomes_usina.setdefault(str(x["usina_id"]), x["usina"])
     if usina and usina not in nomes_usina:
@@ -1461,6 +1533,8 @@ def rondas():
     opcoes_usina = sorted(nomes_usina.items(), key=lambda kv: _ordem_do_nome(kv[1]))
     equipes = sorted({x.get("equipe") for x in mobilizadas + (d.get("todas") or []) if x.get("equipe")}
                      | ({equipe} if equipe else set()), key=_ordem_do_nome)
+    # as listas do botão Filtros mostram escolhido o que vale na aba de agora
+    regiao_campo, gestor, responsavel = (papeis_da_aba[n] for n in PAPEIS_DO_FILTRO)
     papeis = _papeis(d, mobilizadas, regiao_campo, gestor)
     # a busca que não acha ronda oferece a página da usina de nome parecido (Levi, 03/11/2026: "a pessoa pesquisa o nome
     # da UFV [...] já leva para a página só da usina"): todas as usinas da tela, sem os filtros
@@ -1474,7 +1548,8 @@ def rondas():
         "rondas", leitura, dias=dias, regiao=regiao, aba=aba, abas=ABAS_RONDAS, dur=dur, dia=dia, dias_da_ronda=DIAS_DA_RONDA,
         nota=nota, pend=pend, pendencias=[(c, rot) for c, (rot, _cor) in visao.FEITA.items() if c != "ok"], cob=cob,
         q=request.args.get("q", ""), k=k, registros=registros, sem_ronda=sem_ronda, trackers=trackers,
-        n_aba={"registros": len(painel["periodo"]), "trackers": len(painel["trackers"])},
+        n_aba={"registros": len(painel["periodo"]), "trackers": len(painel["trackers"]), "mural": mural["total"]},
+        mural=mural if aba == "mural" else None, sem_o_login=dict.fromkeys(repetidos),
         longas=sum(1 for r in painel["periodo"] if (r["dur_min"] or 0) > 120),
         registro_desde=d.get("registro_desde") or "", campos_da_busca=CAMPOS_DA_BUSCA, pares=lambda vs: [(v, v) for v in vs],
         regioes=visao.REGIOES, **papeis, duracao=_duracao,
@@ -1523,7 +1598,8 @@ def rondas_usina(usina_id):
     # últimas 30 dias, melhor que por mês"); a tabela segue com os 90 dias
     desde = (visao._agora().date() - timedelta(days=DIAS_RONDAS)).isoformat()
     return render_template("campo/rondas_usina.html", **_comum(
-        "rondas", leitura, usina=usina, usina_id=usina_id, hist=hist, rondas_hist=rondas_hist, lidas=lidas,
+        "rondas", leitura, usina=usina, usina_id=usina_id, volta_ao_mural=_volta_ao_mural(),
+        hist=hist, rondas_hist=rondas_hist, lidas=lidas,
         lidas_periodo=[r for r in lidas if (r.get("data") or "") >= desde], dias=DIAS_RONDAS,
         duracao=_duracao, iniciais=_iniciais, suj_estado=ronda_checklist.estado(),
         explicacao_avulsa=ronda_avulsa.EXPLICACAO, explicacao_validada=visao.VALIDADA_EXPLICACAO))

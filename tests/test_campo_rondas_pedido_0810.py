@@ -217,9 +217,9 @@ def test_painel_compara_regiao_equipe_cliente_regiao_de_campo_e_gestor(banco, lo
 def test_indicadores_levam_a_aba_sem_ronda(banco, logado):
     html = logado.get("/t/campo/rondas").get_data(as_text=True)
     assert 'href="?cob=sem"' in html and 'value="atrasadas"' in html      # a atrasada: só no "Mostrar" (12/11/2026)
-    # duas abas (03/11/2026): a Sem ronda virou o "Mostrar" dos Filtros
+    # as abas: a Sem ronda virou o "Mostrar" dos Filtros (03/11/2026), e o Mural entrou em 28/12/2026
     abas = re.findall(r'<nav class="rd-seg" id="abas".*?</nav>', html, re.S)[0]
-    assert re.findall(r">(\w+) <b>(\d+)</b></a>", abas) == [("Rondas", "3"), ("Trackers", "0")]
+    assert re.findall(r">(\w+) <b>(\d+)</b></a>", abas) == [("Rondas", "3"), ("Trackers", "0"), ("Mural", "1")]
 
 
 # ── Revisão (08/10): a seta mostra a ordem do servidor, a pessoa ordena pelo nome e o veredito pela gravidade ───────
