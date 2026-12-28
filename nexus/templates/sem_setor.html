@@ -8,6 +8,9 @@
   {% if cliente %}
   <h1 id="sem-setor-titulo">Esta página não faz parte do seu acesso</h1>
   <p>O seu acesso mostra as telas das suas usinas. Se precisar de outra informação, fale com a Grid Co.</p>
+  {% elif sem_usina %}
+  <h1 id="sem-setor-titulo">O seu acesso ainda não tem usina</h1>
+  <p>O Nexus mostra a cada técnico as usinas em que ele executa, e o seu e-mail ainda não está ligado a nenhuma. Peça ao PCM para incluir as suas usinas em Técnicos por usina.</p>
   {% elif bloqueada %}
   <h1 id="sem-setor-titulo">Esta tela não está liberada para o seu setor</h1>
   <p>O setor <strong>{{ setor.nome }}</strong> não vê esta tela. Fale com o responsável.</p>

@@ -707,6 +707,8 @@ def _vista_tecnico(menu: list[dict]) -> dict | None:
     dele, as da torre primeiro (o gestor de contrato que também executa em usina tem mais a Visão do gestor). None para
     quem não é técnico."""
     t = setor_telas.tecnico_da_sessao()
+    if not t and setor_telas.acesso().get("so_tecnico"):       # o Profissional de campo sem usina: o menu dele, vazio
+        t = {"nome": (session.get("usuario") or {}).get("nome") or ""}
     if not t:
         return None
     itens = [{"nome": s["nome"], "url": s["url"], "id": s["id"], "conta": s.get("conta"),
@@ -1208,7 +1210,7 @@ def instalar_contexto(app) -> None:
         if request.path.startswith("/t/"):
             torre_atual = request.path[3:].split("/", 1)[0] or torre_atual
         a = setor_telas.acesso()
-        tecnico = setor_telas.visao_de_tecnico()
+        tecnico = setor_telas.visao_de_tecnico() or bool(a.get("so_tecnico"))
         # a tela que o administrador tem no Início dele (14/12/2026, a Visão gerencial: saiu do menu do Comando): com ela
         # aberta quem acende é o Início, e o Comando não abre sozinho com nenhum item aceso
         inicio_aceso = bool(a["tudo"]) and tela_no_inicio(app.extensions["nexus_torres"], request.path)

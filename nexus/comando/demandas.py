@@ -420,7 +420,8 @@ def criar_temas_padrao(setores: list[dict], usuario: dict) -> list[dict]:
 # ── quem é quem e as OS da usina ─────────────────────────────────────────────────────────────────────────────────────
 def pessoas_com_setor() -> list[dict]:
     """[{hmac, nome, setor_id, setor_nome}]: as pessoas do Nexus com setor ativo (as decisões de Base → Acessos → Pessoas
-    e setores), com o nome do pessoal do Fracttal. Sem o nome, a pessoa não entra (não há como escolhê-la)."""
+    e setores), com o nome do pessoal do Fracttal. Sem o nome, a pessoa não entra (não há como escolhê-la). O Profissional de
+    campo fica fora: ele recebe como técnico (`tecnicos_que_recebem`), que é onde ele lê."""
     from ..auth import setor_telas as ST
     from ..cadastro import fracttal_pessoal as FP
     from ..cadastro import setores as S
@@ -433,7 +434,7 @@ def pessoas_com_setor() -> list[dict]:
     out, vistos = [], set()
     for fid, d in ultima.items():
         h, sid = _txt(d.get("pessoa_hmac")).lower(), d.get("setor_id")
-        if not h or sid not in ativos or h in vistos or not nomes.get(fid):
+        if not h or sid not in ativos or sid == SID.PROFISSIONAL_CAMPO or h in vistos or not nomes.get(fid):
             continue
         vistos.add(h)
         out.append({"hmac": h, "nome": nomes[fid], "setor_id": sid, "setor_nome": ativos[sid]})
@@ -442,18 +443,23 @@ def pessoas_com_setor() -> list[dict]:
 
 def tecnicos_que_recebem() -> list[dict]:
     """Os técnicos de campo que podem receber demanda (25/12/2026; Levi: "o técnico conseguir receber caixa de entrada
-    vindo do supervisor dele"), no formato de `pessoas_com_setor`: quem executa em alguma usina, não tem setor (com setor,
-    a pessoa já está na outra lista) e tem e-mail na ficha. Lista vazia enquanto a Caixa de entrada não está marcada para
-    os Técnicos de campo em Base › Acessos: a demanda iria a quem não tem onde ler."""
+    vindo do supervisor dele"), no formato de `pessoas_com_setor`: quem executa em alguma usina e tem e-mail na ficha, do setor
+    Profissional de campo ou sem setor (com outro setor, a pessoa já está na outra lista). O sem setor só entra com a Caixa
+    de entrada marcada para ele em Base › Acessos: antes disso a demanda iria a quem não tem onde ler."""
     from ..auth import setor_telas as ST
+    from ..cadastro import setores as S
     from ..campo import tecnicos as TC
-    if "tecnico/caixa" not in ST.vigentes(ST._telas_no_clique(*_banco()).get("decisoes") or []).get(SID.TECNICOS, set()):
+    st = ST._setores_no_clique(*_banco())
+    do_campo = {c.lower() for c, sid in ST.setor_de_cada_codigo(st.get("decisoes") or []).items()
+                if sid == SID.PROFISSIONAL_CAMPO and any(s["setor_id"] == sid for s in S.ativos(st.get("setores") or []))}
+    sem_setor = "tecnico/caixa" in ST.vigentes(ST._telas_no_clique(*_banco()).get("decisoes") or []).get(SID.TECNICOS, set())
+    if not do_campo and not sem_setor:
         return []
     com_setor = {p["hmac"] for p in pessoas_com_setor()}
     out = []
     for t in TC.lista(current_app):
         h = TC.codigo(current_app, t["id"]).lower()
-        if h and h not in com_setor:
+        if h in do_campo or (h and sem_setor and h not in com_setor):
             out.append({"hmac": h, "nome": t["nome"], "setor_id": SID.TECNICOS, "setor_nome": ST.SETOR_TECNICOS["nome"]})
     return out
 

@@ -9,10 +9,15 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 
 ## Quem entra
 
-- **Técnico = não tem setor e executa em alguma usina** (PCM › Técnicos por usina, `pcm/atribuicoes.py`, papel `executa`), achado
+- **O setor Profissional de campo** (`SID.PROFISSIONAL_CAMPO`, 14; Levi, 28/12/2026: "ele vai sempre ver no modo técnico e a visão
+  dele vai ser limitada a isso"): as oito telas, sempre, sem marcar nada em Base › Acessos, e nada mais do Nexus. Não valem as
+  marcas antigas do setor, as telas "de todos", o que o Radar soma nem a Visão do gestor (`setor_telas._acesso_do_profissional`).
+  Quem é do setor e ainda não executa em usina nenhuma lê "O seu acesso ainda não tem usina": o PCM a inclui em Técnicos por usina.
+  O administrador que está neste setor segue vendo tudo.
+- **O técnico sem setor: quem não tem setor e executa em alguma usina** (PCM › Técnicos por usina, `pcm/atribuicoes.py`, papel `executa`), achado
   pelo e-mail EXATO de uma ficha do cadastro (`campo/tecnicos.py`); o e-mail repetido em duas fichas não é de ninguém. Quem tem
   setor segue com o dele; quem também é gestor de contrato tem as duas visões. O login é o de sempre (Microsoft ou Fracttal).
-- **Nasce fechada:** as telas se marcam em Base › Acessos, no setor **Técnicos de campo** (`SID.TECNICOS`, 901, fora do
+- **Para o sem setor, nasce fechada:** as telas se marcam em Base › Acessos, em **Técnicos sem setor** (`SID.TECNICOS`, 901, fora do
   `dim_setor`, como o dos Clientes). Sem nenhuma marcada, o técnico continua no "Sem setor". As telas daqui (`Tela.do_tecnico`)
   só aparecem nesse setor da matriz, e as outras não aparecem nele.
 - **Modo técnico:** o administrador escolhe um técnico no menu da conta e vê o Nexus dele, com todas as telas, marcadas ou
@@ -21,7 +26,10 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 
 ## O recorte (a regra que não pode falhar)
 
-- O portão (`setor_telas.portao_tecnico`) só abre esta torre; o resto do Nexus é 403.
+- O portão (`setor_telas.portao_tecnico`) só abre esta torre; o resto do Nexus é 403, inclusive o que é livre para os setores (a
+  Personalização, a busca do menu, a volta à Gestão do SSO dos fornecedores). Até 28/12/2026 o Profissional de campo passava pelo
+  portão dos setores, que só tranca o que é de torre: 315 das 718 portas (rota × método) abriam para ele, 106 de gravar.
+  `tests/test_profissional_de_campo_28_12.py` percorre toda rota do Nexus: rota nova nasce fechada para o técnico.
 - Cada rota tira a **pessoa** da sessão (`tecnico_da_sessao`) e as **usinas** do servidor (`usinas_do_tecnico`), nunca do
   endereço. Usina, OS, ronda, PT, APR ou demanda de outra pessoa: **404**, igual à que não existe.
 - Sem ler as atribuições, o conjunto é vazio: a tela fecha, nunca abre tudo.
@@ -83,4 +91,4 @@ informação e responder; o número vermelho do menu é o das que esperam por el
   1,2 s: antes de dizer que "não anima", olhe essa opção (era o caso do PC em que foi pedida).
 - `tecnico.css` só entra nesta torre; Rondas soma o `campo.css` e a Programação, o `pcm.css`. Tela nova `do_tecnico` já fica fora da pré-carga.
 
-Prova: `tests/test_tecnico_visao_25_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).
+Prova: `tests/test_tecnico_visao_25_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).

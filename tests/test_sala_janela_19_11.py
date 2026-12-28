@@ -72,7 +72,8 @@ def test_com_o_portao_de_setor_ligado_a_janela_entrou_passa(app, monkeypatch):
         s.update(logado=True, admin=False, via="microsoft", ms_ate=time.time() + 3600,
                  usuario={"email": "fulano@exemplo.test", "nome": "Fulano de Tal", "perfil": ""})
     assert c.get(ENTROU).status_code == 200
-    monkeypatch.setattr(ST, "LIVRES", ST.LIVRES - {"casca.janela_entrou"})
+    for lista in ("LIVRES", "LIVRES_TECNICO"):               # as livres de todos e as que o técnico também tem (28/12/2026)
+        monkeypatch.setattr(ST, lista, getattr(ST, lista) - {"casca.janela_entrou"})
     assert c.get(ENTROU).status_code == 403
 
 

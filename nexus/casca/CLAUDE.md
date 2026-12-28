@@ -1051,8 +1051,12 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   própria rota dizer a regra (403) a quem não é gestor; cada uma re-confere `quem_ve_o_gestor()`, então abrir os cinco não
   alarga nada. O resto do Nexus segue fechado ao gestor sem setor ("Sem setor"). O gancho tem o próprio try: se
   `gestores.gestor_do_login` falhar, a pessoa perde só a tela do gestor, nunca o acesso do setor.
-- **O técnico de campo não tem setor** (25/12/2026) e mesmo assim entra: quem executa em alguma usina vale como do setor virtual
-  **Técnicos de campo** (`SID.TECNICOS`, 901), com as telas marcadas nele. Sem nenhuma marcada, segue no "Sem setor"
+- **O setor Profissional de campo só tem a visão do técnico** (28/12/2026, `SID.PROFISSIONAL_CAMPO`): as oito telas dela, sem marcar,
+  e nenhuma outra porta do Nexus. Em Base › Acessos ele aparece com as telas fixas, sem Salvar, e o "Aplicar a todos os
+  setores" não passa por ele. As telas de um setor saem de `setor_telas.telas_do_setor`, nunca de `vigentes(...)` direto: as
+  marcas antigas dele seguem no livro.
+- **O técnico sem setor** (25/12/2026) também entra: quem executa em alguma usina vale como do setor virtual `SID.TECNICOS` (901; na
+  tela, **Técnicos sem setor**), com as telas marcadas nele. Sem nenhuma marcada, segue no "Sem setor"
   (`nexus/torres/tecnico/CLAUDE.md`).
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço

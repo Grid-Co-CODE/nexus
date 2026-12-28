@@ -27,8 +27,9 @@ enviar.
 
 Levi: "o técnico conseguir receber caixa de entrada vindo do supervisor dele". Só nos formulários do `_demanda_nova.html` (a
 Caixa, a janela da usina e a Minha equipe): o setor **Técnicos de campo** aparece no fim da lista, com os técnicos.
-- **Só aparece com a Caixa de entrada marcada** para os Técnicos de campo em Base › Acessos: antes disso a demanda iria a quem não
-  tem onde ler. Entra na lista quem executa em alguma usina, não tem setor e tem e-mail na ficha (`demandas.tecnicos_que_recebem`).
+- **Quem entra na lista:** quem executa em alguma usina, tem e-mail na ficha e é do setor Profissional de campo (28/12/2026), ou não
+  tem setor (`demandas.tecnicos_que_recebem`). O sem setor só entra com a Caixa de entrada marcada para ele em Base › Acessos:
+  antes disso a demanda iria a quem não tem onde ler. O Profissional de campo não aparece como setor à parte na Nova demanda.
 - **O tema é o do setor de quem pede** (o técnico não tem temas), com o prazo dele; setor sem tema, ou administrador sem setor,
   usa os da Supervisão Campo. O Desligamento programado fica fora (`demandas.temas_para_tecnico`).
 - **Quem pode pedir é toda pessoa que abre a Nova demanda**, não só o supervisor dele.

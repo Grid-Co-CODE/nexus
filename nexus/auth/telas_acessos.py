@@ -90,11 +90,12 @@ def _ler_setores():
                 {"decisoes": [], "erro": erro, "lido_em": None})
 
 
-def _quantos_tecnicos(app) -> int:
-    """Quantos técnicos executam em alguma usina (`campo/tecnicos.py`); sem a leitura, 0: a conta não segura a tela."""
+def _quantos_tecnicos(app, com_setor: dict) -> int:
+    """Quantos executam em alguma usina (`campo/tecnicos.py`) e não têm setor ({código: setor}); sem a leitura, 0: a conta
+    não segura a tela."""
     from ..campo import tecnicos
     try:
-        return len(tecnicos.lista(app))
+        return sum(1 for t in tecnicos.lista(app) if not com_setor.get(tecnicos.codigo(app, t["id"])))
     except Exception:            # noqa: BLE001
         return 0
 
@@ -115,10 +116,13 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
     matriz = ST.vigentes(tl["decisoes"])
     pessoas = Counter(v for v in S.vigentes(st["decisoes"]).values() if v)
     # a conta de cada setor leva as telas que são DELE (Tela.do_setor, 13/10/2026): ele as vê sem marcar
-    setores = [{"id": s["setor_id"], "nome": s["nome"], "pessoas": pessoas.get(s["setor_id"], 0),
-                "telas": len((matriz.get(s["setor_id"], set()) | ST.das_do_setor({"id": s["setor_id"], "nome": s["nome"]}))
-                             & todas)}
+    # o Profissional de campo (28/12/2026) tem as do técnico, fixas: nada nele se marca
+    setores = [dict({"id": s["setor_id"], "nome": s["nome"], "pessoas": pessoas.get(s["setor_id"], 0),
+                     "telas": len(ST.telas_do_setor({"id": s["setor_id"], "nome": s["nome"]}, tl["decisoes"])
+                                  & (todas | do_tecnico))},
+                    **({"tecnico": True, "fixo": True} if s["setor_id"] == SID.PROFISSIONAL_CAMPO else {}))
                for s in S.ativos(st["setores"])]
+    por_codigo = ST.setor_de_cada_codigo(st["decisoes"])
     # o setor dos clientes (07/11/2026): não está no dim_setor; vê só as telas que recortam pelas usinas do cliente
     possiveis = ST.telas_do_cliente_possiveis()
     if setores or not st.get("erro"):
@@ -128,14 +132,14 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                         # a conta é a das telas que o cliente JÁ vê (marcadas e com o filtro pronto)
                         "telas": len(matriz.get(SID.CLIENTES, set()) & possiveis)})
         if do_tecnico:
-            setores.append({"id": SID.TECNICOS, "nome": ST.SETOR_TECNICOS["nome"], "tecnico": True,
-                            "pessoas": _quantos_tecnicos(app), "telas": len(matriz.get(SID.TECNICOS, set()) & do_tecnico)})
+            setores.append({"id": SID.TECNICOS, "nome": "Técnicos sem setor", "tecnico": True,
+                            "pessoas": _quantos_tecnicos(app, por_codigo), "telas": len(matriz.get(SID.TECNICOS, set()) & do_tecnico)})
     for s in setores:
         s["total"] = len(do_tecnico) if s.get("tecnico") else len(todas)
     sel = next((s for s in setores if s["id"] == escolhido), None) or (setores[0] if setores else None)
     if sel and sel.get("tecnico"):
         todas = do_tecnico
-    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") and not sel.get("tecnico") else set()
+    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") and (sel.get("fixo") or not sel.get("tecnico")) else set()
     marcadas = (matriz.get(sel["id"], set()) if sel else set()) | do_setor
     arvore = []
     for t in torres:
@@ -155,7 +159,6 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                        "marcadas": sum(x["marcada"] for x in telas)})
     # o setor de quem entrou e de cada administrador: pelo código do e-mail, o mesmo que a decisão de setor grava (o
     # e-mail não vai ao banco). Administrador com setor segue vendo tudo: o setor só aparece, não restringe.
-    por_codigo = ST.setor_de_cada_codigo(st["decisoes"])
     nome_do = {s["id"]: s["nome"] for s in setores}
     chave_hmac = cfg.get("NEXUS_PESSOA_HMAC")
     de_clientes = {c["email"] for c in CL.estado(cfg)["contas"]}
@@ -344,6 +347,8 @@ def _gravar_telas():
         setor = next((s for s in S.ativos(st["setores"]) if s["setor_id"] == sid), None)
         if not setor:
             raise ST.Recusada("Setor desconhecido ou excluído (a lista mudou desde que a tela abriu): nada foi gravado.")
+        if sid == SID.PROFISSIONAL_CAMPO:
+            raise ST.Recusada(f"{setor['nome']} vê sempre as telas do técnico, e só elas: nada foi gravado.")
         # as telas que são DO setor (Tela.do_setor) não passam pela matriz: ele as vê sempre, marcadas ou não
         do_setor = ST.das_do_setor({"id": setor["setor_id"], "nome": setor["nome"]})
         r = ST.gravar(sid, [m for m in marcadas if m not in do_setor], _todas_as_telas() - do_setor, cfg, base, sessao,
@@ -384,7 +389,7 @@ def _gravar_secao_todos():
         st = S.ler(base, sessao, forcar=True)
         if st.get("erro"):
             raise ST.Recusada(f"Não consegui ler os setores no banco ({st['erro'][:80]}): nada foi gravado.")
-        setores = [s for s in S.ativos(st["setores"]) if s["setor_id"] != SID.CLIENTES]
+        setores = [s for s in S.ativos(st["setores"]) if s["setor_id"] not in (SID.CLIENTES, SID.PROFISSIONAL_CAMPO)]
         vig = ST.vigentes(ST._ler_banco(base, sessao))
         mudou = 0
         for s in setores:

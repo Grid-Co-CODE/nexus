@@ -72,49 +72,50 @@
     {% endfor %}
   </nav>
 
-  <form method="post" class="ace-matriz" id="ace-matriz" action="{{ url_for('torre_base.acessos') }}">
+  <form method="post" class="ace-matriz"{% if not setor_sel.fixo %} id="ace-matriz"{% endif %} action="{{ url_for('torre_base.acessos') }}">
     <input type="hidden" name="codigo" value="{{ codigo }}">
     <input type="hidden" name="acao" value="telas_setor">
     <input type="hidden" name="setor" value="{{ setor_sel.id }}">
     <div class="ace-matriz-topo">
       <p class="ace-matriz-conta"><strong>{{ setor_sel.nome }}</strong> vê <b data-conta>{{ marcadas_sel }}</b> de {{ total_telas_menu }} telas</p>
+      {% if setor_sel.fixo %}<p class="ace-matriz-conta">Sempre as telas do técnico, e só elas. Não há o que marcar.</p>{% else %}
       <div class="ace-matriz-acoes">
         {% if setores|length > 1 %}
         <label class="gc-rotulo" for="ace-copiar">Copiar de</label>
         <select id="ace-copiar" class="gc-campo">
           <option value="">outro setor…</option>
-          {% for s in setores if s.id != setor_sel.id and (s.tecnico or false) == (setor_sel.tecnico or false) %}<option value="{{ s.id }}">{{ s.nome }} ({{ s.telas }})</option>{% endfor %}
+          {% for s in setores if s.id != setor_sel.id and not s.fixo and (s.tecnico or false) == (setor_sel.tecnico or false) %}<option value="{{ s.id }}">{{ s.nome }} ({{ s.telas }})</option>{% endfor %}
         </select>
         {% endif %}
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-marcar="tudo">Marcar tudo</button>
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-marcar="nada">Limpar</button>
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-expandir aria-pressed="false"><i class="ph ph-arrows-out-simple"></i> <span>Expandir todas</span></button>
-      </div>
+      </div>{% endif %}
     </div>
     <div class="ace-torres">
       {% for t in arvore %}
       <fieldset class="ace-torre" data-torre="{{ t.id }}">
         <legend>
-          <label><input type="checkbox" data-toda {% if t.marcadas == t.telas|length %}checked{% endif %} aria-label="Todas as telas de {{ t.nome }}"><i class="ph ph-{{ t.icone }}" aria-hidden="true"></i> {{ t.nome }}</label>
+          <label><input type="checkbox" data-toda {% if t.marcadas == t.telas|length %}checked{% endif %}{% if setor_sel.fixo %} disabled{% endif %} aria-label="Todas as telas de {{ t.nome }}"><i class="ph ph-{{ t.icone }}" aria-hidden="true"></i> {{ t.nome }}</label>
           <span class="ace-qtd"><span data-conta-torre>{{ t.marcadas }}</span> de {{ t.telas|length }}</span>
           {# 28/11/2026 (Levi: "gostaria de ter a opção de aplicar a visualização de uma seção para todos!"): a seção como
              está marcada aqui vai para todos os setores; as outras seções de cada um não mudam #}
-          {% if setor_sel.id not in (900, 901) and pode_gravar_setores %}<button type="button" class="ace-todos" data-secao-todos="{{ t.id }}" data-nome="{{ t.nome }}" title="Aplicar esta seção, como está aqui, a todos os setores" aria-label="Aplicar a seção {{ t.nome }} a todos os setores"><i class="ph ph-users-three" aria-hidden="true"></i></button>{% endif %}
+          {% if not setor_sel.cliente and not setor_sel.tecnico and pode_gravar_setores %}<button type="button" class="ace-todos" data-secao-todos="{{ t.id }}" data-nome="{{ t.nome }}" title="Aplicar esta seção, como está aqui, a todos os setores" aria-label="Aplicar a seção {{ t.nome }} a todos os setores"><i class="ph ph-users-three" aria-hidden="true"></i></button>{% endif %}
         </legend>
         {# 07/11/2026 (Levi: "a limitação de visualização [...] o resto fica recolhido [...] a ideia é padronizar o
            tamanho"; e depois: "recolha todos os setores mesmo... pode ter um botão de expandir todos também!"): cada torre
            fechada, só o nome e a conta; abre ao clicar, e o "Expandir todas" abre todas. As caixas recolhidas seguem no
            formulário e na conta #}
-        <details class="ace-mais"><summary>Ver {{ t.telas|length }} {{ 'tela' if t.telas|length == 1 else 'telas' }}</summary>
+        <details class="ace-mais"{% if setor_sel.fixo %} open{% endif %}><summary>Ver {{ t.telas|length }} {{ 'tela' if t.telas|length == 1 else 'telas' }}</summary>
           <ul>{% for s in t.telas %}{{ item(s) }}{% endfor %}</ul>
         </details>
       </fieldset>
       {% endfor %}
     </div>
-    <div class="ace-matriz-rodape">
+    {% if not setor_sel.fixo %}<div class="ace-matriz-rodape">
       <span class="ace-mudou" data-mudou hidden>Mudanças ainda não salvas</span>
       <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" {% if not pode_gravar_setores %}disabled{% endif %}><i class="ph ph-floppy-disk"></i> Salvar as telas de {{ setor_sel.nome }}</button>
-    </div>
+    </div>{% endif %}
   </form>
   <script type="application/json" id="ace-matriz-dados">{{ matriz_setores|tojson }}</script>
   {% endif %}
@@ -292,7 +293,7 @@
   }
   form.addEventListener('submit', function () { salvando = true; });
   // "Aplicar a todos os setores" de uma seção (28/11/2026): pergunta, e manda o mesmo formulário com a ação e a seção
-  var nSetores = {{ (setores|rejectattr('id', 'equalto', 900)|list|length) }};
+  var nSetores = {{ (setores|rejectattr('cliente')|rejectattr('tecnico')|list|length) }};
   Array.prototype.forEach.call(form.querySelectorAll('[data-secao-todos]'), function (b) {
     b.addEventListener('click', function (ev) {
       ev.preventDefault();
