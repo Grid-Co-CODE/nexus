@@ -22,6 +22,7 @@ def test_a_que_mais_prende_vem_primeiro_e_nada_fica_negativo():
     assert [(v["nome"], v["prende_mb"]) for v in p["linhas"]] == [
         ("app._b", 570.4), ("Funções em execução", 250.0), ("app._a", 5.0), ("app._c", 0)]
     assert p["sem_dono_mb"] == 900 and p["quando"] == "07:32"
+    assert (p["de_uma_mb"], p["divididas_mb"], p["cpu_s"]) == (1147, 953, 20)     # 205 + 640,4 + 2 + 300 de 2.100
 
 
 @pytest.mark.parametrize("presas", [None, {}, {"variaveis": []}, "x"])
@@ -46,12 +47,19 @@ def test_a_tela_mostra_quem_prende(app, logado, monkeypatch):
 
 ALOCADOR = {"residente_mb": 2800.0, "com_dono_mb": 1500.0, "sem_dono_mb": 900.0, "vazias_mb": 400.0, "dado_sem_dono_mb": 310.0,
             "grupos": [{"nome": "sem tipo, até 1 KB", "pedacos": 410000, "dado_mb": 210.0, "prende_mb": 777.0},
-                       {"nome": "str", "pedacos": 90000, "dado_mb": 12.0, "prende_mb": 31.0}], "perdidos_mb": 0.2, "parcial": False}
+                       {"nome": "str", "pedacos": 90000, "dado_mb": 12.0, "prende_mb": 31.0}], "perdidos_mb": 0.2, "parcial": False,
+            "cpu_s": 7.4}
 
 
 def test_as_partes_do_alocador_somam_o_que_o_worker_ocupa():
     a = R._resumir(_rel(presas=dict(PRESAS, alocador=ALOCADOR)))["presas"]["alocador"]
     assert sum(p["mb"] for p in a["partes"]) == 3000 and a["partes"][-1]["mb"] == 200
+
+
+def test_as_partes_nunca_passam_do_que_o_worker_ocupa():
+    errado = dict(ALOCADOR, residente_mb=6900.0, vazias_mb=4500.0)      # como veio do servidor em 27/12, às 22:59
+    a = R._resumir(_rel(presas=dict(PRESAS, alocador=errado)))["presas"]["alocador"]
+    assert [p["mb"] for p in a["partes"]] == [1500.0, 900.0, 600.0]
 
 
 def test_a_tela_mostra_para_onde_vai_a_memoria(app, logado, monkeypatch):
@@ -64,6 +72,7 @@ def test_a_tela_mostra_para_onde_vai_a_memoria(app, logado, monkeypatch):
         return " ".join(logado.get("/t/base/raio-x").get_data(as_text=True).split())
     h = abre(ALOCADOR)
     assert "Para onde vai a memória" in h and "777 MB" in h and "410.000" in h and "ficaram de fora" not in h
+    assert "1147 MB são de uma variável só e 953 MB são divididas entre várias" in h and "usou 27 s de processador" in h
     assert "12 MB mudaram durante a leitura" in abre(dict(ALOCADOR, perdidos_mb=12.0))
     assert "Leitura incompleta" in abre(dict(ALOCADOR, parcial=True))
     for antes in (None, {}, "x"):

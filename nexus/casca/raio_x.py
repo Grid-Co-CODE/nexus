@@ -404,7 +404,12 @@ def _presas(p) -> dict | None:
                            prende_mb=max(0, round(fora["so_dela_mb"] - fora["dado_mb"], 1))))
     linhas.sort(key=lambda v: (-v["prende_mb"], -v["dado_mb"]))
     total = p.get("total_mb")
+    # a página de que duas variáveis precisam não aparece em "Prende" de nenhuma: some-se o que é de uma só e diga-se o resto
+    de_uma = round(sum(v["so_dela_mb"] for v in p["variaveis"]) + (fora.get("so_dela_mb") or 0))
+    custos = [c for c in (p.get("cpu_s"), (p.get("alocador") or {}).get("cpu_s") if isinstance(p.get("alocador"), dict) else None) if c]
     return {"alocador": _alocador(p.get("alocador"), total), "quando": _hora(p.get("quando")), "parcial": bool(p.get("parcial")), "total_mb": total, "linhas": linhas[:10],
+            "de_uma_mb": de_uma, "divididas_mb": max(0, p["tocadas_mb"] - de_uma) if p.get("tocadas_mb") is not None else None,
+            "cpu_s": round(sum(custos)) if custos else None,
             "tocadas_mb": p.get("tocadas_mb"), "quem": fora.get("quem") or [],
             "sem_dono_mb": max(0, total - p["tocadas_mb"]) if total and p.get("tocadas_mb") is not None else None}
 
@@ -417,7 +422,12 @@ def _alocador(a, total) -> dict | None:
     partes = [{"nome": "Páginas com dado de dono conhecido", "mb": a["com_dono_mb"]},
               {"nome": "Páginas só com dado sem dono", "mb": a["sem_dono_mb"]},
               {"nome": "Páginas vazias que não voltaram", "mb": a["vazias_mb"]}]
-    if total:
+    if total and a["residente_mb"] > total * 1.1:
+        # não cabe no processo: a leitura contou página que já tinha voltado (27/12, 22:59: 4.808 MB vazios de 2.960). As duas
+        # primeiras partes seguem certas; do resto só se sabe a diferença
+        partes[2:] = [{"nome": "Páginas vazias e o que mora fora do alocador, juntos",
+                       "mb": max(0, total - a["com_dono_mb"] - a["sem_dono_mb"])}]
+    elif total:
         partes.append({"nome": "Fora do alocador: blocos grandes, bibliotecas e pilhas", "mb": max(0, total - a["residente_mb"])})
     return {"partes": partes, "grupos": (a.get("grupos") or [])[:8], "dado_sem_dono_mb": a.get("dado_sem_dono_mb"),
             "perdidos_mb": a.get("perdidos_mb") or 0, "parcial": bool(a.get("parcial"))}

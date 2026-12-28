@@ -168,10 +168,10 @@
   <p class="cad-pe">{{ origem }} A variável que cresce de uma coluna para a outra é a que está enchendo a máquina.</p>
   {% if w.presas %}{% from "_explica.html" import explica %}
   <div class="gc-titulo-explica rx-presas-titulo"><h3>Quem prende a memória já liberada</h3>
-    {% call explica('Como ler') %}<p>O Linux só recolhe a memória em páginas de 4 KB: um dado vivo segura a página inteira. “Prende” é o que voltaria à máquina se a variável ficasse num bloco só.</p>
+    {% call explica('Como ler') %}<p>O Linux só recolhe a memória em páginas de 4 KB: um dado vivo segura a página inteira. “Prende” é o que voltaria à máquina se a variável ficasse num bloco só, já sem o que ela ocupa.</p>
       <p>“Sem dono” é a memória ocupada em que a medida não achou nenhum dado vivo.</p>
       <p>Medido poucas vezes por dia, com 1 h e com 4 h desde o último reinício, porque percorre os dados um a um.</p>{% endcall %}</div>
-  <p class="cad-pe">Medida das {{ w.presas.quando }}{% if w.presas.total_mb %}: de {{ w.presas.total_mb }} MB, {{ w.presas.tocadas_mb }} MB têm algum dado vivo e <strong>{{ w.presas.sem_dono_mb }} MB estão sem dono</strong>{% endif %}.{% if w.presas.parcial %} <strong class="rx-tom--alerta">Medida incompleta: parou no limite de tempo.</strong>{% endif %}</p>
+  <p class="cad-pe">Medida das {{ w.presas.quando }}{% if w.presas.total_mb %}: de {{ w.presas.total_mb }} MB, {{ w.presas.tocadas_mb }} MB têm algum dado vivo e <strong>{{ w.presas.sem_dono_mb }} MB estão sem dono</strong>{% endif %}.{% if w.presas.divididas_mb is not none %} Das páginas com dado vivo, {{ w.presas.de_uma_mb }} MB são de uma variável só e {{ w.presas.divididas_mb }} MB são divididas entre várias.{% endif %}{% if w.presas.cpu_s %} A medida usou {{ w.presas.cpu_s }} s de processador.{% endif %}{% if w.presas.parcial %} <strong class="rx-tom--alerta">Medida incompleta: parou no limite de tempo.</strong>{% endif %}</p>
   <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-tabela rx-presas">
     <thead><tr><th>Variável</th><th>Prende</th><th>Ocupa</th><th>Dados</th></tr></thead>
     <tbody>{% for v in w.presas.linhas %}
