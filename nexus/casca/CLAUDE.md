@@ -529,7 +529,10 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   (`plataforma/medida_heap.py`): as páginas com dono, as só com dado sem dono (por tipo), as vazias e o que mora fora do
   alocador somam o total. Se as partes passam do que o processo ocupa (28/12/2026; a 1ª leitura do servidor deu 4.808 MB
   vazios de 2.960), a tela junta as vazias com o de fora, pela diferença, em vez de mostrar o número impossível.
-  Prova: `tests/test_raio_x_quem_prende_27_12.py`.
+  Desde o conserto da plataforma de 28/12/2026, ela devolve a memória logo antes de ler as páginas e outra vez no fim:
+  "vazias que não voltaram" é, no máximo, o que não volta mesmo, e não se compara com as medidas de antes (498 e 1.866 MB
+  eram, quase tudo, memória solta entre a devolução e a leitura). E "A última devolução tirou" cai, sem ser defeito: o worker
+  passou a devolver de 2 em 2 min. Prova: `tests/test_raio_x_quem_prende_27_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
   recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator, a pré-carga e o Nexus Pocket
