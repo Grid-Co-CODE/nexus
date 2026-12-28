@@ -226,8 +226,8 @@ base [...] Na performance a gente vai focar na performance em si"). `/t/performa
 ## Validação de dados (09/12/2026): a Coletas e as ETMs num item só
 
 Levi, 09/12/2026: "eu quero unir ETMs e coletas e montar um chamado validação de dados". Um item no menu da Performance
-(`Tela("validacao")`, no lugar das ETMs), com uma barra de cinco abas: **Conversor · Furos de coleta | Casos de ETM ·
-Satélite · Análise de ETM** (`templates/performance/_validacao_abas.html`, a lista em `validacao_tela.ABAS`). As páginas
+(`Tela("validacao")`, no lugar das ETMs), com uma barra de seis abas: **Conversor · Furos de coleta | Casos de ETM ·
+OS automáticas (28/12/2026) · Satélite · Análise de ETM** (`templates/performance/_validacao_abas.html`, a lista em `validacao_tela.ABAS`). As páginas
 têm o mesmo título ("Validação de dados", com o "!" da aba aberta).
 
 - **As marcas não mudaram.** "coletas" e "etm" seguem telas de Base → Acessos, com os mesmos endereços (`/t/performance/
@@ -250,6 +250,21 @@ têm o mesmo título ("Validação de dados", com o "!" da aba aberta).
   aba não tem margem de cima); Satélite e Análise sem largura máxima (vão até o fim da barra). No cartão dos Casos, o
   "Sem OS" fica na linha do cliente quando o selo não o diz (na 1ª linha ele cortava o nome a 1280 px).
 - Prova: `tests/test_validacao_de_dados_09_12.py`.
+
+## ETMs › OS automáticas (28/12/2026): o Nexus prepara, o analista abre com um clique
+
+Levi, 28/12/2026: "uma parte focada em ETM para gerar OSs automáticas" e, na pergunta de como elas abrem, "Com um clique"
+(não sozinhas). A tela é o `etm_robo_tela.py` + `etm_robo.html`; a regra, `nexus/performance/etm/robo.py` (ver o
+`nexus/performance/CLAUDE.md`); a criação, `POST /os/_nexus/etm/robo/abrir` (`nexus/torres/oscreator/etm_robo.py`), em
+`/os` porque o cookie do Fracttal só chega lá: a OS sai no nome de quem clicou.
+- **Uma usina por pedido.** O navegador chama uma a uma e mostra a barra de 0 a 100%; uma recusa não para as outras. Sem o
+  login do Fracttal, a rota responde 401 com o endereço de entrar.
+- **Nunca duas OS para a mesma usina.** A rota confere a lista de novo na hora e marca a usina antes de pedir ao Fracttal.
+  Recusa (nada gravado) solta a marca; conexão que cai DEPOIS de o pedido sair segura a usina 24 h e manda conferir.
+- **Quem abre** é quem mexe nas ETMs (`_quem_pode_etm`); os outros setores leem a lista, sem caixa nem botão.
+- **O responsável** é o Responsável O&M da usina no Registro mestre, ligado ao Fracttal pela ficha (`fracttal_pessoal`), só
+  conta ativa. Sem responsável, ou com duas contas, a OS não abre e a linha diz o motivo.
+- Prova: `tests/test_performance_etm_robo_28_12.py`.
 
 ## ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD
 

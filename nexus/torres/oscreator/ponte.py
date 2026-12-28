@@ -2001,3 +2001,5 @@ def engenharia_os_coment_apagar(wid: int, cid: str):
 # concluir a OS de ETM no Fracttal antes de finalizar pela Performance (25/11/2026): as rotas em etm_concluir.py, no mesmo
 # blueprint, porque rodam na sessão do Fracttal de quem conclui (como o comentário que vai à nota da OS, acima)
 from . import etm_concluir  # noqa: E402,F401
+# abrir a OS que o robô das ETMs preparou (28/12/2026), pelo mesmo motivo
+from . import etm_robo  # noqa: E402,F401
