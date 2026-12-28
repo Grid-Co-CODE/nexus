@@ -211,6 +211,15 @@ def test_origem_sem_nome_vale_como_sem_marca(relogio):
     assert _linha("fundo:waitress", "work_orders")["pedidos_qtd"] == 1
 
 
+@pytest.mark.parametrize("_vez", ["um teste", "o seguinte"])
+def test_a_marca_de_um_teste_nao_passa_para_o_seguinte(relogio, _vez):
+    # O pedido sem origem deixa a marca na thread de propósito (a conta é dela), e a thread do pytest é uma só: quem a tira
+    # entre um teste e outro é o `tests/conftest.py`. Os dois casos fazem o mesmo; sem a guarda, o 2º começa com a do 1º
+    assert C._marca_atual.get() is None
+    sessao_real((200, None))[0].get(_API)
+    assert C._marca_atual.get().nome == f"fundo:{threading.current_thread().name}"
+
+
 # ── o fundo sem contador e o teto de origens ─────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("nome, esperado", [
     ("ThreadPoolExecutor-137_0", "ThreadPoolExecutor"),       # o do `regras_app._fx_wo_paralelo`: um executor por chamada

@@ -711,6 +711,9 @@ memória, sem mudar quem pede. O resto da internet passa sem contar (`notfractta
   (`tests/test_sem_rede_do_fracttal.py`). Mutações pegas uma a uma, em 31/10/2026: 23 no `fracttal_conta.py`, 1 no
   `campo/fracttal.py`, 1 na declaração de um laço, 6 na coluna `esperas_qtd` (o fato e o Raio-X), 4 nos relógios dos
   testes (pegas pelo tempo esgotado: sem a espera que anda o relógio, o teste trava) e 2 no bloqueio do `conftest`.
+  A marca do pedido sem origem fica no contexto da thread, e a thread do pytest é uma só: o `conftest` a tira antes e
+  depois de cada teste (`_marca_do_fracttal_esquecida`, 28/12/2026). Sem isso, o teste do contador do banco falhava
+  quando rodava depois dos daqui, e sozinho passava.
 
 ## Uso das telas do OS Creator por hora (31/10/2026)
 

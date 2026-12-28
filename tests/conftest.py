@@ -56,6 +56,19 @@ def _conexao_do_fracttal_pelo_requests():
 
 
 @pytest.fixture(autouse=True)
+def _marca_do_fracttal_esquecida():
+    """A marca de quem pede ao Fracttal (`casca/fracttal_conta.py`, `_marca_atual`) mora no contexto da thread: o pedido sem
+    origem a cria, e ela fica até a thread acabar. A thread do pytest é uma só, e a marca passava de um teste para o seguinte.
+    Caso (27/12/2026): 7 testes do contador, do porteiro e do uso das telas a deixavam lá, e o do contador do banco que
+    confere "sem marca" (`test_casca_banco_conta_02_12.py`) falhava quando rodava depois deles; sozinho, passava. O
+    `Session.send` que eles trocam já voltava no fim de cada um: o que ficava era só a marca."""
+    from nexus.casca import fracttal_conta
+    fracttal_conta._marca_atual.set(None)
+    yield
+    fracttal_conta._marca_atual.set(None)
+
+
+@pytest.fixture(autouse=True)
 def _gravadas_esquecidas():
     """A memória do `livros.publicar` (a aba igual à última gravação não vai de novo, 07/12/2026) é do processo: cada teste
     começa sem ela, e a gravação de um teste não faz o seguinte pular uma aba."""
