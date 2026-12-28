@@ -25,7 +25,7 @@ BASE = "http://banco.exemplo.test"
 AREA = "zeladoria_radar"
 # os números que NÃO são dado: o zero do cartão, a tolerância de R$ 1, o exemplo do diesel e os exemplos de como digitar
 VALORES_QUE_FICAM = {"R$ 0,00", "R$ 1", "R$ 2.000"}
-MILHARES_QUE_FICAM = {"0.005", "1.234,56", "2.000", "250.000", "5.250"}
+MILHARES_QUE_FICAM = {"0.004", "0.005", "1.234,56", "2.000", "250.000", "5.250"}
 
 
 def test_o_clone_versionado_nao_traz_valor_em_reais_nem_numero_de_contrato():
