@@ -75,16 +75,15 @@ def test_a_barra_tem_so_as_abas_da_pessoa_e_marca_a_de_agora(app, monkeypatch):
     from nexus.torres.performance.validacao_tela import abas_validacao
     with app.test_request_context("/t/performance/etm/satelite"):
         nomes = [(a["nome"], a["atual"]) for a in abas_validacao()]
-    assert nomes == [("Conversor", False), ("Furos de coleta", False), ("Casos de ETM", False),
-                     ("OS automáticas", False), ("Satélite", True), ("Análise de ETM", False)]
+    assert nomes == [("Conversor", False), ("Furos de coleta", False), ("Casos de ETM", False), ("Satélite", True),
+                     ("Análise de ETM", False)]
     _so(monkeypatch, "performance/etm")
     with app.test_request_context("/t/performance/etm"):
-        assert [a["nome"] for a in abas_validacao()] == ["Casos de ETM", "OS automáticas", "Satélite", "Análise de ETM"]
+        assert [a["nome"] for a in abas_validacao()] == ["Casos de ETM", "Satélite", "Análise de ETM"]
 
 
-def test_as_seis_paginas_usam_a_mesma_barra_e_o_mesmo_titulo():
-    for arq in ("coletas.html", "coletas_furos.html", "etm.html", "etm_robo.html", "etm_satelite.html",
-                "etm_analise.html"):
+def test_as_cinco_paginas_usam_a_mesma_barra_e_o_mesmo_titulo():
+    for arq in ("coletas.html", "coletas_furos.html", "etm.html", "etm_satelite.html", "etm_analise.html"):
         s = (TPL / arq).read_text(encoding="utf-8")
         assert '{% include "performance/_validacao_abas.html" %}' in s, arq
         assert ">Validação de dados</h1>" in s, arq
