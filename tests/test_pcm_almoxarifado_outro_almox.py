@@ -10,7 +10,7 @@ from nexus.pcm import almoxarifado as T
 
 
 def test_a_coluna_nova_no_fim():
-    assert A.COLUNAS_PECAS[-1] == "ID do almoxarifado da usina da OS" and len(A.COLUNAS_PECAS) == 15
+    assert A.COLUNAS_PECAS[14] == "ID do almoxarifado da usina da OS"        # a 16ª é a das séries (o App v438)
     assert A.COLUNAS_PECAS[8] == "ID do almoxarifado"                        # de onde a peça saiu, no mesmo lugar
 
 

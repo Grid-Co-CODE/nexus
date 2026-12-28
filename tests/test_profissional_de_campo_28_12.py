@@ -9,7 +9,7 @@ import re
 
 import pytest
 from test_campo_visao import banco  # noqa: F401
-from test_tecnico_visao_25_12 import (ACESSOS, CAIXA, CHEFE, EU, TELAS, _como, _demanda, _h, _html, _main, _marcar, campo,  # noqa: F401
+from test_tecnico_visao_25_12 import (ACESSOS, CAIXA, CHEFE, EU, TELAS, _como, _demanda, _h, _html, _main, campo,  # noqa: F401
                                       chefe, eu)
 
 from nexus.auth import ROTAS_PUBLICAS
@@ -111,8 +111,7 @@ def test_o_radar_e_a_visao_do_gestor_nao_somam_nada(app, setor, monkeypatch):
         assert ST.telas_do_email(app.config, EU) == {f"tecnico/{t}" for t in TELAS}
 
 
-def test_o_tecnico_sem_setor_tambem_perde_as_livres_dos_setores(app, campo, logado):         # noqa: F811
-    _marcar(logado)
+def test_o_tecnico_sem_setor_tambem_perde_as_livres_dos_setores(app, campo):         # noqa: F811
     c = _como(app, EU)
     assert c.get("/t/tecnico/inicio").status_code == 200
     for url in ("/t/base/personalizacao", "/t/sso/voltar?para=x", "/t/menu/busca"):
@@ -123,7 +122,7 @@ def test_em_acessos_o_setor_mostra_as_telas_fixas_e_nao_grava(app, setor, logado
     html = _main(_html(logado, f"{ACESSOS}?setor={SID.PROFISSIONAL_CAMPO}"))
     assert "Sempre as telas do técnico" in html and "Salvar as telas de" not in html
     assert html.count("data-do-setor checked disabled") == len(TELAS) and 'name="tela" value=' not in html
-    assert "Técnicos sem setor" in html
+    assert "ainda sem setor também entra com elas (hoje, 2)" in re.sub(r"\s+", " ", html) and "Técnicos sem setor" not in html
     cod = re.search(r'name="codigo" value="([^"]+)"', html).group(1)
     antes = len(ST.ler(BASE, setor, forcar=True)["decisoes"])
     r = logado.post(ACESSOS, data={"codigo": cod, "acao": "telas_setor", "setor": str(SID.PROFISSIONAL_CAMPO), "tela": ["pcm/quadro"]})
@@ -135,10 +134,9 @@ def test_em_acessos_o_setor_mostra_as_telas_fixas_e_nao_grava(app, setor, logado
 
 
 def test_ele_recebe_a_demanda_como_tecnico(app, chefe, setor, logado):          # noqa: F811
-    """Sem a Caixa marcada para os sem setor, só ele recebe: é onde ele lê. E ele não aparece como setor de escritório."""
-    _marcar(logado, [])
+    """Recebe como técnico, como os sem setor, e não aparece como setor de escritório."""
     j = _como(app, CHEFE["email"], CHEFE["nome"]).get("/t/comando/caixa-de-entrada/demandas/pessoas").get_json()
-    assert [p["hmac"] for p in j["tecnicos"]] == [_h(EU).lower()]
+    assert _h(EU).lower() in {p["hmac"] for p in j["tecnicos"]}
     assert _h(EU).lower() not in {p["hmac"] for p in j["pessoas"]}
     _demanda(app, chefe)
     html = _html(_como(app, EU), CAIXA)

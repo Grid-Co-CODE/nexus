@@ -2059,6 +2059,17 @@ Levi (12/11/2026): **Rank A** o PCM aceita no Nexus com um clique; **B e C** o N
   - **A de lote não foi provada:** sem o botão, "aceite na tela do Fracttal" (409 se o pedido chegar).
   - **Provado com este código** (OS 23163, lido de volta e desfeito): sem a série, 409 e a requisição intacta; com ela, o saldo
     de 2 para 1, só a série escolhida fora, a requisição em Entrega total. Testes: `tests/test_pcm_requisicoes_serial_22_12.py`.
+- **Informado pelo técnico** (28/12/2026, o App v438; o PCM: a peça que pede a série no inventário pede também na OS). O cartão
+  mostra, por unidade, a peça instalada e a retirada, com a foto (a caixa do Almoxarifado, `_foto_caixa.html`).
+  - De onde vem: a 16ª coluna do livro Peças do App, "Séries informadas" (`A.series_informadas`), das lançadas, pela OS (só os
+    dígitos), o almoxarifado e o ID da peça (`_informado`, a cópia de 2 min). A foto chega depois da linha (até 10 min): "a foto
+    ainda não chegou". O livro que não se lê não segura a fila: a tela avisa.
+  - A série que sai já vem marcada quando está neste almoxarifado no Fracttal (`_com_o_informado`, sem olhar caixa nem espaço). O
+    número que não está lá aparece no aviso, e **nada se marca no lugar dele**, nem quando só há uma série: quem escolhe é o PCM.
+  - A mesma peça lançada duas vezes na mesma OS são duas requisições, que o livro não separa. Se as que ainda estão no
+    almoxarifado são exatamente as pedidas, são elas; senão mostra todas, avisa e não marca.
+  - Só sugere: o `_com_as_series` valida como antes. **A peça retirada só fica registrada**, sem entrada no almoxarifado, e não
+    aparece depois do aceite (fica no livro do App). Testes: `tests/test_pcm_requisicoes_serie_informada_28_12.py`.
 - **O saldo é conferido antes de aprovar:** a peça sem o bastante (ou não ligada) vai para Falhas sem aprovação ("dê entrada
   antes"); o "Tentar de novo" aceita depois. O "não" do Fracttal (`Recusado`) e a resposta incerta tiram do automático; a pausa
   (429) e o login vencido não registram nada (nada foi feito) e a próxima abertura tenta. Só o `Recusado` diz "não passou".

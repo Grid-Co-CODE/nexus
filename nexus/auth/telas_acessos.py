@@ -91,11 +91,12 @@ def _ler_setores():
 
 
 def _quantos_tecnicos(app, com_setor: dict) -> int:
-    """Quantos executam em alguma usina (`campo/tecnicos.py`) e não têm setor ({código: setor}); sem a leitura, 0: a conta
-    não segura a tela."""
+    """Quantos executam em alguma usina (`campo/tecnicos.py`), têm e-mail na ficha (sem ele não entram no Nexus) e não têm
+    setor ({código: setor}); sem a leitura, 0: a conta não segura a tela."""
     from ..campo import tecnicos
     try:
-        return sum(1 for t in tecnicos.lista(app) if not com_setor.get(tecnicos.codigo(app, t["id"])))
+        codigos = [tecnicos.codigo(app, t["id"]) for t in tecnicos.lista(app)]
+        return sum(1 for c in codigos if c and not com_setor.get(c))
     except Exception:            # noqa: BLE001
         return 0
 
@@ -131,15 +132,13 @@ def _secao_setores(escolhido: int | None, logins: list[dict], admins: list[dict]
                         "pessoas": sum(1 for c in contas if c.get("status") == "ativa"),
                         # a conta é a das telas que o cliente JÁ vê (marcadas e com o filtro pronto)
                         "telas": len(matriz.get(SID.CLIENTES, set()) & possiveis)})
-        if do_tecnico:
-            setores.append({"id": SID.TECNICOS, "nome": "Técnicos sem setor", "tecnico": True,
-                            "pessoas": _quantos_tecnicos(app, por_codigo), "telas": len(matriz.get(SID.TECNICOS, set()) & do_tecnico)})
     for s in setores:
         s["total"] = len(do_tecnico) if s.get("tecnico") else len(todas)
     sel = next((s for s in setores if s["id"] == escolhido), None) or (setores[0] if setores else None)
     if sel and sel.get("tecnico"):
         todas = do_tecnico
-    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") and (sel.get("fixo") or not sel.get("tecnico")) else set()
+        sel["tambem"] = _quantos_tecnicos(app, por_codigo)      # quem ainda não tem setor e já as vê
+    do_setor = ST.das_do_setor(sel) if sel and not sel.get("cliente") else set()
     marcadas = (matriz.get(sel["id"], set()) if sel else set()) | do_setor
     arvore = []
     for t in torres:
@@ -337,8 +336,6 @@ def _gravar_telas():
     marcadas = request.form.getlist("tela")
     if sid == SID.CLIENTES:
         return _gravar_telas_clientes(marcadas)
-    if sid == SID.TECNICOS:
-        return _gravar_telas_tecnicos(marcadas)
     try:
         base, sessao = ST._banco()
         st = S.ler(base, sessao, forcar=True)
@@ -412,25 +409,6 @@ def _gravar_secao_todos():
                              f"({mudou} {'mudou' if mudou == 1 else 'mudaram'}). Vale no próximo clique de cada um (até 1 "
                              "minuto).")
     return redirect(url_for("torre_base.acessos", setor=sid, _anchor="ace-setores"), code=303)
-
-
-def _gravar_telas_tecnicos(marcadas: list[str]):
-    """O Salvar do setor Técnicos de campo (25/12/2026): só as telas da visão do técnico. Com nenhuma marcada, o técnico
-    sem setor segue no "Sem setor"."""
-    cfg = current_app.config
-    try:
-        base, sessao = ST._banco()
-        r = ST.gravar(SID.TECNICOS, marcadas, ST.telas_do_tecnico_possiveis(), cfg, base, sessao, _meu_email())
-    except ST.Recusada as ex:
-        return _pagina(erro=str(ex), status=400, setor_escolhido=SID.TECNICOS)
-    except Exception as ex:      # noqa: BLE001
-        log.error("Telas por setor (Técnicos): a gravação falhou (%s: %s); nada mudou.", type(ex).__name__, ex)
-        return _pagina(erro=f"Não consegui gravar no banco ({type(ex).__name__}): nada mudou.", status=500,
-                       setor_escolhido=SID.TECNICOS)
-    n = r["liberadas"]
-    txt = "nenhuma tela" if not n else "1 tela" if n == 1 else f"{n} telas"
-    session[_CHAVE_AVISO] = f"Técnicos de campo agora veem {txt}." if r["gravadas"] else f"Nada mudou: já viam {txt}."
-    return redirect(url_for("torre_base.acessos", setor=SID.TECNICOS, _anchor="ace-setores"), code=303)
 
 
 def _gravar_telas_clientes(marcadas: list[str]):
