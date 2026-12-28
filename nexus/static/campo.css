@@ -1731,6 +1731,97 @@ button.pn-it:hover{background:var(--superficie-2)}
   .rd-t td.c5{grid-area:3/1/auto/3;white-space:normal}.rd-t td.c5.rd-nada{display:none}
   .rd-t tr.rd-linha:hover td{background:none}
 }
+/* O Mural das Rondas (28/12/2026, _rondas_mural.html): as usinas sem ronda há 7 dias ou mais, uma coluna por supervisor. O
+   quadro agrupa pessoas, e não estados: sem alça e sem arrastar. */
+.rm-escolhas{display:flex;align-items:center;gap:8px;flex:none}
+.rm-rot{font-size:13px;color:var(--mudo);white-space:nowrap}
+.rm-ver a{width:34px;padding:0;font-size:17px}
+/* a busca não encolhe até sumir: quando não cabe tudo numa linha, o seletor das abas desce, ainda à direita */
+@media (min-width:901px){.rm-tela .rd-filtros{flex:1 1 330px;min-width:330px}.rm-tela .fo-busca{flex:1 1 90px}.rm-tela .rd-seg#abas{margin-left:auto}.rm-rola{overflow-x:auto}.rm-t{min-width:1000px}}
+/* o quadro fica com a altura que sobra da janela: as etiquetas dos filtros entram e saem sem conta em pixel. Os 36 px são o
+   recuo da .conteudo nas Rondas (20 em cima, 16 embaixo) */
+[data-rd-vivo]:has(.rm-quadro){display:flex;flex-direction:column;min-height:calc(100dvh - var(--topo) - 36px)}
+.rm-caixa{position:relative;flex:1 1 0;min-height:360px;margin-top:12px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.rm-caixa .rd-vazio{align-self:start}
+.rd-tela [aria-busy="true"] .rm-caixa{opacity:.55}
+/* quatro colunas e meia à vista: a cortada diz que há mais para o lado */
+.rm-quadro{display:grid;gap:10px;grid-template-rows:minmax(0,1fr);
+  grid-template-columns:repeat(var(--n),minmax(clamp(240px,(100% - 40px)/4.5,268px),1fr));
+  overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
+/* o texto só do leitor de tela (.sr-only) é absoluto: sem uma referência dentro de quem rola, ele escapava do corte e a página
+   inteira ganhava rolagem para o lado e para baixo */
+.rm-quadro,.rm-corpo{position:relative}
+.rm-col{display:flex;flex-direction:column;min-width:0;min-height:0;scroll-snap-align:start;border:1px solid var(--linha);
+  border-radius:var(--raio-md);background:var(--superficie);overflow:hidden}
+.rm-cab{flex:none;padding:12px 12px 10px;border-bottom:1px solid var(--linha)}
+.rm-topo{position:relative;display:flex;align-items:center;gap:8px}
+.rm-nome{flex:1;min-width:0;margin:0;font:700 14px/20px var(--font-sans);color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-abre{display:none}
+.rm-linha{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;margin-top:4px}
+.rm-conta{font-size:12.5px;color:var(--mudo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-conta b{margin-right:2px;font:var(--tema-num-peso) 20px/1 var(--tema-num);color:var(--tinta)}
+.rm-copiar{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 9px;box-sizing:border-box;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-controle);background:transparent;color:var(--tinta-2);font:600 12px/1 var(--font-sans);white-space:nowrap;cursor:pointer}
+.rm-copiar i{font-size:15px}
+.rm-copiar:hover{border-color:var(--mudo);color:var(--tinta)}
+.rm-copiar:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rm-copiar[data-feito="sim"]{color:var(--ok);border-color:currentColor}
+.rm-copiar[data-feito="nao"]{color:var(--critico);border-color:currentColor}
+/* a barra das faixas, nas cores dos números do alto: vermelho de 14 dias em diante, amarelo de 7 a 13. As cores de texto, e não
+   as cheias: em tons claros do vermelho ela caía a 1,5:1 no tema claro (28/12/2026) */
+.rm-faixas{display:flex;gap:2px;height:6px;margin-top:8px}
+.rm-faixas i{flex:var(--q) 1 0;min-width:4px;border-radius:2px;background:var(--cor)}
+.rm-f-nunca,.rm-f-30,.rm-f-14{--cor:var(--critico)}.rm-f-7{--cor:var(--alerta)}
+.rm-buscando .rm-faixas,.rm-buscando .rm-partes,.rm-partes{display:none}      /* com a busca, a barra seria a da coluna inteira */
+/* auto-fill: com uma pessoa só, os cartões enchem a largura; com nove, um por linha */
+.rm-corpo{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));align-content:start;gap:8px;
+  margin:0;padding:8px;list-style:none;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
+:is(.rm-corpo li,.rm-col,.rm-quadro)[hidden]{display:none}
+.rm-cartao{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:9px 10px;border:1px solid var(--linha);border-radius:var(--raio-controle);
+  background:var(--superficie-2);color:var(--mudo);font-size:12px;line-height:17px;text-decoration:none}
+.rm-cartao:hover{border-color:var(--mudo)}      /* o fundo não muda: o vermelho sobre a --superficie-3 cai a 4,03:1 no tema Fria */
+.rm-cartao:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.rm-usina{color:var(--tinta);font-weight:600;font-size:13px;line-height:18px;overflow-wrap:anywhere;text-wrap:balance}
+.rm-dias{font-weight:600;font-size:12.5px;line-height:18px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-cartao .rm-corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-os{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-quem{grid-column:1/-1;display:grid;grid-template-columns:54px minmax(0,1fr);gap:0 6px;margin-top:4px}
+.rm-quem b{font-weight:500;color:var(--tinta-2)}
+.rm-seta{position:absolute;z-index:3;top:50%;width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid var(--linha-forte);border-radius:50%;
+  background:var(--superficie-inteira);color:var(--tinta);font-size:17px;cursor:pointer;transform:translateY(-50%)}
+.rm-seta[hidden]{display:none}.rm-seta--volta{left:-10px}.rm-seta--vai{right:-10px}
+.rm-seta:hover{border-color:var(--mudo);background:var(--superficie-3)}
+.rm-seta:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rm-t th,.rm-t th .cn-ordem{white-space:normal}.rm-t .cn-ordem{justify-content:center;text-align:center}
+.rm-t th:nth-child(1){width:17.5%}.rm-t th:nth-child(2),.rm-t th:nth-child(6){width:9%}
+.rm-t th:nth-child(3),.rm-t th:nth-child(4),.rm-t th:nth-child(5){width:14.5%}.rm-t th:nth-child(7){width:11.5%}.rm-t th:nth-child(8){width:9.5%}
+.rm-bom i{display:block;margin-bottom:8px;font-size:28px;color:var(--ok)}
+@media (max-width:1180px){.rm-escolhas{order:5;flex:1 0 100%}.rm-ver{margin-left:auto}}
+/* no celular o quadro vira a lista das pessoas, que abrem no toque: dá para cobrar sem abrir, e nada rola dentro de nada */
+@media (max-width:900px){
+  .rm-tela .rd-periodo{display:block;flex:0 0 100%}
+  /* nowrap: coluna que quebra ganha a largura do filho mais largo, e a barra vazava da tela */
+  .rm-tela .rd-barra{flex-wrap:nowrap}.rm-escolhas{order:3;flex:none;gap:6px}.rm-rot{font-size:12px}
+  .rm-por{flex:1;min-width:0}.rm-por a{padding:0 6px}.rm-ver a{width:42px}
+  [data-rd-vivo]:has(.rm-quadro){display:block;min-height:0}
+  .rm-caixa{display:block;min-height:0}.rm-quadro{display:flex;flex-direction:column;gap:8px;overflow:visible}
+  .rm-seta{display:none}.rm-col{display:block}.rm-corpo{overflow:visible}
+  .rm-cab{padding:6px 6px 12px 14px}.rm-topo{min-height:44px}.rm-nome{font-size:15.5px;white-space:normal}
+  .rm-dobra .rm-abre{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:var(--tinta-2);font-size:18px;cursor:pointer}
+  .rm-abre::after{content:"";position:absolute;inset:0}      /* o nome inteiro abre, não só a seta */
+  .rm-abre:focus-visible{outline:2px solid var(--foco);outline-offset:-2px;border-radius:8px}
+  .rm-abre[aria-expanded="true"] i{transform:rotate(180deg)}
+  .rm-linha{height:44px;margin:0;padding-right:8px}.rm-copiar{height:44px;padding:0 14px;font-size:13px}.rm-faixas{margin-right:8px}
+  .rm-quadro:not(.rm-buscando) .rm-partes{display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 8px 0 0;font-size:12px;line-height:17px;color:var(--mudo)}
+  .rm-partes b{font-weight:600;color:var(--tinta-2)}
+  .rm-dobra .rm-col:not(.rm-aberta) .rm-corpo{display:none}
+  .rm-cartao{padding:12px;font-size:13px;line-height:19px}.rm-usina{font-size:15px;line-height:21px}.rm-dias{font-size:13.5px;line-height:21px}
+  .rm-quem{grid-template-columns:64px minmax(0,1fr)}
+  .rm-quem .rm-corta{white-space:normal}      /* sem mouse não há dica: o nome aparece inteiro */
+  .rd-t.rm-t td[data-rot]{display:grid;grid-column:1/-1;grid-template-columns:152px minmax(0,1fr);gap:0 8px;color:var(--tinta-2);white-space:normal}
+  .rm-t td[data-rot]::before{content:attr(data-rot);color:var(--mudo)}
+  .rm-t td.c1 a{display:flex;align-items:center;min-height:44px;margin:-10px 0 -8px}.rd-t.rm-t td.c2{align-self:center}
+}
 .rd-numeros{margin-top:16px}
 .rd-numeros .v small{font-size:15px;font-weight:600;margin-left:2px;color:var(--mudo)}
 /* o painel se ancora na barra inteira (no começo dela, como no Histórico): ancorado no botão, passava da tela à
