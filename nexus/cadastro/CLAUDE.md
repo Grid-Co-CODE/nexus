@@ -1611,6 +1611,8 @@ Levi: "endereço de hospital, telefones de emergência, para que se caso aconte�
   pelo `data-emergencia="<usina_id>"` (Início → Usinas, Usinas 360° e a ficha do COS). O 192, o 193 e o 190 estão no HTML:
   não dependem da leitura. As fichas vêm do `/t/emergencia`, da memória (`Copia`, aquecida pelo `inicio/quente.py`). Volta
   aberta se a tela se recarregar. De todo setor (`setor_telas.LIVRES`), menos do cliente e da visão do técnico.
+- **A Segurança corrige e acrescenta** em Segurança · HSEQ → Emergência (`salvar`): o que ela mexeu fica em `mao`, dentro da
+  cifra, e vence a planilha enviada depois (`_com_a_mao`). A regra da tela: `nexus/torres/hseq/CLAUDE.md`.
 - **A planilha não entra no repositório** (endereço, telefone e nome de fornecedor); os testes usam dados inventados.
   Prova: `tests/test_emergencia_28_12.py`.
 

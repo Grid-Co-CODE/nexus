@@ -116,6 +116,7 @@
       {% if conf_emg.gravou %}Gravado.{% else %}Nada foi gravado ainda. Se estiver certo, escolha o arquivo de novo e clique em Gravar.{% endif %}
       <b>{{ conf_emg.total }}</b> usinas na planilha: {{ conf_emg.novas }} novas e {{ conf_emg.mudam }} com mudança.</p>
     {% for rot, l in (("Fora do Registro mestre (não entram)", conf_emg.fora), ("Saem do livro ao gravar" if not conf_emg.gravou else "Saíram do livro", conf_emg.saem),
+        ("Com dados corrigidos pela Segurança, que a planilha não muda", conf_emg.da_seguranca),
         ("Mobilizadas sem ficha", conf_emg.sem_ficha), ("Sem hospital identificado", conf_emg.sem_hospital),
         ("Sem telefone de hospital nem de UPA", conf_emg.sem_telefone)) if l %}<p class="us-conf"><b>{{ rot }} ({{ l|length }}):</b> {{ l|join(", ") }}.</p>{% endfor %}
     {% endif %}

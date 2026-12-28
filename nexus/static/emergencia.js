@@ -5,11 +5,11 @@
   var jan = document.getElementById('emg');
   if (!jan) return;
   var campo = document.getElementById('emg-q'), achados = document.getElementById('emg-achados'), corpo = document.getElementById('emg-corpo');
-  var fichas = null, pedido = null, em = '';
+  var fichas = null, pedido = null, em = '', editar = false;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
-  function fone(t) { return '(' + t.slice(0, 2) + ') ' + t.slice(2, -4) + '-' + t.slice(-4); }
+  function fone(t) { return t.indexOf('0800') === 0 ? '0800 ' + t.slice(4, -4) + ' ' + t.slice(-4) : '(' + t.slice(0, 2) + ') ' + t.slice(2, -4) + '-' + t.slice(-4); }
   function km(v) { return v == null ? '' : String(v).replace('.', ',') + ' km em linha reta'; }
   function copiar(v, rotulo) { return '<button type="button" class="emg-copia" data-emg-copia="' + esc(v) + '" title="Copiar" aria-label="Copiar ' + esc(rotulo) + '"><i class="ph ph-copy" aria-hidden="true"></i></button>'; }
 
@@ -18,7 +18,7 @@
     pedido = fetch(jan.getAttribute('data-emg-fichas'), {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (j) {
-        fichas = j.fichas; em = String(j.em || '').slice(0, 10).split('-').reverse().join('/');
+        fichas = j.fichas; editar = !!j.editar; em = dia(j.em);
         fichas.forEach(function (f) { f.busca = norm([f.n, f.ci, f.uf, f.c, f.cl].join(' ')); });
       });
     pedido.catch(function () { pedido = null; });
@@ -27,7 +27,7 @@
   // sem telefone local, o número nacional entra no lugar dele: nenhum cartão fica sem para onde ligar
   function fones(lista, nacional) {
     if (!lista.length) return nacional ? '<p class="emg-fones"><span><a href="tel:' + nacional + '">Ligue ' + nacional + '</a></span></p>' : '';
-    return '<p class="emg-fones">' + lista.map(function (t) { return '<span><a href="tel:+55' + t + '">' + fone(t) + '</a>' + copiar(fone(t), 'o telefone') + '</span>'; }).join('') + '</p>';
+    return '<p class="emg-fones">' + lista.map(function (t) { return '<span><a href="tel:' + (t.indexOf('0800') === 0 ? '' : '+55') + t + '">' + fone(t) + '</a>' + copiar(fone(t), 'o telefone') + '</span>'; }).join('') + '</p>';
   }
   function rota(f, l) {
     if (f.lat == null || !l.nome || !l.end) return '';
@@ -44,9 +44,12 @@
       (l.nota ? '<p class="emg-nota">' + esc(l.nota) + '</p>' : '') +
       (pe.length ? '<p class="emg-pe">' + pe.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</p>' : '') + '</section>';
   }
+  function dia(iso) { return String(iso || '').slice(0, 10).split('-').reverse().join('/'); }
+  // só a Segurança e o administrador: a ficha para corrigir ou preencher (Segurança · HSEQ > Emergência)
+  function edita(f, texto) { return editar ? ' <a class="emg-edita" href="' + esc(jan.getAttribute('data-emg-editar') + f.id) + '">' + texto + '</a>' : ''; }
   function mostra(f) {
     if (!f.hospital) {
-      corpo.innerHTML = '<p class="emg-vazio"><b>' + esc(f.n) + '</b> ainda não tem ficha de emergência. Ligue 192, 193 ou 190.</p>';
+      corpo.innerHTML = '<p class="emg-vazio"><b>' + esc(f.n) + '</b> ainda não tem ficha de emergência. Ligue 192, 193 ou 190.' + edita(f, 'Preencher a ficha') + '</p>';
       return;
     }
     var onde = f.lat != null ? f.lat + ', ' + f.lon : '';
@@ -63,7 +66,7 @@
         cartao(f, 'police-car', 'Polícia da região', f.policia, {sem: 'Nenhuma unidade local identificada', nacional: '190'}) +
         '<section class="emg-c"><h3><i class="ph ph-drop" aria-hidden="true"></i>Caminhão-pipa</h3>' + (f.pipa.length ? f.pipa.map(function (p) {
           return (p.nome ? '<p class="emg-nome">' + esc(p.nome) + '</p>' : '') + fones(p.tel); }).join('') : '<p class="emg-nome emg-nome--falta">Nenhum contato informado</p>') + '</section>' +
-      '</div><p class="emg-fonte">Endereços e telefones do Google Maps' + (em ? '. Fichas atualizadas em ' + em : '') + '.</p>';
+      '</div><p class="emg-fonte">Endereços e telefones do Google Maps' + (em ? '. Fichas atualizadas em ' + em : '') + '.' + (f.seg ? ' Esta foi revisada pela Segurança em ' + dia(f.seg) + '.' : '') + edita(f, 'Editar ficha') + '</p>';
     corpo.scrollTop = 0;
   }
   // as telas do COS e a aba Usinas se recarregam sozinhas: a janela aberta volta aberta, na mesma usina

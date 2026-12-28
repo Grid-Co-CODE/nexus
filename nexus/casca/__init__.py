@@ -913,7 +913,9 @@ def emergencia():
         abort(403)
     from ..cadastro import emergencia as E
     d = E.fichas(current_app._get_current_object())
-    resp = jsonify(fichas=d.get("fichas") or [], em=d.get("em") or "")
+    from ..hseq.decisoes import pode_decidir
+    editar = pode_decidir((setor_telas.acesso() or {}).get("setor"), bool(session.get("admin")))      # a Segurança corrige
+    resp = jsonify(fichas=d.get("fichas") or [], em=d.get("em") or "", editar=editar)
     resp.headers["Cache-Control"] = "private, no-store"
     return resp if d.get("ok") else (resp, 503)
 

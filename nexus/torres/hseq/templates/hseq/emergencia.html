@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from '_explica.html' import explica %}
+{% from '_kpis.html' import faixa, kpi %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='hseq.css') }}">
+{# Emergência (Segurança · HSEQ, 28/12/2026): as fichas da janela Emergência na mão da Segurança, no padrão de tela do Nexus
+   (DESIGN.md, seção 5): os números filtram, uma busca e os Filtros, a lista em páginas. O nome abre a ficha para editar; quem
+   não edita vê a janela, como em toda tela. As contas: nexus/hseq/emergencia.py. #}
+{% macro ir(k) %}{{ url(f=None if fl.f == k else k) }}{% endmacro %}
+<div class="campo-nativa rd-tela">
+  <p class="gc-eyebrow">{{ torre.nome }}</p>
+  <div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
+  {% call explica('Entenda esta tela') %}
+    <p><b>Para que serve.</b> É a ficha que a janela <b>Emergência</b>, no topo de toda tela, mostra ao COS: o hospital, a UPA, os
+      bombeiros, a polícia, o caminhão-pipa e a localização de cada usina. Aqui a Segurança corrige e acrescenta.</p>
+    <p><b>De onde vem.</b> A primeira versão veio da planilha consolidada, com endereços e telefones do Google Maps. O que a Segurança
+      altera aqui vale mais: uma planilha enviada depois não muda esse dado.</p>
+    <p><b>O que conta como pendência.</b> Usina sem ficha, sem hospital, com posto de saúde no lugar do hospital, com hospital sem
+      telefone ou sem o endereço e as coordenadas dela. UPA, bombeiros e caminhão-pipa não contam: há cidade que não tem, e a janela
+      mostra o 192 e o 193 no lugar.</p>
+  {% endcall %}</div>
+  <p class="cn-pergunta">{{ tela.pergunta }}</p>
+
+  {% if not d.ok %}
+  <div class="cn-erro" role="alert"><b>Não li as fichas agora.</b> {{ d.get('motivo') or 'O banco não respondeu.' }} Atualize a página em instantes.</div>
+  {% else %}
+  {% call faixa('As fichas de emergência') %}
+    {{ kpi('Usinas com ficha', base - conta.sem_ficha, conta.sem_ficha ~ ' sem ficha', href=ir('sem_ficha'), ativo=fl.f == 'sem_ficha', dica='Ver as usinas sem ficha') }}
+    {{ kpi('Sem hospital', conta.sem_hospital, 'nenhum identificado', tom='critico', href=ir('sem_hospital'), ativo=fl.f == 'sem_hospital') }}
+    {{ kpi('Posto no lugar', conta.posto, 'do hospital', tom='alerta', href=ir('posto'), ativo=fl.f == 'posto', dica='A ficha traz posto de saúde no lugar do hospital') }}
+    {{ kpi('Hospital sem telefone', conta.sem_telefone, 'a janela mostra 192', tom='alerta', href=ir('sem_telefone'), ativo=fl.f == 'sem_telefone') }}
+    {{ kpi('Sem endereço', conta.sem_local, 'da usina', tom='alerta', href=ir('sem_local'), ativo=fl.f == 'sem_local', dica='Falta o endereço ou as coordenadas da usina') }}
+  {% endcall %}
+
+  <div class="rd-barra"><form class="rd-filtros" method="get" data-fo>
+    <input type="search" name="q" value="{{ fl.q }}" placeholder="Buscar usina, cliente, cidade ou hospital" aria-label="Buscar usina, cliente, cidade ou hospital" autocomplete="off">
+    <label class="rd-cel"><span class="gc-rotulo">Cliente</span>
+      <select class="gc-campo" name="cliente"><option value="">Todos</option>{% for c in clientes %}<option value="{{ c }}"{% if c == fl.cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+    <label class="rd-cel"><span class="gc-rotulo">Pendência</span>
+      <select class="gc-campo" name="f"><option value="">Todas as usinas</option>{% for k, (rot, _tom) in pendencias.items() %}<option value="{{ k }}"{% if k == fl.f %} selected{% endif %}>{{ rot }}</option>{% endfor %}</select></label>
+    <button type="submit" class="gc-btn gc-btn--primario" data-fo-some>Filtrar</button>
+  </form></div>
+
+  <section class="rd-lista" data-paginas-caixa aria-label="Fichas de emergência">
+    <table class="rd-t emg-lista" data-paginas>
+      <thead><tr><th>Usina</th><th>Cliente</th><th>Cidade</th><th>Hospital</th><th>Telefone</th><th>O que falta</th><th title="A última vez que a Segurança alterou esta ficha">Revisada</th></tr></thead>
+      <tbody>
+      {% for x in lista %}{% set h = x.get('hospital') %}
+        <tr><td class="rd-us c1" title="{{ x.n }}">{% if pode %}<a href="{{ url_for('.emergencia_ficha', usina_id=x.id) }}">{{ x.n }}</a>{% else %}<button type="button" class="emg-abre" data-emergencia="{{ x.id }}">{{ x.n }}</button>{% endif %}</td>
+          <td class="rd-s c2" title="{{ x.cl }}">{{ x.cl or '—' }}</td>
+          <td class="rd-s c3" title="{{ x.ci }}">{{ x.ci or '—' }}{% if x.uf %}, {{ x.uf }}{% endif %}</td>
+          <td{% if h and h.nome %} title="{{ h.nome }}"{% endif %}>{{ (h and h.nome) or '—' }}</td>
+          <td>{{ fone(h.tel[0]) if h and h.tel else '—' }}</td>
+          <td class="c5{% if not x.falta %} rd-nada{% endif %}" title="{% for k in x.falta %}{{ pendencias[k][0] }}{{ ', ' if not loop.last }}{% endfor %}">{% for k in x.falta %}<span class="{{ 'rd-r' if pendencias[k][1] == 'critico' else 'rd-a' }}">{{ pendencias[k][0] }}</span>{{ ', ' if not loop.last }}{% else %}—{% endfor %}</td>
+          <td class="rd-s c4">{% if x.seg %}{{ x.seg[8:10] }}/{{ x.seg[5:7] }}/{{ x.seg[:4] }}{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if not lista %}<p class="rd-vazio"><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>{% endif %}
+  </section>
+  <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+  {% endif %}
+</div>
+{% endblock %}

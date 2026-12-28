@@ -2,7 +2,7 @@
    qualquer tela, pelo botão do topo, e da usina aberta, pelo `data-emergencia="<usina_id>"`. O 192, o 193 e o 190 estão
    no HTML: aparecem na hora, sem esperar a leitura das fichas nem depender dela. As fichas vêm no 1º clique
    (`/t/emergencia`, emergencia.js). #}
-<dialog class="emg" id="emg" aria-labelledby="emg-t" data-emg-fichas="{{ '/t/emergencia'|na_raiz }}">
+<dialog class="emg" id="emg" aria-labelledby="emg-t" data-emg-fichas="{{ '/t/emergencia'|na_raiz }}" data-emg-editar="{{ '/t/hseq/emergencia/'|na_raiz }}">
   <div class="emg-cab">
     <i class="emg-estrela" aria-hidden="true"></i>
     <h2 id="emg-t">Emergência</h2>

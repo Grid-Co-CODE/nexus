@@ -1,6 +1,6 @@
 # CLAUDE.md — Segurança · HSEQ
 
-Torre do menu "Segurança · HSEQ". Telas vivas: a **Mesa da Segurança** (a primeira, 24/10/2026), **Extintores** (com o
+Torre do menu "Segurança · HSEQ". Telas vivas: a **Mesa da Segurança** (a primeira, 24/10/2026), **Emergência** (28/12/2026, as fichas que o COS vê, corrigidas pela Segurança), **Extintores** (com o
 relatório de cada cliente e usina em PDF e Excel, a foto diária dos fora do em dia e as tratativas, desde 24/11/2026, e o que mudou nos atrasados, desde 25/11/2026), **EPI e EPC** (com o mesmo relatório, desde 23/11/2026), **APR e PT** (09/10/2026), **Colaboradores** (05/11/2026, as pessoas do cadastro e a documentação de segurança de cada uma) e **Incidentes** (24/11/2026, os relatos de segurança do App de Campo). Riscos da semana e DSS
 ainda são placeholder (a view com a mesma rota vence a genérica). As contas moram em `nexus/hseq/`; a view e o
 template, aqui.
@@ -126,6 +126,25 @@ linha por destinatário, uma vez por semana (o livro é lido antes de montar, pe
   na Segurança) mostra quem recebe nesta semana e o e-mail de cada um, com os nomes, que o livro não leva.
 Prova: `tests/test_hseq_email.py` (quem recebe, o e-mail sem nome de pessoa e assinado, o link `?r=`, a prévia e quem a
 vê, a publicação uma vez por semana, onde ela liga, o catálogo).
+
+## Emergência (28/12/2026)
+
+Levi: "seria interessante criar um campo ali na parte de segurança, onde a pessoa possa alterar informações, adicionar, vindo
+dela". A Segurança é a dona da ficha que a janela Emergência mostra em toda tela (hospital, UPA, bombeiros, polícia,
+caminhão-pipa e a localização da usina). `/t/hseq/emergencia` é a lista, com os números do que falta; o nome abre a ficha
+(`/t/hseq/emergencia/<usina_id>`). A janela tem o "Editar ficha" para quem pode. A regra: `nexus/hseq/emergencia.py`; o livro,
+a cifra e a gravação: `nexus/cadastro/emergencia.py` (e o `CLAUDE.md` de lá).
+- **Quem edita:** o administrador e o setor Segurança (`_pode`), com o login próprio. A senha de administrador não grava: não
+  diz quem é a pessoa.
+- **O que ela mexeu vence a planilha**, bloco a bloco (os seis de `emergencia.BLOCOS`): a planilha enviada depois muda o resto
+  e deixa o dela. A usina que sai da planilha com dado dela não sai do livro.
+- **O que é recusado** volta com o que a pessoa escreveu: telefone sem DDD, telefone de hospital ou de UPA sem o nome do lugar e
+  coordenada fora do Brasil (o menos esquecido). O lugar trocado com a distância antiga perde a distância.
+- **Ninguém grava por cima do outro:** a ficha leva a `versao` com que abriu; se mudou no banco, a gravação é recusada.
+- **Pendência** é o que tira o socorro do lugar: sem ficha, sem hospital, posto no lugar do hospital, hospital sem telefone,
+  usina sem endereço ou coordenada. UPA, bombeiros e caminhão-pipa não contam (há cidade que não tem).
+Prova: `tests/test_hseq_emergencia_28_12.py`. O teste de que abrir e salvar não muda nada foi conferido também nas 198 fichas
+da planilha real.
 
 ## Extintores
 

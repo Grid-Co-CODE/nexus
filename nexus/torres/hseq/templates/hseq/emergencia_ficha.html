@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titulo %}{{ u.nome if u else tela.nome }} · {{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='hseq.css') }}">
+{# A ficha de emergência de UMA usina, para a Segurança (28/12/2026): os mesmos cartões da janela Emergência, em campos. A
+   recusa volta com o que a pessoa escreveu. O formulário: nexus/hseq/emergencia.py; quem grava: nexus/cadastro/emergencia.py. #}
+{% macro campo(nome, rotulo, largo=True, exemplo='', tipo='text') %}<label class="emg-cp{% if largo %} emg-cp--largo{% endif %}"><span class="gc-rotulo">{{ rotulo }}</span>
+      <input class="gc-campo" type="text" name="{{ nome }}" value="{{ v.get(nome) or '' }}" maxlength="{{ max_texto }}" autocomplete="off"{% if tipo != 'text' %} inputmode="{{ tipo }}"{% endif %}{% if exemplo %} placeholder="{{ exemplo }}"{% endif %}></label>{% endmacro %}
+{% macro cab(q, icone) %}<h2><i class="ph ph-{{ icone }}" aria-hidden="true"></i>{{ rotulo[q] }}{% if mao.get(q) %}<span>Revisado pela Segurança em {{ mao[q][8:10] }}/{{ mao[q][5:7] }}/{{ mao[q][:4] }}</span>{% endif %}</h2>{% endmacro %}
+{% macro contato(nome, tel) %}<div class="emg-contato"><label class="emg-cp"><span class="gc-rotulo">Nome</span><input class="gc-campo" type="text" name="pipa_nome" value="{{ nome }}" maxlength="{{ max_texto }}" autocomplete="off"></label>
+        <label class="emg-cp"><span class="gc-rotulo">Telefone</span><input class="gc-campo" type="text" name="pipa_tel" value="{{ tel }}" maxlength="{{ max_texto }}" inputmode="tel" autocomplete="off"></label></div>{% endmacro %}
+<div class="campo-nativa emg-edicao">
+  <p class="gc-eyebrow"><a href="{{ url_for('.emergencia') }}">{{ torre.nome }} · {{ tela.nome }}</a></p>
+  {% if not u %}<div class="cn-erro" role="alert"><b>Não li o cadastro das usinas agora.</b> Atualize a página em instantes.</div>
+  {% else %}
+  <div class="rd-cab"><div><h1 class="cn-titulo">{{ u.nome }}</h1><p class="cn-pergunta">{{ cliente }}</p></div>
+    <div class="rd-acoes"><button type="button" class="gc-btn gc-btn--contorno" data-emergencia="{{ u.usina_id }}" title="A janela que o COS vê, com o que está gravado agora"><i class="emg-estrela" aria-hidden="true"></i>Ver a janela</button></div></div>
+  {% if ok %}<p class="hs-feito" role="status">{{ ok }}</p>{% endif %}
+  {% if erro %}<div class="cn-erro" role="alert"><b>{{ erro }}</b></div>{% endif %}
+  {% if v %}
+  <form method="post" action="{{ url_for('.emergencia_ficha', usina_id=u.usina_id) }}">
+    <input type="hidden" name="versao" value="{{ versao }}">
+    <div class="emg-blocos">
+    <section class="emg-bloco emg-bloco--inteiro">{{ cab('local', 'map-pin') }}
+      <div class="emg-campos emg-campos--local">
+        {{ campo('end', 'Endereço da usina', exemplo='Rodovia, km, acesso e ponto de referência') }}
+        {{ campo('cidade', 'Cidade', largo=False) }}
+        <label class="emg-cp"><span class="gc-rotulo">UF</span><select class="gc-campo" name="uf"><option value=""></option>{% for s in ufs %}<option{% if s == v.get('uf') %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+        {{ campo('coord', 'Coordenadas', largo=False, exemplo='Latitude, longitude, como o Google Maps copia') }}
+      </div></section>
+    {% for q, icone in (('hospital', 'hospital'), ('upa', 'first-aid-kit'), ('bombeiros', 'fire-truck'), ('policia', 'police-car')) %}
+    <section class="emg-bloco">{{ cab(q, icone) }}
+      <div class="emg-campos">
+        {{ campo(q ~ '_nome', 'Nome') }}
+        {% if q == 'hospital' %}<label class="emg-marca"><input type="checkbox" name="hospital_nao_e" value="1"{% if v.get('hospital_nao_e') %} checked{% endif %}><span>É posto de saúde ou similar, não hospital</span></label>{% endif %}
+        {{ campo(q ~ '_tel', 'Telefones', largo=False, exemplo='DDD e número, separados por vírgula', tipo='tel') }}
+        {{ campo(q ~ '_km', 'Distância em linha reta (km)', largo=False, tipo='decimal') }}
+        {{ campo(q ~ '_end', 'Endereço') }}
+        {{ campo(q ~ '_nota', 'Observação', exemplo='Ramal, horário, quem procurar') }}
+      </div></section>
+    {% endfor %}
+    <section class="emg-bloco emg-bloco--inteiro">{{ cab('pipa', 'drop') }}
+      <div class="emg-contatos" id="emg-contatos">{% for nome, tel in v.get('pipa') or [] %}{{ contato(nome, tel) }}{% endfor %}{{ contato('', '') }}</div>
+      <button type="button" class="gc-btn gc-btn--contorno" id="emg-mais"><i class="ph ph-plus" aria-hidden="true"></i>Adicionar contato</button></section>
+    </div>
+    <div class="emg-salvar"><a class="gc-btn gc-btn--contorno" href="{{ url_for('.emergencia') }}">Voltar à lista</a><button type="submit" class="gc-btn gc-btn--primario">Salvar ficha</button></div>
+  </form>
+  <script>
+    // mais um contato de caminhão-pipa: a última linha copiada, em branco
+    document.getElementById('emg-mais').addEventListener('click', function () {
+      var c = document.getElementById('emg-contatos'), n = c.lastElementChild.cloneNode(true);
+      n.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+      c.appendChild(n);
+      n.querySelector('input').focus();
+    });
+  </script>
+  {% endif %}{% endif %}
+</div>
+{% endblock %}

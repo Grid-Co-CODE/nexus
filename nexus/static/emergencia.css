@@ -61,6 +61,7 @@
 .emg-nota{color:var(--mudo)}
 .emg-pe{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:6px!important;font-size:12px;color:var(--mudo)}
 .emg-rota{display:inline-flex;align-items:center;gap:5px;color:var(--info)}
+.emg-edita{margin-left:8px;color:var(--info)}
 .emg-fonte{margin:12px 0 0;font-size:12px;color:var(--mudo)}
 .emg :focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 

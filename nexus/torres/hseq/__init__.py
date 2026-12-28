@@ -1,4 +1,4 @@
-"""Torre Segurança · HSEQ: a Mesa da Segurança, Extintores, EPI e EPC, Riscos da semana, APR e PT, DSS e incidentes.
+"""Torre Segurança · HSEQ: a Mesa da Segurança, Emergência, Extintores, EPI e EPC, Riscos da semana, APR e PT, DSS e incidentes.
 
 A Mesa da Segurança (24/10/2026) é a primeira tela, do setor Segurança, como a Mesa do engenheiro: o que pede ação hoje
 (PT parada, extintor vencido ou não reconhecido, usina sem luvas), cada painel levando à tela de origem já filtrada.
@@ -9,6 +9,9 @@ A Segurança decide ali os não reconhecidos (aceitar ou pedir nova ronda) e a q
 (`nexus/hseq/decisoes.py`, o livro `nexus_hseq_extintores`). No EPI (24/10/2026) os cartões são por Responsável O&M da
 usina, com as usinas dele, e os filtros são a região do Brasil, o cliente, o responsável UFV e a busca: saíram a região
 de campo e o gestor de contrato, e com eles o filtro que vinha do login.
+
+Emergência (28/12/2026) é onde a Segurança corrige e acrescenta o hospital, os telefones e a localização de cada usina, que a
+janela Emergência mostra em toda tela (`nexus/hseq/emergencia.py`; o livro, em `nexus/cadastro/emergencia.py`).
 
 Incidentes (24/11/2026) lê os relatos de segurança do App de Campo no servidor do App (`nexus/hseq/relatos_seguranca.py`),
 sem gravar nada no banco.
@@ -29,6 +32,7 @@ from ...campo import visao
 from ...hseq import colaboradores as COL
 from ...hseq import decisoes as DEC
 from ...hseq import documentacao as DOC
+from ...hseq import emergencia as EMG
 from ...hseq import epi as EPI
 from ...hseq import extintores as EXT
 from ...hseq import extintores_historico as HIST
@@ -64,6 +68,12 @@ TORRE = Torre(
              "Quem está na operação, com que documentação de segurança em dia, vencida ou faltando, e quem já foi "
              "desligado?",
              "Cadastro do Nexus (Pessoas → Colaboradores Operação) + documentação registrada pela Segurança",
+             do_setor=SID.SEGURANCA),
+        # as fichas da janela Emergência na mão da Segurança (Levi, 28/12/2026: "um campo ali na parte de segurança, onde a
+        # pessoa possa alterar informações, adicionar"); do setor Segurança: quem só consulta usa o botão do topo
+        Tela("emergencia", "Emergência",
+             "Que usina está sem hospital, sem telefone ou sem endereço na ficha de emergência?",
+             "Fichas de emergência das usinas (planilha consolidada + o que a Segurança corrige aqui)",
              do_setor=SID.SEGURANCA),
         Tela("extintores", "Extintores",
              "Que extintor está vencido, perto de vencer ou sem conferência há mais de 30 dias, em que cliente e usina, "
@@ -449,6 +459,76 @@ def _extintores_do_cliente():
         return CR.resposta("extintores", u, request.args["formato"], mes_nome=setor_telas.nome_do_mes(mes))
     return render_template("hseq/extintores_cliente.html", r=r,
                            mes_nome=setor_telas.nome_do_mes(mes), erro=erro)
+
+
+def _fichas_de_emergencia() -> dict:
+    from ...cadastro import emergencia as E
+    d = E.fichas(current_app._get_current_object())
+    return dict(d, fichas=[dict(f, falta=EMG.pendencias(f)) for f in d.get("fichas") or []])
+
+
+@bp.route("/emergencia")
+def emergencia():
+    """As fichas de emergência das usinas, com o que falta em cada uma (28/12/2026). As que pedem ação vêm primeiro; o nome
+    leva à ficha para editar, ou abre a janela Emergência para quem não edita."""
+    d = _fichas_de_emergencia()
+    fl = {c: request.args.get(c, "").strip() for c in ("f", "cliente", "q")}
+    if fl["f"] not in EMG.PENDENCIAS:
+        fl["f"] = ""
+    q = _sem_acento(fl["q"])
+    base = [x for x in d["fichas"] if (not fl["cliente"] or x["cl"] == fl["cliente"])
+            and all(p in _sem_acento(" ".join((x["n"], x["c"], x["cl"], x["ci"], x["uf"], (x.get("hospital") or {}).get("nome", ""))))
+                    for p in q.split())]
+    gravidade = {k: 0 if tom == "critico" else 1 for k, (_r, tom) in EMG.PENDENCIAS.items()}
+    lista = sorted((x for x in base if not fl["f"] or fl["f"] in x["falta"]),
+                   key=lambda x: min((gravidade[k] for k in x["falta"]), default=2))      # estável: dentro de cada um, o nome
+    return render_template(
+        "hseq/emergencia.html", torre=TORRE, tela=TORRE.tela("emergencia"), d=d, fl=fl, lista=lista, base=len(base),
+        conta={k: sum(1 for x in base if k in x["falta"]) for k in EMG.PENDENCIAS}, pendencias=EMG.PENDENCIAS, fone=EMG.fone,
+        clientes=sorted({x["cl"] for x in d["fichas"] if x["cl"]}), revisadas=sum(1 for x in base if x.get("seg")), pode=_pode(),
+        url=_url)
+
+
+def _sem_acento(s) -> str:
+    return unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+
+
+@bp.route("/emergencia/<int:usina_id>", methods=["GET", "POST"])
+def emergencia_ficha(usina_id: int):
+    """A ficha de emergência de UMA usina, para a Segurança corrigir ou preencher. A recusa volta com o que a pessoa
+    escreveu; gravado, a janela Emergência já mostra o novo."""
+    from ...auth.origem import de_outro_site
+    from ...cadastro import emergencia as E
+    if not _pode() or (request.method == "POST" and de_outro_site()):
+        abort(403)
+    b, erro, v = visao._Base(), "", None
+    if not b.por_id:
+        return render_template("hseq/emergencia_ficha.html", torre=TORRE, tela=TORRE.tela("emergencia"), u=None), 503
+    u = b.por_id.get(usina_id) or abort(404)
+    try:
+        ficha, versao = E.uma(usina_id, b)
+        if request.method == "POST":
+            f = request.form
+            v = dict(f.items(), pipa=list(zip(f.getlist("pipa_nome"), f.getlist("pipa_tel"))))
+            versao = f.get("versao", "")
+            mudou = E.salvar(usina_id, EMG.do_formulario(v, ficha), versao, session.get("usuario"), b)
+            if mudou:
+                E.renovar(current_app._get_current_object())
+            ok = ("Salvo: " + ", ".join(EMG.ROTULO[q] for q in mudou) + ". A janela Emergência já mostra o novo.") if mudou \
+                else "Nada mudou nesta ficha."
+            return redirect(url_for(".emergencia_ficha", usina_id=usina_id, ok=ok), code=303)
+    except E.Recusada as e:
+        erro = str(e).rstrip(".") + "."
+        ficha = ficha if v else None
+    except Exception as e:      # noqa: BLE001 — banco fora, trava: a tela diz. Só o tipo no log: o rastro levaria um telefone
+        current_app.logger.error("ficha de emergência não %s (%s)", "gravada" if v else "lida", type(e).__name__)
+        erro = f"Não consegui {'gravar no' if v else 'ler o'} banco agora ({type(e).__name__}). Tente de novo em instantes."
+        ficha = ficha if v else None
+    return render_template(
+        "hseq/emergencia_ficha.html", torre=TORRE, tela=TORRE.tela("emergencia"), u=u, erro=erro, ok=request.args.get("ok", ""),
+        cliente=b.nome_cliente.get(visao._int(u.get("cliente_id")), ""), ficha=ficha,
+        v=v or (EMG.valores(ficha) if ficha else None), versao=versao if ficha else "", ufs=EMG.UFS, rotulo=EMG.ROTULO,
+        mao=(ficha or {}).get("mao") or {}, max_texto=EMG.TEXTO_MAX), 422 if erro and v else (503 if erro else 200)
 
 
 @bp.route("/extintores")

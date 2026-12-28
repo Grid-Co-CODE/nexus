@@ -94,7 +94,7 @@ GRUPOS = {
                   ("Fornecedores", ("fornecedores", "contratos", "documentacao", "financeiro")),
                   ("Ajustes", ("usuarios", "lixeira"))],
     "hseq": [("Agora", ("mesa", "apr-pt", "incidentes")),
-             ("Em dia", ("extintores", "epi", "colaboradores", "riscos", "dss"))],
+             ("Em dia", ("emergencia", "extintores", "epi", "colaboradores", "riscos", "dss"))],
     "base": [("Cadastro", ("registro-mestre", "clientes", "equipes", "equipamentos")),
              ("Dados", ("governanca", "qualidade", "chaves-fontes")),
              ("Acesso e avisos", ("acessos", "emails-automaticos", "notificacoes", "como-usar"))],

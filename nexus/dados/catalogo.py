@@ -2312,11 +2312,11 @@ LIVROS = (
     # 28/12/2026 (Levi: "essas informações muito importantes de endereço de hospital, telefones de emergência, para que se
     # caso aconteça alguma coisa, o COS saiba para onde ligar"): a ficha de emergência de cada usina
     Livro("nexus_emergencia_usina", ("dim_emergencia_usina",),
-          "quando o administrador envia a planilha das fichas (Início > Usinas > Fichas de emergência)",
-          "nexus/cadastro/emergencia.py, pela aba Início > Usinas", False,
+          "quando o administrador envia a planilha das fichas (Início > Usinas > Fichas de emergência) ou a Segurança salva uma ficha",
+          "nexus/cadastro/emergencia.py, pela aba Início > Usinas e por Segurança · HSEQ > Emergência", False,
           "registrado em 28/12/2026 antes da 1ª gravação (regra 10). 1 linha = 1 usina, ligada pelo ID do BD (UFV-000). Em "
           "claro só o usina_id, a data e o código de quem enviou; os lugares, os telefones, o endereço e a coordenada, só "
-          "cifrados (Cofre, cifra estável presa ao usina_id). Não é so_cresce: a usina que sai da planilha sai do livro; a "
+          "cifrados (Cofre, cifra estável presa ao usina_id). Não é so_cresce: a usina que sai da planilha sem dado da Segurança sai do livro; a "
           "planilha com menos da metade das usinas é recusada pelo módulo"),
     Livro("nexus_senhas_vistas", ("fato_senha_vista",),
           "a cada senha mostrada na aba Início > Usinas (em lote, um minuto depois do clique)",
