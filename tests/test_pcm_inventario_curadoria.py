@@ -1394,7 +1394,7 @@ def test_a_caixa_da_foto(cur, monkeypatch):
     # quem só olha não tem a caixa nem as miniaturas
     monkeypatch.setattr(telas, "pode_programar", lambda: False)
     html = c.get(URL).get_data(as_text=True)
-    assert "<dialog" not in html and "data-cu-foto" not in html and "pcm-fotos.js" not in html
+    assert 'id="cu-caixa"' not in html and "data-cu-foto" not in html and "pcm-fotos.js" not in html
 
 
 def test_a_foto_refeita_muda_o_endereco(cur, monkeypatch):

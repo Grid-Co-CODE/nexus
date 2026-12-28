@@ -1270,6 +1270,9 @@ não aparecem desde 25/12/2026: estão no Menu). Só para quem entrou e não é 
 vai levar para os ativos do Fracttal do OS Creator"): a tela Ativos Fracttal (`/t/os/ativos`), numa aba nova, só
 quando a tela está no `menu` da pessoa (o acesso de Base › Acessos decide; quem não tem, não vê o botão).
 
+À esquerda dos dois, a **Emergência** (`.topo-emg`, 28/12/2026), a única que fica no celular: a janela com o hospital e os
+telefones de cada usina, para todo setor (`nexus/cadastro/CLAUDE.md`, "As fichas de emergência").
+
 `/?aba=usinas`, entre Visão geral e Atualizações (`_inicio_abas.html`; o despacho é o `inicio()`, função `_usinas`). É o
 2º lugar da raiz que aceita POST (o 1º são as Sugestões): `acao=mostrar` devolve em JSON a senha de UM acesso (de todo
 mundo que não é cliente; mesma origem + o código do formulário; a resposta não fica em cache) e `acao=conferir|gravar`

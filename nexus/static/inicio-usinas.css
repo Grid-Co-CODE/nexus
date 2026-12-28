@@ -50,6 +50,7 @@
    que se destaca, com a faixa e o contorno verdes, e os técnicos ganham a sigla e o nome maior */
 .us-t tr.us-ficha>td{padding:4px 14px 16px;cursor:default;text-align:left;font-size:9px}
 .us-f{display:grid;gap:12px}
+.us-emg{justify-self:start;gap:8px}
 .us-sec{min-width:0}
 .us-bloco{background:var(--clarao-a04);border:1px solid var(--linha);border-radius:10px;padding:13px 16px 15px}
 .us-bloco--quem{background:var(--faixa-verde);border-color:var(--verde-a42)}

@@ -36,6 +36,7 @@
         </div>
       </details>
       {% endif %}
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno pt-emg" data-emergencia="{{ x.usina_id }}" title="Emergência nesta usina: hospital, bombeiros, polícia e a localização"><i class="emg-estrela" aria-hidden="true"></i> Emergência</button>
       {% include "comando/_meses.html" %}
       {# o Mais, depois do Criar OS: os comentários (a conversa da usina e o Pedir a um setor), o relatório e, só para o
          administrador, o dossiê que a IA lê. Os comentários e o dossiê abrem na janela por cima (prontuario.js); o href

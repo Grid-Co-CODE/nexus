@@ -158,6 +158,7 @@
     if (equip === '<div class="us-cps"></div>') equip = '<p class="us-nada">Sem equipamento no cadastro desta usina.</p>';
     var proj = '<div class="us-cps us-cps--2">' + cp('Databook', esc(u.db) || nada('sem registro')) + cp('Pasta de projetos', nada('nenhuma ligada'), 'O Nexus ainda não guarda o link.') + '</div>';
     return '<div class="us-f">' +
+      '<button type="button" class="gc-btn gc-btn--contorno us-emg" data-emergencia="' + u.id + '" title="Hospital, bombeiros, polícia e a localização desta usina"><i class="emg-estrela" aria-hidden="true"></i><span>Emergência nesta usina</span></button>' +
       '<div class="us-tres">' + secao('users-three', 'Quem cuida', '', quem, 'us-bloco--quem') + secao('cpu', 'Equipamentos', '', equip) + secao('folder-open', 'Projetos e documentos', '', proj) + '</div>' +
       blocoDeAcessos(u.id, u.ac.length + doCli.length, ac) +
       '<p class="us-pe"><span>' + junta([esc(u.ci) + (u.uf ? ', ' + esc(u.uf) : ''), u.ap.length ? 'Também conhecida como ' + esc(u.ap.slice(0, 5).join(', ')) : '']) + '</span>' +

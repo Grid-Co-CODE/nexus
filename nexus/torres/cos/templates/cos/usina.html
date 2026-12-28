@@ -28,7 +28,8 @@
       Ronda COS, pelo link de cada uma.</p>
       <p><b>Quem vê cada bloco.</b> A ficha abre para quem tem alguma tela do COS, e cada bloco aparece para quem abre a tela
       dele (Base → Acessos): o bloco de quem acionar, com os telefones, só para quem abre Acionamentos.</p>{% endcall %}</div>
-      <p class="cn-pergunta">{{ u.codigo or u.cod }} · {{ f.cliente }}{% if u.cidade %} · {{ u.cidade }}{% if u.uf %}/{{ u.uf }}{% endif %}{% endif %}</p></div>
+      <p class="cn-pergunta">{{ u.codigo or u.cod }} · {{ f.cliente }}{% if u.cidade %} · {{ u.cidade }}{% if u.uf %}/{{ u.uf }}{% endif %}{% endif %}</p>
+      {% if acionar and acionar.uid %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cos-emg" data-emergencia="{{ acionar.uid }}" title="Hospital, bombeiros, polícia e a localização desta usina"><i class="emg-estrela" aria-hidden="true"></i> Emergência nesta usina</button>{% endif %}</div>
     <div class="cn-frescor">Andamento da Ronda COS{% if lido %}<br>lido às <b>{{ lido }}</b>{% endif %}</div>
   </div>
 

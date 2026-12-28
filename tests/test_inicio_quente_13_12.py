@@ -132,9 +132,11 @@ def test_a_ronda_le_cada_inicio_e_o_que_falha_nao_leva_os_outros(app, monkeypatc
     # 14/12/2026: a aba Usinas não é de um setor, mas guarda cópia e entra na ronda, no fim (`quente.ABAS`)
     from nexus.inicio import usinas as US
     monkeypatch.setattr(US, "aquecer", lambda app: lidos.append("usinas"))
+    from nexus.cadastro import emergencia as EMG                                      # 28/12/2026: as fichas de emergência
+    monkeypatch.setattr(EMG, "aquecer", lambda app: lidos.append("emergencia"))
     Q.desligar()
     out = Q.aquecer_todos(app)
-    assert lidos == ["comando", "performance", "chamados", "pcm", "zeladoria", "usinas"]
+    assert lidos == ["comando", "performance", "chamados", "pcm", "zeladoria", "usinas", "emergencia"]
     assert out["seguranca"] == "TimeoutError" and all(isinstance(out[p], float) for p in lidos)
     assert Q.estado()["rondas"] == 1 and Q.estado()["ultima"] == out
     # na volta do boot cada um espera a vez dele na fila de subida
@@ -151,7 +153,7 @@ def test_a_ronda_le_cada_inicio_e_o_que_falha_nao_leva_os_outros(app, monkeypatc
             return False
     Q.aquecer_todos(app, vez=Vez)
     assert vezes == ["nexus-inicio-" + p for p in ("comando", "performance", "seguranca", "chamados", "pcm", "zeladoria",
-                                                   "usinas")]
+                                                   "usinas", "emergencia")]
     # com um registro de fora (os testes), só ele: as abas entram com o registro de verdade
     assert set(Q.aquecer_todos(app, registro=(("comando", None, "nexus.inicio.comando", False),))) == {"comando"}
     Q.desligar()

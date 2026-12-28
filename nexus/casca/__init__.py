@@ -485,7 +485,7 @@ def _usinas():
         abort(403)
     app = current_app._get_current_object()
     admin = bool(session.get("admin"))
-    conf = None
+    conf = conf_emg = None
     if request.method == "POST":
         acao = request.args.get("acao")
         if acao == "mostrar":
@@ -494,7 +494,10 @@ def _usinas():
             abort(405)
         if not admin:
             abort(403)
-        conf = _enviar_planilha_de_acessos(app, U, acao == "gravar")
+        if request.args.get("livro") == "emergencia":
+            conf_emg = _enviar_fichas_de_emergencia(app, acao == "gravar")
+        else:
+            conf = _enviar_planilha_de_acessos(app, U, acao == "gravar")
     v = U.pagina(app)
     vistas = None
     if admin and v.get("lido"):
@@ -506,7 +509,7 @@ def _usinas():
         except Exception as ex:      # noqa: BLE001 — a lista de quem viu nunca derruba a aba
             current_app.logger.warning("senhas vistas: a lista não abriu (%s)", type(ex).__name__)
     return render_template("inicio_usinas.html", aba="usinas", sug_abertas=_sugestoes_abertas(), us=v, admin=admin,
-                           conf=conf, vistas=vistas, codigo=_codigo())
+                           conf=conf, conf_emg=conf_emg, vistas=vistas, codigo=_codigo())
 
 
 def _codigo_confere() -> bool:
@@ -550,26 +553,56 @@ def _mostrar_senha(app):
     return resp
 
 
-def _enviar_planilha_de_acessos(app, U, gravar: bool) -> dict:
-    """Conferir lê a planilha e mostra o que entraria, sem gravar; Gravar lê de novo e troca o livro. O arquivo não fica
-    guardado: é lido na memória e descartado. Devolve o que a tela mostra ({"erro"} ou o resumo, com `gravou`)."""
+def _arquivo_enviado(qual: str) -> tuple[bytes, str]:
+    """(o .xlsx que veio no formulário, "") ou (b"", o que dizer à pessoa). Lido na memória, sem guardar o arquivo."""
     from ..auth.origem import de_outro_site as _de_outro_site
-    from ..cadastro import acessos_usina as A
-    from ..campo import visao
     if _de_outro_site():
         abort(403)
+    grande = f"O arquivo passa de 6 MB: não é {qual}. Nada foi gravado."
     if (request.content_length or 0) > PLANILHA_ACESSOS_MAX:
-        return {"erro": "O arquivo passa de 6 MB: não é a planilha de senhas. Nada foi gravado."}
+        return b"", grande
     request.max_content_length = PLANILHA_ACESSOS_MAX
     try:
         arq = request.files.get("arquivo")
         conteudo = arq.read() if arq and arq.filename else b""
     except RequestEntityTooLarge:
-        return {"erro": "O arquivo passa de 6 MB: não é a planilha de senhas. Nada foi gravado."}
+        return b"", grande
     if not _codigo_confere():
-        return {"erro": "O formulário venceu (a sessão mudou desde que a tela abriu): abra a aba de novo. Nada foi gravado."}
-    if not conteudo:
-        return {"erro": "Escolha o arquivo da planilha de senhas (.xlsx)."}
+        return b"", "O formulário venceu (a sessão mudou desde que a tela abriu): abra a aba de novo. Nada foi gravado."
+    return conteudo, "" if conteudo else f"Escolha o arquivo d{qual} (.xlsx)."
+
+
+def _enviar_fichas_de_emergencia(app, gravar: bool) -> dict:
+    """As fichas de emergência (28/12/2026, `cadastro/emergencia.py`), no mesmo pé e do mesmo jeito do Livro de acessos."""
+    from ..cadastro import emergencia as E
+    from ..campo import visao
+    conteudo, erro = _arquivo_enviado("a planilha das fichas de emergência")
+    if erro:
+        return {"erro": erro}
+    try:
+        b = visao._Base()
+        if not b.por_id:
+            raise E.Recusada("Não consegui ler o cadastro das usinas agora: sem ele nenhuma ficha liga. Nada foi gravado")
+        res = E.gravar(conteudo, session.get("usuario"), b) if gravar else E.conferir(conteudo, b)
+    except E.Recusada as ex:
+        return {"erro": f"{str(ex).rstrip('.')}."}
+    except Exception as ex:      # noqa: BLE001 — banco fora, rede; só o tipo: o rastro levaria um telefone ao log
+        app.logger.error("fichas de emergência não %s (%s)", "gravadas" if gravar else "lidas", type(ex).__name__)
+        return {"erro": f"Não consegui {'gravar no' if gravar else 'ler o'} banco agora ({type(ex).__name__}). Tente de novo "
+                        "em instantes."}
+    if gravar:
+        E.renovar(app)
+    return dict(res, gravou=gravar)
+
+
+def _enviar_planilha_de_acessos(app, U, gravar: bool) -> dict:
+    """Conferir lê a planilha e mostra o que entraria, sem gravar; Gravar lê de novo e troca o livro. O arquivo não fica
+    guardado: é lido na memória e descartado. Devolve o que a tela mostra ({"erro"} ou o resumo, com `gravou`)."""
+    from ..cadastro import acessos_usina as A
+    from ..campo import visao
+    conteudo, erro = _arquivo_enviado("a planilha de senhas")
+    if erro:
+        return {"erro": erro}
     try:
         b = visao._Base()
         if not b.mobilizadas:
@@ -869,6 +902,20 @@ def menu_busca():
     resp = jsonify(telas=telas)
     resp.headers["Cache-Control"] = "private, max-age=300"
     return resp
+
+
+@bp.route("/t/emergencia")
+def emergencia():
+    """As fichas da janela Emergência (28/12/2026, `cadastro/emergencia.py`), pedidas no 1º clique. De todo setor: numa
+    emergência ninguém para por falta de tela marcada (`setor_telas.LIVRES`). O cliente e o técnico não têm o botão.
+    Debaixo de `/t/` pelo mesmo motivo do `/t/menu/busca`."""
+    if session.get("via") == "cliente" or setor_telas.em_modo_cliente() or setor_telas.visao_de_tecnico():
+        abort(403)
+    from ..cadastro import emergencia as E
+    d = E.fichas(current_app._get_current_object())
+    resp = jsonify(fichas=d.get("fichas") or [], em=d.get("em") or "")
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp if d.get("ok") else (resp, 503)
 
 
 @bp.route("/t/_janela/entrou")

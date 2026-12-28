@@ -1,0 +1,20 @@
+{# A janela Emergência (28/12/2026, Levi: "para que se caso aconteça alguma coisa, o COS saiba para onde ligar"): abre de
+   qualquer tela, pelo botão do topo, e da usina aberta, pelo `data-emergencia="<usina_id>"`. O 192, o 193 e o 190 estão
+   no HTML: aparecem na hora, sem esperar a leitura das fichas nem depender dela. As fichas vêm no 1º clique
+   (`/t/emergencia`, emergencia.js). #}
+<dialog class="emg" id="emg" aria-labelledby="emg-t" data-emg-fichas="{{ '/t/emergencia'|na_raiz }}">
+  <div class="emg-cab">
+    <i class="emg-estrela" aria-hidden="true"></i>
+    <h2 id="emg-t">Emergência</h2>
+    <label class="sr-only" for="emg-q">Buscar a usina da emergência</label>
+    <input class="gc-campo" type="search" id="emg-q" autocomplete="off" spellcheck="false" placeholder="Qual usina? Nome, cidade ou código" aria-controls="emg-achados">
+    <button type="button" class="emg-x" id="emg-fecha" aria-label="Fechar"><i class="ph ph-x" aria-hidden="true"></i></button>
+    <div class="emg-achados" id="emg-achados" hidden></div>
+  </div>
+  <div class="emg-tres" aria-label="Números nacionais">
+    <a href="tel:192"><i class="ph ph-ambulance" aria-hidden="true"></i><b>192</b><span>SAMU</span></a>
+    <a href="tel:193"><i class="ph ph-fire-truck" aria-hidden="true"></i><b>193</b><span>Bombeiros</span></a>
+    <a href="tel:190"><i class="ph ph-police-car" aria-hidden="true"></i><b>190</b><span>Polícia Militar</span></a>
+  </div>
+  <div class="emg-corpo" id="emg-corpo" aria-live="polite"><p class="emg-vazio">Escolha a usina para ver o hospital, a UPA, os bombeiros e a localização dela.</p></div>
+</dialog>

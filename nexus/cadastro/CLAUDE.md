@@ -1592,6 +1592,28 @@ site e formulário vencido não gravam nem recebem senha; arquivo acima de 6 MB 
 **Como provar**: `python -m pytest tests/test_inicio_usinas_14_12.py -q`. Nenhuma senha de verdade entra em teste, em
 esboço versionado ou em log: os testes montam uma planilha inventada com o mesmo molde.
 
+## As fichas de emergência das usinas (`emergencia_planilha.py`, `emergencia.py`; 28/12/2026)
+
+Levi: "endereço de hospital, telefones de emergência, para que se caso aconteça alguma coisa, o COS saiba para onde ligar
+[...] bora criar uma visualização destacada só para isso". O administrador envia a planilha consolidada em Início → Usinas
+→ Fichas de emergência (Conferir e Gravar, como o Livro de acessos); o arquivo não fica guardado.
+
+- **A usina liga pelo ID do BD** (`UFV ID` = de-para `BD_Operações`), nunca pelo nome. O ID que o cadastro não tem fica fora,
+  à vista no Conferir. A janela mostra o nome e o cliente do Registro mestre, e a cidade, o endereço e a coordenada da
+  ficha, com que a pesquisa achou os lugares e mediu as distâncias.
+- **O que a planilha não achou não passa por lugar** ("mais próximo não identificado" vira vazio, com a observação à vista).
+  O telefone de um hospital não achado vai para a observação: havia o de uma prefeitura no lugar do hospital, e no cartão
+  grande passava por ele. O cartão mostra o 192.
+- **Posto de saúde ganha a etiqueta "Não é hospital"** (`_NAO_E_HOSPITAL`), para o COS não mandar alguém para lá.
+- `nexus_emergencia_usina · dim_emergencia_usina`: 1 linha = 1 usina, 195 KB para 197. Tudo cifrado (a API tem leitura
+  aberta); em claro só o usina_id e a data. Cifra estável: a mesma planilha não regrava. Menos da metade das usinas = recusada.
+- **A janela** (`_emergencia.html`, `static/emergencia.js` e `.css`) abre pelo botão do topo, em toda tela, e já na usina
+  pelo `data-emergencia="<usina_id>"` (Início → Usinas, Usinas 360° e a ficha do COS). O 192, o 193 e o 190 estão no HTML:
+  não dependem da leitura. As fichas vêm do `/t/emergencia`, da memória (`Copia`, aquecida pelo `inicio/quente.py`). Volta
+  aberta se a tela se recarregar. De todo setor (`setor_telas.LIVRES`), menos do cliente e da visão do técnico.
+- **A planilha não entra no repositório** (endereço, telefone e nome de fornecedor); os testes usam dados inventados.
+  Prova: `tests/test_emergencia_28_12.py`.
+
 ## O cliente pelo Registro mestre (`clientes_nomes.py`; 14/12/2026)
 
 **Para que serve.** O cliente tem cadastro próprio, com ID, mas as outras bases o escrevem cada uma do seu jeito, e quem

@@ -23,6 +23,7 @@
   <link href="https://fonts.googleapis.com/css2?{{ minhas_fontes }}" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  {% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}<link rel="stylesheet" href="{{ url_for('static', filename='emergencia.css') }}">{% endif %}
   {# a Personalização da pessoa (23/12/2026, casca/personaliza.py): só quem escolheu carrega a folha #}
   {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='temas.css') }}">{% endif %}
@@ -274,7 +275,10 @@
      À direita, o Ativos (17/12/2026, Levi: "do lado direito de usinas vai ter um botão de ativos [...] vai levar para os
      ativos do Fracttal do OS Creator"): a tela Ativos Fracttal do OS Creator (/t/os/ativos), também numa aba nova,
      só para quem tem a tela no menu (o mesmo acesso de Base › Acessos) #}
-  {% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
+  {# a Emergência (28/12/2026, Levi: "uma visualização destacada só para isso [...] Os de primeiros socorros, né, que eles
+     colocam em ambulância"): para onde ligar em cada usina, de qualquer tela (`_emergencia.html`) #}
+  {% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno topo-emg" data-emergencia title="Emergência na usina: para onde ligar"><i class="emg-estrela" aria-hidden="true"></i><span>Emergência</span></button>
+  <a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
   {%- set atalho = namespace(ativos=none) %}{% for t in menu if t.id == 'os' %}{% for s in t.telas if s.id == 'ativos' %}{% set atalho.ativos = s.url %}{% endfor %}{% endfor %}
   {%- if atalho.ativos %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas topo-ativos" href="{{ raiz }}{{ atalho.ativos }}" target="_blank" rel="noopener" title="Os ativos do Fracttal numa aba nova"><i class="ph ph-cube" aria-hidden="true"></i><span>Ativos</span><span class="sr-only"> (abre numa aba nova)</span></a>{% endif %}{% endif %}
   <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><span class="bm-abre"><i class="ph ph-list"></i> Menu</span><span class="bm-fecha"><i class="ph ph-x"></i> Fechar</span></label>
@@ -452,6 +456,8 @@
   <script src="{{ url_for('static', filename='modo-cliente.js') }}" defer></script>
   {% endif %}
 </div>
+{% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}{% include "_emergencia.html" %}
+<script src="{{ url_for('static', filename='emergencia.js') }}" defer></script>{% endif %}
 <script>
 (function () {
   var raiz = document.documentElement;

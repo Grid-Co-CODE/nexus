@@ -99,6 +99,28 @@
     {% endif %}
   </div>
 </details>
+<details class="us-dobra" id="us-emg"{% if conf_emg %} open{% endif %}>
+  <summary>Fichas de emergência<span>hospital, bombeiros e polícia de cada usina</span></summary>
+  <div class="us-dobra-miolo">
+    <form class="us-envio" method="post" enctype="multipart/form-data" action="{{ url_for('casca.inicio', aba='usinas', acao='conferir', livro='emergencia') }}#us-emg">
+      <input type="hidden" name="codigo" value="{{ codigo }}">
+      <label class="atu-filtro"><span class="gc-rotulo">Planilha das fichas de emergência (.xlsx)</span>
+        <input class="gc-campo" type="file" name="arquivo" accept=".xlsx" required></label>
+      <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Conferir</button>
+      <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit" formaction="{{ url_for('casca.inicio', aba='usinas', acao='gravar', livro='emergencia') }}#us-emg">Gravar</button>
+    </form>
+    {% if conf_emg and conf_emg.erro %}
+    <p class="us-conf us-conf--erro" role="alert">{{ conf_emg.erro }}</p>
+    {% elif conf_emg %}
+    <p class="us-conf" role="status">
+      {% if conf_emg.gravou %}Gravado.{% else %}Nada foi gravado ainda. Se estiver certo, escolha o arquivo de novo e clique em Gravar.{% endif %}
+      <b>{{ conf_emg.total }}</b> usinas na planilha: {{ conf_emg.novas }} novas e {{ conf_emg.mudam }} com mudança.</p>
+    {% for rot, l in (("Fora do Registro mestre (não entram)", conf_emg.fora), ("Saem do livro ao gravar" if not conf_emg.gravou else "Saíram do livro", conf_emg.saem),
+        ("Mobilizadas sem ficha", conf_emg.sem_ficha), ("Sem hospital identificado", conf_emg.sem_hospital),
+        ("Sem telefone de hospital nem de UPA", conf_emg.sem_telefone)) if l %}<p class="us-conf"><b>{{ rot }} ({{ l|length }}):</b> {{ l|join(", ") }}.</p>{% endfor %}
+    {% endif %}
+  </div>
+</details>
 {% if vistas is not none %}
 <details class="us-dobra">
   <summary>Quem viu senhas <b>{{ vistas.total }}</b>{% if vistas.erro %}<span>o banco não foi lido agora: só as que ainda não subiram</span>{% endif %}</summary>

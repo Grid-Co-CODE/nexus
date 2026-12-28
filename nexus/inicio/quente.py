@@ -32,7 +32,7 @@ from datetime import datetime, timedelta, timezone
 RONDA_S = 15 * 60
 # as abas do Início que não são de um setor e também leem uma cópia (a aba Usinas, 14/12/2026: o cadastro, a estrutura
 # e os 22 mil ativos do Fracttal, que na 1ª leitura levam 5 s)
-ABAS = (("usinas", "nexus.inicio.usinas"),)
+ABAS = (("usinas", "nexus.inicio.usinas"), ("emergencia", "nexus.cadastro.emergencia"))
 DE_MIN, ATE_MIN = 5 * 60 + 30, 20 * 60        # a ronda vale das 5h30 às 20h (UTC-3)
 _BRT = timezone(timedelta(hours=-3))
 _log = logging.getLogger(__name__)
