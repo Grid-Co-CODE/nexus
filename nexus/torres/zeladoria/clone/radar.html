@@ -5114,7 +5114,7 @@ function renderAnaliseServicos(){
   var responsavelList = Array.from(new Set(respBase.map(function(i){ return i.usina.responsavelOM; }).filter(Boolean))).sort(function(a,b){ return a.localeCompare(b,'pt-BR'); });
   if (responsavelList.indexOf(ui.analiseResponsavel) === -1) ui.analiseResponsavel = 'todos';
 
-  var html = '<div class="chiprow" style="align-items:center;">';
+  var html = zelAvisoClientesSemZeladoriaHtml() + '<div class="chiprow" style="align-items:center;">';
   html += '<input type="text" class="search-box" id="flt-analise-busca" placeholder="Usina, cidade, técnico…" value="' + esc(ui.analiseBusca) + '">';
   html += selectFiltro('flt-analise-cliente', ['todos'].concat(clientesList), ui.analiseCliente, {todos:'Cliente (todos)'});
   html += selectFiltro('flt-analise-responsavel', ['todos'].concat(responsavelList), ui.analiseResponsavel, {todos:'Resp. O&M (todos)'});
@@ -7864,11 +7864,17 @@ function criticidadeRankingSupervisorHtml(lista, usinaInfo){
   html += '</div>';
   return html;
 }
+/* Lembrete fixo (pedido do HEAD da zeladoria, 28/12/2026): esses clientes não são responsabilidade da
+   nossa zeladoria, mas continuam aparecendo normalmente nas listas/filtros — é só um aviso no topo de
+   Criticidade e Farol Contratual pra equipe não se preocupar tanto com os números deles aqui. */
+function zelAvisoClientesSemZeladoriaHtml(){
+  return '<div class="fx-aviso fx-aviso-info" style="margin-bottom:12px;">Lembrete: não somos responsáveis pela zeladoria de Zlcliente04, Zlcliente05, Zlcliente06, Zlcliente07 e Zlcliente08. Eles continuam no nosso radar, só não precisam da mesma atenção aqui.</div>';
+}
 /* Sub-aba "Rota da Equipe" (pedido pontual, 2026-09) — mesmo padrão de chiprow+early-return já
    usado em ui.finSubAba (Financeiro): o botão troca ui.critSubAba e re-renderiza; o ramo
    "rondas" é o conteúdo original da aba (inalterado). */
 function renderCriticidadeSubAbaHtml(){
-  var html = barraFracttalHtml() + '<div class="chiprow" style="margin:-4px 0 16px;flex-wrap:wrap;">';
+  var html = zelAvisoClientesSemZeladoriaHtml() + barraFracttalHtml() + '<div class="chiprow" style="margin:-4px 0 16px;flex-wrap:wrap;">';
   html += '<button type="button" class="btn ' + (ui.critSubAba==='rondas'?'btn-primary':'btn-ghost') + ' btn-sm" data-crit-sub-aba="rondas">Rondas (Vegetação/Sujidade)</button>';
   html += '<button type="button" class="btn ' + (ui.critSubAba==='rotaequipe'?'btn-primary':'btn-ghost') + ' btn-sm" data-crit-sub-aba="rotaequipe">Rota Supervisor Nordeste</button>';
   html += '<button type="button" class="btn ' + (ui.critSubAba==='semempresa'?'btn-primary':'btn-ghost') + ' btn-sm" data-crit-sub-aba="semempresa">Sem empresa</button>';

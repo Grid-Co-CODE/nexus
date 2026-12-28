@@ -757,6 +757,19 @@ def test_o_farol_e_os_contratos_sem_cartao_de_numero_nem_tabela(html):
     assert "zelExplicaHtml(telaExplica)" in html
 
 
+def test_aviso_de_clientes_sem_zeladoria_no_topo_de_criticidade_e_farol(html):
+    """Pedido do HEAD da zeladoria (28/12/2026): um aviso fixo no topo de Criticidade e Farol Contratual, lembrando
+    que a Grid não é responsável pela zeladoria de 5 clientes — mas eles continuam nas listas e filtros normalmente,
+    só esse lembrete a mais. Os nomes reais são ficha (Zlcliente04..08, nexus/dados/textos_reservados.py): o arquivo
+    público nunca traz o nome do cliente, só quem loga vê o texto restaurado."""
+    aviso = _funcao(html, "zelAvisoClientesSemZeladoriaHtml")
+    assert 'class="fx-aviso fx-aviso-info"' in aviso
+    for ficha in ("Zlcliente04", "Zlcliente05", "Zlcliente06", "Zlcliente07", "Zlcliente08"):
+        assert ficha in aviso
+    assert "zelAvisoClientesSemZeladoriaHtml()" in _funcao(html, "renderCriticidadeSubAbaHtml")
+    assert "zelAvisoClientesSemZeladoriaHtml()" in _funcao(html, "renderAnaliseServicos")
+
+
 # ── o Financeiro em linha (12/12/2026) ──
 _FIN = """
 var ui = { finSubAba: 'executivo', finSecoes: {}, finPag: {} }, head = true, ve = true, o = {};
