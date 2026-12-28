@@ -218,14 +218,14 @@ def _criticidade(app) -> dict:
 @_fonte
 def _farol(app) -> dict:
     """O placar do Farol Contratual (as usinas em operação que não são responsabilidade do cliente) e as usinas com a
-    lavagem vencida e não feita."""
+    lavagem vencida e não feita: o ano de contrato anterior fechou sem a lavagem e ela segue sem ser feita no atual."""
     from ..zeladoria.contas_radar import ANALISE_IND
     r = _radar(app)
     d = r.analiseFiltrados()
     return {"ok": True, "n": len(d["semCliente"]), "do_cliente": len(d["comCliente"]),
             "cont": {k: sum(1 for i in d["semCliente"] if teste(i)) for k, (_rot, teste) in ANALISE_IND.items()},
             "vencidas": [{"usina": i["usina"].get("usina") or "", "cliente": i["usina"].get("cliente") or "",
-                          "dias_lm": _n(i["diasSemLm"]), "venceu_ha": -(_n(i["left"]) or 0), "sv": i["situacaoSv"]}
+                          "dias_lm": _n(i["diasSemLm"]), "venceu_ha": _n(i["venceuHa"]) or 0, "sv": i["situacaoSv"]}
                          for i in d["semCliente"] if i["situacaoLm"] == "nao_feita_vencido"]}
 
 

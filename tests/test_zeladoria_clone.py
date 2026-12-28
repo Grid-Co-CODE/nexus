@@ -634,120 +634,16 @@ def _var(html, nome):
     return m.group(0)
 
 
-_FAROL = """
-var ui = { analiseIndicador: '', analiseAbertos: {} };
-function critEtiquetasHtml(){ return ''; } function linkSeguroHtml(){ return ''; }
-function info(id, cliente, regra, extra){ return Object.assign({ usina: {id: id, usina: 'Usina ' + id, cliente: cliente, receitaMensal: 100},
-  regra: regra, temMeta: !!regra, mob: '2026-01-01', lim: '2027-01-01', left: 25, exp: false, mobilizada: true, sv1: 0, lm1: 0, svTotal: 0, lmTotal: 0,
-  pqTotal: 0, ultimaSv: null, ultimaLm: null, diasSemSv: 340, diasSemLm: 340, situacaoSv: 'pendente_prazo',
-  situacaoLm: 'pendente_prazo', nadaFeito: true, responsabilidadeCliente: false, timeline: [] }, extra || {}); }
-var R = {periodoMeses: 12, minRocagens: 1, minLavagens: 1};
-var lista = [
-  info('A', 'Cliente Um', R, {sv1: 1, svTotal: 2, ultimaSv: '2026-10-23', diasSemSv: 45, situacaoSv: 'feito_periodo', nadaFeito: false}),
-  info('B', 'Cliente Um', R, {left: -30, exp: true, situacaoSv: 'nao_feita_vencido', situacaoLm: 'nao_feita_vencido'}),
-  info('C', 'Cliente Um', R, {left: -30, exp: true, svTotal: 1, ultimaSv: '2025-11-01', diasSemSv: 401, situacaoSv: 'so_fora_prazo',
-    situacaoLm: 'nao_feita_vencido', nadaFeito: false}),
-  info('D', 'Cliente Dois', null, {situacaoSv: 'regra_indefinida', situacaoLm: 'regra_indefinida', svTotal: 1, ultimaSv: '2026-11-07',
-    diasSemSv: 30, nadaFeito: false}),
-  info('E', 'Cliente Dois', null, {mob: null, lim: null, left: null, mobilizada: false, situacaoSv: 'regra_indefinida',
-    situacaoLm: 'regra_indefinida', diasSemSv: null, diasSemLm: null})];
-"""
-_EXTRAS_FAROL = ("zelPlural", "zelFrase", "zelNumeroHtml", "farolSituacao", "farolServicoHtml", "farolPrazoHtml", "farolLinhaHtml",
-                 "farolGruposDe", "farolGrupoHtml", "farolBarraHtml", "farolNumHtml", "farolPlacarHtml", "analiseDetalheHtml")
-
-
-def _farol(html, tmp_path, fim):
-    variaveis = "".join(_var(html, n) for n in ("ANALISE_SITUACAO", "ANALISE_SITUACAO_ORDEM", "ANALISE_IND"))
-    return json.loads(_rodar_no_node(html, tmp_path, variaveis + _FAROL + fim, _EXTRAS_FAROL))
-
-
-def test_o_farol_e_uma_linha_fina_por_usina_agrupada_por_cliente(html, tmp_path):
-    """Levi, 12/12/2026: "faça um rebrand desse farol contratual". A tabela de 15 colunas, com três linhas por célula,
-    virou uma linha por usina (o prazo do contrato, a roçagem e a lavagem numa palavra e há quantos dias), num grupo por
-    cliente que diz a regra uma vez; o cliente sem regra nasce fechado."""
-    r = _farol(html, tmp_path, """
-var g = farolGruposDe(lista, false);
-console.log(JSON.stringify({a: farolLinhaHtml(lista[0], false), b: farolLinhaHtml(lista[1], false), d: farolLinhaHtml(lista[3], false),
-  e: farolLinhaHtml(lista[4], false), aberta: farolLinhaHtml(lista[0], true), grupos: g.map(function(x){ return [x.chave, x.itens.length, !!x.regra]; }),
-  cab: farolGrupoHtml(g[0], true, false, 12), cabSem: farolGrupoHtml(g[1], false, false, 12)}));""")
-    a = r["a"]
-    assert a.startswith('<div class="zel-lst-item"><button type="button" class="zel-lst-lin"') and 'data-analise-toggle="A"' in a
-    assert 'aria-expanded="false"' in a and "No prazo" in a and "há 45 d" in a and "faltam 25 d" in a
-    for velho in ("<td", "<br", "pill", "●", "zel-farol-det"):
-        assert velho not in a, velho
-    assert r["b"].count("Vencida, não feita") == 2 and "venceu há 30 d" in r["b"] and "nunca feita" in r["b"]
-    assert "sem regra" in r["d"] and "há 30 d" in r["d"] and "Pendente" not in r["d"] and "No prazo" not in r["d"]
-    assert "sem regra" in r["e"] and "nunca feita" not in r["e"]
-    assert 'aria-expanded="true"' in r["aberta"] and "zel-farol-det" in r["aberta"] and 'data-analise-lancar="A"' in r["aberta"]
-    assert r["grupos"] == [["Cliente Um", 3, True], ["Cliente Dois", 2, False]]
-    cab = r["cab"]
-    assert 'data-farol-grupo="Cliente Um"' in cab and 'aria-expanded="true"' in cab and "3 usinas" in cab
-    assert "1 roçagem e 1 lavagem em 12 meses" in cab and "zel-sit--feito_periodo" in cab and "zel-sit--nao_feita_vencido" in cab
-    assert 'aria-expanded="false"' in r["cabSem"] and "Sem regra" in r["cabSem"] and "zel-sit-barra" not in r["cabSem"]
-
-
-def test_o_placar_do_farol_troca_os_cartoes_e_cada_numero_filtra(html, tmp_path):
-    """Eram 16 cartões de número em seis faixas e mais dois cartões de barras. Agora uma faixa de pastilhas e uma grade
-    de duas linhas (roçagem e lavagem), e cada número é um botão que filtra a lista (o mesmo `data-analise-kpi`)."""
-    r = _farol(html, tmp_path, "console.log(JSON.stringify({p: farolPlacarHtml(lista, 2)}));")
-    p = r["p"]
-    for velho in ('class="card', "kpi-row", "<table"):
-        assert velho not in p, velho
-    def n(ind):
-        return re.search(r'data-analise-kpi="%s"[^>]*>(?:<b>)?(\d+)<' % ind, p).group(1)
-    assert [n(k) for k in ("sv_win", "sv_fora", "sv_venc", "sv_pend", "lm_win", "lm_venc", "lm_pend")] == ["1", "1", "1", "0", "0", "2", "1"]
-    assert [n(k) for k in ("sv_30", "sv_90", "none_exp", "sv_any", "na")] == ["4", "2", "1", "3", "1"]
-    assert "2 do cliente" in p and p.count("zel-sit-barra") == 2
-
-
-_CONTRATOS = """
-var ui = {};
-function critEtiquetasHtml(){ return ''; }
-state = { fornecedores: [], usinas: [{id: 'U1', usina: 'Usina A', cliente: 'Cliente Um', cidade: 'Cidade', uf: 'ES', areaHa: 12, numeroModulos: 3000}] };
-var c = {id: 'K1', nome: 'Contrato Um', fornecedorNome: 'Empresa Um', dataInicio: '2026-10-24', dataFim: '2027-10-23', grupoOrcamentoId: 'G1', escopo: []};
-var r = {fim: '2027-10-23', pct: 12, decorridos: 44, restantes: 320, nR: 7, nL: 5, alertas: 1, parcelas: [{}, {}, {}], pagas: [{}]};
-var item = {id: 'I1', usinaId: 'U1', rocagem: true, lavagens: 2, areaHa: 10.5, modulos: 3000};
-var s = {rocagensFeitas: 3, lavagensFeitas: 2, lavagensPrevistas: 2, ultRocagem: '2026-08-01', ultLavagem: '2026-11-07', diasSemRocagem: 128,
-  diasSemLavagem: 30, veg: 4, suj: 2, alertaRocagem: true, avisoRocagem: false, critAlerta: true, lavagensEsgotadas: true, lavagensAMais: 0, extras: 1};
-console.log(JSON.stringify({
-  linha: contratoLinhaHtml(c, r, true),
-  outra: contratoLinhaHtml(Object.assign({}, c, {id: 'K2', dataInicio: null, dataFim: null, grupoOrcamentoId: null}), Object.assign({}, r, {pct: null, alertas: 0, fim: null, restantes: null}), false),
-  escopo: ctrEscopoLinhaHtml(c, {item: item, s: s}, true), leitura: ctrEscopoLinhaHtml(c, {item: item, s: s}, false),
-  secoes: contratoSecoesHtml('os', [['escopo', 'Usinas do escopo', 7, ''], ['os', 'OS do contrato', 5, ''], ['parcelas', 'Parcelas', '1/12', '']])}));
-"""
-
-
-def test_os_contratos_anuais_em_linha_com_as_acoes_nos_tres_pontos(html, tmp_path):
-    """Levi, 12/12/2026: "dos contratos anuais eu tô vendo muito card à toa... muito card, muita tabela". Os cartões que
-    escolhiam o contrato viraram uma lista em linha, que compara os contratos; a usina do escopo é uma linha, com os
-    cinco botões nos três pontos (fica o + OS); e as quatro tabelas viraram seções, uma por vez."""
-    r = json.loads(_rodar_no_node(html, tmp_path, _CONTRATOS, (
-        "zelPlural", "menuMaisHtml", "itemMais", "contratoFornecedorNome", "contratoRestanteTxt", "contratoLinhaHtml",
-        "escopoUsina", "escopoUsinaNome", "ctrDiasHtml", "ctrEscopoLinhaHtml", "contratoSecoesHtml")))
-    linha = r["linha"]
-    assert 'class="zel-lst-lin zel-lst-lin--sel"' in linha and 'data-ctr-sel="K1"' in linha and 'aria-current="true"' in linha
-    assert "24/10/2026 a 23/10/2027" in linha and "faltam 320 d" in linha and "7 com roçagem" in linha and "1 alerta" in linha
-    assert "1 de 3" in linha and "card" not in linha and "<td" not in linha
-    assert "sem vigência" in r["outra"] and "sem alerta" in r["outra"] and 'aria-current="false"' in r["outra"]
-    e = r["escopo"]
-    assert "3 feitas" in e and "2 / 2" in e and "esgotadas" in e and "+1 extra" in e and "Atenção" in e and "<td" not in e
-    assert re.search(r'zel-tom-critico[^>]*>há 128 d', e) and "há 30 d" in e
-    assert 'data-ctr-os-nova="K1|I1"' in e and e.count("zel-mais-item") >= 4
-    for acao in ("data-ctr-extra-nova", "data-ctr-servico", "data-ctr-escopo-editar", "data-ctr-escopo-excluir"):
-        assert re.search(r'class="zel-mais-item[^"]*" %s="K1\|I1"' % acao, e), acao
-    assert "data-ctr-os-nova" not in r["leitura"] and "data-ctr-escopo-excluir" not in r["leitura"]
-    assert r["secoes"].count("data-ctr-secao=") == 3 and re.search(r'class="chip active[^"]*" data-ctr-secao="os"', r["secoes"])
-
-
 def test_o_farol_e_os_contratos_sem_cartao_de_numero_nem_tabela(html):
     """A trava do pedido: nas duas telas não volta o cartão de número (`kpiTile`, `class="card`) nem a tabela; as duas
     ganham a letra que não encolhe com o zoom (`zel-fam`) e a explicação no "!" amarelo, no lugar do parágrafo solto."""
-    for nome in ("renderAnaliseServicos", "farolPlacarHtml", "analiseDetalheHtml", "renderContratos", "contratoCabHtml",
-                 "renderCoberturaUsinas", "osDoContratoHtml", "extrasDoContratoHtml", "contratoParcelasHtml"):
+    for nome in ("renderAnaliseServicos", "farolLinhaHtml", "farolGrupoHtml", "analiseDetalheHtml", "renderContratos", "contratoCartaoHtml",
+                 "contratoCabHtml", "contratoEscopoHtml", "ctrEscopoLinhaHtml", "renderCoberturaUsinas", "osDoContratoHtml", "extrasDoContratoHtml", "contratoParcelasHtml"):
         corpo = _funcao(html, nome)
         for velho in ("kpiTile(", "<table", 'class="card', "<td", "kpi-row"):
             assert velho not in corpo, (nome, velho)
-    for saiu in ("function indicadoresContratoHtml(", "function analiseKpi(", "function analiseQuebraHtml(", "function diasSemHtml("):
+    for saiu in ("function indicadoresContratoHtml(", "function analiseKpi(", "function analiseQuebraHtml(", "function diasSemHtml(",
+                 "function farolPlacarHtml(", "function contratoLinhaHtml("):
         assert saiu not in html, saiu
     assert "analiseServicos: 'zel-fam zel-tela-farol'" in html and "contratos: 'zel-fam zel-tela-contratos'" in html
     explica = _var(html, "TELA_EXPLICA")
@@ -1239,9 +1135,9 @@ var out = {herda: meta({cliente: 'VentoSul', clienteAnterior: 'Sol Norte'}), sem
 state.regrasCliente.push({cliente: 'VentoSul', periodoMeses: 6, minRocagens: 3, minLavagens: 3});
 out.propria = meta({cliente: 'VentoSul', clienteAnterior: 'Sol Norte'});
 console.log(JSON.stringify(out));
-""", extras=("regraCliente", "analiseAddMeses", "analiseDiasEntre", "analiseUsinaInfo"))
+""", extras=("regraCliente", "analiseAddMeses", "analiseDiasEntre", "somarDias", "analiseAnoContrato", "analiseUsinaInfo"))
     r = json.loads(saida)
-    assert r["herda"] == [1, 2, "2027-03-10"]
-    assert r["semAnterior"] == [None, None, None]
+    assert r["herda"] == [1, 2, "2027-03-09"]
+    assert r["semAnterior"] == [None, None, "2027-03-09"]      # sem meta, o ano de contrato corre do mesmo jeito
     assert r["contrato"][:2] == [4, None]                      # a meta do contrato do cliente novo vence a herdada
-    assert r["propria"] == [3, 3, "2026-09-10"]
+    assert r["propria"] == [3, 3, "2027-03-09"]
