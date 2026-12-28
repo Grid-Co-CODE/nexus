@@ -120,15 +120,6 @@ def _tempo_real():
             "atribs": {(1, 1, "executa"): {}, (1, 2, "executa"): {}, (2, 2, "executa"): {}, (3, 4, "executa"): {}}}
 
 
-def _marcar(logado, telas=TELAS):
-    html = logado.get(ACESSOS).get_data(as_text=True)
-    cod = re.search(r'name="codigo" value="([^"]+)"', html.split("<main", 1)[1]).group(1)
-    r = logado.post(ACESSOS, data={"codigo": cod, "acao": "telas_setor", "setor": str(SID.TECNICOS),
-                                   "tela": [f"tecnico/{t}" for t in telas]})
-    assert r.status_code == 303
-    ST.limpar()
-
-
 def _como(app, email, nome="Pessoa Teste"):
     c = app.test_client()
     with c.session_transaction() as s:
@@ -143,8 +134,7 @@ def _main(html):
 
 
 @pytest.fixture
-def eu(app, campo, logado):
-    _marcar(logado)
+def eu(app, campo):
     return _como(app, EU)
 
 
@@ -157,12 +147,8 @@ def _txt(c, url):
 
 
 # ── quem entra ───────────────────────────────────────────────────────────────────────────────────────────────────────
-def test_sem_tela_marcada_nada_muda_para_o_tecnico(app, campo):
-    r = _como(app, EU).get("/")
-    assert r.status_code == 403 and "tecnico" not in r.headers.get("Location", "")
-
-
 def test_o_tecnico_entra_no_inicio_dele_e_o_resto_fica_fechado(app, eu):
+    """Sem setor e sem ninguém liberar nada em Base › Acessos (Levi, 28/12/2026: "já fica liberado")."""
     r = eu.get("/")
     assert r.status_code == 302 and r.headers["Location"].endswith("/t/tecnico/inicio")
     for url in ("/t/campo/pt", "/t/campo/responsaveis", "/t/pcm/quadro", "/t/comando/caixa-de-entrada", "/t/campo/cliente/os/901",
@@ -173,23 +159,9 @@ def test_o_tecnico_entra_no_inicio_dele_e_o_resto_fica_fechado(app, eu):
     assert {u for u in re.findall(r'href="(/t/[^"]+)"', menu)} == {f"/t/tecnico/{t}" for t in TELAS}
 
 
-def test_so_abre_a_tela_marcada(app, campo, logado):
-    _marcar(logado, ["os", "pontos"])
-    c = _como(app, EU)
-    assert c.get("/").headers["Location"].endswith("/t/tecnico/os")
-    assert c.get("/t/tecnico/pontos").status_code == 200
-    for t in ("inicio", "usinas", "usinas/1", "rondas", "seguranca", "caixa", "programacao"):
-        assert c.get(f"/t/tecnico/{t}").status_code == 403, t
-    # sem a tela Minhas OS, o número da OS aparece sem link
-    _marcar(logado, ["pontos"])
-    html = _main(_como(app, EU).get("/t/tecnico/pontos").get_data(as_text=True))
-    assert "16001" in html and "/t/tecnico/os/" not in html
-
-
 def test_a_matriz_de_acessos_separa_as_telas_do_tecnico(campo, logado):
-    """Base › Acessos: o setor Técnicos de campo só tem as oito telas dele, e nenhum outro setor as oferece."""
-    dele = _main(logado.get(f"{ACESSOS}?setor={SID.TECNICOS}").get_data(as_text=True))
-    assert set(re.findall(r'name="tela" value="([^"]+)"', dele)) == {f"tecnico/{t}" for t in TELAS}
+    """Base › Acessos: nenhum setor de escritório oferece as telas do técnico, e o técnico sem setor não tem o que marcar."""
+    assert f"setor={SID.TECNICOS}" not in logado.get(ACESSOS).get_data(as_text=True)
     de_setor = _main(logado.get(ACESSOS).get_data(as_text=True))
     telas = set(re.findall(r'name="tela" value="([^"]+)"', de_setor))
     assert telas and not any(t.startswith("tecnico/") for t in telas)
@@ -710,12 +682,6 @@ def test_a_nova_demanda_oferece_o_tecnico_com_os_temas_de_quem_manda(app, chefe,
     assert {p["hmac"] for p in j["tecnicos"]} == {_h(e).lower() for e in (EU, COLEGA, OUTRO)}
     assert {(p["setor_id"], p["setor_nome"]) for p in j["tecnicos"]} == {(901, "Técnicos de campo")}
     assert j["temas_do_tecnico"] == [chefe["tema"]]                        # o desligamento programado é pedido ao COS
-    # sem a Caixa marcada para os técnicos, ninguém manda a quem não tem onde ler
-    _marcar(logado, ["inicio"])
-    j = c.get(url).get_json()
-    assert j["tecnicos"] == [] and j["temas_do_tecnico"] == []
-    with pytest.raises(DM.Recusada, match="Escolha o técnico"):
-        _demanda(app, chefe)
 
 
 def test_quem_nao_e_tecnico_ou_tema_de_outro_setor_e_recusado(app, chefe):
@@ -788,7 +754,6 @@ def _codigo_da_casca(c):
 
 def test_o_modo_tecnico_mostra_o_nexus_do_tecnico_e_so_leitura(app, chefe, logado):
     did = _demanda(app, chefe)
-    _marcar(logado, ["inicio", "caixa"])
     itens = logado.get("/t/base/modo-tecnico/lista").get_json()["itens"]
     assert {i["id"] for i in itens} == {1, 2, 4}
     assert logado.post("/t/base/modo-tecnico", data={"escolha": 1}).status_code == 403       # sem o código do formulário
@@ -796,7 +761,7 @@ def test_o_modo_tecnico_mostra_o_nexus_do_tecnico_e_so_leitura(app, chefe, logad
     assert logado.post("/t/base/modo-tecnico", data={"codigo": cod, "escolha": 99}).status_code == 400
     assert logado.post("/t/base/modo-tecnico", data={"codigo": cod, "escolha": 1}).status_code == 303
     assert logado.get("/").headers["Location"].endswith("/t/tecnico/inicio")
-    for t in TELAS:                                                          # todas, marcadas ou não: ele as confere antes
+    for t in TELAS:
         assert logado.get(f"/t/tecnico/{t}").status_code == 200, t
     corpo = _main(_html(logado, f"{CAIXA}?d={did}"))
     assert "Foto do trafo" in corpo and "só para consulta" in corpo and "data-vt-resp" not in corpo

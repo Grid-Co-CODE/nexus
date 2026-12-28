@@ -57,7 +57,7 @@ class Tela:
     # torre inteira do OS Creator junto
     acompanha: tuple[str, ...] = ()
     # a tela da visão do técnico (25/12/2026, a torre `tecnico`): só no menu do técnico e do administrador no Modo técnico, e
-    # só o setor Profissional de campo (sempre) e os Técnicos sem setor (marcada em Base › Acessos) a têm. Toda rota dela
+    # só o setor Profissional de campo e o técnico sem setor a têm, sempre, sem marcar em Base › Acessos. Toda rota dela
     # recorta pela pessoa da sessão
     do_tecnico: bool = False
 

@@ -444,22 +444,18 @@ def pessoas_com_setor() -> list[dict]:
 def tecnicos_que_recebem() -> list[dict]:
     """Os técnicos de campo que podem receber demanda (25/12/2026; Levi: "o técnico conseguir receber caixa de entrada
     vindo do supervisor dele"), no formato de `pessoas_com_setor`: quem executa em alguma usina e tem e-mail na ficha, do setor
-    Profissional de campo ou sem setor (com outro setor, a pessoa já está na outra lista). O sem setor só entra com a Caixa
-    de entrada marcada para ele em Base › Acessos: antes disso a demanda iria a quem não tem onde ler."""
+    Profissional de campo ou sem setor (com outro setor, a pessoa já está na outra lista)."""
     from ..auth import setor_telas as ST
     from ..cadastro import setores as S
     from ..campo import tecnicos as TC
     st = ST._setores_no_clique(*_banco())
     do_campo = {c.lower() for c, sid in ST.setor_de_cada_codigo(st.get("decisoes") or []).items()
                 if sid == SID.PROFISSIONAL_CAMPO and any(s["setor_id"] == sid for s in S.ativos(st.get("setores") or []))}
-    sem_setor = "tecnico/caixa" in ST.vigentes(ST._telas_no_clique(*_banco()).get("decisoes") or []).get(SID.TECNICOS, set())
-    if not do_campo and not sem_setor:
-        return []
     com_setor = {p["hmac"] for p in pessoas_com_setor()}
     out = []
     for t in TC.lista(current_app):
         h = TC.codigo(current_app, t["id"]).lower()
-        if h in do_campo or (h and sem_setor and h not in com_setor):
+        if h and (h in do_campo or h not in com_setor):
             out.append({"hmac": h, "nome": t["nome"], "setor_id": SID.TECNICOS, "setor_nome": ST.SETOR_TECNICOS["nome"]})
     return out
 

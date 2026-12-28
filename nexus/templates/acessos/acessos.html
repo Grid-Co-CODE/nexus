@@ -78,13 +78,13 @@
     <input type="hidden" name="setor" value="{{ setor_sel.id }}">
     <div class="ace-matriz-topo">
       <p class="ace-matriz-conta"><strong>{{ setor_sel.nome }}</strong> vê <b data-conta>{{ marcadas_sel }}</b> de {{ total_telas_menu }} telas</p>
-      {% if setor_sel.fixo %}<p class="ace-matriz-conta">Sempre as telas do técnico, e só elas. Não há o que marcar.</p>{% else %}
+      {% if setor_sel.fixo %}<p class="ace-matriz-conta">Sempre as telas do técnico, e só elas. Não há o que marcar. O técnico com usina em Técnicos por usina e ainda sem setor também entra com elas{% if setor_sel.tambem %} (hoje, {{ setor_sel.tambem }}){% endif %}.</p>{% else %}
       <div class="ace-matriz-acoes">
         {% if setores|length > 1 %}
         <label class="gc-rotulo" for="ace-copiar">Copiar de</label>
         <select id="ace-copiar" class="gc-campo">
           <option value="">outro setor…</option>
-          {% for s in setores if s.id != setor_sel.id and not s.fixo and (s.tecnico or false) == (setor_sel.tecnico or false) %}<option value="{{ s.id }}">{{ s.nome }} ({{ s.telas }})</option>{% endfor %}
+          {% for s in setores if s.id != setor_sel.id and not s.fixo %}<option value="{{ s.id }}">{{ s.nome }} ({{ s.telas }})</option>{% endfor %}
         </select>
         {% endif %}
         <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-marcar="tudo">Marcar tudo</button>

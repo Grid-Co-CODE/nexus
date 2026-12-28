@@ -401,21 +401,17 @@ def acesso() -> dict:
                      "erro": d["erro"] if not d.get("lido_em") else ""}
             else:
                 r = {"tudo": False, "telas": set(), "setor": None, "erro": ""}
-                # sem setor e executa em alguma usina: a visão do técnico (25/12/2026), se alguma tela dela está liberada
-                d = _telas_no_clique(base, sessao)
-                if not d.get("lido_em"):
-                    r["erro"] = d.get("erro") or "não lido"
-                do_tecnico = vigentes(d["decisoes"]).get(SID.TECNICOS, set()) & telas_do_tecnico_possiveis()
-                if do_tecnico:
-                    from ..campo import tecnicos
-                    # com o próprio try, como o gestor abaixo: a falha daqui diz "não consegui ler" sem tirar a tela dele
-                    try:
-                        tec = tecnicos.tecnico_do_login(current_app, _email())
-                        if tec:
-                            r = _acesso_do_tecnico(tec, do_tecnico)
-                    except Exception as e:   # noqa: BLE001 — só o tipo no log
-                        log.warning("visão do técnico: não li os técnicos (%s)", type(e).__name__)
-                        r["erro"] = type(e).__name__
+                # sem setor e executa em alguma usina: a visão do técnico inteira, sem ninguém liberar (28/12/2026, Levi:
+                # "sempre que entrar alguém com status técnico, já fica liberado")
+                from ..campo import tecnicos
+                # com o próprio try, como o gestor abaixo: a falha daqui diz "não consegui ler" sem tirar a tela dele
+                try:
+                    tec = tecnicos.tecnico_do_login(current_app, _email())
+                    if tec:
+                        r = _acesso_do_tecnico(tec, telas_do_tecnico_possiveis())
+                except Exception as e:   # noqa: BLE001 — só o tipo no log
+                    log.warning("visão do técnico: não li os técnicos (%s)", type(e).__name__)
+                    r["erro"] = type(e).__name__
             # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há
             # setor de gestor de contrato, então a marca de setor NUNCA dá a tela (sai das do setor) e só o gestor do
             # cadastro a ganha, pelo e-mail exato da ficha, numa lista já pronta na memória (`campo/gestores.py`: o
@@ -695,9 +691,8 @@ def _acesso_do_cliente() -> dict:
 
 # ── a visão do técnico (25/12/2026) ───────────────────────────────────────────────────────────────────────────────
 # Levi: o técnico entra no Nexus pelo computador e vê só as usinas dele. Vale para quem NÃO tem setor e executa em alguma
-# usina (`campo/tecnicos.py`) e, desde 28/12/2026, para quem é do setor Profissional de campo (sempre com todas as telas); quem
-# tem outro setor segue com o dele. As de quem não tem setor se marcam em Base › Acessos, em Técnicos sem setor, como as dos
-# Clientes: sem nenhuma marcada, o técnico segue no "Sem setor", e nada muda para ele.
+# usina (`campo/tecnicos.py`) e para quem é do setor Profissional de campo; quem tem outro setor segue com o dele. Sempre com
+# todas as telas dela: desde 28/12/2026 não há o que marcar em Base › Acessos, e o técnico novo entra liberado.
 SETOR_TECNICOS = {"id": SID.TECNICOS, "nome": "Técnicos de campo"}
 TORRE_TECNICO = "tecnico"
 LIVRES_TECNICO = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.saude", "static", "casca.janela_entrou"})

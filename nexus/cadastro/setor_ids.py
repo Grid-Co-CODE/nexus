@@ -33,7 +33,7 @@ PROFISSIONAL_CAMPO = 14
 CLIENTES = 900
 # o setor dos TÉCNICOS de campo (25/12/2026), do mesmo jeito: não mora no dim_setor; é quem executa em alguma usina pelo
 # PCM › Técnicos por usina e não tem setor (`campo/tecnicos.py`; o que tem é o PROFISSIONAL_CAMPO). Só as telas da visão do
-# técnico (`Tela.do_tecnico`)
+# técnico (`Tela.do_tecnico`), todas, sem marcar (28/12/2026): o ID segue como o destinatário da Nova demanda
 TECNICOS = 901
 
 TODOS = frozenset({ENGENHARIA, PERFORMANCE, ZELADORIA, SEGURANCA, COS, SUPERVISAO_CAMPO, CHAMADOS, PCM, RESPONSAVEL_UFV,

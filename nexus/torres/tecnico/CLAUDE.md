@@ -17,9 +17,10 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 - **O técnico sem setor: quem não tem setor e executa em alguma usina** (PCM › Técnicos por usina, `pcm/atribuicoes.py`, papel `executa`), achado
   pelo e-mail EXATO de uma ficha do cadastro (`campo/tecnicos.py`); o e-mail repetido em duas fichas não é de ninguém. Quem tem
   setor segue com o dele; quem também é gestor de contrato tem as duas visões. O login é o de sempre (Microsoft ou Fracttal).
-- **Para o sem setor, nasce fechada:** as telas se marcam em Base › Acessos, em **Técnicos sem setor** (`SID.TECNICOS`, 901, fora do
-  `dim_setor`, como o dos Clientes). Sem nenhuma marcada, o técnico continua no "Sem setor". As telas daqui (`Tela.do_tecnico`)
-  só aparecem nesse setor da matriz, e as outras não aparecem nele.
+- **O técnico novo já entra liberado** (Levi, 28/12/2026: "sempre que entrar alguém com status técnico, já fica liberado"): o sem
+  setor vê as oito telas, sem ninguém marcar nem escolher setor. Basta o PCM pôr a usina dele em Técnicos por usina e a ficha ter o
+  e-mail com que ele entra, só dele: a conta Microsoft é a da Grid; o e-mail de parceiro entra pela conta do Fracttal, e um
+  e-mail de duas pessoas não abre para nenhuma. Até então as telas dele se marcavam em Base › Acessos (Técnicos sem setor, 901).
 - **Modo técnico:** o administrador escolhe um técnico no menu da conta e vê o Nexus dele, com todas as telas, marcadas ou
   não. A demanda e a sugestão não se enviam nesse modo. O assistente responde (é como se confere a resposta), e o registro e o
   gasto ficam com o código do administrador, não com o do técnico.

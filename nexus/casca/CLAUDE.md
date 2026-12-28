@@ -1055,8 +1055,9 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   e nenhuma outra porta do Nexus. Em Base › Acessos ele aparece com as telas fixas, sem Salvar, e o "Aplicar a todos os
   setores" não passa por ele. As telas de um setor saem de `setor_telas.telas_do_setor`, nunca de `vigentes(...)` direto: as
   marcas antigas dele seguem no livro.
-- **O técnico sem setor** (25/12/2026) também entra: quem executa em alguma usina vale como do setor virtual `SID.TECNICOS` (901; na
-  tela, **Técnicos sem setor**), com as telas marcadas nele. Sem nenhuma marcada, segue no "Sem setor"
+- **O técnico sem setor já entra liberado** (28/12/2026, Levi: "sempre que entrar alguém com status técnico, já fica
+  liberado"): quem executa em alguma usina e não tem setor vê a visão do técnico inteira, sem ninguém marcar nada. A linha
+  "Técnicos sem setor" saiu de Telas por setor; a conta deles aparece no Profissional de campo
   (`nexus/torres/tecnico/CLAUDE.md`).
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço
