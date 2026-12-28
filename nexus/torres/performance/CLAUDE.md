@@ -264,6 +264,9 @@ Levi, 28/12/2026: "uma parte focada em ETM para gerar OSs automáticas" e, na pe
 - **Quem abre** é quem mexe nas ETMs (`_quem_pode_etm`); os outros setores leem a lista, sem caixa nem botão.
 - **O responsável** é o Responsável O&M da usina no Registro mestre, ligado ao Fracttal pela ficha (`fracttal_pessoal`), só
   conta ativa. Sem responsável, ou com duas contas, a OS não abre e a linha diz o motivo.
+- **A usina que some da lista** pode ter a validação "não tem o sensor" nos Furos de coleta (`sem_sensor`): ela vale mais que
+  o defeito achado no BD. Se o sensor existe, a correção é lá, na validação.
+- **Logo depois de um reinício a plataforma não responde** (28/12/2026, 15h12): a conferência espera 30 s e tenta de novo.
 - Prova: `tests/test_performance_etm_robo_28_12.py`.
 
 ## ETMs › Satélite (02/12/2026): quais usinas recebem irradiação de satélite no BD

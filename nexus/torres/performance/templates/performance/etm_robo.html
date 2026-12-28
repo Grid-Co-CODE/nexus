@@ -37,7 +37,7 @@
   <header class="rb-cab">
     <div>
       <h2 class="rb-t" id="rb-t">{% if not q.lido %}Preparando a lista{% elif L.prontas %}{{ pl(L.prontas|length, 'OS pronta', 'OS prontas') }} para abrir{% else %}Nenhuma OS para abrir{% endif %}</h2>
-      {% if q.lido %}<p class="mudo rb-sub">Dados até {{ q.ate.strftime('%d/%m') }}, {% if q.vivo_em %}conferidos com a estação ao vivo em {{ q.vivo_em.strftime('%d/%m às %H:%M') }}{% if q.fora %} ({{ pl(q.fora, 'fonte não respondeu', 'fontes não responderam') }}){% endif %}{% else %}à espera da estação ao vivo: a conferência começa às {{ regra.HORA_VIVO }}h{% endif %}</p>{% endif %}
+      {% if q.lido %}<p class="mudo rb-sub">Dados até {{ q.ate.strftime('%d/%m') }}, {% if q.vivo_em %}conferidos com a estação ao vivo em {{ q.vivo_em.strftime('%d/%m às %H:%M') }}{% if q.fora %} ({{ pl(q.fora, 'fonte não respondeu', 'fontes não responderam') }}){% endif %}{% elif q.cedo %}à espera da estação ao vivo: a conferência começa às {{ regra.HORA_VIVO }}h{% else %}à espera da estação ao vivo{% endif %}</p>{% endif %}
     </div>
     <div class="rb-acoes">
       <button type="button" class="gc-btn gc-btn--contorno" id="rb-conferir"{{ ' disabled' if andamento.rodando }}>Conferir de novo</button>

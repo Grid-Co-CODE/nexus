@@ -45,6 +45,7 @@ SENSORES = {"ipoa": ("IPOA", "poa"), "ghi": ("GHI", "ghi")}      # chave no BD -
 FONTES = {"pv": "/api/etm/analise", **{f: f"/api/{f}/etm/analise" for f in (
     "pg", "sunop", "axis", "semp", "alveslima", "2capi", "greenyellow", "salenergia", "apolo")}}
 SISTEMA_PLANT = "Plataforma · plant_id"
+ESPERA_FRIA_S = 30
 LEITURAS_BD, LEITURAS_VIVO = 3, 2      # ao mesmo tempo: a memória do servidor e as 4 vagas da ponte são de todos
 
 # a OS que nasce daqui é a de campo de hoje (medido nas 21286, 20972 e 20887: o mesmo título, tipo, prioridade e tempo)
@@ -377,7 +378,10 @@ def rodar(app, forcar: bool = False) -> None:
             _guardar(cfg, bd=bd, ate=ate.isoformat(), bd_em=_agora().isoformat(timespec="seconds"))
         _EST["pct"] = 80
         if agora.hour >= HORA_VIVO:
-            vivo, fora = _ler_vivo(cfg, b, lambda f: _EST.update(pct=80 + int(f * 20)))
+            vivo, fora = _ler_vivo(cfg, b, lambda f: _EST.update(pct=80 + int(f * 10)))
+            if len(fora) == len(FONTES):       # a plataforma fria, logo depois de um reinício (28/12/2026, 15h12)
+                time.sleep(ESPERA_FRIA_S)
+                vivo, fora = _ler_vivo(cfg, b, lambda f: _EST.update(pct=90 + int(f * 10)))
             if len(fora) == len(FONTES):
                 raise RuntimeError("a plataforma não respondeu a leitura das estações")
             _guardar(cfg, vivo=vivo, fora=fora, vivo_em=_agora().isoformat(timespec="seconds"))
@@ -398,7 +402,7 @@ def pedir(app, forcar: bool = False) -> None:
         try:
             rodar(app, forcar)
         except Exception as e:      # noqa: BLE001 — a tela diz e a próxima visita tenta de novo
-            _EST.update(erro=f"{type(e).__name__}: {str(e)[:160]}", erro_em=time.time())
+            _EST.update(erro=str(e) if type(e) is RuntimeError else f"{type(e).__name__}: {str(e)[:160]}", erro_em=time.time())
             log.exception("OS automáticas de ETM: a conferência falhou")
         finally:
             _EST["rodando"] = False
@@ -429,4 +433,4 @@ def quadro(cfg, r, satelite: set) -> dict:
     for x in listas["prontas"]:
         x["nota"] = nota_da_os(x["sensores"], d["ate"], d["vivo_em"])
     return {"lido": True, "listas": listas, "ate": _dia(d["ate"]), "vivo_em": d["vivo_em"] if vivo is not None else "",
-            "fora": len(d["fora"]) if vivo is not None else 0}
+            "fora": len(d["fora"]) if vivo is not None else 0, "cedo": agora.hour < HORA_VIVO}

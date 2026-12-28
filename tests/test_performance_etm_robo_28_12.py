@@ -5,6 +5,7 @@ tem caso, recebe satélite ou acabou de ganhar OS sai da lista; o clique cria a 
 Fracttal de quem clicou. Nenhuma usina, cliente ou pessoa real; o Fracttal, a plataforma e o banco são de mentira."""
 import sys
 import types
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta
 
 import pytest
@@ -130,6 +131,30 @@ def test_a_conferencia_de_ontem_so_vale_antes_das_10h():
     assert R.vivo_valido({"vivo": {}, "vivo_em": ""}, MEIO_DIA) is None
 
 
+@pytest.mark.parametrize("volta", [True, False])
+def test_a_plataforma_fria_ganha_uma_segunda_chance_e_o_erro_sai_em_portugues(monkeypatch, volta):
+    """No ar, em 28/12/2026 às 15h12, logo depois do reinício, nenhuma fonte respondeu; dois minutos depois, 9 de 10."""
+    lidas, esperas, guardado = [], [], {}
+    d = {"bd": {}, "ate": "2026-12-27", "bd_em": MEIO_DIA.isoformat(), "vivo_em": ""}
+
+    def vivo(cfg, b, andou):
+        lidas.append(1)
+        return ({"1": COM_ZERO}, ["sunop"]) if volta and len(lidas) == 2 else ({}, list(R.FONTES))
+    monkeypatch.setattr("nexus.campo.visao._Base", lambda: None)
+    monkeypatch.setattr(R, "_agora", lambda: MEIO_DIA)
+    monkeypatch.setattr(R, "ler", lambda cfg: d)
+    monkeypatch.setattr(R, "_ler_vivo", vivo)
+    monkeypatch.setattr(R, "_guardar", lambda cfg, **k: guardado.update(k))
+    monkeypatch.setattr(R, "time", types.SimpleNamespace(sleep=esperas.append, time=lambda: 1000.0))
+    monkeypatch.setattr(R.threading, "Thread", lambda target, **k: types.SimpleNamespace(start=target))
+    R.limpar()
+    R.pedir(types.SimpleNamespace(config={}, app_context=nullcontext))
+    assert len(lidas) == 2 and esperas == [R.ESPERA_FRIA_S]
+    assert guardado.get("fora") == (["sunop"] if volta else None)
+    assert R.andamento()["erro"] == ("" if volta else "a plataforma não respondeu a leitura das estações")
+    R.limpar()
+
+
 # ── a tela e o clique ──
 class _Base(_BaseFalsa):
     por_id = {1: {"nome": "Usina Alfa", "responsavel_om_id": 50}, 2: {"nome": "Usina Beta", "responsavel_om_id": 50},
@@ -202,6 +227,15 @@ def test_a_tela_mostra_as_prontas_com_a_os_inteira(logado, robo):
     assert robo["conferencias"] == [False]
     assert logado.post(URL + "/conferir", headers=SAME).status_code == 200 and robo["conferencias"] == [False, True]
     assert logado.post(URL + "/conferir", headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+
+
+@pytest.mark.parametrize("hora, diz", [(9, True), (15, False)])
+def test_sem_a_estacao_ao_vivo_a_tela_so_promete_as_10h_antes_delas(app, logado, robo, monkeypatch, hora, diz):
+    with app.app_context():
+        R._guardar(app.config, vivo={}, vivo_em="")
+    monkeypatch.setattr(R, "_agora", lambda: MEIO_DIA.replace(hour=hora))
+    html = logado.get(URL).get_data(as_text=True)
+    assert "à espera da estação ao vivo" in html and ("a conferência começa às 10h" in html) is diz
 
 
 def test_a_usina_com_caso_em_andamento_sai_da_lista(logado, robo):
