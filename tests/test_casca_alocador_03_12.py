@@ -96,7 +96,8 @@ class _Para(BaseException):
     pass
 
 
-def test_o_laco_da_memoria_devolve_depois_de_medir(monkeypatch):
+def test_o_laco_da_memoria_devolve_antes_de_medir(monkeypatch):
+    # até 25/12/2026 media antes, e o "já liberado" do Raio-X somava os 10 min que o trim ainda ia devolver
     ordem, voltas = [], {"n": 0}
 
     def dormir(_s):
@@ -104,7 +105,7 @@ def test_o_laco_da_memoria_devolve_depois_de_medir(monkeypatch):
         if voltas["n"] > 1:              # a 1ª espera é a do boot; a 2ª fecha a 1ª volta
             raise _Para()
     monkeypatch.setattr(memoria_nexus.time, "sleep", dormir)
-    monkeypatch.setattr(memoria_nexus, "medir_e_anotar", lambda app: ordem.append("medir"))
+    monkeypatch.setattr(memoria_nexus, "medir_e_anotar", lambda app, devolvido=None: ordem.append("medir"))
     monkeypatch.setattr(alocador, "devolve_memoria", lambda: ordem.append("devolver"))
     monkeypatch.setattr(memoria_nexus.threading, "Thread", lambda target, **k: type("T", (), {"start": lambda s: target()})())
 
@@ -112,7 +113,7 @@ def test_o_laco_da_memoria_devolve_depois_de_medir(monkeypatch):
         extensions = {}
     with pytest.raises(_Para):
         memoria_nexus.ligar(_App())
-    assert ordem == ["medir", "devolver"]
+    assert ordem == ["devolver", "medir"]
 
 
 def test_a_medida_que_quebra_ainda_devolve(monkeypatch):

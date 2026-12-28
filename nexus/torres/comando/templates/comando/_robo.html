@@ -1,0 +1,19 @@
+{# O robô da Nexus IA de uma usina, no canto da tela (25/12/2026, Levi: "poderia ser um robozinho que fica ali suspenso ao
+   lado inferior direito, que nem é na parte de comando contratos [...] ocuparia menos espaço, eu acho que ficaria mais
+   friendly"). O prontuário e o Painel da Visão do responsável usam este mesmo ("até o pergunte para IA também tem que estar
+   do mesmo jeito"). A janela é a dos contratos (as classes .cia-*, em comando.css); o conteúdo vem na 1ª vez que abre
+   (`?chat=1`). Sem `robo_usina`, ele nasce escondido e aparece com a usina escolhida (`NexusRobo.usina`, robo-ia.js). #}
+<div class="cia cia--usina" data-cia{% if robo_usina %} data-cia-url="{{ raiz }}/t/campo/usinas/{{ robo_usina }}/ia?parcial=1&amp;chat=1"{% else %} hidden{% endif %}>
+  <div class="cia-balao" data-cia-balao hidden>
+    <button type="button" class="cia-balao-t" data-cia-abrir-balao><i class="ph ph-chat-circle-dots" aria-hidden="true"></i> Dúvida sobre a usina?</button>
+    <button type="button" class="cia-balao-x" data-cia-dispensar aria-label="Dispensar"><i class="ph ph-x" aria-hidden="true"></i></button>
+  </div>
+  <button type="button" class="cia-chama" data-cia-abrir aria-controls="cia-painel" aria-expanded="false" aria-label="Perguntar à Nexus IA" title="Pergunte à Nexus IA">
+    <span class="cia-robo"><i class="ph ph-robot" data-cia-ico aria-hidden="true"></i></span>
+  </button>
+  <section class="cia-janela" id="cia-painel" data-cia-painel hidden role="dialog" aria-label="Nexus IA{% if robo_nome %}, sobre a {{ robo_nome }}{% endif %}">
+    <div class="cia-corpo" data-cia-corpo></div>
+  </section>
+</div>
+<script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
+<script src="{{ url_for('static', filename='comando/robo-ia.js') }}" defer></script>

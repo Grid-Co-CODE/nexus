@@ -385,8 +385,81 @@ def _resumir(rel, agora: datetime | None = None):
     return {"quando": quando.strftime("%H:%M"), "idade_min": idade, "velho": idade > WORKER_VELHO_MIN,
             "rss_mb": rel.get("rss_mb"), "swap_mb": rel.get("swap_mb"), "parcial": bool(rel.get("parcial")),
             "antes_quando": antes_q.strftime("%H:%M") if antes_q else None,
-            "rss_antes_mb": antes.get("rss_mb"), "swap_antes_mb": antes.get("swap_mb"),
-            "caches": [dict(c, antes_mb=ant.get(c.get("nome"))) for c in (rel.get("caches") or [])[:10]]}
+            "rss_antes_mb": antes.get("rss_mb"), "swap_antes_mb": antes.get("swap_mb"), "conta": _conta(rel),
+            "presas": _presas(rel.get("presas")),
+            "caches": [dict(c, antes_mb=ant.get(c.get("nome")), medida_as=_hora(c.get("medida_em")))
+                       for c in (rel.get("caches") or [])[:10]]}
+
+
+def _presas(p) -> dict | None:
+    """Quem prende a memória já solta (27/12/2026; `medida_memoria.paginas_presas`, só no worker, com 1 h e 4 h no ar): por
+    variável, o que ela ocupa e o que voltaria ao Linux se coubesse num bloco só, da que mais prende para a que menos. E
+    `sem_dono_mb`: o que o processo ocupa sem nada vivo achado na página. None no relatório sem a medida."""
+    if not isinstance(p, dict) or not p.get("variaveis"):
+        return None
+    linhas = [dict(v, prende_mb=max(0, round(v["so_dela_mb"] - v["dado_mb"], 1))) for v in p["variaveis"]]
+    fora = p.get("fora") or {}
+    if fora.get("objetos"):
+        linhas.append(dict(fora, nome="Funções em execução", ao_menos=False,
+                           prende_mb=max(0, round(fora["so_dela_mb"] - fora["dado_mb"], 1))))
+    linhas.sort(key=lambda v: (-v["prende_mb"], -v["dado_mb"]))
+    total = p.get("total_mb")
+    # a página de que duas variáveis precisam não aparece em "Prende" de nenhuma: some-se o que é de uma só e diga-se o resto
+    de_uma = round(sum(v["so_dela_mb"] for v in p["variaveis"]) + (fora.get("so_dela_mb") or 0))
+    custos = [c for c in (p.get("cpu_s"), (p.get("alocador") or {}).get("cpu_s") if isinstance(p.get("alocador"), dict) else None) if c]
+    return {"alocador": _alocador(p.get("alocador"), total), "quando": _hora(p.get("quando")), "parcial": bool(p.get("parcial")), "total_mb": total, "linhas": linhas[:10],
+            "de_uma_mb": de_uma, "divididas_mb": max(0, p["tocadas_mb"] - de_uma) if p.get("tocadas_mb") is not None else None,
+            "cpu_s": round(sum(custos)) if custos else None,
+            "tocadas_mb": p.get("tocadas_mb"), "quem": fora.get("quem") or [],
+            "sem_dono_mb": max(0, total - p["tocadas_mb"]) if total and p.get("tocadas_mb") is not None else None}
+
+
+def _alocador(a, total) -> dict | None:
+    """O que o Linux tem vivo sem dono achado (27/12/2026; `medida_heap`, na plataforma): em `partes`, para onde vai a memória do
+    processo, somando o total; em `grupos`, os tipos do que ninguém reclamou. None no relatório de antes."""
+    if not isinstance(a, dict) or not a.get("residente_mb"):
+        return None
+    partes = [{"nome": "Páginas com dado de dono conhecido", "mb": a["com_dono_mb"]},
+              {"nome": "Páginas só com dado sem dono", "mb": a["sem_dono_mb"]},
+              {"nome": "Páginas vazias que não voltaram", "mb": a["vazias_mb"]}]
+    if total and a["residente_mb"] > total * 1.1:
+        # não cabe no processo: a leitura contou página que já tinha voltado (27/12, 22:59: 4.808 MB vazios de 2.960). As duas
+        # primeiras partes seguem certas; do resto só se sabe a diferença
+        partes[2:] = [{"nome": "Páginas vazias e o que mora fora do alocador, juntos",
+                       "mb": max(0, total - a["com_dono_mb"] - a["sem_dono_mb"])}]
+    elif total:
+        partes.append({"nome": "Fora do alocador: blocos grandes, bibliotecas e pilhas", "mb": max(0, total - a["residente_mb"])})
+    return {"partes": partes, "grupos": (a.get("grupos") or [])[:8], "dado_sem_dono_mb": a.get("dado_sem_dono_mb"),
+            "perdidos_mb": a.get("perdidos_mb") or 0, "parcial": bool(a.get("parcial"))}
+
+
+def _hora(quando):
+    try:
+        return datetime.fromisoformat(quando).strftime("%H:%M")
+    except (ValueError, TypeError):
+        return None
+
+
+def _conta(rel) -> dict | None:
+    """Do que o processo ocupa (memória e swap), quanto as variáveis medidas explicam e quanto falta (25/12/2026: a
+    página mostrava 0,8 de 4,3 GB sem dizer que faltava o resto). `em_uso_mb` vem do alocador do Linux: separa o que o
+    programa ainda usa do que ele já soltou. None no relatório de antes (a plataforma sobe separada do Nexus)."""
+    soma, rss = rel.get("soma_mb"), rel.get("rss_mb")
+    if soma is None or not rss:
+        return None
+    total = rss + (rel.get("swap_mb") or 0)
+    conta = {"total_mb": total, "soma_mb": soma, "variaveis": rel.get("variaveis"), "faltam": rel.get("faltam") or 0,
+             "resto_mb": max(0, total - soma), "outros_mb": None, "solta_mb": None}
+    uso = rel.get("em_uso_mb")
+    if uso is not None:
+        conta["outros_mb"] = max(0, min(uso, total) - soma)
+        conta["solta_mb"] = max(0, total - max(uso, soma))
+    # de que é feito o já liberado (25/12/2026; `medida_memoria.do_sistema`). None no relatório de antes
+    for campo in ("biblioteca_mb", "paginas_grandes_mb", "livre_mb", "livre_pedacos", "devolveu_mb", "apos_devolver_mb"):
+        conta[campo] = rel.get(campo)
+    livre, n = conta["livre_mb"], conta["livre_pedacos"]
+    conta["pedaco_kb"] = round(livre * 1024 / n, 1) if livre is not None and n else None
+    return conta
 
 
 def _worker_plataforma(prazo_s: float = PRAZO_MEMORIA_S):

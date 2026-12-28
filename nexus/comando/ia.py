@@ -13,7 +13,7 @@ Como funciona:
   "sem chave" e não é chamado. A lista de modelos e os preços podem ser trocados por `NEXUS_IA_MODELOS` (JSON), porque os
   nomes mudam de um mês para o outro; os preços que não são da Anthropic são de referência (13/11/2026, sites de terceiros)
   e servem para comparar, não para cobrar.
-- Teto do mês em dólar (`NEXUS_IA_TETO_USD`, padrão 20): a conta é a das respostas registradas no mês; passou, recusa.
+- Teto do mês em dólar (`NEXUS_IA_TETO_USD`, padrão 30): a conta é a das respostas registradas no mês; passou, recusa.
 - Cada resposta vai para o registro do mês (`<NEXUS_DADOS>/ia/perguntas-AAAA-MM.jsonl`): a usina, o modelo, a pergunta,
   a resposta, o tempo, os tokens, o custo estimado e o código (HMAC) de quem perguntou. É o material para comparar as IAs.
 - `numeros_conferidos`: quais números da resposta aparecem no dossiê. Número que não está lá é cálculo da IA ou invenção:
@@ -48,8 +48,8 @@ MAX_SAIDA = 8000                # tokens de saída (o raciocínio dos modelos qu
 MAX_PERGUNTA = 600
 MAX_HISTORICO = 3               # as últimas perguntas e respostas que voltam junto (a pergunta de seguimento)
 # o teto do mês (18/11/2026, Levi, com a chave da Anthropic: "tem como limitarmos o uso dessa chave em 10$?"): só os
-# modelos pagos somam (o grátis custa 0), então é o teto do Haiku. Passou, o Haiku para e as grátis respondem
-TETO_PADRAO_USD = 12.0         # 19/11/2026, Levi: "Madrugada em lote, com teto de US$ 12" (era 10, o do piloto)
+# modelos pagos somam (o grátis custa 0), então é o teto do Claude. Passou, o Claude para e as grátis respondem
+TETO_PADRAO_USD = 30.0         # 25/12/2026, Levi: "Aumenta o gasto [...] para $30 por mês ali no geral" (era 12, de 19/11)
 
 INSTRUCOES = """Você é o Nexus IA, o analista de O&M de usinas solares da Grid Co. Você responde perguntas sobre UMA usina usando só o dossiê dela, que vem abaixo entre <dossie> e </dossie>. O dossiê é a fotografia do prontuário da usina no Nexus (performance, COS, OS, Engenharia, equipamentos, chamados, rondas, segurança, insights, demandas e a linha do tempo), cada seção numerada e com a fonte.
 
@@ -106,13 +106,19 @@ class Modelo:
     entrada: float              # US$ por milhão de tokens de entrada
     saida: float                # US$ por milhão de tokens de saída
     preco_oficial: bool = False  # True = a tabela do próprio provedor; False = referência para comparar
+    cache: float = 0.1           # quanto a releitura do cache custa do preço da entrada (o Sonnet 5.6, 0,05)
 
 
 # A Anthropic pela tabela dela (13/11/2026); o resto, referência de sites de terceiros em out-nov/2026 (os nomes mudam:
 # `NEXUS_IA_MODELOS` troca a lista sem deploy, e o erro de "modelo não existe" lista os que o provedor tem)
 # 18/11/2026, Levi, com a chave da Anthropic na mão: "quero usar só o haiku 5.5 na qualidade alta". O Opus e o Sonnet
-# saíram da lista (voltam pelo NEXUS_IA_MODELOS, se um dia ele quiser); o esforço do Haiku está em `ESFORCO`
+# saíram da lista (voltam pelo NEXUS_IA_MODELOS, se um dia ele quiser); o esforço do Haiku está em `ESFORCO`.
+# 25/12/2026, Levi: "pode mudar aí a padrão para Sonnet. Sonnet 5.6". Ele custa 20 vezes o Haiku por token, e o Insights
+# das 147 usinas toda noite daria uns US$ 145 por mês; com a conta na mão, a decisão dele: "a da madrugada fica com
+# Haiku, e se a pessoa fizer alguma pergunta, vai para o Sonnet". A pergunta é o `padrao`; o Insights, o
+# `diagnostico.modelo`
 MODELOS_PADRAO = (
+    Modelo("sonnet", "Claude Sonnet 5.6", "anthropic", "claude-sonnet-5-6", 2.0, 10.0, True, 0.05),
     Modelo("haiku", "Claude Haiku 5.5", "anthropic", "claude-haiku-5-5", 0.10, 0.50, True),
     # o mesmo Nemotron 3 Ultra direto na NVIDIA (14/11/2026): o catálogo dela (integrate.api.nvidia.com) tem o modelo com
     # o mesmo nome; o grátis da NVIDIA é por pedidos por minuto (cerca de 40), sem a cota de 50 por dia do OpenRouter
@@ -297,8 +303,9 @@ def disponiveis(cfg) -> list[dict]:
 
 # ── a conta ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 def custo(m: Modelo, entrada: int, saida: int, cache_lido: int = 0, cache_gravado: int = 0) -> float:
-    """US$ estimado. O cache da Anthropic: a leitura sai a 10% da entrada e a gravação a 125%."""
-    return round((entrada * m.entrada + cache_lido * m.entrada * 0.1 + cache_gravado * m.entrada * 1.25
+    """US$ estimado. O cache da Anthropic: a leitura sai a 10% da entrada (5% no Sonnet 5.6: `m.cache`) e a gravação a
+    125%."""
+    return round((entrada * m.entrada + cache_lido * m.entrada * m.cache + cache_gravado * m.entrada * 1.25
                   + saida * m.saida) / 1e6, 6)
 
 
@@ -352,11 +359,15 @@ def _sistema(dossie: str, contexto: str = "", instrucoes: str = "") -> str:
 # o esforço de cada modelo da Anthropic: o Haiku 5.5 vai em "medium", o padrão dele (18/11/2026, Levi, no mesmo dia em
 # que pediu "o haiku 5.5 na qualidade alta" e achou a resposta lenta: "bote no potência média"; no "high" ele pensa mais
 # antes de escrever, e a tela só mostra a resposta inteira); o que não está aqui, "low" (é conversa, não código)
-ESFORCO = {"claude-haiku-5-5": "medium"}
+ESFORCO = {"claude-haiku-5-5": "medium", "claude-sonnet-5-6": "medium"}
 MAX_SAIDA_ANTHROPIC = 16000      # fora do "low" o Haiku pensa mais, e o pensamento conta dentro do max_tokens
 
 
-_COM_RESERVA = ("claude-opus-5-5", "claude-sonnet-5-5")     # os que têm modelo de reserva no servidor (beta)
+# os que têm modelo de reserva no servidor (beta): a recusa por engano é refeita por outro modelo na mesma chamada
+_COM_RESERVA = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5")
+_RESERVA = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+# os que não aceitam desligar o pensamento (400 em qualquer esforço): o modo Busca deles é o esforço "low", sem o `thinking`
+_SEMPRE_PENSAM = ("claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5")
 
 
 def _pedido_anthropic(m: Modelo, dossie: str, msgs: list, contexto: str = "", instrucoes: str = "",
@@ -367,10 +378,15 @@ def _pedido_anthropic(m: Modelo, dossie: str, msgs: list, contexto: str = "", in
     `pensar=False` é o modo Busca da caixa da pergunta (18/11/2026, Levi: "pode ter a opção Busca/Pensamento. O botão
     fica no busca mas se a pessoa quiser que pense ela ativa o pensamento"): o pedido leva `thinking: disabled`, e o
     modelo escreve só a resposta. Na pergunta que levou 17,1 s, cerca de 1.800 dos 2.231 tokens de saída eram o
-    rascunho que ele faz antes de responder. O bloco do dossiê não muda, então o cache dele vale nos dois modos."""
-    esforco = ESFORCO.get(m.modelo, "low")
-    return dict(model=m.modelo, max_tokens=MAX_SAIDA_ANTHROPIC if esforco != "low" and pensar else MAX_SAIDA, messages=msgs,
-                output_config={"effort": esforco}, **({} if pensar else {"thinking": {"type": "disabled"}}),
+    rascunho que ele faz antes de responder. O bloco do dossiê não muda, então o cache dele vale nos dois modos.
+
+    O Sonnet 5.6 sempre pensa (o `thinking: disabled` volta 400): na Busca ele vai no esforço "low", sem o `thinking`, e
+    no Pensamento, no do `ESFORCO`. O que ele pensa conta no max_tokens também na Busca, por isso o teto maior nos dois."""
+    sempre = m.modelo in _SEMPRE_PENSAM
+    esforco = ESFORCO.get(m.modelo, "low") if pensar or not sempre else "low"
+    return dict(model=m.modelo, max_tokens=MAX_SAIDA_ANTHROPIC if sempre or (esforco != "low" and pensar) else MAX_SAIDA,
+                messages=msgs, output_config={"effort": esforco},
+                **({} if pensar or sempre else {"thinking": {"type": "disabled"}}),
                 system=[{"type": "text", "text": f"{instrucoes or INSTRUCOES}\n\n{contexto}" if contexto
                          else (instrucoes or INSTRUCOES)},
                         {"type": "text", "text": f"<dossie>\n{dossie}\n</dossie>", "cache_control": {"type": "ephemeral"}}])
@@ -437,7 +453,8 @@ def _resultado_anthropic(r, pedido: dict | None = None) -> dict:
     o `modo` em que o pedido foi de fato ("busca", sem pensamento, ou "pensamento")."""
     out = _lido_da_anthropic(r)
     if pedido is not None and not out.get("erro"):
-        out["modo"] = "busca" if "thinking" in pedido else "pensamento"
+        baixo = pedido.get("model") in _SEMPRE_PENSAM and (pedido.get("output_config") or {}).get("effort") == "low"
+        out["modo"] = "busca" if "thinking" in pedido or baixo else "pensamento"
     return out
 
 
@@ -456,7 +473,7 @@ def _lido_da_anthropic(r) -> dict:
 
 def _chamar_anthropic(m: Modelo, k: str, dossie: str, msgs: list, contexto: str = "", instrucoes: str = "",
                       pensar: bool = True) -> dict:
-    """Pelo SDK oficial (o pedido: `_pedido_anthropic`). No Opus 5.5 e no Sonnet 5.5 (pelo NEXUS_IA_MODELOS), a recusa
+    """Pelo SDK oficial (o pedido: `_pedido_anthropic`). No Sonnet 5.6 (e nos outros de `_COM_RESERVA`), a recusa
     por engano cai num modelo de reserva (`fallbacks: "default"`); o Haiku 5.5 não tem essa reserva no servidor, e a
     recusa dele vai às grátis (`perguntar`)."""
     try:
@@ -467,7 +484,7 @@ def _chamar_anthropic(m: Modelo, k: str, dossie: str, msgs: list, contexto: str 
 
     def enviar(pedido):
         if m.modelo in _COM_RESERVA:
-            return cli.beta.messages.create(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **pedido)
+            return cli.beta.messages.create(**_RESERVA, **pedido)
         return cli.messages.create(**pedido)
 
     pedido = _pedido_anthropic(m, dossie, msgs, contexto, instrucoes, pensar)
@@ -502,7 +519,10 @@ def _fluxo_anthropic(m: Modelo, k: str, dossie: str, msgs: list, contexto: str =
     pedido = _pedido_anthropic(m, dossie, msgs, contexto, instrucoes, pensar)
     for tentativa in (1, 2):
         try:
-            with cli.messages.stream(**pedido) as fluxo:
+            # o Sonnet vai com o modelo de reserva também no fluxo: a troca acontece no meio dele, sem desfazer o que já veio
+            abrir = (cli.beta.messages.stream(**_RESERVA, **pedido) if m.modelo in _COM_RESERVA
+                     else cli.messages.stream(**pedido))
+            with abrir as fluxo:
                 for ev in fluxo:
                     tipo = getattr(ev, "type", "")
                     if tipo == "content_block_start" and getattr(getattr(ev, "content_block", None), "type", "") == "thinking":
@@ -779,14 +799,12 @@ def perguntar_em_fluxo(cfg, ids: list[str], dossie: str, pergunta: str, historic
     ("texto", trecho)... e, por último, UM ("fim", a lista de respostas do `perguntar`).
 
     O texto ao vivo existe com UM modelo da Anthropic marcado, com chave e dentro do teto do mês. Fora disso (outro
-    provedor, o modo de comparar, o teto atingido, o Opus e o Sonnet, que têm a reserva do servidor na chamada sem
-    fluxo), só o "fim", com o `perguntar` de sempre. O Haiku que falha, antes ou no meio do texto, vai às grátis como no
-    `perguntar`, e o "fim" traz a resposta delas com o motivo (a tela troca o que já tinha aparecido)."""
+    provedor, o modo de comparar, o teto atingido), só o "fim", com o `perguntar` de sempre. O Claude que falha, antes ou
+    no meio do texto, vai às grátis como no `perguntar`, e o "fim" traz a resposta delas com o motivo (a tela troca o que já tinha aparecido)."""
     por_id = {m.id: m for m in modelos(cfg)}
     escolhidos = [por_id[i] for i in dict.fromkeys(ids) if i in por_id]
     m = escolhidos[0] if len(escolhidos) == 1 else None
-    if not (m and m.provedor == "anthropic" and m.modelo not in _COM_RESERVA and chave(cfg, m.provedor)
-            and pago_liberado(cfg)):
+    if not (m and m.provedor == "anthropic" and chave(cfg, m.provedor) and pago_liberado(cfg)):
         yield "fim", perguntar(cfg, ids, dossie, pergunta, historico, setores, meu_setor, instrucoes, pensar)
         return
     r = None
@@ -1017,13 +1035,13 @@ def mes_da_conversa(pergunta: str, hoje) -> str:
 # da NVIDIA (Base › Chaves das fontes › IA: "Aí boto a chave e já vou usando"), o Nemotron vai pela NVIDIA; sem ela, pelo
 # OpenRouter
 MODELO_PADRAO = "nemotron"
-# a chave da Anthropic na tela põe o Haiku 5.5 na frente (18/11/2026, Levi: "dar prioridade a ela na aba usinas"); sem
-# ela, o Nemotron de sempre
-PREFERIDOS = ("haiku", "nemotron-nvidia", "nemotron")
+# a chave da Anthropic na tela põe o Claude na frente (18/11/2026, Levi: "dar prioridade a ela na aba usinas"); a pergunta
+# é do Sonnet 5.6 desde 25/12/2026 ("se a pessoa fizer alguma pergunta, vai para o Sonnet"). Sem ela, o Nemotron de sempre
+PREFERIDOS = ("sonnet", "haiku", "nemotron-nvidia", "nemotron")
 
 
 def pago_liberado(cfg) -> bool:
-    """O gasto do mês ainda cabe no teto (`NEXUS_IA_TETO_USD`, padrão US$ 10): os modelos pagos podem responder."""
+    """O gasto do mês ainda cabe no teto (`NEXUS_IA_TETO_USD`, padrão US$ 30): os modelos pagos podem responder."""
     return gasto_do_mes(cfg) < teto(cfg)
 
 

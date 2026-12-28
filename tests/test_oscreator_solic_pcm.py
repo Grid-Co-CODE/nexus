@@ -370,7 +370,7 @@ def test_historico_com_as_linhas_do_app(cli):
     assert (a["data"], a["dia"], a["cor"], a["cancelavel"]) == ("13/10/2026 08:00", "2026-10-13", "#F5A623", True)
     assert linhas[3]["cancelavel"] is False and linhas[1]["os_folio"] == 777 and linhas[1]["id_work_order"] == 14002
     assert 'value="5002"' in h                                              # a busca que veio no endereço
-    for rot in ("Criado por", "Buscar solicitação pelo nº — ignora filtros", "Atualiza a cada 15 min", "Exportar",
+    for rot in ("Criado por", "Abrir pelo nº", "Atualiza a cada 15 min", "Exportar",
                 "Limpar filtros", "Todos os clientes", "Todas as usinas", "Todos os tipos", "Todos os status", "Período",
                 "ANEXOS DA SOLICITAÇÃO", "Cancelar solicitação", "Abrir OS ligada", "OS LIGADA"):
         assert rot in h, rot
@@ -502,7 +502,7 @@ def test_chave_do_tema_e_subtarefas_com_anexo():
 def test_o_css_novo_entra_nas_paginas_e_o_js_existe():
     for t in ("solic_painel", "solic_fila", "solic_hist", "solic_temas"):
         h = (WEB / "templates" / f"{t}.html").read_text(encoding="utf-8")
-        assert '<link rel="stylesheet" href="/os/static/solic_pcm.css">' in h and '{% include "_solic_nav.html" %}' in h, t
+        assert "estatico('solic_pcm.css')" in h and '{% include "_solic_nav.html" %}' in h, t
     for js in ("solic_pcm.js", "solic_fila.js", "solic_hist.js", "solic_temas.js"):
         assert (WEB / "static" / js).exists(), js
 

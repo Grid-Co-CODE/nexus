@@ -37,8 +37,9 @@ def test_o_inicio_conta_as_telas_prontas_e_nao_fala_em_fase_0(extra):
     app, cli = _cliente(**extra)
     html = cli.get("/").get_data(as_text=True)
     assert "fase 0" not in html.lower() and "Com dado real" not in html
-    prontas = telas_com_conteudo(app)
-    total = sum(len(t.telas) for t in app.extensions["nexus_torres"])
+    # a torre do técnico de campo (25/12/2026) só abre na visão dele: não entra nas contas nem nos cartões do Início
+    prontas = {u for u in telas_com_conteudo(app) if not u.startswith("/t/tecnico/")}
+    total = sum(len(t.telas) for t in app.extensions["nexus_torres"] if t.id != "tecnico")
     m = re.search(r'<div class="r">Telas prontas</div><div class="v gc-num">(\d+)</div>', html)
     assert m and int(m.group(1)) == len(prontas) > 0
     assert re.search(rf'<div class="r">Telas previstas</div><div class="v gc-num">{total}</div>', html)
@@ -49,7 +50,7 @@ def test_cada_cartao_leva_a_primeira_tela_pronta_ou_diz_em_construcao(extra):
     app, cli = _cliente(**extra)
     cartoes = _cartoes(cli.get("/").get_data(as_text=True))
     prontas = telas_com_conteudo(app)
-    torres = app.extensions["nexus_torres"]
+    torres = [t for t in app.extensions["nexus_torres"] if t.id != "tecnico"]
     assert set(cartoes) == {t.id for t in torres}
     for t in torres:
         tag, href, texto = cartoes[t.id]

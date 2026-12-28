@@ -240,4 +240,6 @@ def historico(todos: list[dict] | None, semanal: list[dict] | None, tipo: str, n
             continue
         tom, rotulo = SITUACAO.get(e["situacao"], ("neutro", e["situacao"].capitalize() or "—"))
         out.append(dict(e, quem=quem(e["destinatario"], nomes, e["papel"]), tom=tom, rotulo=rotulo))
-    return sorted(out, key=lambda e: e["quando"] or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    # os destinatários do mesmo envio têm a mesma hora: o ID desempata (a ordem do livro não quer dizer nada)
+    return sorted(out, key=lambda e: (e["quando"] or datetime.min.replace(tzinfo=timezone.utc), str(e.get("id") or "")),
+                  reverse=True)

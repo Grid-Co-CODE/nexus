@@ -1,0 +1,30 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "_explica.html" import explica %}
+{% macro url(s) %}{{ url_for('torre_tecnico.seguranca', sit=s if s != sit else none) }}{% endmacro %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">APR e PT</h1>
+{% call explica('Como funciona') %}
+<p>São as APR que você registrou e as PT que você pediu pelo Nexus Field nos últimos 90 dias. Nesta tela elas são só para consulta: quem autoriza a PT é o supervisor.</p>
+{{ p.t('Aguardando', 'a PT espera o De acordo; a atividade só começa depois dele') }}
+{{ p.t('Não autorizada', 'o supervisor recusou, e o motivo está na linha') }}
+{{ p.t('Sem a PT pedida', 'a APR marcou atividade crítica e a Permissão de Trabalho não foi pedida') }}
+{% endcall %}</div>
+{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if aviso %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>{{ aviso }}</p>{% endif %}
+{% if s %}
+{% call faixa('As suas APR e PT', 5) %}
+{{ kpi('PT aguardando', s.contagens.aguardando, href=url('aguardando'), ativo=sit == 'aguardando', tom='alerta') }}{{ kpi('PT de acordo', s.contagens.de_acordo, href=url('de_acordo'), ativo=sit == 'de_acordo') }}{{ kpi('PT não autorizadas', s.contagens.negada, href=url('negada'), ativo=sit == 'negada', tom='critico') }}{{ kpi('APR registradas', s.contagens.apr, href=url('apr'), ativo=sit == 'apr') }}{{ kpi('APR sem a PT', s.contagens.sem_pt, href=url('sem_pt'), ativo=sit == 'sem_pt', tom='critico') }}
+{% endcall %}
+<section class="vt-card" data-paginas-caixa>
+  <table class="vt-tab" data-paginas><thead><tr><th>Documento</th><th>Data</th><th>Usina</th><th>Atividade crítica</th><th>OS</th><th>Situação</th><th>Decisão</th><th>PDF</th></tr></thead><tbody>
+  {% for x in linhas %}<tr><td><b>{{ x.tipo }}</b>{% if x.numero %}<small>{{ x.numero if x.tipo == 'PT' else 'da ' ~ x.numero if x.numero in ('tarefa', 'ronda') else x.numero }}</small>{% endif %}</td><td data-rot="Data">{{ x.quando.strftime('%d/%m %H:%M') if x.quando else '–' }}</td><td data-rot="Usina">{{ x.usina or '–' }}</td><td data-rot="Atividade crítica">{{ x.atividade or '–' }}</td><td data-rot="OS">{{ p.os(x.os, os_abre and x.abre) }}</td><td data-rot="Situação">{{ p.status(x.rotulo, x.cor) }}</td><td data-rot="Decisão">{% if x.decisao or x.motivo %}{{ x.decisao }}{% if x.motivo %}<small class="vt-livre">{{ x.motivo }}</small>{% endif %}{% else %}–{% endif %}</td><td data-rot="PDF">{% if x.pdf and x.os %}<a class="vt-pdf" href="{{ url_for('torre_tecnico.pt_pdf', numero=x.numero, ativo=x.codigo or none) if x.tipo == 'PT' else url_for('torre_tecnico.apr_pdf', codigo=x.codigo) }}" aria-label="Baixar o PDF da {{ x.tipo }}{% if x.os %} da OS {{ x.os }}{% endif %}"><i class="ph ph-file-pdf" aria-hidden="true"></i></a>{% else %}–{% endif %}</td></tr>
+  {% endfor %}</tbody></table>
+  {% if not linhas %}{{ p.vazio('Nenhuma nesta situação.' if sit else 'Nenhuma APR ou PT em seu nome nos últimos 90 dias.') }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}
+{% block fim %}<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>{% endblock %}

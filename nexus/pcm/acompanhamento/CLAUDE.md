@@ -16,6 +16,8 @@ usinas) e **One Page** (o fechamento da semana em páginas de papel, com "Imprim
   barras que filtram, as tabelas ordenáveis com "Mostrar mais", o espelho da Gerencial, as notas "Como ler", o mapa
   com zoom e arrasto, a rota com distância e tempo e as páginas do One Page. A lógica de tela é a do `dash_template.html`
   portada para o `static/pcm-acomp.js` (com os mesmos nomes de peça: `passes`, `renderPM`, `renderBKL`...).
+- **No celular** (até 820 px, 25/12/2026): as abas numa linha que corre para o lado e os filtros em duas colunas (um por
+  linha, a tabela só aparecia duas telas abaixo).
 - **O desenho é o do Nexus**: os tokens do tema (claro e escuro), os componentes gc-*, os ícones Phosphor, o aviso
   `pcm-aviso` e a fonte `pcm-fonte`; nada de emoji, nada de cor fixa (`static/pcm-acomp.css`; o papel do One Page usa
   os tokens `--papel-*`, iguais nos dois temas). Sem o seletor de tema próprio do painel (o do Nexus manda) e sem o

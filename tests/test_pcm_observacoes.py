@@ -145,8 +145,9 @@ def test_tela_lista_todas_as_usinas_do_fracttal_com_filtro_por_cliente(app, loga
     assert html.count('class="obs-usina obs-ufr') == 7                       # todas as usinas do Fracttal
     assert 'data-cliente="Athon"' in html and 'data-cliente="Sal Energia"' in html
     assert html.count('class="obs-cli"') == 1 + 4      # cards: Todos + Athon, Thopen, Axis, Sal Energia
+    assert '<details class="obs-bloco obs-bloco--usinas">' in html and "Mostrar mais" in html   # recolhida (25/12/2026)
     assert 'data-restritas-de="Athon">1<' in html      # Marabá 1 tem dia restrito
-    assert "1</span> com dia restrito" in html
+    assert "1</span> com dia restrito, de 7 usinas" in html
     # a regra continua no formulário, escondida, para o texto salvo sair igual
     assert 'data-usina="Marabá 1" data-dias="seg,qua"' in html
 
@@ -202,7 +203,7 @@ def test_tela_mostra_so_as_usinas_marcadas_e_herda_da_ultima(app, logado, trab, 
     app.config.update(NEXUS_PCM_ORIGEM=str(origem))
     I.salvar_observacoes(trab, "2026-W41", "@usina Marabá 1 = seg, qua\n13480; não\n")
     html = logado.get("/t/pcm/gerar?semana=2026-W42").get_data(as_text=True)
-    assert "herdados da 2026-W41" in html                       # a tela diz de onde veio o padrão
+    assert "herdados da Semana 41" in html                       # a tela diz de onde veio o padrão
     assert 'data-usina="Marabá 1" data-dias="seg,qua"' in html  # a regra herdada está no formulário (salvar fixa)
     assert 'data-os="13480"' not in html                         # OS fora não passa para a semana seguinte
     cards = html.split('class="obs-usina obs-ufr')[1:]

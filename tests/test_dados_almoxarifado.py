@@ -112,7 +112,7 @@ def test_almoxarifado_no_catalogo():
     assert all(catalogo.medida_valida(m) for f in (s, c, p) for m in f.medidas)
     assert A.LIVRO_SALDO + " · " + A.ABA_SALDO in s.fontes and A.LIVRO_PECAS + " · " + A.ABA_PECAS in p.fontes
     assert catalogo.LIVRO_POR_NOME["nexus_almoxarifado"].so_cresce
-    assert not catalogo.LIVRO_POR_NOME["nexus_almoxarifado"].no_banco
+    assert catalogo.LIVRO_POR_NOME["nexus_almoxarifado"].no_banco                   # 1ª gravação: 27/12/2026
     assert catalogo.da_familia("nexus_almoxarifado_saldo_2026_10", "fato_saldo_almox")
     assert any(k.livro == A.LIVRO_ITENS and k.papel == "dimensao" for k in catalogo.CONHECIDAS)
     for f in (s, c, p):
@@ -286,12 +286,12 @@ def test_linha_do_ciclo_e_qualidade_no_cab_da_casa():
     assert "Nobres" in q["sem_usina_exemplos"] and q["livro_origem"] == "almoxarifado_saldo_app_campo · Saldo"
 
 
-def test_os_fatos_montados_no_catalogo_batem_com_o_codigo():
+def test_os_fatos_no_catalogo_batem_com_o_codigo():
     from nexus.dados import catalogo
     from nexus.dados import fato_almoxarifado as F
     for fid, cab in (("saldo_almox", F.CAB_SALDO), ("ciclo_varredura", F.CAB_CICLO), ("peca_lancada", F.CAB_PECA)):
         f = catalogo.POR_ID[fid]
-        assert f.estado == "montado" and f.chave[0] == cab[0], fid
+        assert f.estado == "conformado" and f.chave[0] == cab[0], fid
         assert f.conformado_em.split(" · ")[0] in (F.LIVRO, "nexus_almoxarifado_saldo_AAAA_MM"), fid
 
 
@@ -357,11 +357,15 @@ def test_sem_os_livros_do_app_pula():
     assert api.syncs == 0
 
 
-def test_sem_a_chave_e_ensaio():
+def test_a_chave_em_zero_e_ensaio_e_sem_ela_grava():
+    """27/12/2026: a gravação esperava NEXUS_ALMOX_GRAVAR=1 no servidor, que nunca chegou lá, e o saldo de cada dia se perdia.
+    Agora a chave só desliga."""
     from nexus.dados import carga
     api = _api()
-    r = carga.gerar_almoxarifado({k: v for k, v in CFG.items() if k != "NEXUS_ALMOX_GRAVAR"}, api)
+    r = carga.gerar_almoxarifado(dict(CFG, NEXUS_ALMOX_GRAVAR="0"), api)
     assert r["ensaio"] and r["saldo_linhas"] == 3 and api.syncs == 0
+    r = carga.gerar_almoxarifado({k: v for k, v in CFG.items() if k != "NEXUS_ALMOX_GRAVAR"}, api)
+    assert set(r["gravado"]) == {MES, ALMOX_LIVRO} and len(api.linhas(MES, "fato_saldo_almox")) == 3
 
 
 def test_grava_o_mes_e_a_marca_e_na_mesma_hora_pula():
@@ -644,7 +648,7 @@ def test_rev_i4_de_para_vazio_nao_grava():
 def test_rev_i7_saldo_id_repetido_recusa_a_foto_e_o_ensaio_mede():
     from nexus.dados import carga
     api = _api(saldo_extra=[_saldo(1, 123021, IRC, 4, 2)])             # o item 1 no almoxarifado 123021 duas vezes
-    r = carga.gerar_almoxarifado({k: v for k, v in CFG.items() if k != "NEXUS_ALMOX_GRAVAR"}, api, medir=True)
+    r = carga.gerar_almoxarifado(CFG, api, gravar=False, medir=True)
     assert r["saldo_repetidos"] == 1 and "pct_usina" in r and r["ensaio"]
     r = carga.gerar_almoxarifado(CFG, api)
     assert "chave repetida" in r["recusado"] and not api.linhas(MES, "fato_saldo_almox")

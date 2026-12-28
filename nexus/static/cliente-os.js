@@ -2,10 +2,11 @@
    da OS não sai da tela; abre o card (campo/_os_card.html pela rota da OS com ?parcial=1) e o X, o fundo escuro, o Esc
    e o Fechar voltam para onde estava. O link continua sendo um link: com Ctrl, com o botão do meio ou sem JS, abre a
    página da OS. Se a janela não consegue o card (o Fracttal fora, a sessão que venceu), vai para a página, que explica.
-   O PDF baixa pelo Nexus e o botão diz "Gerando o PDF..." até ele chegar (com as fotos, leva alguns segundos). */
+   O PDF baixa pelo Nexus e o botão diz "Gerando o PDF..." até ele chegar (com as fotos, leva alguns segundos).
+   Desde 25/12/2026 serve também às telas do técnico (/t/tecnico/os/<número>), com o mesmo card. */
 (function () {
   "use strict";
-  var ROTA = /\/t\/campo\/cliente\/os\/(\d+)\/?$/;
+  var ROTA = /\/t\/(?:campo\/cliente|tecnico)\/os\/(\d+)\/?$/;
   var janela = null, corpo = null, voltaFoco = null;
 
   function montar() {

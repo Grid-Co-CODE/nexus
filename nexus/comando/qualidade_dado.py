@@ -87,6 +87,9 @@ def pistas(meta: dict | None, kwp_kw: float | None) -> list[dict]:
     if pr is not None and pr > PR_MAX:
         falhas.append({"titulo": f"PR de {_f(pr)}% é impossível (acima de 100% a usina teria gerado mais que o sol "
                                  "entregou)", "pistas": p_rendimento() + p_irradiacao()})
+    elif pr is not None and pr < 0:             # 25/12/2026: uma usina com PR de -7497,2% passava por "rendeu menos"
+        falhas.append({"titulo": f"PR de {_f(pr)}% é impossível (o PR nunca é negativo)",
+                       "pistas": p_rendimento() + p_irradiacao()})
     if ating is not None and ating > ATINGIMENTO_MAX:
         ps = p_rendimento()
         if meta_rend is not None and meta_rend < META_DIA_MIN:

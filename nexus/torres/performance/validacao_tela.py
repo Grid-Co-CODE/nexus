@@ -17,6 +17,7 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ABAS = (("coletas", "Conversor", "torre_performance.coletas"),
         ("coletas", "Furos de coleta", "torre_performance.coletas_furos_tela"),
         ("etm", "Casos de ETM", "torre_performance.etm"),
+        ("etm", "OS automáticas", "torre_performance.etm_os_automaticas"),
         ("etm", "Satélite", "torre_performance.etm_satelite"),
         ("etm", "Análise de ETM", "torre_performance.etm_analise"))
 

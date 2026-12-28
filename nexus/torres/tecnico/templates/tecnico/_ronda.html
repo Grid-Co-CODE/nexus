@@ -1,0 +1,18 @@
+{# A ronda na barra lateral do técnico (25/12/2026): quem fez, o checklist e as fotos. A qualidade e as pendências só na
+   ronda da própria pessoa. O pedaço é pedido pelo campo/_ronda_gaveta.html. #}
+{% import "tecnico/_pecas.html" as p %}
+{% macro nivel(n) %}{% if n is none %}<span class="mudo">–</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
+<header class="rg-cab"><p class="gc-eyebrow">Ronda {{ r.tipo }} · {{ r.data[8:10] }}/{{ r.data[5:7] }}/{{ r.data[:4] }}</p><h2 id="rg-titulo">{{ r.usina }}</h2></header>
+<dl class="rg-grade">
+  <div><dt>Técnico</dt><dd>{{ 'Você' if r.minha else (r.tecnico or '–') }}</dd></div>
+  <div><dt>Quando</dt><dd>{{ r.ini or '–' }} a {{ r.fim or '–' }}</dd></div>
+  <div><dt>OS</dt><dd>{{ p.os(r.os, os_abre, '/t/tecnico/rondas') }}</dd></div>
+  {% if r.nota is not none %}<div><dt>Qualidade</dt><dd>{{ r.nota }}%</dd></div>{% endif %}
+</dl>
+{% if r.lida %}<dl class="rg-check" aria-label="Checklist">
+  <div><dt>Sujidade</dt><dd>{{ nivel(r.sujidade) }}</dd></div><div><dt>Vegetação</dt><dd>{{ nivel(r.vegetacao) }}</dd></div>
+  <div><dt>Vala de drenagem</dt><dd>{{ r.vala or '–' }}</dd></div>
+  <div><dt>Sensores</dt><dd>{{ (r.sensores_sujos|join(', ') ~ ' sujo' ~ ('s' if r.sensores_sujos|length != 1 else '')) if r.sensores_sujos else 'Limpos' }}</dd></div>
+</dl>{% else %}<p class="rg-nota mudo">O checklist desta ronda ainda não chegou ao Nexus.</p>{% endif %}
+{% if r.pend %}<ul class="rg-pend" aria-label="Pendências"><li class="cn-t-alerta">{{ r.pend }}</li></ul>{% endif %}
+{% if fotos %}<div class="rg-fotos" data-fotos-url="{{ fotos }}"><p class="mudo">Carregando as fotos…</p></div>{% else %}<p class="rg-nota mudo">As fotos desta ronda ficam no aplicativo.</p>{% endif %}

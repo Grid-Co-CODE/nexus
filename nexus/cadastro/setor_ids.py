@@ -22,12 +22,19 @@ RESPONSAVEL_UFV = 10
 # 17/12/2026 (a versão 6 do termo do Nexus Field: o Supervisor de Contrato vê o Mapa de equipe como o COS); o 11 é a
 # Manutenção, que o código não usa
 SUPERVISOR_CONTRATO = 12
+# 28/12/2026, Levi: "sempre que um profissional de campo logar no Nexus, ele vai ter aquela visão ali do técnico [...] a
+# visão dele vai ser limitada a isso". Quem é deste setor só tem a visão do técnico (`setor_telas._acesso_do_profissional`)
+PROFISSIONAL_CAMPO = 14
 
 # os IDs desta lista, para o teste e para quem precisa conferir
 # o setor dos CLIENTES (07/11/2026): não mora no dim_setor (não há pessoa do Fracttal nele); é quem entra pelo acesso
 # de cliente (`auth/clientes.py`). As telas dele se marcam em Base → Acessos como as de qualquer setor, mas só as que
 # recortam pelas usinas do cliente (`Tela.do_cliente`). Fora de TODOS de propósito: nenhuma tela é DONA dele
 CLIENTES = 900
+# o setor dos TÉCNICOS de campo (25/12/2026), do mesmo jeito: não mora no dim_setor; é quem executa em alguma usina pelo
+# PCM › Técnicos por usina e não tem setor (`campo/tecnicos.py`; o que tem é o PROFISSIONAL_CAMPO). Só as telas da visão do
+# técnico (`Tela.do_tecnico`), todas, sem marcar (28/12/2026): o ID segue como o destinatário da Nova demanda
+TECNICOS = 901
 
 TODOS = frozenset({ENGENHARIA, PERFORMANCE, ZELADORIA, SEGURANCA, COS, SUPERVISAO_CAMPO, CHAMADOS, PCM, RESPONSAVEL_UFV,
-                   SUPERVISOR_CONTRATO})
+                   SUPERVISOR_CONTRATO, PROFISSIONAL_CAMPO})

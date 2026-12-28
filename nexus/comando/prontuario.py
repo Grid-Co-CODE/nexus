@@ -856,16 +856,26 @@ def strings_trackers(ep: dict | None, hoje: date) -> dict | None:
     desde, cronico}] (os parados agora), "mes": {strings, inversores, trackers, perda}, "historico": [{tipo, nome, saiu,
     voltou, aberta, perda}] (TODAS as ocorrências do mês, as que voltaram e as abertas, da mais nova para a mais velha),
     "resumo": {tom, txt}}. None = a fonte não abriu. `ep` = {"strings": [episódios], "trackers": [episódios]} da usina, do
-    mês corrente e do anterior. O histórico (23/11/2026, a Performance, na Rodrigues 2: "strings e tracker não mostra o
+    mês corrente e do anterior, cada um com `vigente` (False = o "em aberto" da folha de um mês que já fechou: se a falha
+    seguiu, a folha do mês corrente abre a dela; 25/12/2026: 394 trackers contavam como parados agora só pela folha de
+    novembro), e "vinculos" = {(tipo, equipamento): [(data_id_inicio, os)]}, as OS vinculadas na tela Strings e trackers
+    (sem a chave, não se sabe: `os` sai None, nunca "sem OS"). O histórico (23/11/2026, a Performance, na Rodrigues 2: "strings e tracker não mostra o
     histórico, só o que está em aberto no momento"): o Levi escolheu mostrar o mês inteiro."""
     if ep is None:
         return None
     mes = f"{hoje:%Y-%m}"
+    vinculos = ep.get("vinculos")
+
+    def agora(e):
+        return str(e.get("situacao") or "") == "em aberto" and e.get("vigente") is not False
+
+    def os_de(tipo, equip, desde):
+        """As OS vinculadas ao equipamento desde o começo da falha aberta."""
+        ini = _int(str(desde or "")[:10].replace("-", "")) or 0
+        return None if vinculos is None else sorted({str(o) for d, o in vinculos.get((tipo, equip)) or [] if (_int(d) or 0) >= ini})
     inv: dict[str, dict] = {}
     for e in ep.get("strings") or []:
-        if str(e.get("situacao") or "") != "em aberto" and e.get("voltou"):
-            continue
-        if str(e.get("situacao") or "") != "em aberto":
+        if not agora(e):
             continue
         k = str(e.get("inversor") or "inversor sem nome")
         x = inv.setdefault(k, {"inversor": k, "strings": [], "desde": "", "perda": 0.0})
@@ -876,19 +886,21 @@ def strings_trackers(ep: dict | None, hoje: date) -> dict | None:
     inversores = []
     for x in sorted(inv.values(), key=lambda x: (-len(x["strings"]), x["inversor"])):
         inversores.append({"inversor": x["inversor"], "strings": sorted(s for s in x["strings"] if s), "n": len(x["strings"]),
-                           "desde": _quando(x["desde"]), "perda": num(x["perda"]) + " kWh"})
+                           "desde": _quando(x["desde"]), "perda": num(x["perda"]) + " kWh",
+                           "os": os_de("strings", x["inversor"], x["desde"])})
     # um tracker uma vez: a fonte pode ter dois episódios abertos do mesmo tracker (na Aparecida 3, 76 linhas e trackers
     # repetidos); vale o desde mais antigo e o crônico de qualquer um
     por_trk: dict[str, dict] = {}
     for e in ep.get("trackers") or []:
-        if str(e.get("situacao") or "") != "em aberto":
+        if not agora(e):
             continue
         k = str(e.get("tracker") or "")
         t = por_trk.setdefault(k, {"tracker": k, "parou": "", "cronico": False})
         p = str(e.get("parou") or "")
         t["parou"] = min(t["parou"], p) if t["parou"] and p else (t["parou"] or p)
         t["cronico"] = t["cronico"] or _sim(e.get("cronico"))
-    trk = [{"tracker": t["tracker"], "desde": _quando(t["parou"]), "cronico": t["cronico"]} for t in por_trk.values()]
+    trk = [{"tracker": t["tracker"], "desde": _quando(t["parou"]), "cronico": t["cronico"],
+            "os": os_de("trackers", t["tracker"], t["parou"])} for t in por_trk.values()]
     trk.sort(key=lambda t: (not t["cronico"], t["tracker"]))
     do_mes_s = [e for e in ep.get("strings") or [] if str(e.get("mes") or "") == mes]
     do_mes_t = [e for e in ep.get("trackers") or [] if str(e.get("mes") or "") == mes]
@@ -898,14 +910,19 @@ def strings_trackers(ep: dict | None, hoje: date) -> dict | None:
     historico = [{"tipo": tipo, "nome": nome, "saiu": _quando(str(saiu or "")), "aberta": str(e.get("situacao") or "") == "em aberto",
                   "voltou": "" if str(e.get("situacao") or "") == "em aberto" else _quando(str(e.get("voltou") or "")),
                   "perda": num(_float(e.get("perda_kwh")) or 0.0) + " kWh"} for tipo, nome, e, saiu in hist]
-    perda = sum(_float(e.get("perda_kwh")) or 0.0 for e in do_mes_s + do_mes_t)
+    perda_s, perda_t = (sum(_float(e.get("perda_kwh")) or 0.0 for e in es) for es in (do_mes_s, do_mes_t))
+    por_tracker: dict[str, float] = {}      # a perda do mês de cada tracker: a ordem dos parados nos ofensores
+    for e in do_mes_t:
+        k = str(e.get("tracker") or "")
+        por_tracker[k] = por_tracker.get(k, 0.0) + (_float(e.get("perda_kwh")) or 0.0)
     n_str = sum(x["n"] for x in inversores)
     partes = ([f"{n_str} {'string fora' if n_str == 1 else 'strings fora'} em {len(inversores)} "
                f"{'inversor' if len(inversores) == 1 else 'inversores'}"] if inversores else []) + \
              ([f"{len(trk)} {'tracker parado' if len(trk) == 1 else 'trackers parados'}"] if trk else [])
     return {"inversores": inversores, "trackers": trk,
             "mes": {"strings": len(do_mes_s), "inversores": len({str(e.get("inversor") or "") for e in do_mes_s}),
-                    "trackers": len(do_mes_t), "perda": num(perda) + " kWh"},
+                    "trackers": len(do_mes_t), "perda": num(perda_s + perda_t) + " kWh", "perda_strings": perda_s,
+                    "perda_trackers": perda_t, "por_tracker": por_tracker},
             "historico": historico,
             "resumo": {"tom": "alerta" if partes else "ok", "txt": " · ".join(partes) if partes else "Nenhuma string fora nem tracker parado agora"}}
 

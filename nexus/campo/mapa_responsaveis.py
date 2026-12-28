@@ -4,6 +4,9 @@ Levi: "Para o mapa podemos usar o IBGE como a performance faz"; as decisões del
 mesmos filtros e o mesmo clique nos blocos), a cor do ponto pelo nível do bloco clicado (sem bloco, o nível da usina), o
 clique no ponto abre o resumo da usina ao lado, e só as usinas no mapa (o clima segue no Mapa de risco da Performance).
 
+**Saiu daquela tela em 25/12/2026** (Levi: "E mapa, eu não entendi por que tem essa visão de mapa"); o desenho segue aqui para a
+Minha equipe, o mapa de equipe e o Início do cliente.
+
 O desenho é o do Mapa de risco (`nexus/performance/clima/mapa.py`): o contorno dos estados do IBGE, guardado uma vez no
 Nexus, e a mesma projeção. A coordenada é campo sensível do cadastro (cifrada no armazém): ela abre só aqui, no processo do
 Nexus, e o navegador recebe o desenho pronto. O número de latitude ou longitude nunca vira texto (a regra da seção do

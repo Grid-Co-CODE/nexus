@@ -305,8 +305,9 @@ def _conferir_openrouter(valor: str) -> str:
 # das Chaves das fontes; a ordem é a do rodízio (nexus/comando/ia.py, `vagas`). A 1ª é a OPENROUTER_API_KEY de sempre
 def _conferir_anthropic(valor: str) -> str:
     """A chave da Anthropic (18/11/2026, Levi: "consegui uma chave API do claude para brincar na parte de usinas"): começa
-    com sk-ant-. Confere pela ficha do Claude Haiku 5.5 na API de modelos (`models.retrieve`), que não gasta crédito:
-    recusada (401, 403) não grava, e a conta sem o Haiku 5.5 também não (é o único modelo que a Nexus IA usa dela)."""
+    com sk-ant-. Confere pela ficha dos dois modelos que a Nexus IA usa dela, o Claude Sonnet 5.6 (a pergunta) e o Haiku
+    5.5 (o Insights), na API de modelos (`models.retrieve`), que não gasta crédito: recusada (401, 403) não grava, e a
+    conta sem um dos dois também não."""
     if not re.fullmatch(r"sk-ant-[A-Za-z0-9_\-]{20,300}", valor or ""):
         raise Recusada("Isto não parece uma chave da Anthropic (ela começa com sk-ant-): nada foi gravado.")
     try:
@@ -314,17 +315,19 @@ def _conferir_anthropic(valor: str) -> str:
     except ImportError:
         raise Recusada("O SDK da Anthropic (pacote anthropic) não está instalado neste servidor: nada foi gravado.") from None
     try:
-        anthropic.Anthropic(api_key=valor, timeout=30, max_retries=0).models.retrieve("claude-haiku-5-5")
+        cli = anthropic.Anthropic(api_key=valor, timeout=30, max_retries=0)
+        for mid in ("claude-sonnet-5-6", "claude-haiku-5-5"):
+            cli.models.retrieve(mid)
     except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
         raise Recusada(f"A Anthropic recusou a chave ({e.status_code}): vencida, apagada ou copiada pela metade. Nada foi "
                        "gravado.") from None
     except anthropic.NotFoundError:
-        raise Recusada("A chave vale, mas esta conta da Anthropic não tem o Claude Haiku 5.5: nada foi gravado.") from None
+        raise Recusada("A chave vale, mas esta conta da Anthropic não tem o Claude Sonnet 5.6 ou o Haiku 5.5: nada foi gravado.") from None
     except anthropic.APIStatusError as e:
         raise Recusada(f"A Anthropic respondeu {e.status_code}: nada foi gravado; tente de novo.") from None
     except anthropic.APIConnectionError as e:
         raise Recusada(f"Não consegui falar com a Anthropic ({type(e).__name__}): nada foi gravado; tente de novo.") from None
-    return "a Anthropic reconheceu a chave e o Claude Haiku 5.5"
+    return "a Anthropic reconheceu a chave, o Claude Sonnet 5.6 e o Haiku 5.5"
 
 
 _VAGA_OPENROUTER = {
@@ -473,12 +476,13 @@ CHAVES = {
     # a Anthropic (18/11/2026, Levi: "adapte o nexus para receber essa chave e dar prioridade a ela na aba usinas [...]
     # quero usar só o haiku 5.5 na qualidade alta"; no mesmo dia, pela demora, "bote no potência média"): com ela, a Nexus
     # IA das usinas responde pelo Claude Haiku 5.5 no esforço médio, e as grátis do OpenRouter ficam de reserva
-    # (nexus/comando/ia.py: `PREFERIDOS`, `ESFORCO`, `perguntar`)
+    # (nexus/comando/ia.py: `PREFERIDOS`, `ESFORCO`, `perguntar`). 25/12/2026: a pergunta passou ao Sonnet 5.6, e o Haiku
+    # ficou com o Insights da madrugada
     "ANTHROPIC_API_KEY": {
-        "nome": "Anthropic: Claude Haiku 5.5 (vem antes das grátis)",
-        "para": "a Nexus IA das usinas (o Pergunte à Nexus IA no prontuário e no alto da lista de usinas, e o diagnóstico "
-                "do dia) responder pelo Claude Haiku 5.5. Com ela, o Haiku vem marcado e as grátis do "
-                "OpenRouter ficam de reserva: se ele não responder (sem crédito, limite, chave recusada), a pergunta vai "
+        "nome": "Anthropic: Claude Sonnet 5.6 e Haiku 5.5 (vêm antes das grátis)",
+        "para": "a Nexus IA das usinas: o Pergunte à Nexus IA, no prontuário e no alto da lista de usinas, responde pelo "
+                "Claude Sonnet 5.6, e o Insights de cada usina, feito de madrugada, pelo Claude Haiku 5.5. As grátis do "
+                "OpenRouter ficam de reserva: se o Claude não responder (sem crédito, limite, chave recusada), a pergunta vai "
                 "a elas. Desde 16/12/2026 é também a do Pedir com IA do OS Creator, pelo Claude Sonnet 5.5. É paga pelo "
                 "uso, e o teto do mês da Nexus IA vale",
         "arquivo": "",

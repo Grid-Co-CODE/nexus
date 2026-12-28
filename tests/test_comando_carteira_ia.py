@@ -137,7 +137,8 @@ def test_a_caixa_esta_na_tela_para_todos(tela, logado):
     with logado.session_transaction() as s:
         s["admin"] = False
     p = logado.get("/t/campo/usinas/1").get_data(as_text=True)
-    assert 'data-pu-ia="/t/campo/usinas/1/ia?parcial=1"' in p and "/static/comando/ia.js" in p
+    # 25/12/2026: no prontuário a caixa virou a janela do robô, no canto
+    assert 'data-cia-url="/t/campo/usinas/1/ia?parcial=1&amp;chat=1"' in p and "/static/comando/ia.js" in p
     assert 'data-pu-jan="/t/campo/usinas/1/ia?parcial=1"' not in p
     h = logado.get("/t/campo/usinas/1/ia?parcial=1")
     assert h.status_code == 200 and 'class="ia ia--embutida"' in h.get_data(as_text=True)

@@ -34,7 +34,7 @@ FONTE = "Radar de Fornecedores (cópia do Supabase até a troca)"
 # Rodadas, Aprovação, Histórico de Cotações e Histórico de Serviços") são FAMÍLIAS do clone, com sub-abas: o clone
 # escolhe a aba do Radar pela sub-aba (`FAMILIAS` no radar.html), e o ?sub= do endereço diz qual abre
 ABAS = {
-    "visao-geral": "overview", "usinas": "usinas", "fornecedores": "fornecedores", "criticidade": "criticidade",
+    "visao-geral": "overview", "fornecedores": "fornecedores", "criticidade": "criticidade",
     "prioridades": "prioridades", "cotacoes": "fam-cotacoes", "servicos": "fam-servicos",
     "farol-contratual": "analiseServicos",
     "planejamento": "planejamento", "contratos": "contratos", "documentacao": "documentacao",
@@ -49,7 +49,6 @@ TORRE = Torre(
     descricao="Fornecedores de zeladoria: cotação, aprovação, contratos, documentação, financeiro e criticidade.",
     telas=[
         Tela("visao-geral", "Visão Geral", "Como estão as cotações, os serviços e o orçamento de zeladoria?", FONTE),
-        Tela("usinas", "Usinas", "Que usinas a zeladoria atende, e com que dados de contrato?", FONTE),
         Tela("fornecedores", "Fornecedores", "Quem são os fornecedores e as equipes, e com que documentação?", FONTE),
         Tela("criticidade", "Criticidade", "Onde a vegetação e a sujidade estão críticas, pela última ronda?", FONTE),
         Tela("prioridades", "Prioridades", "Que usina e serviço precisam de cotação primeiro?", FONTE),
@@ -148,7 +147,10 @@ for _t in TORRE.telas:
 # sem sub-aba: o clone abre a do papel (o Head na dele, o Analista na fila dele). Rota fixa por endereço: o placeholder
 # da torre (`/<tela_id>`) venceria um conversor.
 TELAS_QUE_VIRARAM_SUBABA = {"rodadas": ("cotacoes", "abertas"), "aprovacao": ("cotacoes", None),
-                            "andamento": ("servicos", "andamento"), "historico": ("servicos", "feitos")}
+                            "andamento": ("servicos", "andamento"), "historico": ("servicos", "feitos"),
+                            # 25/12/2026: a aba Usinas saiu (repetia o Registro mestre, `usinas_ficha.py`); a ficha de
+                            # cada usina se vê no Farol Contratual
+                            "usinas": ("farol-contratual", None)}
 # as sub-abas que o ?sub= aceita (as mesmas do `FAMILIAS` do clone)
 SUBABAS = {"fam-cotacoes": ("abertas", "analista", "head", "tabela"),
            "fam-servicos": ("andamento", "feitos", "ranking")}
@@ -303,23 +305,6 @@ def api_rf(view: str):
         return jsonify(leitura.linhas(est, view, _filtros(), _ordem(), _quem(est)))
     except TabelaDesconhecida:
         abort(404)
-
-
-@bp.route("/api/cadastro/pessoas")
-def api_cadastro_pessoas():
-    """Supervisor de contrato, Responsável O&M e Técnico de cada usina, vindos do cadastro central (só leitura,
-    08/12/2026; ver `pessoas_cadastro.py`). Usina sem par confiável no cadastro volta sem essa parte; o banco central
-    fora do ar não derruba a tela, só deixa a aba Usinas sem essa coluna extra."""
-    est, erro = _estado()
-    if est is None:
-        return jsonify(erro=erro or "a cópia da Zeladoria não está no banco"), 503
-    from . import pessoas_cadastro as PC
-    try:
-        pessoas = PC.buscar(current_app.config, est["abas"].get("usinas") or [])
-    except PC.SemCadastro as ex:
-        current_app.logger.warning("zeladoria: o cadastro central não foi lido para a aba Usinas (%s)", ex)
-        return jsonify(pessoas={}, erro=f"Não consegui ler o cadastro central agora ({ex}).")
-    return jsonify(pessoas=pessoas)
 
 
 @bp.route("/api/eu")

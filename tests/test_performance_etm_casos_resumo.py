@@ -156,8 +156,8 @@ def test_o_modelo_do_resumo_e_sempre_gratis(monkeypatch, tmp_path):
     assert RS.modelo({**b, "OPENROUTER_API_KEY": "k"}) == "nemotron"
     # com a chave da NVIDIA, o mesmo Nemotron vai por ela
     assert RS.modelo({**b, "OPENROUTER_API_KEY": "k", "NVIDIA_API_KEY": "n"}) == "nemotron-nvidia"
-    # com a chave da Anthropic, o padrão da Nexus IA é o Haiku (pago): o resumo fica no grátis
-    assert IA.padrao({**b, "OPENROUTER_API_KEY": "k", "ANTHROPIC_API_KEY": "a"}) == "haiku"
+    # com a chave da Anthropic, o padrão da Nexus IA é o Sonnet (pago): o resumo fica no grátis
+    assert IA.padrao({**b, "OPENROUTER_API_KEY": "k", "ANTHROPIC_API_KEY": "a"}) == "sonnet"
     assert RS.modelo({**b, "OPENROUTER_API_KEY": "k", "ANTHROPIC_API_KEY": "a"}) == "nemotron"
     # o NEXUS_IA_RESUMO_ETM_MODELO troca, mas um pago ou um sem chave não vale
     assert RS.modelo({**b, "OPENROUTER_API_KEY": "k", "GROQ_API_KEY": "g", "NEXUS_IA_RESUMO_ETM_MODELO": "groq-oss"}) == "groq-oss"

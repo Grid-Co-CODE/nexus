@@ -52,6 +52,7 @@ def _extrai_codigos(desc: str) -> list:
     return [c.strip() for c in re.findall(r"\{([^{}]*)\}", str(desc or "")) if c.strip()]
 
 
+RECORTE_CAP = 10000    # com filtro da tabela (23/12/2026), até quantas OS da listagem são lidas para achar as dele
 HISTORICO_CAP = 2000   # teto de OS por carga do histórico (limita o enriquecimento de tipo_tarefa)
 
 
@@ -185,7 +186,7 @@ def _lista_pela_metade(falhas: list, pedidos: int):
 
 def list_minhas_os(modo: str = "criadas", id_account=None, id_label=None,
                    de: str = None, ate: str = None, status_ids=None, cap: int = HISTORICO_CAP,
-                   info: dict = None, progresso=None, meta_ja: dict = None) -> list:
+                   info: dict = None, progresso=None, meta_ja: dict = None, recortar=None) -> list:
     """OS do Fracttal no PERÍODO [de, ate] (datas 'YYYY-MM-DD' — filtradas NO SERVIDOR por
     creation_date, então o período governa a busca de verdade). modo='criadas' (Histórico Geral, por
     'id_created_by') ou 'atribuidas' (id_assigned_user = id_personnel do logado). Em 'criadas',
@@ -204,7 +205,11 @@ def list_minhas_os(modo: str = "criadas", id_account=None, id_label=None,
     `meta_ja` (opcional, 19/10/2026): {id: {"status_id", "tipo_tarefa", "event_date", "data_fim", "note", "inicio",
     "gatilho"}} do que já se sabia de cada OS. A OS que estava fechada (Concluída ou Cancelada) e continua com o MESMO
     status não tem as tarefas lidas de novo: o tipo, as datas e o gatilho de uma OS fechada não mudam. Na busca inteira
-    do Histórico (a cada 10 min), só as abertas e as novas vão ao RPC de tarefas."""
+    do Histórico (a cada 10 min), só as abertas e as novas vão ao RPC de tarefas.
+
+    `recortar(linhas) -> (as que servem, opções)` (opcional, 23/12/2026): os filtros da tabela (a usina, o cliente), que o
+    Fracttal não sabe aplicar. Só quando o período passa do `cap`: a listagem é lida até `RECORTE_CAP`, recortada, e só então
+    cortada no `cap`; as tarefas são lidas só das que ficaram. O `info` diz `recortada`, o total delas e o `do_periodo`."""
     # quem é o logado só quando o filtro é dele: "TODOS" (o Acompanhamento de chamados, a Visão COS) não usa, e a
     # primeira busca da pessoa no processo lia o pessoal inteiro do Fracttal só para isso (08/10/2026)
     todos = False
@@ -242,8 +247,9 @@ def list_minhas_os(modo: str = "criadas", id_account=None, id_label=None,
     if isinstance(info, dict):               # quem chama pode AVISAR que o teto cortou as mais antigas
         info.update({"total": total, "cap": cap})
     paginas = [first]
-    starts = list(range(limit, min(total, cap), limit))
-    # a conta do círculo: 1ª página + as outras + os lotes do meta (130 OS cada, ver _meta_tarefa_por_os)
+    recorta = recortar is not None and total > cap
+    starts = list(range(limit, min(total, max(cap, api.RECORTE_CAP) if recorta else cap), limit))
+    # a conta da barra: 1ª página + as outras + os lotes do meta (130 OS cada, ver _meta_tarefa_por_os)
     n_meta = -(-min(total, cap) // 130) if total else 0
     passo = api._Passos(progresso, 1 + len(starts) + n_meta)
     passo()
@@ -260,6 +266,12 @@ def list_minhas_os(modo: str = "criadas", id_account=None, id_label=None,
                 vistos[wid] = api._shape_wo_row(w)
     out = list(vistos.values())
     out.sort(key=lambda x: x["data"], reverse=True)
+    if recorta:
+        lidas = len(out)
+        out, opcoes = recortar(out)
+        if isinstance(info, dict):
+            info.update(total=len(out), do_periodo=total, recortada=True, opcoes=opcoes, nao_lidas=max(0, total - lidas))
+        out = out[:cap]
     ids = [d["id"] for d in out]                           # enriquece: tipo de tarefa + evento + fim
     sabido = {}
     for d in out:

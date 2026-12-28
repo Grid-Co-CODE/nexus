@@ -157,6 +157,8 @@ def test_a_ida_vai_ao_diretorio_da_grid_com_pkce_e_escolha_de_conta(ms, cliente)
     assert pedido["next"] == "/t/cos/mesa" and "segredo-de-teste" not in r.headers["Location"]
     # o `next` de fora vira o Início
     assert _ida(cliente, "https://mal.exemplo.test/x")[2]["next"] == "/"
+    # a tela do Nexus Pocket mora depois do #, e vai no `next` (27/12/2026; a página o põe lá: test_auth_next.py)
+    assert _ida(cliente, "/t/os/pocket#tempo?u=12")[2]["next"] == "/t/os/pocket#tempo?u=12"
 
 
 def test_a_volta_certa_abre_o_nexus_como_a_pessoa(ms, cliente, fake):

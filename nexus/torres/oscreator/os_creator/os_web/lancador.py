@@ -3,8 +3,8 @@
 
 ATÉ 27/09/2026 a web copiava o lançador do `app.py` — nove cards do mesmo peso, na ordem do app. Nesse dia o Levi pediu
 outra estrutura ("parece que todo campo carrega o mesmo peso", e o PCM aparecia duas vezes: a aba "Solicitação / PCM"
-e o card): primeiro CONSULTAR (Ativos, Histórico), depois os SETORES (Performance, COS, PCM, Chamados, Engenharia, mais
-o jeito tradicional de criar OS) e por fim as SOLICITAÇÕES (a nova solicitação ao PCM e o Clonar OS). O PCM virou um
+e o card): primeiro CONSULTAR (Ativos, Histórico), depois os SETORES (Performance, COS, PCM e Chamados, mais
+a OS do zero) e por fim as SOLICITAÇÕES (a nova solicitação ao PCM e o Clonar OS). O PCM virou um
 setor com três partes: a clonagem de planos (Handover, MPS, MPA…), a fila e o histórico das solicitações.
 
 O app de mesa segue com a grade dele. `tests/test_os_web_fidelidade.py` lê o código-fonte do app (sem Qt) e confere
@@ -61,11 +61,12 @@ SETORES = [
      "portas": [{"rotulo": "Inspeção", "href": "/os/chamados/inspecao"},
                 {"rotulo": "Acompanhamento", "href": "/os/chamados/acompanhamento"},
                 {"rotulo": "Fornecedores", "href": "/os/chamados/fornecedores"}]},
-    {"chave": "eng", "icone": "etm", "titulo": "Engenharia", "href": "/os/engenharia", "etiqueta": "em construção",
-     "sub": "As OS de ETM e as análises da Engenharia."},
+    # a Engenharia saiu do Início em 23/12/2026 (Levi: "A parte de engenharia, pode tirar do início"); a tela dela
+    # (/os/engenharia) segue de pé para quem chega por outro caminho
 ]
 
-TRADICIONAL = {"chave": "tradicional", "icone": "file", "titulo": "Criar OS do zero", "rotulo": "Tradicional",
+# "OS do zero" desde 23/12/2026 (Levi: "Em tradicional, troca para OS do zero"); a chave e o endereço ficaram
+TRADICIONAL = {"chave": "tradicional", "icone": "file", "titulo": "OS do zero",
                "href": "/os/tradicional", "sub": "sem setor, passo a passo: ativo, tipo, tarefas e responsável"}
 
 SOLICITACOES = [
@@ -81,7 +82,7 @@ CARDS = CONSULTA + SETORES + [TRADICIONAL] + SOLICITACOES
 # card do app de mesa → a porta dele aqui. Os dois cards de chamados do app ("Chamados" e "Inspeção de chamados") são
 # UM setor na web, com a inspeção dentro.
 DO_APP = {"Ativos": "ativos", "Performance": "perf", "COS": "cos", "PCM": "pcm", "Chamados": "chamados",
-          "Inspeção de chamados": "chamados", "Tradicional": "tradicional", "Clonar OS": "clonar", "Engenharia": "eng"}
+          "Inspeção de chamados": "chamados", "Tradicional": "tradicional", "Clonar OS": "clonar"}
 
 # As partes de cada setor que tem página própria (o molde é o do Chamados): o PCM separado como o Levi pediu —
 # "clonagem de Handover, MPS, MPA etc. - fila de PCM - histórico de solicitações". Desde 13/10/2026 as portas das

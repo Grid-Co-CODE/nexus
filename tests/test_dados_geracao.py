@@ -228,24 +228,57 @@ def test_montar_com_de_para_publicado_liga_usina_teto_e_equipamento():
 
 
 def test_aba_copia_da_mesma_usina_nao_liga_e_partes_da_usina_ligam():
-    """Caso de 08/10: a aba velha parou em 30/09 com os MESMOS números da nova (100% iguais): somar as duas pelo
-    usina_id dobraria o kWh. Partes da usina ("X 1" e "X 2" da "X 1 e 2") têm números diferentes e ligam as duas."""
+    """Caso de 08/10: duas abas com os MESMOS números (100% iguais) e o mesmo último dia: somar as duas pelo usina_id
+    dobraria o kWh, e nada diz qual vale. Partes da usina ("X 1" e "X 2" da "X 1 e 2") têm números diferentes e ligam as duas."""
     def aba(fator, dias=12, ate=None):
         return [{"Data": f"2026-09-{d:02d}", "Inversor 1.1": 100.0 * fator + d, "Inversor 1.2": 0}
                 for d in range(1, (ate or dias) + 1)]
-    fontes = {"bd_performance": {"Velha": aba(1, ate=11), "Nova": aba(1), "X 1": aba(2), "X 2": aba(3),
+    fontes = {"bd_performance": {"Uma": aba(1), "Outra": aba(1), "X 1": aba(2), "X 2": aba(3),
                                  "Zeros A": [{"Data": f"2026-09-{d:02d}", "Inversor 1.1": 0} for d in range(1, 13)],
                                  "Zeros B": [{"Data": f"2026-09-{d:02d}", "Inversor 1.1": 0} for d in range(1, 13)]}}
-    dp = [_de(5, PF, "Velha", "código (Info Geral)"), _de(5, PF, "Nova", "código (Info Geral)"),
+    dp = [_de(5, PF, "Uma", "código (Info Geral)"), _de(5, PF, "Outra", "código (Info Geral)"),
           _de(6, PF, "X 1", "código (Info Geral)"), _de(6, PF, "X 2", "código (Info Geral)"),
           _de(7, PF, "Zeros A", "código"), _de(7, PF, "Zeros B", "código")]
     t, _i, rel = G.montar(fontes, dp, [], HOJE, "agora")
     cab, linhas = t[G.ABA_USINA]
     por_aba = {_col(cab, l, "aba"): (_col(cab, l, "usina_id"), _col(cab, l, "usina_motivo")) for l in linhas}
-    assert por_aba["Velha"] == por_aba["Nova"] == (None, G.MOTIVO_COPIA)
+    assert por_aba["Uma"] == por_aba["Outra"] == (None, G.MOTIVO_COPIA)
     assert por_aba["X 1"] == por_aba["X 2"] == (6, None)
     assert por_aba["Zeros A"] == (7, None)                      # zero igual não prova cópia
     assert rel["abas_copia"] == 2 and rel["usinas_em_2_abas"] == 2
+
+
+def _serie(ini, fim, fator=1.0, col="Inversor 1.1"):
+    return [{"Data": f"2026-09-{d:02d}", col: 100.0 * fator + d} for d in range(ini, fim + 1)]
+
+
+def _motivos(abas, declaradas=None, usina=5):
+    dp = [_de(usina, PF, a, "código") for a in abas]
+    t, _i, rel = G.montar({"bd_performance": abas}, dp, [], HOJE, "agora", abas_antigas=declaradas)
+    cab, linhas = t[G.ABA_USINA]
+    return {_col(cab, l, "aba"): (_col(cab, l, "usina_id"), _col(cab, l, "usina_motivo")) for l in linhas}, rel, linhas
+
+
+def test_aba_renomeada_sai_e_a_usina_segue_pela_atual():
+    """27/12/2026: a planilha renomeou 7 abas; a velha parou com os números da nova, e a usina ficava sem geração."""
+    por, rel, linhas = _motivos({"Velha": _serie(1, 11), "Nova": _serie(1, 14)})
+    assert por == {"Velha": (None, G.MOTIVO_ABA_ANTIGA), "Nova": (5, None)}
+    assert rel["abas_antigas"] == 1 and rel["abas_copia"] == 0 and len(linhas) == 25    # nada "encolhe"
+    assert rel["pct_usina_sem_ignoradas"] == 100.0                                    # não é lacuna a consertar
+    # a velha tem um dia que a nova não tem: tirá-la perderia o dia, então ninguém decide sozinho
+    por, rel, _l = _motivos({"Velha": _serie(1, 12), "Nova": _serie(2, 14)})
+    assert set(por.values()) == {(None, G.MOTIVO_COPIA)} and rel["abas_antigas"] == 0
+
+
+def test_aba_antiga_declarada_so_sai_com_a_atual_cobrindo_os_dias():
+    """A SunPower e a "- Backup": os números não provam a cópia, o catálogo declara."""
+    dec = {("bd_performance", "Velha"): "Nova"}
+    por, _r, _l = _motivos({"Velha": _serie(1, 11, 3.0), "Nova": _serie(1, 14)}, dec)
+    assert por == {"Velha": (None, G.MOTIVO_ABA_ANTIGA), "Nova": (5, None)}
+    por, _r, _l = _motivos({"Velha": _serie(1, 11, 3.0), "Nova": _serie(5, 14)}, dec)      # faltam dias na atual
+    assert por["Velha"] == (5, None)
+    por, _r, _l = _motivos({"Velha": _serie(1, 11, 3.0)}, dec)                             # sem a atual
+    assert por == {"Velha": (5, None)}
 
 
 def test_tabelas_publicaveis_e_conferidas_no_banco_falso():

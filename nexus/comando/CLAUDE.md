@@ -273,11 +273,27 @@ e pediu o visual: "ficou legal essa parte mais enxuta. Mas eu creio que dá para
 o visual na frente, o que está mais importante na frente, e ali aprofundando abaixo [...] mesmo dando drill down, a
 informação direta ali na lata [...] E aí a pessoa consiga também clicar e já se encaminhando para aquela informação.
 Aquela informação aparecer na tela dela". Por isso a página é, de cima para baixo:
-1. **O cabeçalho**: o nome, o estado de agora (o do COS), a ficha numa linha, as pessoas e as ações (Criar OS, Criar
-   ticket, Relatório, Conversa).
-2. **O parecer numa linha** (`prontuario.parecer`): "Pede ação agora" havendo um ponto crítico, "Pede acompanhamento"
-   havendo outro, "Em dia" sem nenhum; a frase conta os pontos e diz o principal. Não é opinião: é a contagem do que as
-   telas donas apontam.
+1. **A usina ao lado** (`comando/_topo.html`, `.pt-topo` > `.pt-cab`; 25/12/2026, o visual que o Levi escolheu entre cinco:
+   "Achei que dividiu bem"; do alto de antes, "vem o título, aí vem os botões, aí tem o Nexus e Insight. Eu acho que essa
+   visão que está me incomodando"). Numa coluna de 236 px à esquerda: o nome; o estado de agora numa linha (a bolinha do
+   COS e o motivo); **Cliente, MWp** ("O que eu manteria aqui? Cliente e megawatt-pico. Só isso mesmo"); o Responsável O&M,
+   o Gestor do contrato e os Técnicos, nesta ordem (o Supervisor de Campo saiu); e, no pé, os botões na largura da coluna:
+   **Criar OS**, o mês e **Mais** (Comentários, Relatório em PDF e, só para o administrador, o Dossiê para a IA). Os três
+   menus fecham um ao outro (`prontuario.js`) e abrem para cima, senão saem da tela do notebook; no celular a caixa sobe do
+   pé da tela, por cima do robô. Até 1180 px a coluna vira uma faixa em cima do Insights. O mês fechado
+   (`comando/usina_mes.html`) tem o mesmo alto.
+2. **O Nexus IA Insights** (`comando/_insights.html`, `section.pt-ia`), no resto da largura e sem caixa em volta:
+   - a **legenda** diz de quem é a leitura ("Faltou só a legenda dizendo que [...] o que está sendo dito é de uma IA"):
+     "Nexus IA Insights · Feito por IA hoje às 00:23, com os números do Nexus". Só aparece com o diagnóstico na tela, e
+     o resto da origem fica no passar do mouse;
+   - a **frase numa linha** (`ofensores._resumo`: a meta, o PR e a causa) e os **ofensores**, calculados pelo Nexus, já na
+     página. O detalhe do ofensor é uma linha (`ofensores.nota`; os nomes dos trackers, no passar do mouse);
+   - **o que fazer em três colunas** ("em vez desse tem que fazer, pode fazer, pendente com outros ser abas, virem tipo
+     colunas de um Kanban"): Tem que fazer, Pode fazer, Pendente com outros, um cartão por item, a cor só na linha do
+     título. A coluna vazia fica no lugar ("Nada aqui."). É da IA (`diag-ia.js`).
+   As contas e as regras: "Os ofensores e as regras do que vai em cada lista", embaixo. Sem a performance do mês não há frase calculada, e vale o
+   **parecer** de antes (`prontuario.parecer`: "Pede ação agora", "Pede acompanhamento", "Em dia"; a contagem do que as
+   telas donas apontam).
 3. **O painel, o visual na frente** (`prontuario.painel`), três blocos numa superfície só: a **Performance do mês** em
    medidores (a meta, o PR e a disponibilidade: o número e a cor da Visão do responsável, a barra contra a marca de cada
    um — a meta em 100% numa escala até 120%, o PR previsto, os 99% da régua da disponibilidade —, o que explica o número
@@ -337,8 +353,10 @@ isso? Escolher o setor e tudo mais. Faça no mesmo modelo de janela. Janela acim
 páginas do Nexus não entram em moldura (o `base.html` foge dela), então a janela (`<dialog id="pu-jan">`) recebe um
 PEDAÇO de página por `fetch` (`prontuario.js`): o dossiê pelo `?parcial=1` da rota dele (`comando/_dossie_corpo.html`,
 o mesmo miolo da página, sem o título) e a conversa pela rota `/t/comando/conversa/usina/<id>/janela`
-(`comando/_conversa_janela.html`), com três abas: **Conversa** (o fio de sempre, com @ e as áreas à vista), **Pedir a um
-setor** (a Nova demanda da Caixa, com a usina fixa e as OS dela: os campos moram em `comando/_demanda_nova.html` e o
+(`comando/_conversa_janela.html`). Desde 25/12/2026 ela se chama **Comentários** (Levi: "Botão de conversa, que demora pra
+caramba pra carregar [...] eu acredito que sejam comentários, né?"): abre já no campo de escrever, é pedida quando o menu
+Mais abre (e vale 1 minuto) e as abas só aparecem quando há demanda da usina ou no "Pedir a um setor". São três:
+**Comentários** (o fio de sempre, com @ e as áreas), **Pedir a um setor** (a Nova demanda da Caixa, com a usina fixa e as OS dela: os campos moram em `comando/_demanda_nova.html` e o
 script em `window.NexusDemandaNova`, do `comando/demandas.js`, os mesmos do diálogo da Caixa) e **Demandas da usina**
 (as que a citam, das que a pessoa pode ver). O que se faz lá dentro fica lá: os formulários vão por trás e a resposta,
 depois do 303, é a janela de novo, com o aviso (a conversa volta pelo `voltar`; a Nova demanda, pelo `?usina_jan=<id>`,
@@ -396,6 +414,9 @@ repositório da plataforma): `docs/superpowers/specs/2026-11-12-demandas-entre-s
 `docs/superpowers/plans/2026-11-12-demandas-entre-setores.md`. O modelo é o dos times de serviço (Jira Service
 Management, ServiceNow): catálogo de temas por setor com o prazo por tema, "respondida" separada de "concluída", a
 conclusão sozinha e o vencido que sobe para o setor; no O&M, a demanda fica presa ao que o campo enxerga (a usina e a OS).
+
+**O técnico de campo também recebe** (25/12/2026): não tem setor, então entra na Nova demanda como o setor virtual Técnicos de campo
+(901), com os temas do setor de quem pede. As regras: `NOVA_DEMANDA.md`, "O técnico de campo como destinatário".
 
 **Os temas padrão e a área Chamados (14/11/2026; `temas_padrao.py`).** Levi: "crie temas padrões para setores [...] o
 que um supervisor solicitaria para o setor? O que o setor poderia solicitar para o supervisor [...] todas essas indicações
@@ -488,7 +509,8 @@ usina ou uma OS do caso aparece na linha do tempo do caso (`etm_tela.demandas_da
   sendo que é algo que tem que ser focado no tema do setor"): os números do alto, os avisos dos insights e o bloco dos
   insights e pedidos levam `data-cx-fora-temas` (a página já vem com `hidden` em `?dem=temas`; o `demandas.js` esconde e
   mostra ao trocar de aba). No alto, o aviso de que os temas são só daquele setor (aparecem na Nova demanda só para quem
-  escolhe o setor). A tabela tem as colunas e o cabeçalho centrados, menos o nome do tema (só o cabeçalho é centrado). Não
+  escolhe o setor). O `#demandas` só entra no endereço com uma demanda aberta ou se já veio nele (25/12/2026): o
+  `demandas.js` o punha na carga e a Caixa abria rolada, com o título fora da vista. A tabela tem as colunas e o cabeçalho centrados, menos o nome do tema (só o cabeçalho é centrado). Não
   há linha fantasma do tema novo: um "+" no último tema abre a linha (o "x" dela desiste); o setor sem tema nenhum já a
   vê aberta.
   Na tela, o campo do tema se chama `tema` e vai com `autocomplete="off"` (12/11/2026, Levi, com o print: "o campo que
@@ -618,7 +640,8 @@ Montar o texto leva 0,3 a 0,8 s; a demora era das FONTES que não estavam pronta
   ou com ela vencida há mais de `DOSSIE_FONTE_VELHA_S` (1 h), a pergunta espera. Era 3,6 s (até 14 s) na frente da pergunta;
 - **o dossiê se monta antes da pergunta** pelo `dossie.md?aquecer=1` (monta e responde 204, sem o texto): o `ia.js`
   pede ao entrar na caixa de texto e de novo enquanto a pessoa digita, no máximo uma vez por minuto por caixa (o
-  `data-ia-dossie-url`, só na caixa da usina; a da carteira não tem); o clique na usina do Painel pede o mesmo; e a
+  `data-ia-dossie-url`, só na caixa da usina; a da carteira não tem); o clique na usina do Painel monta o mesmo (o
+  `/ia/insights`, que traz a frase e os ofensores); e a
   pré-carga depois de cada deploy o pede junto do prontuário da 1ª usina (`auth/pre_carga._prontuario_junto`). A
   pergunta, segundos depois, acha as fontes prontas;
 - **não mexi** nas cópias de 1 e 2 min das telas donas (as decisões da Segurança, as atribuições, a Engenharia, a série
@@ -684,13 +707,20 @@ foi a performance no mês? Por que a usina caiu? Qual a tendência? E aí já re
 de texto para IA [o dossiê] [...] a ideia é a IA só dar uma resposta. Teste com várias IAs. Tal como Sonnet, Opus,
 Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o teste."
 
-- **Onde (desde 16/11/2026):** a caixa fica na própria tela, embaixo do Nexus IA Insights, sem janela. O retorno do
-  time foi: "Tem que ser a caixa de texto para a IA sem abrir uma janela".
-  - O `prontuario.js` pede o pedaço (`/t/comando/usinas/<id>/ia?parcial=1`) e o põe no lugar (`data-pu-ia`). A página
-    não espera por ele; sem `parcial`, a rota dá a página inteira.
-  - A caixa já vem aberta para digitar, com as sugestões embaixo. A resposta aparece embaixo da caixa, a mais nova em
-    cima, e "Limpar" recolhe a conversa.
-  - O modelo, o "comparar" e o gasto do mês ficam no "i".
+- **Onde (desde 25/12/2026): o robô suspenso no canto inferior direito** (Levi: "poderia ser um robozinho que fica ali
+  suspenso ao lado inferior direito, que nem é na parte de comando contratos [...] ocuparia menos espaço"). Antes (de
+  16/11) era uma caixa na própria tela, embaixo do Insights.
+  - O clique abre a janela (`robo-ia.js`), que pede o pedaço `/t/campo/usinas/<id>/ia?parcial=1&chat=1`
+    (`comando/_ia_janela.html`) e o liga ao `ia.js`, o mesmo motor da caixa. Fechar só esconde: a conversa fica até sair da
+    página ou até o "Nova conversa".
+  - No "...": Pensar mais (liga o Pensamento), Nova conversa e, para o administrador, o uso do mês.
+  - O balão "Dúvida sobre a usina?" convida uma vez por sessão (`nexus-robo-usina`); no celular ele não aparece, porque
+    taparia o texto, e a janela toma a tela inteira.
+  - O estilo (`cia-*`) mora no `comando.css` e é o MESMO do robô de Comando › Contratos: mexeu nele, olhe as duas telas.
+  - **O Painel da Visão do responsável usa o mesmo robô** (`comando/_robo.html`), com a usina clicada
+    (`NexusRobo.usina`); trocar de usina começa outra conversa.
+  - **A caixa solta da usina** (`?parcial=1`, sem `chat`) segue na rota, sem tela que a use; sem `parcial`, a rota dá a
+    página inteira. A do alto da lista de usinas é outra, a da carteira (`usinas/ia`), e segue embutida.
   - **Para todos** (Levi: "libera para todos"): a caixa, a pergunta e a demanda abrem para quem abre o prontuário (antes
     só administrador). O "Dossiê para a IA" segue só para o administrador, e o teto do mês vale para todos.
 - **O que vai para a IA:** as instruções (`INSTRUCOES`: responder só pelo dossiê, número com unidade e período, citar a
@@ -698,12 +728,18 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
   mês corrente é parcial, até 180 palavras, sem emojis) e o dossiê de AGORA, inteiro (`_dossie`, o mesmo da tela "Dossiê
   para a IA", sem o nome das pessoas). Mais as 3 últimas perguntas e respostas (a de seguimento: "e no mês passado?").
   Nada de quem pergunta vai ao provedor. A IA só responde: não grava, não abre OS, não usa ferramenta.
-- **Os modelos** (`MODELOS_PADRAO`): da Anthropic, **só o Claude Haiku 5.5** (18/11/2026, Levi: "quero usar só o haiku
-  5.5 na qualidade alta"; o Opus e o Sonnet voltam pelo `NEXUS_IA_MODELOS`).
+- **Os modelos** (`MODELOS_PADRAO`): da Anthropic, **o Claude Sonnet 5.6 na pergunta e o Haiku 5.5 no Insights**
+  (25/12/2026, Levi: "pode mudar aí a padrão para Sonnet. Sonnet 5.6"; e, com a conta de que as 147 usinas por noite nele
+  dariam uns US$ 145 por mês: "a da madrugada fica com Haiku, e se a pessoa fizer alguma pergunta, vai para o Sonnet"). De
+  18/11 a 25/12 era só o Haiku. A pergunta usa o `ia.padrao`; o Insights (da noite, do dia e do mês fechado), o
+  `diagnostico.modelo` (`MODELO_DO_INSIGHT`). O Opus volta pelo `NEXUS_IA_MODELOS`.
+  - **O Sonnet 5.6 sempre pensa**: o `thinking: disabled` volta 400. Na Busca ele vai no esforço `low`, sem o `thinking`;
+    no Pensamento, no `medium` (`_SEMPRE_PENSAM`, `ESFORCO`). A releitura do cache custa 5% da entrada (`Modelo.cache`; no
+    Haiku, 10%). A recusa por engano cai num modelo de reserva no servidor (`_COM_RESERVA`, `_RESERVA`), com e sem fluxo.
   - O Haiku vai pelo SDK `anthropic`, com o dossiê num bloco com cache, **esforço `medium`** (`ESFORCO`, o padrão dele;
     foi `high` por algumas horas em 18/11/2026 e voltou no mesmo dia: Levi, achando a resposta lenta, "bote no potência
     média") e `max_tokens` 16.000 (`MAX_SAIDA_ANTHROPIC`: o pensamento conta dentro). Ele não tem a reserva da
-    Anthropic para a recusa: o Opus e o Sonnet, pelo `NEXUS_IA_MODELOS`, vão com `fallbacks: "default"` e esforço `low`.
+    Anthropic para a recusa.
   - **O texto aparece enquanto o Haiku escreve** (18/11/2026, Levi, com a linha "17,1 s · 16 → 2.231 tokens" numa
     pergunta simples: "demorou muito"; à pergunta "Quer que o texto apareça enquanto a IA escreve?": "Sim"). A resposta
     não fica mais rápida; a tela é que para de esperar por ela inteira. Como funciona:
@@ -713,8 +749,8 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
       de relatório voltam em JSON, iguais. A conferência do pedido e o fecho são comuns às duas rotas (`_ia_pedido`,
       `_ia_fecho`).
     - `IA.perguntar_em_fluxo` só dá texto ao vivo com UM modelo da Anthropic marcado, com chave e dentro do teto do
-      mês. Outro provedor, o modo de comparar, o teto atingido, o Opus e o Sonnet (têm a reserva do servidor na chamada
-      sem fluxo): só o `fim`, pelo `perguntar`. A caixa da carteira não tem a rota (o template só põe
+      mês (o Sonnet também, pelo `cli.beta.messages.stream`). Outro provedor, o modo de comparar e o teto atingido: só o
+      `fim`, pelo `perguntar`. A caixa da carteira não tem a rota (o template só põe
       `data-ia-fluxo-url` na da usina).
     - **O bloco `<acoes>` nunca aparece ao vivo** (`_AoVivo` corta nele e segura o "<ac" até saber o que é). O texto ao
       vivo é o cru do modelo; o definitivo (citações limpas, OS clicáveis, ações, números conferidos, custo) vem no
@@ -737,8 +773,8 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
     - A caixa (a da usina e a da carteira) tem os dois botões ao lado do Perguntar, com **Busca marcado**. O marcado vai
       no JSON da pergunta (`modo`); só `"pensamento"` faz pensar, e sem o campo ou com outro valor vale Busca
       (`_ia_pensar`, nas três rotas da pergunta).
-    - Em Busca, o pedido leva `thinking: {"type": "disabled"}` e `max_tokens` `MAX_SAIDA`; em Pensamento, vai como
-      antes. O esforço (`ESFORCO`) e o bloco do dossiê não mudam, então o cache do dossiê vale nos dois modos.
+    - Em Busca, o pedido do Haiku leva `thinking: {"type": "disabled"}` e `max_tokens` `MAX_SAIDA` (o do Sonnet, só o
+      esforço `low`: ver "Os modelos"); em Pensamento, vai como antes. O esforço (`ESFORCO`) e o bloco do dossiê não mudam, então o cache do dossiê vale nos dois modos.
     - **Só o Claude tem os dois modos.** Sem a chave da Anthropic os botões não aparecem; nos outros provedores o
       `pensar` não muda nada.
     - **Quem não diz o modo segue pensando** (`pensar=True` é o padrão do `perguntar` e do `responder`). **O diagnóstico
@@ -754,11 +790,10 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
       cartão mostra o tempo, os tokens de saída e o "com pensamento".
   - Os grátis: o Nemotron pelo OpenRouter e pela NVIDIA, o Gemini Flash-Lite e o GPT-OSS 120B no Groq.
   - **A chave da Anthropic se cola na tela** (18/11/2026, Levi: "onde devo colar?"): Base › Chaves das fontes › IA, a
-    vaga "Anthropic: Claude Haiku 5.5" (`VAGAS["anthropic"]`, cifrada; a da tela vence a `ANTHROPIC_API_KEY` do .env).
-    O Salvar confere pela ficha do Haiku 5.5 na API de modelos (`chaves._conferir_anthropic`, sem gastar crédito).
-  - **Com a chave, o Haiku vem marcado** (`PREFERIDOS` começa por ele): no Pergunte à Nexus IA do prontuário e da lista
-    de usinas, e no diagnóstico do dia (`diagnostico.modelo` usa o `padrao`). **As grátis ficam de reserva:** o Haiku que
-    não responde (sem crédito, a conta responde 400 "credit balance"; chave recusada; limite; rede; recusa; vazio) passa a
+    vaga da Anthropic (`VAGAS["anthropic"]`, cifrada; a da tela vence a `ANTHROPIC_API_KEY` do .env). O Salvar confere
+    pelas fichas do Sonnet 5.6 e do Haiku 5.5 na API de modelos (`chaves._conferir_anthropic`, sem gastar crédito).
+  - **Com a chave, o Sonnet vem marcado** na pergunta (`PREFERIDOS` começa por ele). **As grátis ficam de reserva:** o
+    Claude que não responde (sem crédito, a conta responde 400 "credit balance"; chave recusada; limite; rede; recusa; vazio) passa a
     pergunta às grátis (`TROCA_GRATIS`), e a resposta diz por quê.
   - A chave dos outros provedores segue no `.env` do servidor (`GEMINI_API_KEY`, `XAI_API_KEY`, `GROQ_API_KEY`) ou na
     tela (as 3 do OpenRouter); sem ela o modelo aparece "sem chave" e não é chamado. **Os nomes
@@ -769,9 +804,11 @@ Gemini, Groq, Grok [...] Qualquer IA que dê para puxar a API para fazermos o te
   cada uma com o tempo, os tokens, o custo estimado e **quantos números da resposta estão no dossiê**
   (`numeros_conferidos`: conta número com casa decimal ou a partir de 32, sem as citações "§3", as datas e o ano; o que
   não está no dossiê é cálculo da IA ou invenção, e é por ali que se confere).
-- **Teto e registro:** `NEXUS_IA_TETO_USD` (**padrão US$ 12** desde 19/11/2026, Levi: "Madrugada em lote, com teto de
-  US$ 12"; era US$ 10, o do piloto, de 18/11) por mês. Só os pagos somam (a grátis custa 0), então é o teto do Haiku. **Passou, o pago para e as
-  grátis respondem** (`pago_liberado`, `perguntar`): a pergunta não é recusada, o Haiku não vem marcado, e a resposta diz
+- **Teto e registro:** `NEXUS_IA_TETO_USD` (**padrão US$ 30** desde 25/12/2026, Levi: "Aumenta o gasto, se você puder, para
+  $30 por mês ali no geral"; era 12, de 19/11) por mês. Só os pagos somam (a grátis custa 0), então é o teto do Claude. A
+  conta de 25/12, pelo registro: o Haiku da noite, US$ 7,5 a 8 por mês; a pergunta no Sonnet, US$ 0,054 na 1ª de verdade (12,2 s,
+  1.278 tokens de saída); com umas 80 por mês, uns US$ 4. **Passou, o pago para e as
+  grátis respondem** (`pago_liberado`, `perguntar`): a pergunta não é recusada, o Claude não vem marcado, e a resposta diz
   que o teto foi atingido. É uma conta estimada pelos tokens (preço da tabela); o limite garantido é o da conta da
   Anthropic (crédito pré-pago, sem recarga automática). Cada
   resposta vai para `<NEXUS_DADOS>/ia/perguntas-AAAA-MM.jsonl` (usina, modelo, pergunta, resposta, tempo, tokens, custo,
@@ -892,7 +929,7 @@ troca entre as grátis; o Criar OS e as sugestões na janela).
   `nexus/torres/performance/CLAUDE.md`, "O Resumo do caso"). Ele chama o `ia.perguntar` com as instruções e o pedido
   dele (`instrucoes=`, `pensar=False`), só no clique do botão da gaveta (abrir a gaveta nunca chama a IA), um por caso e
   por versão do caso (guardado em `<NEXUS_DADOS>/ia/resumos_etm/`). **Só grátis**: o `NEXUS_IA_RESUMO_ETM_MODELO` ou o
-  critério do diagnóstico (`diagnostico.modelo`), mas o pago (o Haiku, que o `padrao` marca com a chave da Anthropic) e o
+  critério do diagnóstico (`diagnostico.modelo`), mas o pago (o Claude, com a chave da Anthropic) e o
   sem chave dão lugar ao 1º da `TROCA_GRATIS` com chave; a resposta que viesse de um pago é descartada. Divide com o chat
   os 20 pedidos por minuto e os 50 por dia do Nemotron grátis no OpenRouter; o registro do mês o conta à parte
   (`_ORIGENS`: "Resumo do caso de ETM", a pergunta `[resumo do caso de ETM]`), com o código (HMAC) de quem clicou, o
@@ -1009,9 +1046,7 @@ Prova: `tests/test_comando_dossie_cliente.py`.
 
 > **Desde 29/11/2026 o desenho mora em `static/comando/diag-ia.js`** (`NexusDiag.ligar`), o mesmo no prontuário e no
 > Painel da Visão do responsável (a linha "Nexus IA Insights" com a usina para escolher; ver `nexus/torres/campo/CLAUDE.md`,
-> "O Painel do responsável"). **Desde 11/12/2026 os itens de TODAS as usinas do supervisor** vão numa lista só, no
-> Início, na Visão geral e no lembrete ao entrar, com os botões do mesmo código (`NexusDiag.botoesDoItem`), só do
-> guardado (`campo/insights_supervisor.py`); ver `nexus/torres/campo/CLAUDE.md`, "Os Insights das usinas do supervisor". A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
+> "O Painel do responsável"). A rota ganhou o **só ler** (`?ler=1`): o de hoje, ou `sem_hoje` com o `anterior`, sem
 > nunca pegar a trava nem mandar a IA fazer. E o **Refazer** (`POST .../ia/diagnostico/refazer`, `diagnostico.refazer`;
 > Levi, 29/11/2026: "refaz, mas seja só uma vez"): só o administrador, UMA vez por usina por dia; o de hoje fica como
 > `<usina>.refeito-HHMMSS.json` e a próxima abertura faz o novo (a preço cheio). O prontuário abre o que o Painel pede noutra aba: `?os=` (o card) e `?jan=`
@@ -1189,6 +1224,39 @@ o que é que ele tem que fazer".
 Prova: `tests/test_comando_diagnostico.py` (o JSON e a OS fora do dossiê; um por dia, a trava, o erro de 20 min, a trava
 morta; a rota faz uma vez e a segunda abertura não chama a IA; sem chave fica o parecer; a marca no `neutro`).
 
+### Os ofensores e as regras do que vai em cada lista (25/12/2026; `ofensores.py`, `diagnostico_regras.py`)
+
+Levi, com o Insights da Sarandi na mão: "ele fala muito de dado, só que ele não dá o direcionamento resumido [...] Poderia
+ser assim, a usina está com a meta mês 42%, em PR 80%, por causa disso, principais ofensores. Aí diz o que está parado em
+ocorrências, quais são as tarefas atrasadas, o que de string está fora, o que de tracker está parado".
+
+- **A frase e os ofensores são conta do Nexus, não texto da IA** (`ofensores.calcular`): naquele dia a IA chamou uma string
+  fora de "inversor desligado" e disse "até ontem" com o último dado em 20/12. Vêm prontos na página (não esperam a IA),
+  entram no dossiê numa linha marcada (`OF.MARCA`) e trocam a `situacao` da resposta, para o Painel, a lista do supervisor
+  e o prontuário dizerem o mesmo. Sem performance no mês não há frase (24 das 146 usinas em 25/12): vale a da IA.
+- **São duas frases da mesma leitura** (`_leitura`): a da tela, numa linha (`resumo`), e a inteira (`frase`), com o quanto de
+  sol veio, o PR previsto e a maior perda, que vai para o dossiê e a IA. Mudou uma causa numa, muda na outra.
+- **Como a frase explica a meta contra o PR:** o PR já desconta o sol, a meta não. Meta baixa com PR bom = faltou sol (só se
+  diz com a irradiação medida contra a prevista ATÉ o último dia com leitura); PR baixo = a usina rendeu menos. Sem leitura
+  de irradiação, a frase diz desde quando.
+- **"Agora" é o que segue aberto no mês corrente** (`vigente`): as strings e os trackers que a planilha de novembro, já
+  fechada, deixou "em aberto" contavam como parados hoje (394 trackers na frota; a Sarandi tinha 11, não 12).
+- **As regras das listas** (`diagnostico_regras.aplicar`, depois da IA, na chamada direta e no lote da noite). O `PEDIDO` diz
+  as mesmas; aqui valem mesmo quando o modelo não segue:
+  - **string fora é da Performance** ("não é trabalho do supervisor de campo ficar verificando string"): sem OS de
+    recomposição, "Pendente com outros" com Solicitar à Performance; com a OS aberta, "Tem que fazer: direcionar a equipe";
+  - **ativo com falhas**: a Engenharia já acompanha, só Visualizar ("ele só iria dar um check"); não acompanha, Solicitar à
+    Engenharia;
+  - conferir geração, PR, irradiação ou dado nunca é item do supervisor (09/12/2026, `da_performance`);
+  - o chamado que espera o supervisor é tarefa dele, não do fabricante; a parada que normalizou com a OS fechada não está
+    pendente; a mesma OS não se repete em duas listas.
+- **O Insights guardado antes de uma mudança de regra** é arrumado na abertura do prontuário e regravado, sem chamar a IA
+  (`diagnostico.com_as_regras`, pela `diagnostico_regras.VERSAO`). Mudou uma regra: suba essa `VERSAO`, e não a do
+  diagnóstico, que refaria o dia a preço cheio.
+- Prova: `tests/test_comando_ofensores_25_12.py`, `test_comando_dossie_ofensores_25_12.py`,
+  `test_comando_diagnostico_regras_25_12.py` (as regras foram repassadas sobre os 144 Insights reais de 25/12) e
+  `test_comando_prontuario_topo_25_12.py` (o alto da página e o robô).
+
 ### O prontuário por mês e o Insights do mês fechado (18/11/2026; `nexus/comando/diagnostico_mes.py`)
 
 Levi: "O insights e todo o prontuário deve funcionar por mês! Começando por outubro mas quando eu abrir o prontuário quero
@@ -1196,7 +1264,8 @@ sempre no mês vigente, o que fica pendente do último mês ou dia ainda aparece
 ser do mês atual, o que foi feito no ativo". E, à pergunta se o mês fechado teria diagnóstico da IA: "Sim! Com direito a
 relatório e tudo".
 
-- **O seletor de mês** fica no alto do prontuário (`comando/_meses.html`): do vigente até outubro de 2026
+- **O seletor de mês** é um dos botões da coluna da usina no prontuário (`comando/_meses.html`, um menu desde 25/12/2026; Levi:
+  "Essa parte de mês [...] pode ficar escondido"): do vigente até outubro de 2026
   (`PRIMEIRO_MES`, o 1º mês do banco de performance; `diagnostico_mes.meses`). Sem `mes` no endereço é o vigente, o
   prontuário de sempre, com o diagnóstico do dia. A Central da usina da Usinas 360° usa o mesmo `_prontuario.html` e não
   tem o seletor (a rota dela não manda `meses_sel`).
@@ -1361,7 +1430,7 @@ As duas primeiras entraram; a terceira espera o de-para (abaixo).
   `diagnostico.py`). `dossie.VERSAO = 8`. O "Como ler" diz que a programação é o PLANEJADO (o feito está nas OS) e manda
   comparar a disponibilidade do mês com a garantia do contrato, quando houver.
 - **Programação** (`programacao_da_usina`): o `nexus_programacao · fato_programacao`, a semana corrente e a seguinte
-  (`responsaveis._programacao_recente`, o mesmo leitor da Visão do cliente). Uma linha por tarefa = os blocos do mesmo
+  (`responsaveis._programacao_recente`, o mesmo leitor da Visão do cliente, que lê a aba inteira desde 25/12/2026). Uma linha por tarefa = os blocos do mesmo
   dia, da mesma OS e do mesmo tipo: dia, hora do 1º bloco, tipo, OS, duração somada e o estado (da última carga, de hora
   em hora). O fato não tem nome de pessoa nem o texto da tarefa. **A semana seguinte, medida no banco em 19/11/2026:** o
   PCM a gera na sexta à noite (17:54 a 20:18 nas 8 últimas semanas; em agosto e setembro, quinta à noite), 2,2 dias
@@ -1388,6 +1457,8 @@ As duas primeiras entraram; a terceira espera o de-para (abaixo).
   na seção.
 
 ### O Insights de madrugada, em lote (19/11/2026; `nexus/comando/diagnostico_noite.py`, `torres/comando/noite_laco.py`)
+
+(O teto passou a US$ 30 em 25/12/2026; a noite segue no Haiku mesmo com a pergunta no Sonnet.)
 
 Levi, 19/11/2026: "Madrugada em lote, com teto de US$ 12. O lote só garante a resposta em até 24 h, então comece logo
 depois da meia-noite e, se às 6h ainda faltar alguma usina, gere essas direto. Registre quantas caíram nessa rede de
@@ -1569,7 +1640,7 @@ Prova:
 
 Pedido do Levi, com o Insights do mockup R18 aberto: "vai mostrar o portfólio, a saúde dos portfólios, como é que está
 sendo o cumprimento, como é que está a pontuação, e aí ele conseguir entender o que está acontecendo e fazer perguntas
-para o Haiku 5.5". A 1ª versão (um tabelão de clientes com KPI grande) ele recusou: "eu quero o chat por cima [...] uns
+para o Haiku 5.5" (desde 25/12/2026 quem responde é o Sonnet 5.6, o `IA.padrao`). A 1ª versão (um tabelão de clientes com KPI grande) ele recusou: "eu quero o chat por cima [...] uns
 KPIs gigantes não serve [...] cliente tal, tá ruim por causa disso. Usina tal. Aí vai ter a opção abrir prontuário da
 usina [...] É funil". Por isso a ordem da tela `/t/comando/insights`, de cima para baixo:
 
@@ -1822,6 +1893,11 @@ relatório"). Aqui, a conta:
   h × a usina), conta no PR; senão é falha de coleta, sai do PR e a linha leva `sinal_etm = falha_coleta` (junto com a
   anomalia: `anomalia_etm+falha_coleta`). Detalhe e medida em `nexus/contratos/CLAUDE.md`.
 - **A parada da planilha sem fim** conta até 01/10/2026, quando o COS assume (a Ibirapuã I ficou "aberta" desde 09/01).
+- **A parada digitada duas vezes na planilha** (23/12/2026) conta uma: mesma usina, equipamento, início e OS
+  (`_juntar_repetidas`). Fica a de fim mais tarde, que contém a outra, com a decisão da outra se não tiver a dela; a sem
+  fim cede para a que tem. Eram 49 pares, de 03/2025 a 08/2026, somando as horas duas vezes. Medido com o banco, sem
+  gravar: 16 meses de usina mudam, 6 deles fora dos relatórios emitidos (a disponibilidade sobe até 0,65 ponto); a
+  contagem sai em `rel["tickets"]["repetidas"]`.
 - **O livro:** `kpi_mes.publicar` chama `relatorio_kpi.ler_e_montar` (uns 25 s de leitura, menos de 1 s de conta); as
   linhas dele trocam as de antes mesmo no mês fechado (`mesclar(trocar_sempre=)`), com a meta da Visão gerencial; a
   fonte que não abre (menos de 30 abas, Tickets vazio) não troca nada. Na mesma volta grava o retrato das paradas

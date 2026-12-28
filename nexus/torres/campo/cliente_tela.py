@@ -10,6 +10,7 @@ from datetime import timedelta
 from flask import current_app, redirect, render_template, request, session, url_for  # noqa: F401  (session: o modo do cliente)
 
 from ...campo import disponibilidade_cliente as DC
+from ...campo import inicio_cliente as IC
 from ...campo import responsaveis as campo_resp
 from ...campo import visao
 from ...campo import visao_cliente as VC
@@ -80,56 +81,6 @@ def _fontes(b, uids: set, hoje, mes=None, cliente="") -> tuple[dict, dict]:
     return fontes, erros
 
 
-# a ordem da legenda do mapa: a pior primeiro
-_TONS_DO_MAPA = ("critico", "alerta", "ok", "neutro")
-
-
-def _fora_do_estado(lat: float, lon: float, uf: str) -> bool:
-    """A coordenada do cadastro cai em outro estado, longe da divisa do dela? (22/12/2026: a Goytacazes 1, do RJ, tem uma
-    coordenada do Ceará; 1 de 175 usinas.) Sem o contorno, ou sem o estado no cadastro, não há como dizer: não."""
-    from ...performance.clima import mapa as ME
-    from ...campo.equipe import situacao as SI
-    achada = SI.uf_do_ponto(lat, lon)
-    if not uf or achada in (None, uf):
-        return False
-    dela = next((e for e in ME.estados() if e.sigla == uf), None)
-    return dela is not None and min(SI.km_da_borda(lon, lat, p) for p in dela.poligonos) > SI.FOLGA_UF_KM
-
-
-def _mapa(linhas: list[dict]) -> dict | None:
-    """O mapa das usinas do cliente (22/12/2026): {"pontos", "legenda", "fora"}, ou None sem nenhuma posição. O ponto leva
-    a posição já no plano do desenho do COS (`cos.mapa.plano`, uma casa), nunca a latitude e a longitude; a usina sem
-    coordenada no cadastro, ou com a de outro estado, vai em `fora`, pelo nome, para a tela dizer que ela falta no desenho
-    e não na carteira."""
-    from ...cos import mapa as MC
-    from ...campo import mapa_responsaveis as MR
-    try:
-        onde, _erro = MR.coordenadas()
-    except Exception as e:      # noqa: BLE001 — sem as posições o Comando abre sem o mapa
-        _log.warning("mapa do cliente: sem as posições (%s)", type(e).__name__)
-        onde = {}
-    pontos, fora, rotulos = [], [], {}
-    for x in linhas:
-        c = onde.get(str(x["usina_id"]))
-        if c and _fora_do_estado(*c[:3]):
-            _log.warning("mapa do cliente: a coordenada da usina %s no cadastro cai fora do estado dela", x["usina_id"])
-            c = None
-        if not c:
-            fora.append(x["usina"])
-            continue
-        px, py = MC.plano(c[0], c[1])
-        st = x["status"]
-        rotulos.setdefault(st["tom"], []).append(st["rotulo"])
-        perf = f"{x['perf']['pct']:.1f}%".replace(".", ",") if x.get("perf") else ""
-        pontos.append({"id": x["usina_id"], "n": x["usina"], "uf": c[2], "x": px, "y": py, "tom": st["tom"],
-                       "st": st["rotulo"], "perf": perf})
-    if not pontos:
-        return None
-    legenda = [(t, " ou ".join(r if i == 0 else r[:1].lower() + r[1:] for i, r in enumerate(dict.fromkeys(rotulos[t]))))
-               for t in _TONS_DO_MAPA if t in rotulos]
-    return {"pontos": pontos, "legenda": legenda, "fora": sorted(fora)}
-
-
 @bp.route("/cliente")
 def cliente():
     """A Visão do cliente: a escolha do cliente e, com um escolhido, os 5 números e a tabela das usinas dele."""
@@ -164,10 +115,7 @@ def cliente():
     mes_outro = bool(mes and mes != visao._agora().date().replace(day=1))
     if cid:
         hoje = visao._agora().date()
-        usinas = grupos[cid]
-        if mes_outro:
-            met, _info = campo_resp.metas(campo_resp.Nomes(b), mes.year * 100 + mes.month)
-            usinas = [dict(u, meta=met.get(u["usina_id"]) or {}) for u in usinas]
+        usinas = IC.com_meta_do_mes(b, grupos[cid], mes)
         fontes, erros = _fontes(b, {u["usina_id"] for u in usinas}, hoje, mes, b.nome_cliente.get(cid) or "")
         ts = fontes.get("tempo_real_ts") or ""
         sintese = VC.montar(usinas, fontes["tempo_real"], fontes["chamados"], fontes["os"], fontes["visitas"], hoje,
@@ -182,8 +130,31 @@ def cliente():
                            erro_visao=erro_visao, lido_tr=ts, fontes_nome=FONTES_NOME, sel=sel,
                            modo_cliente=modo_cliente, saudacao=_saudacao(), mes_outro=mes_outro,
                            cheq=(fontes.get("chamados_eq") if cid else None),
-                           mapa=_mapa(sintese["linhas"] + sintese["normais"]) if sintese else None,
                            mes_nome=setor_telas.nome_do_mes(mes) if mes else "")
+
+
+@bp.route("/cliente/inicio")
+def cliente_inicio():
+    """O que o Início do cliente mostra (23/12/2026, `campo/inicio_cliente.py`): a página abre na hora em `/` e busca isto,
+    com o logo da Grid cobrindo a espera. Só do cliente da sessão, e só com o Comando liberado (o portão)."""
+    from flask import abort, jsonify
+    from ...auth import setor_telas
+    if not setor_telas.visao_de_cliente():
+        abort(403)
+    d = IC.ler(current_app._get_current_object(), D._id(setor_telas.cliente_da_sessao()), setor_telas.mes_do_cliente(),
+               setor_telas.acesso()["telas"])
+    resp = jsonify(d)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+def pagina_do_inicio():
+    """O Início do cliente (`casca.inicio` chama quando a sessão é de cliente): a moldura, os cartões das telas dele e, se
+    houver, a última cópia dos números. Não lê fonte nenhuma."""
+    from ...auth import setor_telas
+    cid = D._id(setor_telas.cliente_da_sessao())
+    dados = IC.guardado(current_app._get_current_object(), cid, setor_telas.mes_do_cliente(), setor_telas.acesso()["telas"])
+    return render_template("campo/inicio_cliente.html", saudacao=_saudacao(), dados=dados, cid=cid)
 
 
 @bp.route("/chamados")

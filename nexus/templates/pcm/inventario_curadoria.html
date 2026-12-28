@@ -298,25 +298,10 @@
 </section>
 {% endif %}
 {% if pode %}
-{# a caixa da foto (30/10/2026): uma só para a página; o <img> nasce sem src, e a foto inteira só é pedida ao abrir #}
-<dialog class="cu-caixa" id="cu-caixa" aria-labelledby="cu-caixa-legenda">
-  <div class="cu-caixa-in">
-    <figure class="cu-caixa-fig">
-      <img class="cu-caixa-img" id="cu-caixa-img" alt="">
-      <figcaption class="cu-caixa-legenda" id="cu-caixa-legenda"></figcaption>
-    </figure>
-    <div class="cu-caixa-acoes">
-      <button type="button" class="cu-caixa-bt" data-cu-anterior aria-label="Foto anterior do mesmo achado">Anterior</button>
-      <span class="cu-caixa-conta" id="cu-caixa-conta" aria-live="polite"></span>
-      <button type="button" class="cu-caixa-bt" data-cu-proxima aria-label="Próxima foto do mesmo achado">Próxima</button>
-      <button type="button" class="cu-caixa-bt" data-cu-fechar aria-label="Fechar a foto" autofocus>Fechar</button>
-    </div>
-  </div>
-</dialog>
+{% with da_mesma = "do mesmo achado" %}{% include "pcm/_foto_caixa.html" %}{% endwith %}
 {% endif %}
 </div>
 <script src="{{ url_for('static', filename='pcm-ponte-inventario.js') }}"></script>
 {% if pendentes %}<script src="{{ url_for('static', filename='filtro-local.js') }}"></script>{% endif %}
 {% if pode and com_pessoa and pendentes %}<script src="{{ url_for('static', filename='pcm-curadoria-grupos.js') }}"></script>{% endif %}
-{% if pode %}<script src="{{ url_for('static', filename='pcm-fotos.js') }}"></script>{% endif %}
 {% endblock %}

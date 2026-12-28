@@ -76,7 +76,7 @@ def test_o_topo_sem_os_numeros_grandes_e_a_fonte_no_ponto_de_exclamacao(app, ban
     assert "data-tu-numeros" not in html and "cn-frescor" not in html
     caixa = html.split('class="gc-explica-caixa"')[1].split("</section>")[0]
     assert "lido às" in caixa and "Cadastro, rondas e decisões do banco" in caixa
-    assert "data-fl-chip" in html                                         # os pequenos ficam
+    assert 'id="f-situacao"' in html and "data-fl-chip" not in html         # a situação é um campo da barra (23/12/2026)
     assert "<th>Em campo (30 dias)</th>" not in html                      # saiu da tabela; fica no detalhe da usina
     assert "<dt>Em campo (30 dias)</dt>" in html
 
@@ -94,7 +94,7 @@ def test_a_aba_historico_tem_todas_as_decisoes_e_os_filtros(app, banco, logado):
     A.decidir(app.config, usina_id=1, usina_fracttal=F1, pessoa_id=10, pessoa_hmac=_h("t10@exemplo.test"),
               na_usina=False, usuario={"email": "pcm.teste@exemplo.test", "nome": "Pcm Teste"})
     html = logado.get(ROTA + "?ver=historico").get_data(as_text=True)
-    assert 'aria-current="page">Histórico' in html
+    assert 'aria-current="page">Logs' in html                               # o nome da aba desde 23/12/2026
     assert 'data-fo' in html and 'name="acao"' in html and 'name="usina"' in html and 'name="tecnico"' in html
     linhas = html.split('id="tu-hist"')[1].split("</table>")[0]
     assert linhas.count('class="tu-h-linha"') == 3

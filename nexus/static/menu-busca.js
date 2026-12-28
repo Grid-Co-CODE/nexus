@@ -72,7 +72,7 @@
   var conta = document.getElementById("menu-busca-conta");
   var limpa = caixa.querySelector(".menu-busca-limpa");
   var nada = menu.querySelector(".menu-busca-nada");
-  var inicio = menu.querySelector(".item-inicio");
+  var inicio = menu.querySelector(".item-inicio"), pocket = menu.querySelector(".item-pocket");     // o Pocket só existe no celular
 
   // o índice começa com os nomes que a página já tem; a pergunta e as telas de dentro chegam do /t/menu/busca
   var torres = [].map.call(menu.querySelectorAll(".torre"), function (d) {
@@ -81,7 +81,8 @@
       var a = li.querySelector("a");
       return {li: li, a: a, nome: a.textContent.trim(), pergunta: "", dentro: false};
     });
-    return {d: d, span: span, nome: span ? span.textContent.trim() : "", telas: telas};
+    // a torre com capa (23/12/2026, o OS Creator): o nome dela é um link, e é ele que o Enter abre
+    return {d: d, span: span, nome: span ? span.textContent.trim() : "", telas: telas, capa: d.querySelector(".torre-capa")};
   });
 
   // a pergunta de cada tela e as telas que abrem por dentro de outra (só as que a pessoa abre), pedidas uma vez, quando
@@ -141,12 +142,15 @@
   var doTrilho = false;    // a busca abriu o trilho recolhido: volta a recolher quando acabar
 
   function abrirDoTrilho() {
+    // na barra de ícones (23/12/2026) a busca mostra o menu como a lista de sempre, enquanto se busca (barra-icones.css)
+    if (raiz.dataset.barra === "icones") menu.classList.add("menu-procura");
     if (raiz.classList.contains("menu-recolhido") && window.innerWidth > 820) {
       raiz.classList.remove("menu-recolhido");
       doTrilho = true;
     }
   }
   function voltarAoTrilho() {
+    if (!campo.value.trim()) menu.classList.remove("menu-procura");
     if (doTrilho && !campo.value.trim()) { raiz.classList.add("menu-recolhido"); doTrilho = false; }
   }
 
@@ -158,6 +162,7 @@
       t.telas.forEach(function (s) { s.li.hidden = s.dentro; s.a.textContent = s.nome; });
     });
     if (inicio) inicio.hidden = false;
+    if (pocket) pocket.hidden = false;
     nada.hidden = true;
     conta.hidden = true;
     limpa.hidden = true;
@@ -185,10 +190,12 @@
       // a de dentro achada traz a de fora junto, sem destaque, para se ver onde ela abre
       var mostra = achou.map(function (x) { return x > 0; });
       t.telas.forEach(function (s, i) { if (achou[i] && s.dentro) mostra[t.telas.indexOf(s.fora)] = true; });
-      var alguma = mostra.some(Boolean);
+      var pelaCapa = t.capa && achar(ps, t.nome, "", "", "");
+      var alguma = mostra.some(Boolean) || !!pelaCapa;
       t.d.hidden = !alguma;
       if (!alguma) return;
       nAreas++;
+      if (pelaCapa) nTelas++;
       t.d.open = true;
       if (t.span) realcar(t.span, t.nome, ps);
       t.telas.forEach(function (s, i) {
@@ -205,7 +212,8 @@
       });
     });
     if (inicio) inicio.hidden = !ps.every(function (p) { return "inicio".indexOf(p) >= 0; });
-    nada.hidden = nTelas > 0 || (inicio && !inicio.hidden);
+    if (pocket) pocket.hidden = !ps.every(function (p) { return "nexus pocket celular".indexOf(p) >= 0; });
+    nada.hidden = nTelas > 0 || (inicio && !inicio.hidden) || !!(pocket && pocket.offsetParent);
     // com o pedido no caminho, o "nenhuma" ainda pode mudar (a palavra pode estar na pergunta): espera a resposta
     nada.textContent = pedido && !chegou ? "Procurando…"
       : "Nenhuma tela com “" + q + "”. Tente outra palavra ou só o começo dela.";
@@ -214,7 +222,7 @@
   }
 
   function aVista() {
-    return [].filter.call(menu.querySelectorAll(".item-inicio, .torre:not([hidden]) li:not([hidden]) a"),
+    return [].filter.call(menu.querySelectorAll(".item-inicio, .torre:not([hidden]) .torre-capa, .torre:not([hidden]) li:not([hidden]) a"),
                           function (a) { return !a.hidden && a.offsetParent !== null; });
   }
 

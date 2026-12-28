@@ -46,31 +46,6 @@
 .cn-numeros .v{display:block;font:600 27px/32px var(--font-sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:4px}
 .cn-numeros .v.ruim{color:var(--critico)}
 .cn-numeros .d{font-size:12px;color:var(--mudo)}
-/* o total com a composição, na Central de atenção (12/11/2026, a revisão de desenho): no lugar de quatro números do
-   mesmo peso, o total grande e a barra dos motivos que o somam, com a legenda; tudo segue sendo filtro da tabela */
-.cn-comp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 32px;align-items:center;margin-top:18px;padding:16px 20px;
-  background:var(--superficie-2);border:1px solid var(--linha);border-radius:var(--raio-md)}
-.cn-comp-total{display:flex;align-items:baseline;gap:12px;color:inherit;text-decoration:none}
-.cn-comp-total .v{font:600 40px/1 var(--font-sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.cn-comp-total .v.ruim{color:var(--critico)}
-.cn-comp-total .d{max-width:14ch;font-size:13px;line-height:1.3;color:var(--tinta-2)}
-.cn-comp-total:hover .d,.cn-comp-total[aria-current="page"] .d{color:var(--tinta)}
-.cn-comp-partes{display:grid;gap:10px;min-width:0}
-.cn-comp-barra{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}
-.cn-comp-seg{min-width:3px}
-.cn-comp-seg--nunca{background:var(--critico)}
-.cn-comp-seg--sem_ronda{background:var(--critico-a45)}
-.cn-comp-seg--longa_pendente{background:var(--alerta-a35)}
-.cn-comp-leg{display:flex;flex-wrap:wrap;gap:6px 28px}
-.cn-comp-parte{display:inline-flex;align-items:baseline;gap:8px;padding:2px 0;color:var(--tinta-2);text-decoration:none;font-size:13.5px;
-  border-bottom:2px solid transparent}
-.cn-comp-parte > i{align-self:center;width:10px;height:10px;border-radius:3px;flex:none}
-.cn-comp-parte b{font:600 17px/1 var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
-.cn-comp-parte small{margin-left:6px;font-size:12px;color:var(--mudo)}
-.cn-comp-parte:hover{color:var(--tinta)}
-.cn-comp-parte--sel{border-bottom-color:var(--verde);color:var(--tinta)}
-.cn-comp-total:focus-visible,.cn-comp-parte:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:var(--raio-controle)}
-@media (max-width:640px){.cn-comp{grid-template-columns:minmax(0,1fr)}}
 
 .cn-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .cn-chips a{font:600 12px/16px var(--font-sans);padding:6px 12px;border-radius:999px;border:1px solid var(--linha-forte);
@@ -86,6 +61,19 @@
 
 .cn-tab{overflow-x:auto;border:1px solid var(--linha);border-radius:var(--raio-md);margin-top:10px;background:var(--superficie)}
 .cn-tab table{width:100%;border-collapse:collapse;font:400 13px/1.5 var(--font-sans);color:var(--tinta);min-width:980px}
+/* a tabela larga que no celular vira um cartão por linha (25/12/2026): só a 1ª coluna aparecia, sem sinal do resto. O
+   `data-rot` da célula é o rótulo dela, que o cabeçalho escondido deixou de dizer */
+@media (max-width:820px){
+  .cn-tab--cartao table{min-width:0}
+  .cn-tab--cartao thead{display:none}
+  .cn-tab--cartao :is(table,tbody,tr,td){display:block}
+  .cn-tab--cartao tbody tr{padding:14px;border-bottom:1px solid var(--linha)}
+  .cn-tab--cartao tbody tr:last-child{border-bottom:0}
+  .cn-tab.cn-tab--cartao td{width:auto;min-width:0;max-width:none;padding:0;border:0;text-align:left;white-space:normal}
+  .cn-tab--cartao td + td{margin-top:8px}
+  .cn-tab--cartao td > *{align-items:flex-start;text-align:left}
+  .cn-tab--cartao td[data-rot]::before{content:attr(data-rot) ": ";color:var(--mudo)}
+}
 .cn-tab th{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);text-align:center;
   padding:11px 14px;background:var(--superficie-2);border-bottom:1px solid var(--linha);white-space:nowrap}
 .cn-tab td{padding:12px 14px;border-bottom:1px solid var(--linha);vertical-align:middle;text-align:center}
@@ -270,9 +258,6 @@ table.cn-expande tr.cn-linha[aria-expanded="true"] td{background:var(--superfici
 /* cartão inteiro clicável (abre a tabela da equipe) e a faixa que diz de quem é a tabela */
 .cn-clicavel{cursor:pointer}
 .cn-clicavel:hover{background:var(--superficie-2);border-color:var(--verde)}
-.cn-faixa-equipe{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;margin-top:16px;padding:12px 16px;
-  border:1px solid var(--linha);border-left:4px solid var(--verde);border-radius:var(--raio-md);background:var(--superficie);font-size:13px}
-.cn-faixa-equipe > b{font:700 16px/1.2 var(--font-display)}
 /* a assinatura do técnico ao lado dos dados da PT (vem do Fracttal pelo login de quem olha) */
 .cn-pt-corpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);gap:18px;align-items:start}
 @media (max-width:700px){.cn-pt-corpo{grid-template-columns:minmax(0,1fr)}}
@@ -437,13 +422,20 @@ tr.cn-fotos-linha td{background:var(--superficie-2);text-align:left;padding:12px
 .cn-foto-resp{position:absolute;left:4px;bottom:4px;padding:1px 6px;border-radius:5px;font:700 11px var(--font-sans);
   color:var(--foto-tinta);background:var(--foto-etiqueta)}
 .cn-fotos-msg{margin:0}
-.cn-caixa-foto{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:12px;
-  background:var(--foto-veu);padding:24px}
+/* a foto usa a tela inteira, acima da barra lateral da ronda (z 60; até 23/12/2026 a barra cobria o lado direito dela),
+   e o zoom é o do anexo do OS Creator (foto-zoom.js) */
+.cn-caixa-foto{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;gap:10px;background:var(--foto-veu);padding:16px}
 .cn-caixa-foto[hidden]{display:none}
-.cn-caixa-foto figure{margin:0;display:grid;gap:8px;justify-items:center;max-width:min(1100px,88vw)}
-.cn-caixa-foto img{max-width:100%;max-height:80vh;border-radius:8px;object-fit:contain}
-.cn-caixa-foto figcaption{color:var(--foto-legenda);font:13px var(--font-sans);text-align:center}
-.cn-caixa-foto button{background:transparent;border:1px solid var(--foto-borda);color:var(--foto-tinta);border-radius:8px;
+.cn-caixa-palco{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none}
+.cn-caixa-foto img{max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;cursor:zoom-in;user-select:none}
+.cn-caixa-palco.perto img{cursor:zoom-out;border-radius:0}.cn-caixa-palco.arrastando img{cursor:grabbing}
+.cn-caixa-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 20px}
+.cn-caixa-leg{margin:0;color:var(--foto-legenda);font:13px var(--font-sans);text-align:center}
+.cn-caixa-zoom{display:inline-flex;gap:6px}
+.cn-caixa-foto .cn-caixa-zoom button{height:38px}.cn-caixa-foto .cn-caixa-zoom [data-z="ajustar"]{width:68px;font-size:13px;font-variant-numeric:tabular-nums}
+.cn-caixa-foto button:disabled{opacity:.4;cursor:default}
+.cn-caixa-ant,.cn-caixa-prox{position:absolute;top:calc(50% - 46px)}.cn-caixa-ant{left:16px}.cn-caixa-prox{right:16px}
+.cn-caixa-foto button{background:var(--foto-etiqueta);border:1px solid var(--foto-borda);color:var(--foto-tinta);border-radius:8px;
   font:600 22px/1 var(--font-sans);width:44px;height:44px;cursor:pointer}
 .cn-caixa-foto button:hover{border-color:var(--foto-borda-hover)}
 .cn-caixa-fechar{position:absolute;top:16px;right:16px}
@@ -597,45 +589,16 @@ th[aria-sort="descending"] .cn-ordem::after{content:"▼";opacity:1;color:var(--
 .pt-motivo{flex:1 1 320px;min-width:220px}
 .pt-det-nota{margin:0;font-size:12.5px}
 
-/* O kanban do Responsável O&M (Central de atenção, 12/10/2026): três colunas de status (nunca teve ronda, pendente, feita);
-   o status sai da ronda, não se arrasta; o cartão leva ao histórico de rondas da usina */
-.cn-kb-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px}
-.cn-kb-cab > div{display:grid;gap:2px}
-.cn-kb-cab b{font:700 20px/1.25 var(--font-display);color:var(--tinta)}
-.cn-kb-cab .mudo{font-size:12px}
-.cn-kanban{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
-.cn-kb-col{display:grid;gap:10px;padding:12px;background:var(--superficie-2);border:1px solid var(--linha);
-  border-top:3px solid var(--linha-forte);border-radius:var(--raio-md)}
-.cn-kb-col--critico{border-top-color:var(--critico-cheio)}
-.cn-kb-col--alerta{border-top-color:var(--alerta-cheio)}
-.cn-kb-col--ok{border-top-color:var(--ok-cheio)}
-.cn-kb-col h2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px;
-  font:600 13px/18px var(--font-sans)}
-.cn-kb-col h2 b{font-variant-numeric:tabular-nums;color:var(--tinta)}
-.cn-kb-card{display:grid;gap:3px;padding:10px 12px;background:var(--superficie);border:1px solid var(--linha);
-  border-radius:var(--raio-md);color:inherit;text-decoration:none}
-.cn-kb-card:hover,.cn-kb-card:focus-visible{border-color:var(--verde);outline:none}
-.cn-kb-card b{font:600 14px/1.3 var(--font-sans);color:var(--tinta)}
-.cn-kb-card .kb-sub{font-size:12px;color:var(--mudo)}
-.cn-kb-card .kb-st{font:600 12px/16px var(--font-sans)}
-.cn-kb-vazio{margin:0;font-size:12px}
-@media (max-width:900px){.cn-kanban{grid-template-columns:1fr}}
-
 /* Visão do responsável (12/10/2026, Levi: "onde ele deve focar, no que ele deve deixar"; protótipo aprovado: "aposte em
    um formato reduzido que quando eu expanda aparece mais informações / Separe a visão em dois blocos"): os cartões dos
    responsáveis com a triagem de cada bloco e, com um escolhido, Performance e Acompanhamento lado a lado, cada usina
    numa linha que abre o detalhe */
-.cr-triagem{display:flex;height:6px;border-radius:999px;overflow:hidden;background:var(--superficie-3)}
-.cr-triagem .c{background:var(--critico-cheio)}
-.cr-triagem .a{background:var(--alerta-cheio)}
-.cr-triagem .o{background:var(--ok-cheio)}
 /* os dois blocos (o de Acompanhamento é mais largo: quatro colunas contra três) */
 
 /* empilham abaixo de 1500 px (era 1180 até 18/10/2026): com a coluna Limpeza, lado a lado, o nome da usina no
    Acompanhamento ficava com 74 px a 1366 px e 109 px a 1440 px ("Assis Chateaubriand" invadia a ronda); a 1536 px
    (o 1920 com zoom de 125%), lado a lado, ele tem ~170 px */
 
-.cr-g{display:grid;align-items:center;gap:10px}
 
 /* 18/10/2026: a Limpeza entra no Acompanhamento (as colunas apertam um pouco para o nome da usina caber a 1366 px) */
 
@@ -644,8 +607,6 @@ th[aria-sort="descending"] .cn-ordem::after{content:"▼";opacity:1;color:var(--
 /* até 1180 px (os blocos empilham): sem "Vencem" e "Zeladoria" na linha, que ficam no detalhe; com as seis, o nome da
    usina ficava com ~60 px a 1024 px (prova de 18/10/2026) */
 
-.cr-limite{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12.5px;color:var(--mudo)}
-.cr-limite input{width:72px}
 /* a faixa "Parada agora": as OS de parada abertas nas usinas do filtro, acima dos blocos */
 .cr-parada{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-top:16px;padding:10px 16px;font-size:13px;
   border:1px solid var(--critico-a35);border-left:4px solid var(--critico);border-radius:var(--raio-md);
@@ -667,52 +628,77 @@ details.cr-parada[open] .cr-parada-ver{display:none}
 .cr-parada-lista li{padding:7px 0;border-top:1px solid var(--linha);min-width:0}
 .cr-parada-lista li b{color:var(--tinta);font-weight:600}
 
-/* ── o quadro comparativo da Visão do responsável > Por responsável (12/11/2026, a revisão de desenho; Levi, vendo a
-   prévia: "Segue pai"). Eram 8 cartões com 20 números do mesmo peso cada, a borda vermelha em todos e a legenda das
-   cores escrita 24 vezes. Agora uma linha por pessoa: o "Focar primeiro" ao lado do nome, as três frentes em coluna
-   (a barra diz quantas usinas em cada nível e um número diz o principal), o rótulo uma vez no cabeçalho, e em vermelho
-   só o que a régua de sempre já pinta de crítico. No celular cada linha vira um bloco */
-.cr-quadro-leg{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 16px;margin:18px 0 0;font-size:13px;color:var(--tinta-2)}
-.cr-quadro-leg i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;vertical-align:-1px}
-.cr-quadro-leg .c{background:var(--critico)}
-.cr-quadro-leg .a{background:var(--alerta-a35)}
-.cr-quadro-leg .o{background:var(--linha-forte)}
-.cr-quadro{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:10px;font-variant-numeric:tabular-nums}
-.cr-quadro col.q1{width:17%}
-.cr-quadro col.q2{width:23%}
-.cr-quadro col.q6{width:34px}
-.cr-quadro thead th{padding:0 10px 10px;border-bottom:1px solid var(--linha-forte);text-align:left;vertical-align:bottom;
-  font:600 13px/1.25 var(--font-sans);color:var(--tinta)}
-.cr-quadro thead th small{display:block;font:400 12px/1.3 var(--font-sans);color:var(--mudo)}
-.cr-qlin{position:relative}
-.cr-qlin > *{padding:13px 10px;border-bottom:1px solid var(--linha);vertical-align:top;text-align:left;font-weight:400}
-.cr-qlin > th,.cr-qlin > .cr-qfoco,.cr-qlin > .cr-qir{vertical-align:middle}
-.cr-qlin:hover > *{background:var(--superficie)}
-.cr-qquem{display:block;font:600 15.5px/1.25 var(--font-sans);color:var(--tinta);text-decoration:none;overflow-wrap:anywhere}
-.cr-qquem::after{content:"";position:absolute;inset:0}          /* a linha inteira abre as usinas da pessoa */
-.cr-qquem:focus-visible{outline:none}
-.cr-qquem:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px;border-radius:var(--raio-controle)}
-.cr-qlin th small{font-size:12.5px;color:var(--mudo)}
-.cr-qfoco{font-size:14px;color:var(--tinta)}
-.cr-qf{display:grid;grid-template-columns:minmax(80px,1fr) auto;gap:7px 12px;align-items:center;min-width:0}
-.cr-qbar{display:flex;gap:2px;height:20px;border-radius:5px;overflow:hidden;min-width:0}
-.cr-qbar span{display:flex;align-items:center;justify-content:center;min-width:3px;font:600 12px/1 var(--font-mono)}
-.cr-qbar .c{background:var(--critico);color:var(--fundo)}
-.cr-qbar .a{background:var(--alerta-suave);color:var(--alerta)}
-.cr-qbar .o{background:var(--linha);color:var(--mudo)}
-.cr-qnum{font:600 15px/1 var(--font-mono);text-align:right;white-space:nowrap}          /* a cor é a da régua (cn-t-*) */
-.cr-qfora{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
-.cr-qfora span{padding:4px 6px;border-radius:5px;background:var(--critico-suave);color:var(--critico);font:500 11.5px/1 var(--font-sans)}
-.cr-qir{color:var(--mudo);text-align:right;font-size:16px}
+/* ── a tabela de todos os responsáveis (23/12/2026, o esboço aprovado pelo Levi: "agora sim"). A de antes, com a barra da
+   triagem, ele achou feia: "o amarelo tá meio opaco [...] um cinza do nada [...] um monte de número". Cada área é um bloco
+   separado do outro, com a faixa e o fundo da cor dela no alto ("bota um destaque maior entre as áreas [...] se eu não
+   tivesse lido com bastante atenção, eu não perceberia"); sem ícone e com a ponta quase reta, a pedido dele. As cores das
+   áreas não são as do semáforo, que seguem só no número que pede ação. */
+.rs,.cr-gr{--rs-perf:var(--serie-ghi);--rs-acomp:var(--serie-goes);--rs-manut:var(--serie-poari);--rs-ponta:var(--raio-tag)}
+.rs [aria-busy="true"]{opacity:.55}
+.rs-lista{margin-top:12px}
+.rs-t{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:14px;font-variant-numeric:tabular-nums}
+.rs-t col.n{width:158px}.rs-t col.u{width:66px}.rs-t col.v{width:11px}.rs-t col.m{width:18%}.rs-t col.mn{width:140px}.rs-t col.t{width:88px}.rs-t col.s{width:30px}
+.rs-t :is(th,td):not(.vao){background:var(--superficie)}
+.rs-t .vao{padding:0;border:0}
+.rs-t .ini{border-left:1px solid var(--linha)}.rs-t .fim{border-right:1px solid var(--linha)}
+.rs-g :not(.vao){height:38px;padding:0 6px;border-top:3px solid var(--linha-forte);border-radius:var(--rs-ponta) var(--rs-ponta) 0 0;color:var(--tinta);
+  font:700 14.5px/1 var(--font-sans);text-align:center;white-space:nowrap}
+.rs-g .vao{height:auto}
+.rs-t .rs-g .a-perf{border-top-color:var(--rs-perf);background:color-mix(in srgb,var(--rs-perf) 20%,var(--superficie))}
+.rs-t .rs-g .a-acomp{border-top-color:var(--rs-acomp);background:color-mix(in srgb,var(--rs-acomp) 20%,var(--superficie))}
+.rs-t .rs-g .a-manut{border-top-color:var(--rs-manut);background:color-mix(in srgb,var(--rs-manut) 22%,var(--superficie))}
+.rs-t .rs-g .a-tot{border-top-color:var(--tinta-2)}
+.rs-h th{height:40px;padding:0 2px;color:var(--tinta-2);font:600 11.5px/1.25 var(--font-sans);text-align:center}
+.rs-h .cn-ordem{justify-content:center;font:inherit;letter-spacing:0;text-align:center;text-transform:none;white-space:normal}
+.rs-h th:not([aria-sort]) .cn-ordem::after{content:none}
+.rs-t tbody :where(th,td):where(:not(.vao)){height:46px;padding:0 6px;border-top:1px solid var(--linha);color:var(--tinta);font-weight:400;text-align:center}
+.rs-t tbody tr:last-child :where(th,td):where(:not(.vao)){border-bottom:1px solid var(--linha)}
+.rs-t tbody tr:last-child .ini{border-bottom-left-radius:var(--rs-ponta)}.rs-t tbody tr:last-child .fim{border-bottom-right-radius:var(--rs-ponta)}
+.rs-t tbody tr{position:relative}
+.rs-t tbody tr:hover :is(th,td):not(.vao){background:var(--superficie-2)}
+.rs-h th:first-child,.rs-t tbody .nome{padding:0 0 0 16px;text-align:left}
+.rs-t tbody .nome{overflow:hidden;font-size:15px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.rs-nome{color:inherit;text-decoration:none}
+.rs-nome::after{content:"";position:absolute;inset:0}          /* a linha inteira abre o Painel da pessoa */
+.rs-nome:focus-visible{outline:none}
+.rs-nome:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px;border-radius:var(--rs-ponta)}
+.rs-t tbody .us,.rs-t tbody .ir,.rs-t .rs-nada{color:var(--mudo)}
+.rs-t tbody .ir{padding:0;font-size:16px}
+/* o número é um link próprio, por cima do da linha: as usinas daquele número */
+.rs-num{position:relative;z-index:1;display:inline-block;min-width:34px;padding:5px 8px;border:0;border-radius:var(--rs-ponta);background:none;color:inherit;
+  font:inherit;text-align:center;text-decoration:none;cursor:pointer}
+.rs-num:hover{background:var(--superficie-3);text-decoration:underline}
+.rs-num:focus-visible{outline:2px solid var(--foco);outline-offset:-1px}
+.rs-num--critico{color:var(--critico);font-weight:600}
+.rs-t tbody .tot{font-size:16px;font-weight:700}
+/* a meta: a barra vai até 120%, e o traço marca os 100% */
+.rs-meta{display:flex;align-items:center;justify-content:center;gap:12px}
+.rs-meta b{width:58px;font-weight:600;text-align:right}
+.rs-trilho{position:relative;flex:0 1 140px;height:8px;border-radius:4px;background:var(--linha-forte)}
+.rs-trilho i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--ok)}
+.rs-trilho::after{content:"";position:absolute;left:83.33%;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--tinta)}
+.rs-meta--critico i{background:var(--critico)}.rs-meta--critico b{color:var(--critico)}
+.rs-meta--alerta i{background:var(--alerta)}.rs-meta--alerta b{color:var(--alerta)}
+/* as paradas, na janela */
+.cr-modal:has(.rs-paradas){width:min(680px,calc(100vw - 32px))}
+.rs-paradas{margin:0;padding:0;list-style:none;font-size:14px}
+.rs-paradas li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 92px;gap:12px;padding:10px 0;border-top:1px solid var(--linha)}
+.rs-paradas span{color:var(--tinta-2)}.rs-paradas em{font-style:normal;font-variant-numeric:tabular-nums;text-align:right}
 @media (max-width:900px){
-  .cr-quadro,.cr-quadro tbody,.cr-qlin,.cr-qlin > *{display:block}
-  .cr-quadro thead,.cr-quadro colgroup,.cr-qir{display:none}
-  .cr-qlin{padding:14px 0;border-bottom:1px solid var(--linha-forte)}
-  .cr-qlin > *{padding:5px 0;border:0}
-  .cr-qlin > td[data-rot]::before{content:attr(data-rot);display:block;margin-bottom:4px;font-size:12px;color:var(--mudo)}
+  .rs-t,.rs-t tbody{display:block}.rs-t thead,.rs-t colgroup,.rs-t .vao,.rs-t tbody .ir{display:none}
+  .rs-t tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin-bottom:10px;padding:14px;border:1px solid var(--linha);
+    border-radius:var(--raio-md);background:var(--superficie)}
+  .rs-t tbody tr > :where(th,td){display:block;height:auto;padding:0;border:0;font-size:16px;font-weight:600}
+  .rs-t tbody tr > :is(.ini,.fim){border:0}.rs-t tbody tr :is(th,td):not(.vao),.rs-t tbody tr:hover :is(th,td):not(.vao){background:none}
+  .rs-t tbody [data-rot]::before{content:attr(data-rot);display:block;margin-bottom:2px;font:400 11.5px/1.3 var(--font-sans);color:var(--mudo)}
+  .rs-t tbody tr .nome{grid-column:1/3;padding:0;font-size:16.5px}
+  .rs-t tbody tr .us{font-size:13px;font-weight:400;text-align:right;white-space:nowrap}.rs-t .us::after{content:" usinas"}
+  .rs-t tbody tr .meta{grid-column:1/-1}.rs-meta{justify-content:space-between}.rs-trilho{flex:1}
+  .rs-num{min-width:44px;padding:8px}
+  .rs-t tbody tr > .tot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--linha);border-radius:0}
+  .rs-t tbody .tot::before{margin:0;font-size:13px}
+  .rs-paradas li{grid-template-columns:minmax(0,1fr) auto}.rs-paradas span{grid-row:2;grid-column:1/-1}
 }
-.cr-cols{padding:9px 16px;font:700 10px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  border-bottom:1px solid var(--linha)}
 .cr-lin{border-bottom:1px solid var(--linha)}
 .cr-lin > summary{list-style:none;cursor:pointer;padding:8px 16px;min-height:46px}
 .cr-lin > summary::-webkit-details-marker{display:none}
@@ -738,10 +724,6 @@ details.cr-parada[open] .cr-parada-ver{display:none}
    branco, o do botão do navegador); no claro, o texto é o musgo #566610 (o --verde-texto, 5,1:1 no verde-suave) */
 :root[data-tema="claro"] .cr-v--ok{color:var(--verde-texto)}
 .cr-v--neutro{color:var(--mudo)}
-/* na lista da Visão geral, o valor em dia fica sem fundo (12/11/2026, a revisão de desenho: toda célula tinha cor, 13
-   por linha, e o olho não achava o problema): a cor é do crítico e da atenção */
-.cr-gr-lista .cr-v--ok{background:none;color:var(--tinta-2)}
-:root[data-tema="claro"] .cr-gr-lista .cr-v--ok{color:var(--tinta-2)}
 button.cr-v--neutro{background:transparent}
 .cr-seta{color:var(--mudo);font-size:13px}
 .cr-lin[open] .cr-seta{transform:rotate(180deg)}
@@ -971,151 +953,128 @@ tr.rk-linha[aria-expanded="true"] .rk-seta{transform:rotate(180deg)}
 /* com a tabela do Focar, a janela fica mais larga (7 colunas não cabem nos 1.000 px das outras janelas) */
 .cr-modal:has(.cr-rk-j-mat){width:min(1320px,calc(100vw - 32px))}
 
-/* O centro das colunas (Levi, 18/10/2026: "centralize o cabeçalho e todas as colunas exceto Usina"): o cabeçalho e as
-   células `cr-col-*` das tabelas dos blocos e da Visão geral; a Usina (o 1º span, sem `cr-col-`) fica à esquerda */
-.cr-g > [class*="cr-col-"]{justify-self:center;text-align:center}
 
-/* A Visão geral (18/10/2026, Levi: "uma visão onde unifica todas as usinas"): os três blocos de KPI em cima, cada número
-   e cada nível um link que filtra a lista única embaixo (protótipo aprovado) */
-.cr-gr-blocos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:16px}
-.cr-gr-bloco{position:relative;min-width:0;padding:14px 16px 12px;background:var(--superficie);border:1px solid var(--linha);
-  border-radius:var(--raio-md)}
-.cr-gr-bloco--sel{border-color:var(--verde)}
-.cr-gr-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.cr-gr-cab h2{display:flex;align-items:center;gap:8px;margin:0;font:700 17px/1.3 var(--font-sans)}
-.cr-gr-tit{display:inline-flex;align-items:center;gap:8px;color:inherit;text-decoration:none}
-.cr-gr-tit[aria-current]{color:var(--verde)}
-:root[data-tema="claro"] .cr-gr-tit[aria-current]{color:var(--verde-texto)}
-.cr-gr-cab h2 .ph{color:var(--verde)}
-/* o bloco inteiro é o link do nome (Levi, 18/10/2026: "deve ser possível clicar no bloco da performance, manutenção ou
-   acompanhamento inteiro, e não só no título"): o ::after dele cobre o cartão; o que filtra fica por cima */
-.cr-gr-tit::after{content:"";position:absolute;inset:0;border-radius:var(--raio-md)}
+/* A Visão em tabela da Visão do responsável (18/10/2026; no desenho de 25/12/2026, o da tabela de todos: cada área é um
+   bloco separado, com a cor dela na faixa do alto, sem ícone e com a ponta quase reta). O número do grupo mora no alto da
+   coluna dele e filtra a lista; os três cartões de KPI e o mapa saíram. A cor é só do que pede ação. */
+.cn-cab > details.cr-parada{position:relative;flex:0 1 auto;margin:0 0 0 auto}
+.cn-cab > details.cr-parada > summary{padding:8px 14px;font-size:13px}
+.cn-cab > details.cr-parada[open] .cr-parada-ver{display:inline}
+.cn-cab > details.cr-parada > .cr-parada-lista{position:absolute;z-index:30;top:calc(100% + 6px);right:0;box-sizing:border-box;width:min(560px,calc(100vw - 32px));
+  max-height:60vh;overflow:auto;grid-template-columns:minmax(0,1fr);background:var(--superficie);border:1px solid var(--linha-forte);
+  border-radius:var(--raio-md);box-shadow:0 12px 32px var(--sombra)}
+.cn-cab > details.cr-parada .cr-parada-lista li:first-child{border-top:0}
+.cr-gr-barra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px}
+.cr-gr-barra > .cn-filtros{flex:1 0 100%;margin-top:0}
+.cr-gr-barra > .rd-etiquetas{margin-top:0}
+.cr-gr-estado{display:flex;flex-wrap:wrap;gap:6px}
+a.rd-etiqueta{text-decoration:none}
+/* a largura que manda é a da lista, e não a da janela: com o menu aberto ou recolhido sobram uns 160 px a mais ou a menos */
+.cr-gr{margin-top:12px;container:visao-tabela / inline-size}
+.cr-gr-g{display:grid;grid-template-columns:minmax(0,2.85fr) minmax(0,3fr) minmax(0,3.5fr) minmax(0,4.7fr);gap:0 11px}
+.cr-gr-b{min-width:0;box-sizing:border-box;background:var(--superficie);border:solid var(--linha);border-width:0 1px}
+.cr-gr-b--perf{--area:var(--rs-perf)}.cr-gr-b--manut{--area:var(--rs-manut)}.cr-gr-b--acomp{--area:var(--rs-acomp)}
+.cr-gr-cols{display:grid;align-items:center}
+.cr-gr-cols--perf{grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr) minmax(0,.85fr)}
+.cr-gr-cols--manut{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cr-gr-cols--acomp{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cr-gr-cols > *{min-width:0;text-align:center}
+/* o alto de cada bloco: o nome da área (ordena), o "focar" e o "acompanhar" (filtram) e o número de cada coluna (filtra) */
+.cr-gr-cabe{grid-template-rows:auto auto}
+.cr-gr-cabe > .cr-gr-b{display:grid;grid-row:span 2;grid-template-rows:subgrid;border-radius:var(--rs-ponta) var(--rs-ponta) 0 0}
+.cr-gr-cab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-sizing:border-box;padding:6px 6px 4px;border-top:3px solid var(--area);border-radius:var(--rs-ponta) var(--rs-ponta) 0 0;
+  background:color-mix(in srgb,var(--area) 20%,var(--superficie))}
+.cr-gr-cab h2{margin:0;font:700 14px/1.3 var(--font-sans)}
+.cr-gr-tit{color:var(--tinta);text-decoration:none}
+/* a faixa inteira do nome ordena (Levi, 18/10/2026: "clicar no bloco inteiro, e não só no título"); o que filtra fica por cima */
+.cr-gr-tit::after{content:"";position:absolute;inset:0;border-radius:var(--rs-ponta) var(--rs-ponta) 0 0}
+.cr-gr-cab:hover .cr-gr-tit::after{background:color-mix(in srgb,var(--area) 10%,transparent)}
 .cr-gr-tit:focus-visible{outline:0}
-.cr-gr-tit:focus-visible::after{outline:2px solid var(--foco);outline-offset:2px}
-.cr-gr-bloco a.cr-gr-atn,.cr-gr-bloco a.cr-gr-kpi,.cr-gr-bloco a.cr-gr-chip,.cr-gr-limite{position:relative;z-index:1}
-.cr-gr-bloco:not(.cr-gr-bloco--sel):hover{border-color:var(--linha-forte)}
-.cr-gr-atn,.cr-gr-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--linha);
-  border-radius:999px;font:600 12px/16px var(--font-sans);color:var(--tinta);text-decoration:none;white-space:nowrap}
-a.cr-gr-atn:hover,a.cr-gr-chip:hover,a.cr-gr-kpi:hover{border-color:var(--linha-forte)}
-.cr-gr-sel,a.cr-gr-atn.cr-gr-sel,a.cr-gr-chip.cr-gr-sel{border-color:var(--verde);background:var(--verde-suave)}
-.cr-gr-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;margin:14px 0 12px}
-/* o número do bloco sem caixa (12/11/2026, a revisão de desenho: eram 12 caixas dentro de 3 cartões, caixa dentro
-   de caixa): um fio à esquerda marca o lugar, e só o número escolhido como filtro (`cr-gr-sel`) ganha o fundo */
-.cr-gr-kpi{display:block;min-width:0;padding:4px 10px;border-left:2px solid var(--linha);border-radius:0 var(--raio-controle) var(--raio-controle) 0;
-  color:inherit;text-decoration:none}
-a.cr-gr-kpi:hover{border-left-color:var(--verde)}
-.cr-gr-kpi.cr-gr-sel{border-left-color:var(--verde)}
-.cr-gr-kpi .r{display:block;font:700 10px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  overflow-wrap:anywhere}
-.cr-gr-kpi b{display:block;font:700 22px/1.3 var(--font-sans)}
-.cr-gr-kpi small{display:block;color:var(--mudo);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
-.cr-gr-tri{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cr-gr-limite{margin-top:10px}
-.cr-gr-estado{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:18px 0 10px;font-size:13.5px}
-.cr-gr-filtro{display:inline-flex;align-items:center;gap:8px;padding:3px 4px 3px 12px;border:1px solid var(--verde);border-radius:999px;
-  font-weight:600;color:var(--verde)}
-:root[data-tema="claro"] .cr-gr-filtro{color:var(--verde-texto)}
-.cr-gr-limpar{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:999px;background:var(--verde);
-  color:var(--sobre-verde);font-weight:700;text-decoration:none}
-.cr-gr-lista{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);overflow:hidden}
-/* as colunas dividem a largura em frações (Levi, 18/10/2026: "tem um espaço grande para as colunas, deixe mais
-   adaptável"): a Usina tem 160 px no mínimo e duas partes; cada coluna, a sua parte; o valor quebra a linha se precisar */
-.cr-gr-g{grid-template-columns:minmax(160px,2fr) minmax(0,.8fr) minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) 14px;gap:8px}
-.cr-gr-g > [class*="cr-col-"]{min-width:0}
-.cr-gr-g .cr-v{max-width:100%;white-space:normal;line-height:16px;padding:2px 6px}
-.cr-gr-grupos{padding:10px 16px 0;font:700 11px/14px var(--font-sans);color:var(--tinta)}
-.cr-gr-gp{text-align:center;padding-bottom:6px;border-bottom:2px solid var(--linha)}
-.cr-gr-gp--sel{border-bottom-color:var(--verde)}
-/* o bloco destacado (Levi, 18/10/2026: "pegando cabeçalho e célula pegando a área do bloco toda"; na mesma noite, "o verde
-   está muito forte, deixe 1/3 do que está", "tem que ser uma cor só destacando a área inteira", "algo discreto mas que
-   mostre!"): o ::before de cada linha da grade, posto nas colunas do bloco (com o espaço entre elas) e esticado até a
-   borda da linha, POR CIMA da linha que separa as usinas: opaco (o verde a 10% já misturado na superfície), as linhas
-   juntas fazem uma área só, do nome do grupo à última usina. Com o verde fraco, o "em dia" verde continua legível (o
-   porquê do cinza que havia antes, quando o realce era o verde-suave) */
-.cr-gr-lista[data-bloco] .cr-gr-g{position:relative;isolation:isolate}
-.cr-gr-lista[data-bloco] .cr-gr-g::before{content:"";position:absolute;grid-row:1;top:-8px;bottom:-9px;left:-4px;right:-4px;
-  z-index:-1;background:var(--faixa-verde);pointer-events:none}
-.cr-gr-lista[data-bloco] .cr-lin[open] > summary::before{bottom:-8px}
-.cr-gr-lista[data-bloco] .cr-cols::before{top:-9px;bottom:-10px}
-.cr-gr-lista[data-bloco] .cr-gr-grupos::before{top:-10px;bottom:0}
-.cr-gr-lista[data-bloco="perf"] .cr-gr-g::before{grid-column:2 / span 3}
-.cr-gr-lista[data-bloco="manut"] .cr-gr-g::before{grid-column:5 / span 4}
-.cr-gr-lista[data-bloco="acomp"] .cr-gr-g::before{grid-column:9 / span 5}
-.cr-cols .cr-gr-csel{color:var(--tinta)}
-.cr-gr-gp--perf{grid-column:span 3}
-.cr-gr-gp--manut{grid-column:span 4}
-.cr-gr-gp--acomp{grid-column:span 5}
+.cr-gr-tit:focus-visible::after{outline:2px solid var(--foco);outline-offset:-2px}
+.cr-gr-tri{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px;min-width:0}
+.cr-gr-chip{display:inline-flex;align-items:center;gap:5px;padding:2px 5px;border:0;border-radius:var(--rs-ponta);background:none;color:var(--tinta-2);
+  font:500 11.5px/16px var(--font-sans);text-decoration:none;white-space:nowrap}
+button.cr-gr-chip{cursor:pointer}
+.cr-gr-chip:hover{color:var(--tinta);background:var(--superficie-3)}
+.cr-gr-nv{width:7px;height:7px;flex:none;border-radius:50%;background:var(--alerta-cheio)}
+.cr-gr-nv--critico{background:var(--critico-cheio)}
+.cr-gr-kpis{align-items:stretch}
+.cr-gr-kpi{display:flex;flex-direction:column;justify-content:flex-start;padding:8px 3px 7px;color:var(--tinta);text-decoration:none}
+.cr-gr-cabe .r{display:block;min-height:15px;font:600 11.5px/15px var(--font-sans);color:var(--tinta-2);white-space:nowrap}
+.cr-gr-cabe .cr-gr-kpi b,.cr-gr-cabe > .cr-gr-b--usina b{font:700 18px/24px var(--font-sans);font-variant-numeric:tabular-nums}
+.cr-gr-cabe small{color:var(--mudo);font:400 11px/14px var(--font-sans)}
+.cr-gr-cabe > .cr-gr-b--usina{display:flex;flex-direction:column;justify-content:flex-end;padding:0 4px 7px 16px;border-top:3px solid var(--linha-forte)}
+a.cr-gr-kpi:hover{background:var(--superficie-2)}
+.cr-gr-chip.cr-gr-sel{background:var(--superficie-3);color:var(--tinta)}
+.cr-gr-kpi.cr-gr-sel{box-shadow:inset 0 -2px 0 var(--verde)}
+.cr-gr-cabe :is(a,button):focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+/* a linha da usina, nos mesmos blocos */
+.cr-gr-lin{border-bottom:0}
+.cr-gr-lin > summary{min-height:0;padding:0}
+.cr-gr-lin > summary:hover,.cr-gr-lin[open] > summary{background:none}
+.cr-gr-lin > summary > .cr-gr-b{min-height:48px;border-top-width:1px}
+.cr-gr-lin > summary:hover > .cr-gr-b{background:var(--superficie-2)}
+.cr-gr-lin > summary > .cr-u{padding:6px 10px 6px 14px}
+.cr-gr-lin .cr-seta{flex:none;margin-left:auto}
+.cr-gr-lin .cr-u b{display:flex;flex-wrap:wrap;align-items:center;gap:1px 6px}
+.cr-gr-lin .cr-u .cr-tag{margin:0;white-space:nowrap}
+.cr-gr-lin:last-child:not([open]) > summary > .cr-gr-b,.cr-gr-lin:last-child > .cr-gr-det > .cr-gr-b{border-bottom-width:1px;border-radius:0 0 var(--rs-ponta) var(--rs-ponta)}
+.cr-gr-lista .cr-v{max-width:100%;padding:3px 2px;background:none;white-space:normal;font:500 13px/17px var(--font-sans);font-variant-numeric:tabular-nums}
+.cr-gr-lista .cr-v:is(.cr-v--critico,.cr-v--alerta){font-weight:600}
+.cr-gr-lista .cr-v small{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* o valor em dia fica sem cor (12/11/2026, a revisão de desenho: toda célula tinha cor, e o olho não achava o problema) */
+.cr-gr-lista .cr-v--ok{background:none;color:var(--tinta-2)}
+:root[data-tema="claro"] .cr-gr-lista .cr-v--ok{color:var(--tinta-2)}
+/* o bloco destacado (Levi, 18/10/2026: "ao clicar no bloco destaque as colunas daquele bloco", "uma cor só destacando a
+   área inteira", "algo discreto mas que mostre"): a faixa verde no bloco escolhido, do número à última usina */
+.cr-gr-lista[data-bloco="perf"] .cr-gr-b--perf,.cr-gr-lista[data-bloco="manut"] .cr-gr-b--manut,
+.cr-gr-lista[data-bloco="acomp"] .cr-gr-b--acomp{background:var(--faixa-verde)}
 .cr-gr-pill--sel{outline:2px solid var(--verde);outline-offset:1px}
 .cr-gr-pills{display:none}
 .cr-gr-pill{margin-left:0}
 .cr-gr-pill em{font-style:normal;opacity:.75;margin-right:5px}
-.cr-gr-det{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--superficie-2)}
-.cr-gr-det > .cr-det{align-content:start;padding-left:16px;border-right:1px solid var(--linha)}
-.cr-gr-det > .cr-det:last-child{border-right:0}
-/* os títulos do detalhe no centro (Levi, 18/10/2026: "os títulos PERFORMANCE, MANUTENÇÃO E ACOMPANHAMENTO QUERO
-   CENTRALIZADOS") */
-.cr-gr-det h3{margin:8px 0 0;font:700 10.5px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);
-  text-align:center}
-.cr-gr-det .cr-dl{grid-template-columns:minmax(0,1fr)}
-@media (max-width:1180px){
-  .cr-gr-blocos{grid-template-columns:minmax(0,1fr)}
-  .cr-gr-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .cr-gr-det{grid-template-columns:minmax(0,1fr)}
-  .cr-gr-det > .cr-det{border-right:0;border-bottom:1px solid var(--linha)}
+.cr-gr-det > .cr-gr-b{border-top:1px dashed var(--linha)}
+.cr-gr-det > .cr-det{align-content:start;padding:10px 12px 14px;background:var(--superficie)}
+/* os títulos do detalhe no centro (Levi, 18/10/2026); com as colunas à vista, o nome da área já está no alto do bloco */
+.cr-gr-det h3{display:none;margin:0;font:700 10.5px/14px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo);text-align:center}
+.cr-gr-det .cr-dl{grid-template-columns:minmax(0,1fr);gap:3px}
+.cr-gr-det .cr-dl dd{margin-bottom:7px}
+.cr-gr-det .cr-dia-a-dia{margin-left:2px}
+.cr-gr-lista > .cr-vazio{margin-top:10px}
+/* no notebook comum, a letra das colunas encolhe um ponto para os 12 nomes caberem */
+@container visao-tabela (max-width:1100px){
+  .cr-gr-g{grid-template-columns:minmax(0,2.15fr) minmax(0,2.95fr) minmax(0,3.6fr) minmax(0,4.75fr);gap:0 8px}
+  .cr-gr-chip{padding:2px 3px;font-size:11px}
+  .cr-gr-lin > summary > .cr-u{gap:7px;padding:6px 7px 6px 9px}
+  .cr-gr-lin .cr-u b{font-size:13px}
+  .cr-gr-lin .cr-u .cr-tag{padding:1px 5px;font-size:10px}
+  .cr-gr-cabe .r{font-size:10.5px}
+  .cr-gr-lista .cr-v{font-size:12px}
 }
-/* de 1181 a 1366 px (o notebook comum) ficam as colunas principais: Meta e Disp.; Atrasadas, Pausadas e Semana
-   passada; Ronda e PT. PR, OS abertas, Limpeza, Chamados e Extintores vão ao detalhe (revisão de 18/10/2026: com os
-   cartões até 1366, a tela padrão desse notebook não mostrava nenhum número) */
-@media (min-width:1181px) and (max-width:1366px){
-  .cr-gr-g{grid-template-columns:minmax(160px,2fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1.1fr) 14px}
-  .cr-gr-lista .cr-col-pr,.cr-gr-lista .cr-col-os,.cr-gr-lista .cr-col-limpeza,.cr-gr-lista .cr-col-chamados,
-  .cr-gr-lista .cr-col-extintores{display:none}
-  .cr-gr-gp--perf{grid-column:span 2}
-  .cr-gr-gp--manut{grid-column:span 3}
-  .cr-gr-gp--acomp{grid-column:span 2}
-  .cr-gr-lista[data-bloco="perf"] .cr-gr-g::before{grid-column:2 / span 2}
-  .cr-gr-lista[data-bloco="manut"] .cr-gr-g::before{grid-column:4 / span 3}
-  .cr-gr-lista[data-bloco="acomp"] .cr-gr-g::before{grid-column:7 / span 2}
+/* a lista em cartões quando sobram até 900 px para ela (revisão de 18/10/2026: as colunas não cabiam): os números do grupo
+   no alto, um bloco por área, e cada usina com as etiquetas P, M e A e o detalhe */
+@container visao-tabela (max-width:900px){
+  .cr-gr-g{grid-template-columns:minmax(0,1fr)}
+  .cr-gr-cabe{gap:10px}
+  .cr-gr-cabe > .cr-gr-b{display:block;grid-row:auto;border-bottom-width:1px;border-radius:var(--rs-ponta)}
+  .cr-gr-cab{flex-direction:row;justify-content:space-between;min-height:38px;padding:0 10px 0 12px}
+  .cr-gr-cols--acomp{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cr-gr-kpi--so{display:none}
+  .cr-gr-cabe > .cr-gr-b--usina{display:flex;flex-direction:row;align-items:baseline;justify-content:flex-start;gap:6px;order:1;padding:4px 2px 0;border:0;background:none}
+  .cr-gr-cabe > .cr-gr-b--usina .r{display:none}
+  .cr-gr-lin{margin-top:8px}
+  .cr-gr-lin > summary{border:1px solid var(--linha);border-radius:var(--rs-ponta);background:var(--superficie)}
+  .cr-gr-lin > summary:hover,.cr-gr-lin[open] > summary{background:var(--superficie-2)}
+  .cr-gr-lin > summary > .cr-gr-b{border:0;background:none}
+  .cr-gr-lin > summary:hover > .cr-gr-b{background:none}
+  .cr-gr-lin > summary > .cr-gr-cols,.cr-gr-det > .cr-gr-b--usina{display:none}
+  .cr-gr-pills{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+  .cr-gr-det h3{display:block}
 }
-/* a lista em cartões até 1180 px (revisão de 18/10/2026: de 761 a 1260 px as colunas não cabiam, a Usina zerava e a
-   Semana sumia cortada, sem rolagem): a usina, as etiquetas P, M e A e o detalhe */
-@media (max-width:1180px){
-  .cr-gr-grupos,.cr-gr-lista > .cr-cols{display:none}
-  .cr-gr-g{grid-template-columns:minmax(0,1fr) 14px}
-  .cr-gr-g > [class*="cr-col-"]{display:none}
-  .cr-gr-pills{display:flex;flex-wrap:wrap;gap:6px;grid-column:1 / -1;grid-row:2}
-  .cr-gr-lista[data-bloco] .cr-gr-g::before{display:none}
+@media (max-width:640px){
+  .cn-cab > details.cr-parada{margin-left:0;flex:1 1 100%}
+  .cr-gr-cabe .r{white-space:normal}
 }
-@media (max-width:760px){
-  .cr-gr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
-/* O mapa das usinas na Visão geral (18/10/2026, Levi: "Para o mapa podemos usar o IBGE como a performance faz"): o desenho
-   do servidor (o contorno dos estados e o ponto de cada usina) e o resumo da usina clicada ao lado */
-.cr-gr-ver{margin-right:4px}
-.cr-mapa{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
-.cr-mapa-quadro{min-width:0;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:8px}
-.cr-mapa-svg{display:block;width:100%;height:auto;max-height:72vh}
-.cr-mapa-ufs path{fill:var(--superficie-2);stroke:var(--linha-forte);stroke-width:1;stroke-linejoin:round}
-.cr-mapa-siglas text{font:600 13px var(--font-sans);fill:var(--mudo);text-anchor:middle;pointer-events:none}
-.cr-mapa-p{stroke:var(--superficie);stroke-width:2;cursor:pointer}
-.cr-mapa-p--critico{fill:var(--critico-cheio)}
-.cr-mapa-p--alerta{fill:var(--alerta-cheio)}
-.cr-mapa-p--ok{fill:var(--ok-cheio)}
-.cr-mapa-p--sel{stroke:var(--verde);stroke-width:4}
-.cr-mapa-lado{display:grid;gap:10px;padding:14px 16px;background:var(--superficie);border:1px solid var(--linha);
-  border-radius:var(--raio-md);font-size:13px}
-.cr-mapa-lado h3{margin:0;font:700 16px/1.3 var(--font-sans)}
-.cr-mapa-lado p{margin:0}
-.cr-mapa-bloco h4{display:flex;align-items:center;gap:6px;margin:0 0 2px;font:700 10.5px/14px var(--font-sans);
-  letter-spacing:.06em;text-transform:uppercase;color:var(--mudo)}
-.cr-mapa-nv{display:inline-block;width:9px;height:9px;border-radius:999px;background:var(--ok-cheio)}
-.cr-mapa-nv--critico{background:var(--critico-cheio)}
-.cr-mapa-nv--alerta{background:var(--alerta-cheio)}
-.cr-mapa-leg{display:flex;flex-wrap:wrap;gap:12px}
-.cr-mapa-leg span{display:inline-flex;align-items:center;gap:6px}
-.cr-mapa-sem{font-size:12px}
-@media (max-width:1180px){.cr-mapa{grid-template-columns:minmax(0,1fr)}}
 
 /* O card da ronda na janela da Visão do responsável (18/10/2026, Levi: "ao clicar na última ronda aparece um card
    sobreposto (...) mostrando como foi a última ronda, fotos, data, quem fez"): os dados, a foto grande e as miniaturas */
@@ -1202,9 +1161,6 @@ a.cr-gr-kpi:hover{border-left-color:var(--verde)}
 .apq-c-tit small{font-weight:500;color:var(--mudo)}
 .apq-c-onde{margin:0;font-size:12px;line-height:1.35;color:var(--mudo);overflow-wrap:anywhere}
 .apq-c-onde b{color:var(--tinta-2);font-weight:600}
-.apq-score{flex:none;display:flex;align-items:baseline;gap:5px;margin:0;font:700 9.5px/1.3 var(--font-sans);
-  letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);white-space:nowrap}
-.apq-score b{font:700 15px/1 var(--font-sans);letter-spacing:0}
 .apq-avisos{display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .apq-avisos:empty{display:none}
 .apq-aviso{padding:4px 8px 4px 9px;border-left:3px solid var(--linha-forte);border-radius:0 6px 6px 0;background:var(--superficie);
@@ -1286,6 +1242,70 @@ a.cr-gr-kpi:hover{border-left-color:var(--verde)}
   .apq-coluna{flex:0 0 86%;scroll-snap-align:start}
   .apq-cartoes{max-height:none;overflow:visible}
 }
+
+/* A Verificação de OS dentro da Aprovação (22/12/2026, o esboço que o Levi aprovou): a nota no cartão e na barra lateral, as
+   abas Esperando resposta, Painel e Critérios, e o pé fixo com o Devolver e o Aguardar. Só o C tem cor. */
+[data-vq-tela]{zoom:.95}
+.vq-nota{flex:none;display:inline-flex;align-items:center;gap:6px;margin:0;font:700 15px/1 var(--font-sans);color:var(--tinta)}
+.vq-nota--sem{color:var(--mudo)}
+.vq-letra{display:inline-grid;place-content:center;width:20px;height:20px;border:1px solid var(--linha-forte);border-radius:6px;
+  font:700 11.5px/1 var(--font-sans);color:var(--tinta-2)}
+.vq-letra[data-classe="C"]{border-color:var(--critico-cheio);background:var(--critico-suave);color:var(--critico)}
+.vq-nota-g{margin-left:auto;font-size:20px}
+.vq-nota-g .vq-letra{width:25px;height:25px;font-size:14px}
+.rd-gaveta.apq-gaveta{width:44vw;min-width:520px}
+.vq-crit{display:grid;margin:0;padding:0;list-style:none;border:1px solid var(--linha);border-radius:9px;background:var(--superficie-2)}
+.vq-crit li{display:grid;grid-template-columns:158px 100px minmax(0,1fr);gap:4px 12px;align-items:baseline;padding:8px 12px;
+  border-bottom:1px solid var(--linha);font-size:12.5px;color:var(--tinta-2);overflow-wrap:anywhere}
+.vq-crit li:last-child{border-bottom:0}
+.vq-crit b{font-weight:600;color:var(--tinta)}
+.vq-crit small{display:block;font-size:11.5px;color:var(--mudo)}
+.vq-crit li[data-st="na"],.vq-crit li[data-st="na"] b{color:var(--mudo)}
+.vq-crit--uma li{grid-template-columns:minmax(0,1fr)}
+.vq-sug{margin-top:4px}
+.vq-sug summary{width:max-content;color:var(--verde-texto);font-weight:600;cursor:pointer}
+.vq-texto{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--tinta-2);white-space:pre-wrap;overflow-wrap:anywhere}
+.vq-ia{font-size:13px;line-height:1.5;color:var(--tinta-2)}
+.vq-ia p{margin:0 0 8px}
+.vq-ia h4{margin:12px 0 4px;font:700 12.5px/1.3 var(--font-sans);color:var(--tinta)}
+.vq-ia ul{margin:0;padding-left:18px}
+.vq-pe{flex:none;padding:12px 20px 14px;border-top:1px solid var(--linha-forte);background:var(--superficie)}
+.vq-pe h3{margin:0 0 8px;font:700 13.5px/1.3 var(--font-sans);color:var(--tinta)}
+.vq-pe-bts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vq-pe [hidden]{display:none}
+.vq-pe textarea{width:100%;height:190px;margin-bottom:10px;resize:vertical;font:400 13px/1.5 var(--font-sans)}
+.vq-pe .apq-msg{margin-top:8px}
+.vq-campos{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:12px}
+.vq-campos label{display:grid;gap:4px;font-size:12px;color:var(--mudo)}
+.vq-campos .gc-campo{width:100%}
+.vq-campos .larga{grid-column:1/-1}
+.vq-tab{margin-top:14px}
+.vq-tab table{min-width:0}
+.vq-tab :is(td,th){text-align:left;vertical-align:top}
+.vq-tab :is(td,th).n{text-align:right;font-variant-numeric:tabular-nums}
+.vq-duas .vq-tab :is(td,th){padding-left:10px;padding-right:10px}
+.vq-linha{cursor:pointer}
+.vq-linha:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.vq-linha.apq-cartao--ativo td{background:var(--verde-suave)}
+.vq-os{font-weight:700;color:var(--verde-texto)}
+.vq-falta{display:-webkit-box;max-width:70ch;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}
+.vq-junto{white-space:nowrap}
+.vq-duas{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+:is(.vq-duas,.vq-regras) h2{margin:18px 0 0;font:700 15px/1.3 var(--font-sans);color:var(--tinta)}
+.vq-nota-pe{margin:8px 0 0;font-size:12.5px}
+.vq-regras p{max-width:78ch;margin:6px 0 0;font-size:13.5px;line-height:1.55;color:var(--tinta-2)}
+.vq-regras .vq-tab{max-width:420px}
+.vq-recado{position:fixed;left:50%;top:72px;z-index:90;transform:translateX(-50%);margin:0;padding:10px 16px;border:1px solid var(--verde);
+  border-radius:10px;background:var(--superficie-3);font-size:13.5px;color:var(--tinta)}
+.vq-recado[hidden]{display:none}
+@media (max-width:1100px){
+  .rd-gaveta.apq-gaveta{width:100vw;min-width:0}
+  .vq-crit li{grid-template-columns:1fr auto}
+  .vq-crit li > span:last-child{grid-column:1/-1}
+  .vq-crit--uma li{grid-template-columns:minmax(0,1fr)}
+  .vq-duas{grid-template-columns:minmax(0,1fr);gap:8px}
+}
+@media (max-width:480px){.vq-campos{grid-template-columns:minmax(0,1fr)}}
 
 /* APR e PT (24/10/2026): as páginas do histórico, de 20 em 20 */
 .cn-paginas{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:12px;font-size:13px}
@@ -1525,6 +1545,7 @@ button.pn-it:hover{background:var(--superficie-2)}
    filtros, a faixa e os quadros, na mesma proporção (o `zoom` refaz o desenho como o zoom do navegador, e o conteúdo
    continua ocupando a largura toda). As janelas por cima (os <dialog>) ficam no tamanho de sempre */
 .pn-pagina > :not(dialog):not(template){zoom:.8}
+@media (max-width:820px){.pn-pagina > :not(dialog):not(template){zoom:1}}        /* no celular a letra fica do tamanho dela */
 /* o número das PT à esquerda da faixa "Parada agora", na mesma linha e com a mesma altura (29/10/2026: "faça caber ao
    lado esquerdo de parado agora"); sem paradas, ele fica sozinho na linha */
 /* os números com a altura deles (12/11/2026): com a Parada agora numa linha, que abre a lista para baixo, o
@@ -1648,20 +1669,163 @@ button.pn-it:hover{background:var(--superficie-2)}
   .pa-dados dd{margin-bottom:10px}
   .pa-botoes .gc-btn{flex-basis:100%}
 }
-/* Rondas enxuta (03/11/2026, Levi: "tem filtro em cima e filtro na tabela, tá uma bagunça"): a barra de uma linha no
-   modelo do Histórico do OS Creator Web (Buscar por usina, a busca da tabela, Filtros num painel escondido), uma
-   etiqueta por filtro aplicado com o ×, e o menu do cabeçalho (Duração, Pendências). No celular o painel sobe de baixo. */
+/* Rondas (23/12/2026, o padrão de tela do Nexus; antes, "enxuta", de 03/11/2026): os números, a busca com os Filtros, e a
+   lista de uma linha por ronda, em páginas do tamanho da tela. As cores: vermelho e amarelo só no que pede ação. */
+.conteudo:has(.rd-tela){padding-top:20px;padding-bottom:16px}
+.rd-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.rd-cab .gc-eyebrow{margin:0 0 2px}
+.rd-cab .cn-titulo{margin:0;font-size:26px;line-height:32px}
+.rd-periodo{font-size:13px;color:var(--mudo)}
+.rd-acoes{display:flex;gap:8px}
+.rd-acoes .fo-btn{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;font:600 13px/1 var(--font-sans);text-decoration:none}
+.rd-tela .kb-kpis{margin-top:14px}
+/* a nota da Cobertura é a mais longa: a coluna dela leva a folga, e a faixa fica numa linha só a 1.366 px */
+.rd-tela .kb-kpi-linha{gap:8px}.rd-tela .kb-kpi-nota{white-space:nowrap}
+@media (max-width:820px){.rd-tela .kb-kpi-nota{white-space:normal}}
+.rd-tela .kb-kpis--5{grid-template-columns:.95fr 1.16fr 1fr 1.04fr .95fr}
+.rd-tela [aria-busy="true"] .rd-lista{opacity:.55}
+.rd-barra{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:14px}
+.rd-filtros{flex:1;min-width:0}
+.rd-barra > .fo-etiquetas{order:9;flex:0 0 100%;margin:0}
+.rd-seg{display:inline-flex;flex:none;gap:2px;height:36px;padding:3px;box-sizing:border-box;border:1px solid var(--linha-forte);border-radius:10px;background:var(--barra)}
+.rd-seg a{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border-radius:7px;color:var(--mudo);font:600 13px/1 var(--font-sans);text-decoration:none}
+.rd-seg b{font-weight:600;font-variant-numeric:tabular-nums}
+.rd-seg a:hover{color:var(--tinta)}
+.rd-seg a[aria-current="page"]{background:var(--superficie-3);color:var(--tinta)}
+.rd-seg a:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rd-aviso{margin:10px 2px 0;font-size:13px;color:var(--mudo)}.rd-aviso b{color:var(--tinta)}
+.rd-lista{margin-top:12px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie);overflow:hidden}
+.rd-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.rd-t th{height:36px;padding:0 6px;background:var(--superficie-2);color:var(--tinta-2);font:600 11px/1.2 var(--font-sans);text-align:center;white-space:nowrap}
+.rd-t th .cn-ordem{font:inherit;letter-spacing:0;text-transform:none}
+.rd-t td{height:38px;padding:0 8px;border-top:1px solid var(--linha);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.rd-t .rd-us{font-weight:600;color:var(--tinta)}
+.rd-us a{color:inherit;text-decoration:none}.rd-us a:hover{color:var(--verde-texto);text-decoration:underline}
+.rd-t .rd-s,.rd-t .rd-nada{color:var(--mudo)}
+.rd-r{color:var(--critico);font-weight:600}.rd-a{color:var(--alerta);font-weight:600}
+.rd-vazio{margin:0;padding:44px 16px;text-align:center;font-size:13.5px;color:var(--mudo)}
+.rd-vazio[hidden]{display:none}.rd-vazio b{display:block;margin-bottom:6px;color:var(--tinta);font-size:14.5px}
+.rd-t--rondas th:nth-child(1){width:5.2%}.rd-t--rondas th:nth-child(2){width:6.4%}.rd-t--rondas th:nth-child(3){width:16.2%}.rd-t--rondas th:nth-child(4){width:11%}
+.rd-t--rondas th:nth-child(5){width:9.6%}.rd-t--rondas th:nth-child(6){width:5.6%}.rd-t--rondas th:nth-child(7){width:7.6%}.rd-t--rondas th:nth-child(8){width:9%}
+.rd-t--rondas th:nth-child(9){width:17%}.rd-t--rondas th:nth-child(10){width:6.6%}
+.rd-t--trackers th:nth-child(2){width:22%}.rd-t--trackers th:nth-child(3){width:17%}.rd-t--trackers th:nth-child(4){width:14%}
+.rd-t--sem th:nth-child(1){width:13.5%}.rd-t--sem th:nth-child(2){width:13%}.rd-t--sem th:nth-child(3){width:12%}.rd-t--sem th:nth-child(4){width:15%}
+.rd-t--sem th:nth-child(5){width:11.5%}.rd-t--sem th:nth-child(6){width:12.5%}.rd-t--sem th:nth-child(8){width:9.5%}
+/* no celular cada linha é um cartão: a usina e o dia em cima, o técnico e o veredito embaixo */
+@media (max-width:900px){
+  .rd-periodo{display:none}
+  .rd-acoes .fo-btn{width:44px;height:44px;padding:0;justify-content:center;font-size:19px}.rd-acoes .fo-btn span{display:none}
+  .rd-tela .kb-kpis{padding:10px 14px;row-gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.rd-tela .kb-kpi-linha{flex-wrap:wrap;gap:0 7px}.rd-tela .kb-kpi-nota{font-size:11.5px}
+  .rd-tela .kb-kpi-v{font-size:20px}.rd-tela .kb-kpi:last-child{grid-column:1/-1}
+  .rd-barra{flex-direction:column;align-items:stretch}.rd-filtros{flex:none}
+  .rd-filtros .fo-campo,.rd-filtros > .fo-btn{height:44px}.rd-filtros .fo-campo{flex:1 1 0;min-width:0}
+  .rd-seg{height:44px}.rd-seg a{flex:1}
+  .rd-lista{overflow:visible;border:0;background:transparent;scroll-margin-top:124px}
+  .rd-t,.rd-t tbody{display:block}.rd-t thead{display:none}
+  .rd-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-bottom:8px;padding:12px 14px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie)}
+  .rd-t tr[hidden]{display:none}
+  .rd-t td{display:none;height:auto;padding:0;border:0;text-align:left}
+  .rd-t :is(td.c1,td.c2,td.c3,td.c4,td.c5){display:block}
+  .rd-t td.c1{grid-area:1/1;font-size:15.5px}.rd-t td.c2{grid-area:1/2;text-align:right;color:var(--mudo)}
+  .rd-t td.c3{grid-area:2/1;color:var(--tinta-2)}.rd-t td.c4{grid-area:2/2;text-align:right}
+  .rd-t td.c5{grid-area:3/1/auto/3;white-space:normal}.rd-t td.c5.rd-nada{display:none}
+  .rd-t tr.rd-linha:hover td{background:none}
+}
+/* O Mural das Rondas (28/12/2026, _rondas_mural.html): as usinas sem ronda há 7 dias ou mais, uma coluna por supervisor. O
+   quadro agrupa pessoas, e não estados: sem alça e sem arrastar. */
+.rm-escolhas{display:flex;align-items:center;gap:8px;flex:none}
+.rm-rot{font-size:13px;color:var(--mudo);white-space:nowrap}
+.rm-ver a{width:34px;padding:0;font-size:17px}
+/* a busca não encolhe até sumir: quando não cabe tudo numa linha, o seletor das abas desce, ainda à direita */
+@media (min-width:901px){.rm-tela .rd-filtros{flex:1 1 330px;min-width:330px}.rm-tela .fo-busca{flex:1 1 90px}.rm-tela .rd-seg#abas{margin-left:auto}.rm-rola{overflow-x:auto}.rm-t{min-width:1000px}}
+/* o quadro fica com a altura que sobra da janela: as etiquetas dos filtros entram e saem sem conta em pixel. Os 36 px são o
+   recuo da .conteudo nas Rondas (20 em cima, 16 embaixo) */
+[data-rd-vivo]:has(.rm-quadro){display:flex;flex-direction:column;min-height:calc(100dvh - var(--topo) - 36px)}
+.rm-caixa{position:relative;flex:1 1 0;min-height:360px;margin-top:12px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.rm-caixa .rd-vazio{align-self:start}
+.rd-tela [aria-busy="true"] .rm-caixa{opacity:.55}
+/* quatro colunas e meia à vista: a cortada diz que há mais para o lado */
+.rm-quadro{display:grid;gap:10px;grid-template-rows:minmax(0,1fr);
+  grid-template-columns:repeat(var(--n),minmax(clamp(240px,(100% - 40px)/4.5,268px),1fr));
+  overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
+/* o texto só do leitor de tela (.sr-only) é absoluto: sem uma referência dentro de quem rola, ele escapava do corte e a página
+   inteira ganhava rolagem para o lado e para baixo */
+.rm-quadro,.rm-corpo{position:relative}
+.rm-col{display:flex;flex-direction:column;min-width:0;min-height:0;scroll-snap-align:start;border:1px solid var(--linha);
+  border-radius:var(--raio-md);background:var(--superficie);overflow:hidden}
+.rm-cab{flex:none;padding:12px 12px 10px;border-bottom:1px solid var(--linha)}
+.rm-topo{position:relative;display:flex;align-items:center;gap:8px}
+.rm-nome{flex:1;min-width:0;margin:0;font:700 14px/20px var(--font-sans);color:var(--tinta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-abre{display:none}
+.rm-linha{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;margin-top:4px}
+.rm-conta{font-size:12.5px;color:var(--mudo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-conta b{margin-right:2px;font:var(--tema-num-peso) 20px/1 var(--tema-num);color:var(--tinta)}
+.rm-copiar{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 9px;box-sizing:border-box;border:1px solid var(--linha-forte);
+  border-radius:var(--raio-controle);background:transparent;color:var(--tinta-2);font:600 12px/1 var(--font-sans);white-space:nowrap;cursor:pointer}
+.rm-copiar i{font-size:15px}
+.rm-copiar:hover{border-color:var(--mudo);color:var(--tinta)}
+.rm-copiar:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rm-copiar[data-feito="sim"]{color:var(--ok);border-color:currentColor}
+.rm-copiar[data-feito="nao"]{color:var(--critico);border-color:currentColor}
+/* a barra das faixas, nas cores dos números do alto: vermelho de 14 dias em diante, amarelo de 7 a 13. As cores de texto, e não
+   as cheias: em tons claros do vermelho ela caía a 1,5:1 no tema claro (28/12/2026) */
+.rm-faixas{display:flex;gap:2px;height:6px;margin-top:8px}
+.rm-faixas i{flex:var(--q) 1 0;min-width:4px;border-radius:2px;background:var(--cor)}
+.rm-f-nunca,.rm-f-30,.rm-f-14{--cor:var(--critico)}.rm-f-7{--cor:var(--alerta)}
+.rm-buscando .rm-faixas,.rm-buscando .rm-partes,.rm-partes{display:none}      /* com a busca, a barra seria a da coluna inteira */
+/* auto-fill: com uma pessoa só, os cartões enchem a largura; com nove, um por linha */
+.rm-corpo{flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));align-content:start;gap:8px;
+  margin:0;padding:8px;list-style:none;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
+:is(.rm-corpo li,.rm-col,.rm-quadro)[hidden]{display:none}
+.rm-cartao{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:9px 10px;border:1px solid var(--linha);border-radius:var(--raio-controle);
+  background:var(--superficie-2);color:var(--mudo);font-size:12px;line-height:17px;text-decoration:none}
+.rm-cartao:hover{border-color:var(--mudo)}      /* o fundo não muda: o vermelho sobre a --superficie-3 cai a 4,03:1 no tema Fria */
+.rm-cartao:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
+.rm-usina{color:var(--tinta);font-weight:600;font-size:13px;line-height:18px;overflow-wrap:anywhere;text-wrap:balance}
+.rm-dias{font-weight:600;font-size:12.5px;line-height:18px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-cartao .rm-corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-os{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-quem{grid-column:1/-1;display:grid;grid-template-columns:54px minmax(0,1fr);gap:0 6px;margin-top:4px}
+.rm-quem b{font-weight:500;color:var(--tinta-2)}
+.rm-seta{position:absolute;z-index:3;top:50%;width:36px;height:36px;display:grid;place-items:center;padding:0;border:1px solid var(--linha-forte);border-radius:50%;
+  background:var(--superficie-inteira);color:var(--tinta);font-size:17px;cursor:pointer;transform:translateY(-50%)}
+.rm-seta[hidden]{display:none}.rm-seta--volta{left:-10px}.rm-seta--vai{right:-10px}
+.rm-seta:hover{border-color:var(--mudo);background:var(--superficie-3)}
+.rm-seta:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rm-t th,.rm-t th .cn-ordem{white-space:normal}.rm-t .cn-ordem{justify-content:center;text-align:center}
+.rm-t th:nth-child(1){width:17.5%}.rm-t th:nth-child(2),.rm-t th:nth-child(6){width:9%}
+.rm-t th:nth-child(3),.rm-t th:nth-child(4),.rm-t th:nth-child(5){width:14.5%}.rm-t th:nth-child(7){width:11.5%}.rm-t th:nth-child(8){width:9.5%}
+.rm-bom i{display:block;margin-bottom:8px;font-size:28px;color:var(--ok)}
+@media (max-width:1180px){.rm-escolhas{order:5;flex:1 0 100%}.rm-ver{margin-left:auto}}
+/* no celular o quadro vira a lista das pessoas, que abrem no toque: dá para cobrar sem abrir, e nada rola dentro de nada */
+@media (max-width:900px){
+  .rm-tela .rd-periodo{display:block;flex:0 0 100%}
+  /* nowrap: coluna que quebra ganha a largura do filho mais largo, e a barra vazava da tela */
+  .rm-tela .rd-barra{flex-wrap:nowrap}.rm-escolhas{order:3;flex:none;gap:6px}.rm-rot{font-size:12px}
+  .rm-por{flex:1;min-width:0}.rm-por a{padding:0 6px}.rm-ver a{width:42px}
+  [data-rd-vivo]:has(.rm-quadro){display:block;min-height:0}
+  .rm-caixa{display:block;min-height:0}.rm-quadro{display:flex;flex-direction:column;gap:8px;overflow:visible}
+  .rm-seta{display:none}.rm-col{display:block}.rm-corpo{overflow:visible}
+  .rm-cab{padding:6px 6px 12px 14px}.rm-topo{min-height:44px}.rm-nome{font-size:15.5px;white-space:normal}
+  .rm-dobra .rm-abre{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:var(--tinta-2);font-size:18px;cursor:pointer}
+  .rm-abre::after{content:"";position:absolute;inset:0}      /* o nome inteiro abre, não só a seta */
+  .rm-abre:focus-visible{outline:2px solid var(--foco);outline-offset:-2px;border-radius:8px}
+  .rm-abre[aria-expanded="true"] i{transform:rotate(180deg)}
+  .rm-linha{height:44px;margin:0;padding-right:8px}.rm-copiar{height:44px;padding:0 14px;font-size:13px}.rm-faixas{margin-right:8px}
+  .rm-quadro:not(.rm-buscando) .rm-partes{display:flex;flex-wrap:wrap;gap:2px 12px;margin:8px 8px 0 0;font-size:12px;line-height:17px;color:var(--mudo)}
+  .rm-partes b{font-weight:600;color:var(--tinta-2)}
+  .rm-dobra .rm-col:not(.rm-aberta) .rm-corpo{display:none}
+  .rm-cartao{padding:12px;font-size:13px;line-height:19px}.rm-usina{font-size:15px;line-height:21px}.rm-dias{font-size:13.5px;line-height:21px}
+  .rm-quem{grid-template-columns:64px minmax(0,1fr)}
+  .rm-quem .rm-corta{white-space:normal}      /* sem mouse não há dica: o nome aparece inteiro */
+  .rd-t.rm-t td[data-rot]{display:grid;grid-column:1/-1;grid-template-columns:152px minmax(0,1fr);gap:0 8px;color:var(--tinta-2);white-space:normal}
+  .rm-t td[data-rot]::before{content:attr(data-rot);color:var(--mudo)}
+  .rm-t td.c1 a{display:flex;align-items:center;min-height:44px;margin:-10px 0 -8px}.rd-t.rm-t td.c2{align-self:center}
+}
 .rd-numeros{margin-top:16px}
-/* o pendente mora na Central de atenção: uma linha com o total daqui, que leva até lá (12/11/2026) */
-.rd-pend{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:10px 2px 0;font-size:13px;color:var(--mudo)}
-.rd-pend > .ph{align-self:center;font-size:15px}
-.rd-pend b{color:var(--tinta);font-weight:600}
-.rd-pend a{color:var(--verde-texto);font-weight:600}
 .rd-numeros .v small{font-size:15px;font-weight:600;margin-left:2px;color:var(--mudo)}
 /* o painel se ancora na barra inteira (no começo dela, como no Histórico): ancorado no botão, passava da tela à
    direita a 1.000 px */
-.rd-barra{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
-.rd-filtros{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rd-campo{display:flex;align-items:center;gap:8px;min-height:38px;margin:0;padding:0 12px;border:1px solid var(--linha-forte);
   border-radius:var(--raio-md);background:var(--superficie);color:var(--tinta)}
 .rd-campo i{color:var(--mudo)}
@@ -1673,7 +1837,6 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rd-btn:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .rd-badge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--verde);color:var(--sobre-verde);
   font:700 11px/18px var(--font-sans);text-align:center}
-.rd-dir{display:flex;align-items:center;gap:14px;margin-left:auto}
 .rd-painel{position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:min(620px,calc(100vw - 32px));
   border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 24px 60px var(--sombra)}
 .rd-painel-topo{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0}
@@ -1706,62 +1869,16 @@ button.rd-etiqueta{background:transparent;font-family:inherit;cursor:pointer}
   color:var(--mudo);font-size:14px}
 .rd-etiqueta:hover{border-color:var(--verde)}
 .rd-etiqueta:hover .rd-x{background:var(--superficie-2);color:var(--tinta)}
-.rd-limpar-tudo{margin-left:4px;font-size:12.5px}
-.rd-paginas{margin-left:auto;font-size:12.5px;color:var(--mudo)}
-.rd-pe-paginas{display:flex;justify-content:flex-end;margin:10px 0 0}
-/* o menu do cabeçalho: o rótulo da coluna abre a caixa presa à tela */
-.rd-th{white-space:nowrap}
-.rd-menu summary{display:inline-flex;align-items:center;gap:4px;cursor:pointer;list-style:none;font:inherit;color:inherit}
-.rd-menu summary::-webkit-details-marker{display:none}
-.rd-menu summary:hover,.rd-menu[open] summary,.rd-menu summary.rd-menu-ativo{color:var(--verde-texto)}
-.rd-menu summary:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border-radius:3px}
-.rd-menu-caixa{position:fixed;z-index:45;display:flex;flex-direction:column;min-width:200px;padding:6px;border:1px solid var(--linha-forte);
-  border-radius:var(--raio-md);background:var(--superficie);box-shadow:0 16px 40px var(--sombra);text-align:left;
-  text-transform:none;letter-spacing:0;font:400 13px/1.3 var(--font-sans);color:var(--tinta)}
-.rd-menu-t{padding:8px 10px 4px;font:600 11px/1 var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mudo)}
-.rd-menu-caixa button,.rd-menu-caixa a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;
-  border:0;border-radius:6px;background:transparent;color:var(--tinta);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.rd-menu-caixa button:hover,.rd-menu-caixa a:hover{background:var(--superficie-2)}
-.rd-menu-caixa a[aria-current="true"]{color:var(--verde-texto);font-weight:600}
-.rd-menu-caixa b{color:var(--mudo);font-weight:600}
 /* a página da usina: a evolução sem leitura nos 30 dias */
 .rd-sem-leitura{margin:10px 0 4px}
 @media (max-width:640px){
-  .rd-usina,.rd-filtros,.rd-busca{flex:1 1 100%}
+  .rd-busca{flex:1 1 100%}
   .rd-campo input{width:100%}
-  .rd-dir{margin-left:0}
   .rd-veu:not([hidden]){display:block;position:fixed;inset:0;z-index:39;background:var(--veu)}
   .rd-painel{position:fixed;top:auto;left:0;right:0;bottom:0;width:auto;max-height:85vh;overflow:auto;border-radius:14px 14px 0 0}
   .rd-grade{grid-template-columns:minmax(0,1fr)}
   .rd-rodape{position:sticky;bottom:0;background:var(--superficie)}
 }
-/* Os cartões por responsável da Central de atenção (e da APR e PT), limpos (Levi, 03/11/2026: "quero mais minimalista...
-   já tem um vermelho na lateral e a barra também fica vermelha... dói é os olhos!"): uma superfície só, sem a borda
-   colorida; a cor num ponto pequeno ao lado da palavra (a cor nunca sozinha); a barra neutra, só com o que foi feito. */
-.cn-min-st{display:inline-flex;align-items:center;gap:6px;flex:none;margin-top:2px;font:600 12.5px/18px var(--font-sans);
-  color:var(--tinta-2);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cn-min-st::before,.cn-min-motivos span::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--mudo)}
-.cn-min-st--ok::before,.cn-min-motivos .ok::before{background:var(--ok)}
-.cn-min-st--alerta::before,.cn-min-motivos .alerta::before{background:var(--alerta)}
-.cn-min-st--critico::before,.cn-min-motivos .critico::before{background:var(--critico)}
-.cn-min-barra{height:4px;border-radius:999px;background:var(--superficie-3);overflow:hidden}
-.cn-min-barra span{display:block;height:100%;border-radius:inherit;background:var(--tinta-2);opacity:.5}
-.cn-min-motivos{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--tinta-2);font-variant-numeric:tabular-nums}
-.cn-min-motivos span{display:inline-flex;align-items:center;gap:6px}
-.cn-min-motivos span::before{width:6px;height:6px}
-/* Rondas, 2ª rodada (03/11/2026). O Buscar por usina com a lista do Nexus, não a do navegador ("essa lista está mal
-   formatada, quero estilo nexus"): o nome e, embaixo, o cliente e a UF; a marcada pelas setas ou pelo mouse. */
-.rd-usina{position:relative}
-.rd-usinas{position:absolute;z-index:42;top:calc(100% + 6px);left:-1px;width:max(calc(100% + 2px),320px);max-height:340px;
-  overflow:auto;margin:0;padding:6px;list-style:none;border:1px solid var(--linha-forte);border-radius:var(--raio-md);
-  background:var(--superficie);box-shadow:0 16px 40px var(--sombra)}
-.rd-usinas li[role="option"]{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:6px;cursor:pointer}
-.rd-usinas li[role="option"] b{font:600 13.5px/18px var(--font-sans);color:var(--tinta)}
-.rd-usinas li[role="option"] span{font-size:12px;color:var(--mudo)}
-.rd-usinas li[role="option"]:hover,.rd-usinas li[aria-selected="true"]{background:var(--superficie-2)}
-.rd-usinas li[aria-selected="true"] b{color:var(--verde-texto)}
-.rd-usinas li[hidden]{display:none}
-.rd-usinas-nada{padding:10px;font-size:13px;color:var(--mudo)}
 /* a linha da ronda abre a barra lateral (03/11/2026: "ao clicar na linha já abre uma barra lateral mostrando tudo da
    ronda, a barra pode representar 1/3 do tamanho da tela. Ficará do lado direito!"); a aberta fica marcada */
 tr.rd-linha{cursor:pointer}
@@ -1813,13 +1930,6 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 .cu-cab{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-top:22px}
 .cu-nome{margin:0;font:700 26px/1.2 var(--font-sans);letter-spacing:-.01em;color:var(--tinta)}
 .cu-onde{margin:5px 0 0;font-size:13.5px;color:var(--mudo)}
-.cu-gente{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0;padding:0;list-style:none}
-.cu-gente li{display:flex;align-items:center;gap:10px;min-width:0;padding:7px 16px 7px 7px;border:1px solid var(--linha);
-  border-radius:999px}
-.cu-gente .cn-avatar{width:32px;height:32px;margin:0;font-size:12px}
-.cu-gente small{display:block;font-size:11.5px;line-height:1.3;color:var(--mudo)}
-.cu-gente b{display:block;font:500 13.5px/1.35 var(--font-sans);color:var(--tinta);white-space:nowrap}
-.cu-gente b.mudo{color:var(--mudo);font-weight:400}
 .cn-numeros > button{display:block;padding:16px 20px;border:0;border-left:1px solid var(--linha);background:transparent;
   color:inherit;font:inherit;text-align:left;cursor:pointer}
 .cn-numeros > button:hover{background:var(--superficie-3)}
@@ -1870,8 +1980,7 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 .cu-rel-chips input:focus-visible + span{outline:2px solid var(--foco);outline-offset:2px}
 .cu-rel-t{margin:0 0 4px}
 @media (max-width:900px){.cu-grade{grid-template-columns:1fr}}
-@media (max-width:480px){.cu-q .cr-dl{grid-template-columns:1fr}.cu-q .cr-dl > dd{padding-top:0;border-top:0}
-  .cu-gente li{flex:1 1 100%}}
+@media (max-width:480px){.cu-q .cr-dl{grid-template-columns:1fr}.cu-q .cr-dl > dd{padding-top:0;border-top:0}}
 /* a Visão do cliente (05/11/2026, fase 1; a tela do mockup da sugestão, no desenho do Nexus): uma superfície só */
 .vc-escolha .gc-campo{min-width:260px}
 .vc-vazio{margin:16px 0 0;font-size:13.5px}
@@ -2534,21 +2643,6 @@ a.cli-kb-c[hidden]{display:none}
 .eqtv-mapa{min-height:0;min-width:0}
 .eqtv .eq-quadro{height:100%;box-sizing:border-box}
 .eqtv .eq-palco{flex:1;height:auto}
-/* a Central de atenção por responsável em tabela (16/11/2026, Levi: "Central de atenção em formato de tabela por linhas!"):
-   uma linha por Responsável UFV, a linha inteira leva ao kanban (rondas) ou às PT dela; a cor só no ponto ao lado do
-   número, e a barra do em dia neutra */
-.cn-resp-tab th:first-child,.cn-resp-tab td:first-child{text-align:left}
-.cn-resp-tab .n{font-variant-numeric:tabular-nums}
-.cn-resp-tab th .cn-min-st{margin:0;font:inherit;color:inherit}
-.cn-resp-tab td .cn-min-st{margin:0;font-weight:600;color:var(--tinta)}
-.cn-resp-linha{cursor:pointer}
-.cn-resp-linha:hover td{background:var(--superficie-2)}
-.cn-resp-nome{font-weight:600;color:var(--tinta);text-decoration:none}
-.cn-resp-nome:hover,.cn-resp-nome:focus-visible{color:var(--verde-texto);text-decoration:underline}
-.cn-resp-linha--sem .cn-resp-nome{color:var(--tinta-2);font-weight:500}
-.cn-resp-dia{min-width:150px}
-.cn-resp-dia .cn-min-barra{display:block;width:120px;margin:6px auto 2px}
-.cn-resp-dia small{color:var(--mudo);font-variant-numeric:tabular-nums}
 
 /* a tabela enxuta das PT esperando (23/11/2026): a espera e o desde na 1ª coluna, a linha de baixo de cada célula em
    tom de apoio, o Assinar e o PDF da APR à direita; no celular, cada PT vira um bloco */
@@ -2571,7 +2665,7 @@ a.cli-kb-c[hidden]{display:none}
   .cn-tab table.pt-enxuta{min-width:0}
   .pt-enxuta thead{display:none}
   .pt-enxuta,.pt-enxuta tbody,.pt-enxuta tr.cn-linha,.pt-enxuta tr.cn-linha td{display:block;width:auto}
-  .pt-enxuta tr.cn-linha{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 4px;border-bottom:1px solid var(--linha)}
+  .pt-enxuta tr.cn-linha{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 14px;border-bottom:1px solid var(--linha)}
   .pt-enxuta tr.cn-linha td{padding:0;border:0;text-align:left}
   .pt-enxuta tr.cn-linha td:nth-child(2){grid-column:1;grid-row:1;font-size:15px}
   .pt-enxuta tr.cn-linha td.pt-espera{grid-column:2;grid-row:1;text-align:right}
@@ -2616,7 +2710,7 @@ a.cli-kb-c[hidden]{display:none}
 
 /* o Nexus IA Insights no Painel da Visão do responsável (29/11/2026): uma linha (o nome e a usina para digitar ou
    escolher; "ficou muita poluição [...] Deixa uma linha assim") e, embaixo, o Insights da escolhida com o desenho do
-   prontuário (`pu-diag`, comando.css) */
+   prontuário (`pt-topo`, comando.css; o pedaço é o comando/_topo.html) */
 .pn-ia{display:grid;gap:8px;margin:14px 0 4px}
 .pn-ia-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;background:var(--superficie);
   border:1px solid var(--linha);border-radius:var(--raio-md)}
@@ -2625,12 +2719,10 @@ a.cli-kb-c[hidden]{display:none}
 .pn-it--perf[aria-pressed="true"]{outline:2px solid var(--verde);outline-offset:-2px}
 button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 .pn-dossie[aria-disabled="true"]{opacity:.5;cursor:not-allowed;pointer-events:none}
-.pn-ia-chat:empty{display:none}
 .pn-ia-alvo:empty{display:none}
-.pn-ia .pu-parecer{margin-top:0;padding:10px 16px}
-.pn-ia-nome{font:700 14px/1.3 var(--font-sans);color:var(--tinta);text-decoration:none;white-space:nowrap}
+.pn-ia .pt-topo{margin:0;padding:16px 18px;border:1px solid var(--linha-forte);border-radius:var(--raio-md)}
+.pn-ia-nome{color:inherit;text-decoration:none}
 .pn-ia-nome:hover{text-decoration:underline;text-underline-offset:4px}
-.pn-ia .pu-par-t{flex:1 1 320px}
 
 /* ── o vídeo wall em três colunas (26/11/2026): ocorrências | o Brasil fixo | os eventos de hoje das ocorrências ── */
 .eqtv-tres{grid-template-columns:minmax(0,29fr) minmax(0,42fr) minmax(0,29fr)}
@@ -2745,6 +2837,7 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
    de quem está dentro dele (medido no Edge em 01/12/2026: `top:100px` caiu a 80 px da tela e `100vh` a 80% da janela);
    o `sticky:top:12px` de antes caía a 9,6 px da tela, DEBAIXO da barra de 60 px */
 .me-pagina{--me-vao:10px;--me-topo:calc(var(--topo) / .8)}
+@media (max-width:820px){.me-pagina{--me-topo:var(--topo)}}
 /* os filtros no navegador (11/12/2026; Levi: "Os filtros recarregam a página ao invés de só mostrar os dados filtrados,
    corrija!"): a página leva todos os dados do responsável e o que não passa no filtro fica com o atributo `hidden`. A
    classe de quem tem `display` (o `.q-cartao` é grid, o `.me-nc` e as linhas também) venceria o `hidden` do navegador:
@@ -3017,6 +3110,8 @@ a.me-onde-ico{cursor:pointer}
 .vg-filtros .vg-campo{min-width:190px}
 .vg-topo{flex-wrap:wrap}
 .vg-topo > .pn-kpi{cursor:default}
+@media (max-width:820px){.pn-topo > .pn-kpi{display:flex;width:100%;height:auto}.pn-topo .pn-kpi-txt > span,.vg-pagina .pn-ver{white-space:normal}
+  .pn-topo .pn-kpi-seta{margin-left:auto}}
 .vg-topo > .pn-kpi:hover{background:var(--superficie);border-color:var(--linha)}
 .pn .pn-q.vg-rx,.pn .pn-q.vg-chq{height:auto}
 .pn .pn-q.vg-semq,.pn .pn-q.vg-ctq{grid-column:1/-1;height:auto}
@@ -3246,57 +3341,8 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
 .eqtv--seis .eqtv-barras{height:2.1em}
 .eqtv-mon-continua{margin:0 0 -.4vh;color:var(--tinta-2);font:700 .85em/1.2 var(--font-display)}
 
-/* ===== o mapa das usinas do cliente (22/12/2026, static/cliente-mapa.js), em cima da tabela do Comando ===== */
-.cli-mapa{position:relative;height:clamp(360px,56vh,580px);border-radius:0 0 var(--raio-md) var(--raio-md);overflow:hidden;cursor:grab;
-  touch-action:pan-y;user-select:none}      /* no celular, o dedo que sobe rola a página; os lados e os dois dedos são do mapa */
-.cli-mapa.cli-mapa--arrasta{cursor:grabbing}
-.cli-mapa svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.cli-mapa .viz{fill:var(--cli-mapa-terra);opacity:.38}
-.cli-mapa .uf{fill:var(--cli-mapa-terra);stroke:var(--cli-mapa-divisa);stroke-width:1;vector-effect:non-scaling-stroke}
-.cli-mapa .uf-c{fill:var(--cli-mapa-area);stroke:var(--cli-mapa-contorno);stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.cli-mapa .cel{fill:url(#cli-celulas);pointer-events:none}
-.cli-mapa-uf{position:absolute;transform:translate(-50%,-50%);font:600 12px/1 var(--font-sans);color:var(--mudo);opacity:.75;pointer-events:none;white-space:nowrap}
-.cli-mapa-uf--c{color:var(--tinta-2);opacity:.95;font-size:13px}
-/* cada usina é uma bolinha na cor do status, e a parada é o losango com o "!", como no mapa do COS (22/12/2026, Levi: "as
-   bolinhas, coloca ali que nem tá no mapa do COS"). `--r` é o raio, do cliente-mapa.js; a mesma marca vai na legenda */
-.cli-pts,.cli-nomes{position:absolute;inset:0;pointer-events:none}
-.cli-pt{--r:6px;--cor:var(--mudo);position:absolute;left:calc(var(--r)*-1);top:calc(var(--r)*-1);width:calc(var(--r)*2);height:calc(var(--r)*2);
-  padding:0;border:0;border-radius:50%;background:radial-gradient(circle,var(--cli-mapa-halo) 0 33%,var(--cor) 38%);
-  box-shadow:0 0 0 1.5px var(--cli-mapa-halo),0 0 calc(var(--r)*1.7) color-mix(in srgb,var(--cor) 70%,transparent)}
-.cli-pt--ok{--cor:var(--ok-cheio)}
-.cli-pt--alerta{--cor:var(--alerta-cheio)}
-.cli-pt--alerta::after{content:"!";position:absolute;right:calc(var(--r)*-.55);top:calc(var(--r)*-.6);width:calc(var(--r)*1.25);height:calc(var(--r)*1.25);
-  border-radius:50%;background:var(--cor);box-shadow:0 0 0 1px var(--cli-mapa-halo);color:var(--sobre-cheio);
-  font:800 calc(var(--r)*1.05)/calc(var(--r)*1.25) var(--font-sans);text-align:center}
-.cli-pt--critico{--cor:var(--critico-cheio);background:none;box-shadow:none}
-.cli-pt--critico::before{content:"";position:absolute;inset:14%;border-radius:2px;background:var(--cor);transform:rotate(45deg);
-  box-shadow:0 0 0 1.5px var(--cli-mapa-halo),0 0 calc(var(--r)*1.7) var(--cor)}
-.cli-pt--critico::after{content:"!";position:absolute;inset:0;color:var(--sobre-cheio);
-  font:800 calc(var(--r)*1.25)/calc(var(--r)*2.04) var(--font-sans);text-align:center}
-.cli-pt.aceso,.cli-pt:focus-visible{outline:2px solid var(--tinta);outline-offset:3px;z-index:2}
-.cli-pt.sel{outline:2px solid var(--verde);outline-offset:3px;z-index:3}
-.cli-fio{fill:none;stroke:var(--tinta-2);stroke-opacity:.5;stroke-width:1}
-.cli-lugar{fill:none;stroke:var(--tinta);stroke-opacity:.8;stroke-width:4;stroke-linecap:round}
-.cli-nome{position:absolute;left:0;top:0;height:18px;padding:0 6px;border:1px solid var(--linha-forte);border-radius:5px;background:var(--superficie);
-  color:var(--tinta);font:600 11px/16px var(--font-sans);white-space:nowrap;box-sizing:border-box}
-.cli-nome[hidden]{display:none}
-.cli-nome--critico{border-color:color-mix(in srgb,var(--critico-cheio) 65%,transparent)}
-.cli-mapa-dica{position:absolute;z-index:6;pointer-events:none;padding:7px 11px;border-radius:var(--raio-controle);background:var(--superficie);
-  border:1px solid var(--linha-forte);font:500 12.5px/17px var(--font-sans);color:var(--tinta-2);white-space:nowrap;box-shadow:0 6px 18px var(--sombra)}
-.cli-mapa-dica b{display:block;color:var(--tinta);font-size:13px}
-.cli-mapa-dica[hidden]{display:none}
-.cli-mapa-zoom{position:absolute;right:12px;top:12px;z-index:5;display:grid;gap:5px}
-.cli-mapa-zoom button{width:32px;height:32px;border-radius:var(--raio-controle);border:1px solid var(--linha-forte);background:var(--superficie);
-  color:var(--tinta);cursor:pointer;display:grid;place-items:center;font-size:15px}
-.cli-mapa-zoom button:hover{border-color:var(--verde)}
-.cli-mapa-leg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:0;font-size:12.5px;color:var(--mudo)}
-.cli-mapa-leg span{display:inline-flex;align-items:center;gap:7px}
-.cli-mapa-leg .cli-pt{--r:5.5px;position:relative;left:auto;top:auto;flex:none}
-.cli-mapa-leg .cli-pt--critico{--r:7px}
-.vc-corpo .cli-mapa-q{padding:0;overflow:hidden}
-.cli-mapa-q .vc-q-cab{padding:14px 18px 12px;margin:0}
+/* a coluna do Comando do cliente */
 .cli-col{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}.cli-col>.vc-q{margin-top:0}
-.cli-mapa-fora{margin:0;padding:10px 18px;font-size:12.5px}
 /* as outras rondas da usina, na barra lateral do cliente (22/12/2026) */
 .rg-outras{display:flex;align-items:center;gap:6px;margin:12px 0 0}
 .rg-outras .gc-campo{min-width:0;flex:0 1 190px}
@@ -3405,8 +3451,6 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
   #vc-numeros .vc-num:nth-child(-n+2){grid-column:1 / -1;padding-left:0;border-left:0}
   .cli-rondas-num .vc-num-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
   .cli-rondas-num .vc-num:nth-child(3){grid-column:1 / -1}
-  .cli-mapa{height:min(62vh,420px)}
-  .cli-mapa-zoom{top:auto;bottom:12px}
   .cli-kb-filtro,.cli-ch-abas{width:100%}
   .cli-ch-aba{flex:1}
   /* o quadro da semana: um dia por vez, e o dedo passa ao seguinte */

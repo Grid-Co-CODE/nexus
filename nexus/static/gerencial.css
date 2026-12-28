@@ -185,4 +185,5 @@
 /* no Início do administrador (12/12/2026, `_inicio_comando.html`): a mesma capa, um pouco mais baixa, para a tabela
    Potência por cliente já começar na 1ª tela; e o link da tela inteira no pé */
 .ip--comando .vg-pot{height:560px}
+@media (max-width:900px){.ip--comando .vg-pot{height:auto}}      /* com a altura presa, a tabela subia por cima do texto */
 .ip-comando-ir{margin:14px 0 0}

@@ -122,7 +122,7 @@ FATOS = (
                     "dados_cifrados (Cofre, a chave do cadastro; o contexto é a linha: copiado para outra, não abre). "
                     "Em claro: os ids, o evento, o dia e o turno (manha, tarde, noite: os do Quadro do PCM). Grava quem "
                     "entrou com o login de pessoa; edita e exclui o autor ou o administrador"),
-    # o Nexus é a FONTE destes dois (11/12/2026, a Verificação de OS em Usinas 360°: a página entregue ao Levi guardava
+    # o Nexus é a FONTE destes dois (11/12/2026, a Verificação de OS, desde 22/12/2026 dentro da Aprovação: a página entregue ao Levi guardava
     # no navegador): a decisão da verificação de cada OS em revisão e as pendências com o cliente ou com um setor da Grid.
     # Registrados antes da 1ª gravação
     Fato("evento_verificacao_os", "Verificação de OS", "campo",
@@ -798,7 +798,7 @@ FATOS = (
                     "texto livre pode citar alguém e a lista pode ter e-mails. nexus/emails/modelos.py"),
     Fato("decisao", "Decisão do painel", "campo", "decisoes_app_campo · Decisões",
          "1 linha = 1 decisão, tratamento ou devolução",
-         _d(data=("cod", "Quando"), usina=("nome", "Usina (só Central de atenção)"), pessoa=("hmac", "3 papéis"),
+         _d(data=("cod", "Quando"), usina=("nome", "Usina (só a Central de atenção do App)"), pessoa=("hmac", "3 papéis"),
             equipamento=("cod", "Código do ativo (devolução)"), os=("cod", "OS")),
          tipo="sem_medida", fontes=("decisoes_app_campo · Decisões",), janela_origem="90 dias (App)",
          observacao="sem chave: mistura 3 eventos (decisão, tratamento, devolução: GR-3); dividir antes de conformar"),
@@ -879,8 +879,8 @@ FATOS = (
          _d(data=("cod", "fim"), usina=("id", "usina_id"), equipe=("nome", "regiao"), pessoa=("id", "pessoa_id"),
             equipamento=("cod", "codigo"), os=("cod", "os")),
          tipo="transacao", chave=("id_tarefa",), estado="aposentado",
-         observacao="aposentado em 05/10: a nota batia com a do painel do App em só 14% das tarefas. Os códigos de "
-                    "ativo dele ainda alimentam a dimensão de equipamento"),
+         observacao="aposentado em 05/10: a nota batia com a do painel do App em só 14% das tarefas. Desde "
+                    "27/12/2026 nem os códigos de ativo dele se leem; a retirada do livro é pedido à T.I."),
     # ── Performance ────────────────────────────────────────────────────────────────────────────────────────────
     # geração em linhas (08/10/2026, passo 6c): a fonte larga (um inversor por coluna) vira dois fatos
     # Fontes do tempo real (11/10/2026, Levi: "um espaço para administração do que entra no tempo real onde eu possa
@@ -1113,7 +1113,7 @@ FATOS = (
          _d(data=("id", "data_id (o dia de Brasília do início do ciclo; ciclo_inicio, o ciclo)"),
             usina=("id", "usina_id (o local do almoxarifado, \"Cliente - Usina - UF\", só pela de-para do Fracttal)"),
             equipamento=("prop", "id_item (o item do inventário, cadastro próprio: nexus_almoxarifado · dim_item_almox)")),
-         tipo="snapshot_periodico", chave=("saldo_id",), estado="montado",
+         tipo="snapshot_periodico", chave=("saldo_id",), estado="conformado",
          conformado_em="nexus_almoxarifado_saldo_AAAA_MM · fato_saldo_almox",
          medidas=_m((("saldo_qtd", "a do item", "semi"), ("minimo_qtd", "a do item", "semi"),
                      ("custo_unitario_brl", "R$", "nao"))),
@@ -1131,7 +1131,7 @@ FATOS = (
          f"{almoxarifado.LIVRO_CICLO} · {almoxarifado.ABA_CICLO}",
          "1 linha = 1 ciclo da varredura que o Nexus viu (aplicado ou recusado, e a marca de anulado)",
          _d(data=("id", "data_id (o dia de Brasília do início do ciclo)")),
-         tipo="snapshot_acumulado", chave=("ciclo_inicio",), estado="montado",
+         tipo="snapshot_acumulado", chave=("ciclo_inicio",), estado="conformado",
          conformado_em="nexus_almoxarifado · fato_ciclo_varredura",
          medidas=_m((("itens_lista_qtd", "qtd", "nao"), ("itens_lidos_qtd", "qtd", "nao"), ("erros_qtd", "qtd", "nao"),
                      ("nao_lidos_qtd", "qtd", "nao"))),
@@ -1146,7 +1146,7 @@ FATOS = (
             pessoa=("id", "pessoa_id (Lançado por, o HMAC do e-mail)"),
             equipamento=("prop", "id_item (e o codigo_ativo da tarefa, com a tarefa_chave, para achar o fechamento)"),
             os=("cod", "os")),
-         tipo="snapshot_acumulado", chave=("lancamento_id",), estado="montado",
+         tipo="snapshot_acumulado", chave=("lancamento_id",), estado="conformado",
          conformado_em="nexus_almoxarifado · fato_peca_lancada",
          medidas=_m((("quantidade_qtd", "a do item", "semi"), ("lancada", "1/0", "aditiva"))),
          fontes=(f"{almoxarifado.LIVRO_PECAS} · {almoxarifado.ABA_PECAS}",),
@@ -1154,7 +1154,8 @@ FATOS = (
          observacao="a recusa vai como o domínio (dominios.RECUSA_PECA), nunca o texto do erro do Fracttal; a tarefa "
                     "vira tarefa_chave. A recusada nunca saiu do saldo do Fracttal. A 15ª coluna do livro (ID do almoxarifado da "
                     "usina da OS, 12/11/2026, o App v339) não entra no fato: a marca de outro almoxarifado do PCM a lê do "
-                    "livro do App"),
+                    "livro do App; a 16ª (Séries informadas, 28/12/2026, o App v438) também não: o Aceitar das requisições a lê "
+                    "do livro, para a conferência do PCM"),
     # o inventário (26/10/2026: o técnico conta as peças no App e o PCM aprova e grava no Fracttal; desenho
     # docs/superpowers/specs/2026-10-26-inventario-almoxarifado-design.md): a contagem é o 5º livro do App, e o Nexus guarda
     # o resto (a revisão, a aprovação, as gravações, a régua e a curadoria) em livro dele, `nexus_almoxarifado_inventario`,
@@ -1465,7 +1466,7 @@ FATOS = (
          _d(data=("cod", "dia"), usina=("prop", "usina (25, do gêmeo)"),
             equipamento=("prop", "equipamento (9.918 + apelidos)")),
          tipo="snapshot_periodico", chave=("usina", "dia", "equipamento", "parcela"),
-         medidas=_m((("perda_kwh", "kWh", "aditiva"),)), fontes=("gemeo_digital · perda_dia",),
+         medidas=_m((("perda_kwh", "kWh", "aditiva"),)), fontes=("gemeo_digital · perda_dia",), estado="aposentado",
          # 07/12/2026: o gêmeo deixou de publicar a perda_dia, a cascata_dia e o evento no workbook (a perda_dia inteira de
          # hora em hora ia a ~1,6 milhão de versões por dia no banco da API, o que encheu o disco em 05/12; Levi: "eu nem
          # uso"). A aba fica como estava em 07/12: o dado daqui para a frente está só no gêmeo
@@ -2023,6 +2024,15 @@ VIGENCIA_DA_FONTE = (
 )
 
 
+# A aba da planilha que foi trocada por outra e ficou velha no banco (`geracao.antigas`; 27/12/2026). A cópia que parou se
+# acha sozinha pelos números; aqui só a que os números não provam: a SunPower tinha outros inversores (e o de 1.1 com o
+# número de série no lugar do nome), e a "- Backup" escreve o inversor de outro jeito. {(fonte, aba velha): aba atual}
+ABAS_ANTIGAS = {
+    ("bd_performance", "SunPower"): "Cascavel (Sunpower)",
+    ("bd_performance", "Ibirapuã I - Backup"): "Ibirapuã I",
+}
+
+
 # Os livros que o NEXUS grava (regra 10: nome `nexus_<assunto>`, para sempre; registrar AQUI antes de criar).
 LIVROS = (
     Livro("nexus_dimensoes", ("dim_data", "feriados_locais", "pessoas_historico", "usinas_historico",
@@ -2039,7 +2049,8 @@ LIVROS = (
           True, "no banco (GET em 11/10/2026: dim_equipamento 8.395, equipamento_apelido 4.619, última gravação às "
                 "20:42, antes da foto_ativos): só os códigos dos livros do banco e do PCM. Com a foto gravada (21:06), "
                 "a carga seguinte lê a foto do banco e a dimensão cresce (medido em 08/10 com as fotos locais: "
-                "22.356)"),
+                "22.356). 25/12/2026: a última coluna, equipamento_atual_id, liga o código antigo do ativo ao de hoje "
+                "(o PCM trocou 11.539 códigos em 23/12), entra na 1ª carga do servidor com o código"),
     # 31/10/2026 (tarefa 2.2 do canto central do OS Creator): deixou de ser carga única. Registrado ANTES da 1ª renovação:
     # as três colunas novas no fim, o grão e o novo sentido do foto_em; só cresce (o código que sai do Fracttal fica marcado)
     Livro("nexus_ativos_fracttal", ("foto_ativos", "atualizacao"),
@@ -2094,12 +2105,11 @@ LIVROS = (
     Livro("nexus_almoxarifado", ("fato_ciclo_varredura", "fato_peca_lancada", "dim_item_almox", "dim_almoxarifado",
                                  "qualidade", "atualizacao"),
           "de hora em hora (:40), com portão próprio: só com ciclo novo do App ou peça lançada nova",
-          "nexus/dados/carga.py (gerar_almoxarifado) + fato_almoxarifado.py; só com NEXUS_ALMOX_GRAVAR=1", False,
-          "registrado antes de existir (25/10/2026): o Nexus sobe em ensaio e grava depois do ensaio com o 1º ciclo "
-          "real do App", so_cresce=("fato_ciclo_varredura", "fato_peca_lancada", "dim_item_almox", "dim_almoxarifado")),
+          "nexus/dados/carga.py (gerar_almoxarifado) + fato_almoxarifado.py; NEXUS_ALMOX_GRAVAR=0 desliga", True,
+          "1ª gravação em 27/12/2026; antes a carga só ensaiava, à espera de uma chave no servidor", so_cresce=("fato_ciclo_varredura", "fato_peca_lancada", "dim_item_almox", "dim_almoxarifado")),
     Livro("nexus_almoxarifado_saldo_AAAA_MM", ("fato_saldo_almox",), "com o nexus_almoxarifado, a cada ciclo aplicado",
-          "nexus/dados/carga.py (gerar_almoxarifado) + fato_almoxarifado.py", False,
-          "um livro por mês: ~270 linhas por ciclo, ~8 mil por mês, só acrescentando", so_cresce=True),
+          "nexus/dados/carga.py (gerar_almoxarifado) + fato_almoxarifado.py", True,
+          "um livro por mês: ~1.040 linhas por ciclo (27/12/2026), ~31 mil por mês, só acrescentando", so_cresce=True),
     # o inventário do almoxarifado (26/10/2026): o PCM revisa, aprova e grava o saldo contado no Fracttal; o livro é o rastro
     # (cada evento, nunca muda), a régua de mínimo e máximo e a curadoria. Só cresce nas três abas de fato; a qualidade e a
     # atualização são refeitas a cada gravação, que troca o livro inteiro depois de relê-lo
@@ -2221,8 +2231,8 @@ LIVROS = (
           "minuto e a gravação relê o banco antes (troca o livro inteiro)",
           so_cresce=True),
     Livro("nexus_verificacao_os", ("fato_evento_verificacao", "fato_evento_pendencia"),
-          "a cada decisão e pendência registrada na Verificação de OS",
-          "nexus/campo/verificacao_os_registro.py, pela Verificação de OS (Usinas 360°)", False,
+          "a cada OS devolvida ou posta para aguardar na Aprovação de OS",
+          "nexus/campo/verificacao_os_registro.py, pela Aprovação de OS (Usinas 360°; até 22/12/2026, a tela Verificação de OS)", False,
           "registrado em 11/12/2026 antes da 1ª gravação (regra 10): nasce na 1ª decisão ou pendência. A página lê com "
           "cópia de 1 minuto e a gravação relê o banco antes (troca o livro inteiro), por trás da tela",
           so_cresce=True),
@@ -2727,9 +2737,9 @@ CONHECIDAS = (
               "cadastro da peça no Fracttal; a fonte da dimensão do item do almoxarifado"),
     Conhecida("gemeo_digital", ("usina", "equipamento", "alias", "modelo"), "apoio",
               "o cadastro próprio do gêmeo digital: as 25 usinas, os equipamentos, os apelidos e os modelos dele"),
-    Conhecida("gemeo_digital", ("cascata_dia", "evento"), "candidata",
-              "o detalhe do cálculo de perda do gêmeo (a cascata por dia e os eventos); o fato catalogado é a "
-              "perda_dia"),
+    Conhecida("gemeo_digital", ("cascata_dia", "evento"), "aposentada",
+              "o detalhe do cálculo de perda do gêmeo, sem gravação desde 07/12/2026: o gêmeo guarda no banco dele; "
+              "a retirada é pedido à T.I."),
     Conhecida("plataforma_series", ("trk_cobertura", "issues_history", "issues_active", "perdas_strings",
                                     "paradas_book", "perdas_dias", "paradas_fontes"), "candidata",
               "séries que a plataforma de performance grava e lê de volta (cobertura dos trackers, alertas, perdas de "
@@ -2740,11 +2750,13 @@ CONHECIDAS = (
                                     "trackers_notas_local"), "apoio",
               "o estado das telas da plataforma de performance (marcações, comentários e notas dos analistas)"),
     Conhecida("plataforma_estado", ("_meta",), "controle", "o controle da gravação do estado da plataforma"),
-    Conhecida("tickets_performance", ("Home", "Aux", "Check", "Comentários", "Resumo - Trackers",
-                                      "Base de dados - Dashboard", "Base de dados - Usinas",
+    Conhecida("tickets_performance", ("Comentários", "Base de dados - Usinas", "Edicoes do app v3"), "apoio",
+              "abas de apoio da planilha de tickets: comentários, cadastro de usinas e o histórico das edições"),
+    Conhecida("tickets_performance", ("Home", "Aux", "Check", "Resumo - Trackers", "Base de dados - Dashboard",
                                       "Base de dados - Usinas (desatu)", "Tracker", "Edicoes do app",
-                                      "Edicoes do app v2", "Edicoes do app v3"), "apoio",
-              "abas de apoio da planilha de tickets: painéis, listas, cadastro de usinas e o histórico das edições"),
+                                      "Edicoes do app v2"), "aposentada",
+              "painéis e listas da planilha, paradas desde a última subida dela (14/09/2026), e o histórico das edições "
+              "nos formatos antigos (copiado para a v3); ninguém lê, e a retirada é pedido à T.I."),
     # a Desligamentos saiu daqui em 28/11/2026: é a fonte do fato parada_religamento (as paradas até 30/09/2026)
     Conhecida("tickets_performance", ("Inv. com baixa perfor.", "Inv. com lim. de potência"),
               "candidata", "listas de acompanhamento da planilha de tickets (inversores com baixa performance ou com "
@@ -2771,8 +2783,11 @@ CONHECIDAS = (
               "16/11/2026: 167 mil células em ~1.400 trechos); abas_<bd> = 1 linha por aba do Excel naquela subida (as "
               "abas renomeadas ficam velhas no banco). Escreve o src/mapa_formulas.py da coleta, logo depois de cada BD. "
               "A tela Coletas só usa o BD do banco com o mapa da mesma subida"),
-    Conhecida("os_creator", ("temas", "plataforma", "chamados_obs"), "apoio",
-              "a configuração do OS Creator (temas, plataforma, observações dos chamados)"),
+    Conhecida("os_creator", ("temas", "chamados_obs"), "apoio",
+              "a configuração do OS Creator (temas, observações dos chamados)"),
+    Conhecida("os_creator", ("plataforma",), "aposentada",
+              "o endereço do túnel antigo da plataforma: desde 22/12/2026 o endereço é fixo e ninguém lê; a retirada é "
+              "pedido à T.I."),
     Conhecida("thopen_acessos", ("senhas",), "apoio",
               "as senhas do login por pessoa do Dashboard Thopen (14/10/2026): o 5080 grava 1 linha a cada senha "
               "definida pelo link (o hash scrypt, cifrado com a chave dele); o Nexus lê só quando cada conta definiu"),

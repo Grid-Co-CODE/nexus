@@ -70,7 +70,9 @@ def test_a_rota_manda_o_anterior_enquanto_prepara_o_de_hoje(tela, logado, monkey
     DG.soltar(cfg, 1, hoje)
     _guarda(tmp_path, 1, hoje, diag=dict(DIAG, situacao="Hoje."))
     j = logado.get("/t/campo/usinas/1/ia/diagnostico").get_json()
-    assert j["estado"] == "pronto" and j["diag"]["situacao"] == "Hoje." and "anterior" not in j
+    # a frase é a calculada pelo Nexus (25/12/2026), e não o "Hoje." que a IA escreveu
+    assert j["estado"] == "pronto" and j["dia"] == hoje and "anterior" not in j
+    assert j["diag"]["situacao"].startswith("A usina está com meta do mês em")
 
 
 def test_a_tela_mostra_o_anterior_com_a_data_dele_ate_o_de_hoje_chegar():

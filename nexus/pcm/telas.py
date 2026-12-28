@@ -131,15 +131,19 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
     est_m = M.ler(cfg)
     aviso_m = session.pop("pcm_motivos_aviso", None) or {}
     ok, erro = ok or aviso_m.get("ok"), erro or aviso_m.get("erro")
-    # o histórico das gerações (27/11/2026, uma pessoa do PCM: "deixar o histórico visível? todas as que foram geradas, como
-    # um botão de mostrar tudo"): as 8 mais novas, e todas com o `?historico=tudo`
-    todas_rodadas = geracao.ultimas(cfg, None)
-    historico_tudo = request.args.get("historico") == "tudo"
-    ultimas = todas_rodadas if historico_tudo else todas_rodadas[:8]
+    # o histórico das gerações (27/11/2026, uma pessoa do PCM: "deixar o histórico visível? todas as que foram geradas"):
+    # todas na página, de 8 em 8 pelo paginas-lista.js (25/12/2026)
+    # A que o servidor derrubou no meio fica "rodando" no arquivo: sem o processo, é interrompida (25/12/2026, na lista
+    # inteira as rodadas de 18 e 21/12 apareciam "Rodando")
+    ultimas = [dict(u, estado="interrompida") if u.get("estado") == "rodando" and not geracao.ativa(cfg, u["id"]) else u
+               for u in geracao.ultimas(cfg, None)]
+    # o caminho da semana no alto: o rascunho mais novo dela e a rodada que foi ao App
+    da_semana = [u for u in ultimas if u.get("semana") == semana]
+    rascunho = sel if sel and sel.get("semana") == semana else (da_semana[0] if da_semana else None)
     # as rodadas que têm a planilha para baixar (19/10/2026: "tem que ter a opção de baixar!")
     com_planilha = {u["id"] for u in ultimas + ([sel] if sel else []) if geracao.planilha(cfg, u.get("id") or "")}
     return {"conf": geracao.conferir(cfg, semana), "ultimas": ultimas, "sel": sel, "com_planilha": com_planilha,
-            "historico_tudo": historico_tudo, "historico_total": len(todas_rodadas),
+            "rascunho": rascunho, "publicada": next((u for u in da_semana if u.get("publicacao")), None),
             # o motor daqui atrás do do PCM (24/11/2026): a semana gerada aqui pode sair diferente da do robô
             "copias_pcm": CP.diferentes(cfg, "motor"),
             "admin": bool(session.get("admin")), "pode": pode_programar(), "app_sel": app_sel,
@@ -152,8 +156,9 @@ def _ctx_gerar(cfg, rodada=None, erro=None, semana=None, ok=None) -> dict:
             "dias_sp": _dias_sem_programacao(trab, semana, texto_obs),
             "resp_sp": _responsaveis_da_folga(cfg),
             "dias": O.DIAS, "nomes_dia": O.NOMES_DIA, "turnos": O.TURNOS,
-            "semana_anterior": anterior, "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
-            "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["usinas"], c["nome"])),
+            "semana_anterior": anterior, "semana_seguinte": O.semana_anterior(semana, -1),
+            "tem_anterior": bool(I.observacoes(trab, anterior).strip()),
+            "usinas": usinas, "clientes": sorted(clientes.values(), key=lambda c: (-c["restritas"], -c["usinas"], c["nome"])),
             "sem_usina": O.regras_sem_usina(regras, usinas) if usinas else [],
             "usinas_por_dia": {d: sum(1 for u in usinas if d in u["dias"]) for d in O.DIAS},
             "usinas_restritas": sum(1 for u in usinas if len(u["dias"]) < len(O.DIAS)),
@@ -456,11 +461,9 @@ def quadro():
     return render_template("pcm/quadro.html", **ctx)
 
 
-def _quadro_do_cliente():
-    """O Quadro da semana na versão do cliente (09/11/2026, entrega 2): a programação do mês do topo só nas usinas dele,
-    por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
-    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
-    Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
+def quadro_do_cliente(semana: str = "") -> dict:
+    """{"r", "kb", "erro", "mes"} do Quadro da semana nas usinas do cliente da sessão: a conta da tela, que o Início do
+    cliente usa para o número do cartão (`campo/inicio_cliente.py`)."""
     from ..campo import responsaveis as campo_resp
     from ..campo import versao_cliente as VCL
     from ..campo import visao
@@ -475,12 +478,20 @@ def _quadro_do_cliente():
         nomes, nome_de = None, {}
     semanas = [s for s in (leitura.dados or {}).get("semanas") or [] if isinstance(s, dict)]
     usina_de = (lambda n: nomes.usina(n, fracttal=n)[0]) if nomes else (lambda n: None)
-    r = VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de)
     # o Kanban da semana (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como Kanban"); a semana vem
     # do endereço (`semana`, a segunda), dentro do mês do topo
-    kb = VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, request.args.get("semana", ""))
-    return render_template("pcm/quadro_cliente.html", r=r, kb=kb, mes_nome=ST.nome_do_mes(mes),
-                           erro=leitura.dados is None or nomes is None)
+    return {"r": VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de),
+            "kb": VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, semana),
+            "erro": leitura.dados is None or nomes is None, "mes": mes}
+
+
+def _quadro_do_cliente():
+    """O Quadro da semana na versão do cliente (09/11/2026, entrega 2): a programação do mês do topo só nas usinas dele,
+    por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
+    endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
+    Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
+    d = quadro_do_cliente(request.args.get("semana", ""))
+    return render_template("pcm/quadro_cliente.html", r=d["r"], kb=d["kb"], mes_nome=ST.nome_do_mes(d["mes"]), erro=d["erro"])
 
 
 def _volta_equipe(f) -> str:
@@ -808,7 +819,7 @@ def fora_publicar():
 
 
 def gerar_backoffice():
-    """A lista do backoffice (Gerar a semana, bloco 1): pôr ou tirar um nome. Quem abre a tela Gerar mexe nela,
+    """A lista do backoffice (Gerar a semana, no fim da tela): pôr ou tirar um nome. Quem abre a tela Gerar mexe nela,
     como nas observações."""
     cfg = current_app.config
     if _de_outro_site():
@@ -1692,7 +1703,7 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
                  "Observacoes_Semana_Atual.txt do repositório do PCM) e o robô do PCM aplica na rodada seguinte. O arquivo "
                  "inteiro fica em \"Reprogramações da semana em curso\", no fim da página, para editar e tirar linhas.",
         "nexus": "Reprogramar não muda o quadro na hora: o PCM grava a fila nas observações desta semana no Nexus (Gerar "
-                 "a semana, bloco 2), que valem na próxima geração. O que já foi gravado fica em \"Já gravadas para esta "
+                 "a semana, Observações), que valem na próxima geração. O que já foi gravado fica em \"Já gravadas para esta "
                  "semana\", no fim da página.",
         "copiar": "Esta semana foi gerada no PC do PCM: a fila de reprogramação é para copiar e colar no painel do PCM.",
     }.get(dest["id"], "A semana já acabou: aqui é só para consulta.")

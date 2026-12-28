@@ -46,6 +46,20 @@ class Tela:
     # acende é o Início (`torres.tela_no_inicio`). O setor que a tem marcada em Base › Acessos não tem esse Início e
     # segue com o item. A tela, o endereço e a marca não mudam: o clique num cliente, no Início, abre a tela
     no_inicio: bool = False
+    # a tela que o clique no NOME da torre abre (23/12/2026, o Início do OS Creator; Levi: "clicando em cima do creator já
+    # abre a tela de início, tá certo? E aí já mata essa abinha de início aqui lateral"): sai da lista de itens, e o nome da
+    # torre no menu vira o link dela (`montar_menu`, chave `capa`). A permissão em Base › Acessos não muda; quem não a tem
+    # vê a torre como as outras (o clique só abre e fecha os itens)
+    capa: bool = False
+    # a tela que mostra OUTRAS noutro formato (27/12/2026, o Nexus Pocket, a versão de celular): não se marca em Base →
+    # Acessos nem é item da torre; abre para quem tem uma das telas daqui, "torre/tela", ou "torre/" para qualquer uma dela
+    # (`auth/setor_telas.pode`). Até 27/12/2026 a chave dela entrava no acesso da pessoa, e quem só tem as Rondas ganharia a
+    # torre inteira do OS Creator junto
+    acompanha: tuple[str, ...] = ()
+    # a tela da visão do técnico (25/12/2026, a torre `tecnico`): só no menu do técnico e do administrador no Modo técnico, e
+    # só o setor Profissional de campo e o técnico sem setor a têm, sempre, sem marcar em Base › Acessos. Toda rota dela
+    # recorta pela pessoa da sessão
+    do_tecnico: bool = False
 
 
 @dataclass

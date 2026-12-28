@@ -165,6 +165,7 @@ from . import furos_tela  # noqa: E402,F401
 from . import sala_tela  # noqa: E402,F401
 from . import limitacoes_tela  # noqa: E402,F401
 from . import etm_tela  # noqa: E402,F401
+from . import etm_robo_tela  # noqa: E402,F401  (a aba OS automáticas, 28/12/2026)
 from . import etm_satelite_tela  # noqa: E402,F401  (a aba Satélite das ETMs, 02/12/2026)
 from . import etm_analise_tela  # noqa: E402,F401  (a aba Análise das ETMs, a planilha da Engenharia, 04/12/2026)
 from . import validacao_tela  # noqa: E402,F401  (a Validação de dados: Coletas e ETMs num item só, 09/12/2026)

@@ -21,13 +21,13 @@ abaixo), um passo à parte, com a tela de conferência. Duas publicações da me
 atropelam: na semana da troca, o PC do PCM não publica.
 
 **O fluxo da semana, do Gerar ao App** (o que responder a "após a sombra, o que acontece?", Levi, 16/10/2026):
-1. **Gerar a semana** (bloco 3): o Nexus roda o motor do PCM com os insumos e as observações da semana e grava uma
+1. **Gerar a semana** (o rascunho): o Nexus roda o motor do PCM com os insumos e as observações da semana e grava uma
    rodada (a "sombra": a planilha `saida/sombra.xlsx` e a conferência). Nada vai ao campo. A planilha da rodada **baixa
    pela tela** (Levi, 19/10/2026: "tem que ter a opção de baixar!"): "Baixar a planilha" na rodada aberta e "Baixar" em
    cada linha das Últimas gerações (`/t/pcm/gerar/planilha?rodada=`, `geracao.planilha`; o arquivo sai como
    "Programação Semana NN - rodada AAAAMMDD-HHMMSS.xlsx"). Ela mora em `dados/pcm/geracoes/<rodada>/saida/` no servidor.
 2. **Revisar**: a rodada abre no Quadro da semana como "rascunho do Nexus"; o que mudar vira linha nas observações da
-   semana (pelo Quadro ou pelo bloco 2) e vale na PRÓXIMA geração: gera de novo. Cada geração é uma rodada nova, e o
+   semana (pelo Quadro ou pelas Observações) e vale na PRÓXIMA geração: gera de novo. Cada geração é uma rodada nova, e o
    Quadro mostra a mais recente.
 3. **Publicar no App** (o botão da rodada, com a tela de conferência): manda a `Programação Semana NN.xlsx` e o
    `Observacoes_Semana.txt` ao repositório do PCM, relê e confere, e põe o plano na reserva do histórico.
@@ -473,19 +473,25 @@ depois tiramos 100% do site de gestão". Desenho: `docs/superpowers/specs/2026-1
   linhas `responsavel` de hora em hora, e o novo põe o certo de volta (a briga de nomes: cerca de 10 linhas por hora
   num livro que só cresce, e o App trocando o nome da usina a cada volta).
 - **A tela** (PCM → Técnicos por usina), no estilo da tela de PT do Campo (Levi, 17/10: "quero que a tabela seja no
-  mesmo estilo de PT e APR"; usa o `campo.css`): as abas Por usina, Por técnico, Histórico e, com a foto do App,
-  Comparação com o App (as duas primeiras trocam na própria página só onde a seção delas está; Histórico e Comparação
-  são outra página e o link navega, 18/10/2026, o Levi clicava em Por usina ali e a tela não voltava;
-  `tests/test_pcm_tecnicos_js.py`), os chips das situações (com técnico, sem técnico, com aviso) e a linha que abre o
-  detalhe (o "Em campo (30 dias)", o "Pôr técnico" e o "Ver no Histórico"). **A revisão de 24/11/2026** (Levi; prova em
+  mesmo estilo de PT e APR"; usa o `campo.css`): as abas Por usina, Por técnico, com a foto do App a
+  Comparação com o App, e os Logs no fim (as duas primeiras trocam na própria página só onde a seção delas está; Comparação e
+  Logs são outra página e o link navega, 18/10/2026, o Levi clicava em Por usina ali e a tela não voltava;
+  `tests/test_pcm_tecnicos_js.py`), a barra de filtros e a linha que abre o
+  detalhe (o "Em campo (30 dias)", o "Pôr técnico" e o "Ver nos Logs"). **O desenho de 23/12/2026** (Levi: "tá tudo
+  desalinhado"): a pergunta ao lado do título; UMA barra de filtros (`.tu-barra`), com o rótulo em cima e os campos da mesma
+  altura, e a situação como um campo dela (era uma fila de chips embaixo); a tabela (`.tu-t`) com o Cliente e a Equipe em
+  coluna, o aviso ao lado da situação e tudo no centro, menos o nome da 1ª coluna, que só tem o cabeçalho no centro; os
+  técnicos seguem um embaixo do outro (17/10), e as usinas de um técnico correm numa linha; no celular a linha vira cartão
+  (`data-r`). O Histórico virou **Logs**, a última aba; o endereço segue `?ver=historico`. A busca do Por técnico acha também
+  pela usina que a pessoa vê. **A revisão de 24/11/2026** (Levi; prova em
   `tests/test_pcm_tecnicos_revisao_24_11.py`): os números grandes do topo saíram ("os KPIs podem sumir", repetiam os
-  chips); o "lido às" vai no "!"; a tabela com a usina e, embaixo, o cliente e a equipe, sem a coluna Cliente e sem a
+  chips); o "lido às" vai no "!"; a tabela sem a
   coluna Em campo ("Não precisa ficar aparecendo toda hora", ficou no detalhe); o X de tirar o técnico só aparece ao
   passar o mouse (ou no foco do teclado; no toque, meio apagado); **no Por técnico, o clique na linha abre a janela das
   usinas** (as em operação e as que ele já tem, com busca): o Salvar (`/usinas-do-tecnico`,
   `tecnicos_usina.pedidos_do_tecnico`) grava num `decidir_varias` só, dentro da trava, as novas como fixo e o tirar das
-  desmarcadas; a que continua marcada não muda (o apoio guarda as datas); usina fora do cadastro recusa tudo. **O
-  Histórico** (`?ver=historico`, `historico_geral`) é TODAS as decisões de todas as usinas, no modelo A do Histórico de
+  desmarcadas; a que continua marcada não muda (o apoio guarda as datas); usina fora do cadastro recusa tudo. **Os
+  Logs** (`?ver=historico`, `historico_geral`) é TODAS as decisões de todas as usinas, no modelo A do Histórico de
   OS (`filtros-os.js`: busca, De, Até, ação, cliente, usina, técnico, quem decidiu e origem, em seleção múltipla; os
   mesmos filtros pelo endereço, no servidor). **A Comparação com o App** vem por grupo (`GRUPOS_APP`: sem código, sem
   nome do Fracttal, usina que o App não reconhece, pessoa que o App não reconhece, só no App, só no Nexus), cada um com
@@ -500,9 +506,10 @@ depois tiramos 100% do site de gestão". Desenho: `docs/superpowers/specs/2026-1
   substituiu o de região de campo** (Levi, 17/10: "troque o filtro de região e coloque o de cliente"); na visão por
   técnico, o cliente filtra quem tem usina dele. **Tempo** (medido no banco real, 17/10): a 1ª abertura levava 11,6 s
   (cada livro pedia de novo a lista de todas as tabelas, ~0,6 s, e a programação inteira, 16,5 mil linhas, era lida
-  para achar a semana em curso); agora uma listagem só (`campo.visao.carregar`), as leituras em paralelo, a programação
-  lida do FIM (a semana em curso está entre as do arquivo do robô, no fim do fato) e a evidência guardada por 10 min:
-  3,3 s fria, 0,02 a 0,06 s quente. Visão por técnico. Sem o
+  para achar a semana em curso); agora uma listagem só (`campo.visao.carregar`), as leituras em paralelo e a
+  evidência guardada por 10 min: 3,3 s fria, 0,02 a 0,06 s quente. **A programação é lida inteira desde 25/12/2026**
+  (`campo/programacao_semanas.py`): lida do fim, a semana de 21/12 saía com 541 das 679 linhas e 14 dos 90 pares de usina
+  e técnico sumiam da evidência (`nexus/dados/CLAUDE.md`, "A ordem no banco"). Visão por técnico. Sem o
   cadastro do banco, a tela abre com o aviso e nada grava.
 - **O Reenviar tudo ao App** (05/11/2026, quem `pode_programar`, como o Reenviar de uma usina): a faixa âmbar acima das
   abas diz quantas ligações, de quantas usinas, têm o nome do Fracttal ou o código da pessoa mudado; o botão
@@ -661,7 +668,9 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   diz os dela (`data-f-cliente`, `data-f-usina`); a contagem, a peça da curadoria, o evento e a série, que só trazem o
   almoxarifado, ganham os dois da conta do Andamento (`almox_filtro.marcar`). O valor do endereço que a parte não tem continua
   na lista, para o filtro não sumir calado; o que não existe (`?ver=`, `?situacao=`, `?familia=`) é ignorado. O filtro NÃO muda
-  a Minha fila nem os números do alto, que são de todos.
+  a Minha fila nem os números do alto, que são de todos. **O Nº de série é a exceção** (Levi, 25/12/2026: "Eu quero os filtros
+  no padrão do histórico de OS do OS Creator"): a barra dele é a do `filtros-os.js` (busca, botão Filtros, etiquetas com ×), e
+  quem filtra segue sendo o `filtro-local.js`.
 - **Os números do alto, no molde de Chamados → Garantias** (Levi, 22/12/2026: "Compacto e direto!"; a macro `kpi`): **quatro**
   por parte, numa faixa baixa, o rótulo em cima e, ao lado do número, uma nota de até quatro palavras. Clicar filtra a lista, e
   clicar de novo volta a todas (`data-fl-alterna`). O total não vira número: está no título da lista, "Contagens recebidas (123)".
@@ -687,20 +696,41 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   auditadas", 68 estavam marcadas Próprio sem almoxarifado no saldo do Fracttal (a linha diz isso na nota).
 - **Nº de série** (Estoque → Nº de série, `/t/pcm/pecas/serie`, `inventario/series.py`): junta numa lista os números de
   série que o técnico manda pelo App de Campo. Desde a v428 ele conta inversor, NCU, RSU e TCU por unidade, cada uma com a
-  série e a foto da plaqueta; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
+  série e a foto da plaqueta, desde a v432 (25/12/2026) toda peça Rank A e desde a v436 (28/12/2026) a Rank B dos tipos com plaqueta; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
   em vez de ficarem escondidos em cada contagem. **De onde vem:** só de `leitura.ler`, sem o almoxarifado de teste e com as
   avariadas já levadas ao -AV. É só leitura: nada vai ao Fracttal nem grava no banco (pôr a peça em controle por série no
   Fracttal é a etapa seguinte, e depende da prova da entrada com série pela API). **A regra:** uma linha por unidade, que é
   a série (sem espaço nas pontas, em maiúscula) mais o código da peça boa; a avariada conta pela peça boa. A mesma série em
   várias contagens é uma unidade só, no almoxarifado e na usina da contagem mais nova, com "N contagens" e a primeira e a
   última data. A decisão da curadoria vale aqui: a peça cadastrada ou ligada a uma do catálogo passa a contar por ela, e a
-  descartada sai. Ficam de fora a contagem cancelada, a série vazia e o "n/a". A peça fora do catálogo e o genérico com série
+  descartada sai. Ficam de fora a contagem cancelada, a série vazia e o "n/a" da curadoria. **Sem número** (`sem_numero`, o
+  número do alto e o filtro): a unidade com "Plaqueta ilegível ou sem número" no App chega com "n/a" e a foto; sem série não se
+  reconhece a unidade de uma contagem para a outra, então vale só a última contagem da peça em cada almoxarifado. A peça fora do catálogo e o genérico com série
   entram "na curadoria" (o número do alto e o filtro delas: em 21/12/2026 eram as 67 de 67 do banco, e a "peça" que o
   técnico escreveu, às vezes um parágrafo, vai só com o começo). Três alertas: **em dois lugares** (a última contagem de dois almoxarifados que contaram a peça
   traz a série), **mudou de almoxarifado** (o almoxarifado antigo contou a peça de novo sem ela; a linha diz de onde veio)
   e **em peças diferentes** (a mesma série em dois códigos, fora a curadoria). A conta fica na cópia de 5 min
   (`visao._ler`); as fotos (plaqueta e equipamento, pela rota da curadoria) só aparecem para quem `pode_programar`.
-  Provar: `tests/test_pcm_inventario_series.py`.
+  **Os filtros** (25/12/2026): Tipo de equipamento, Cliente, Usina e Situação; os quatro números do alto são atalhos da
+  Situação (o chip e a `<select>` da mesma chave andam juntos no `filtro-local.js`). **Tipo de equipamento**
+  (`inventario/tipo_equipamento.py`): a palavra com que o nome da peça começa, pela lista `TIPOS`; o meio do nome não vale
+  ("Tampa da caixa do inversor" não é inversor), nada se grava, e o que não casa fica "Sem tipo". Tipo novo é uma linha lá.
+  **A peça sem nome:** a que a Curadoria cadastrou e o catálogo do App não traz mais aparecia só com o código (18 de 69 em
+  25/12/2026); agora vale o que o técnico escreveu, com "Código fora do catálogo". A tela não liga o
+  código velho a um novo parecido: quem sabe é o PCM. **O código que o PCM trocou** (28/12/2026: ele conferiu os 17 que faltavam; 15 ligados, e os 2 do SP-CTR-103.06 novo esperam o ID dele)
+  segue pela peça nova, em `series.TROCADAS`, do ID do item antigo para o do novo; o que virou -AV fica avariado, na peça boa.
+  Troca nova é uma linha lá, só com a confirmação dele. **As TCU da Suntrack** são dois modelos, pela
+  plaqueta: T1A-SPB-300-DC2-ZB-B-S-004 é o SP-CTR-103.04, e o mesmo sem o "-004" é o SP-CTR-103.06 (o 103.06 de antes, sem controle
+  por série, virou 103.09). Os pares com e sem controle por série (103.04 e 103.08, 103.06 e 103.09,
+  601.05 e 601.11, 606.01 e 606.05, EAX-101.09 e EAX-101.23) não são troca nem repetição: o PCM pediu para não juntar. **O Abrir** leva a `?linha=<ID da linha>#contagem`: a contagem abre na
+  etapa Contagem, na peça. Provar: `tests/test_pcm_inventario_series.py`.
+- **As fotos na contagem** (25/12/2026; Levi: "quando vai para a contagem, não tem a foto do item"): cada foto na linha da peça
+  dela (`curadoria.fotos_nas_pecas`); as que não são de peça (almoxarifado vazio, achado descartado) ficam em "Outras fotos do
+  técnico". O App só fotografa a peça fora do catálogo, a contada por unidade, o almoxarifado vazio e o cadastro errado: a do
+  catálogo contada por quantidade não tem foto em lugar nenhum. **A caixa que amplia** é uma só (`pcm/_foto_caixa.html` +
+  `pcm-fotos.js`) para a Curadoria, a contagem e o Nº de série, com o zoom do `foto-zoom.js`.
+- **Abrir uma contagem não espera o banco** (25/12/2026): a rota lê dentro de `fato_inventario.copia_pronta()`, em que a cópia
+  vencida (até 30 min) vale na hora e se renova por trás. Só para mostrar: quem decide ou grava lê com `forcar`.
 - Ficou fora (o plano de 21/12): o destino da avariada, a busca por sigla e tipo no Catálogo, o saldo na Requisição e o Excel.
 - Provar: `tests/test_pcm_inventario_telas.py` (`test_os_quatro_grupos_e_a_fila_na_entrada`,
   `test_as_partes_do_inventario_ficam_juntas`, `test_o_andamento_abre_no_grupo_inventario_com_a_conta_do_mes`,
@@ -909,7 +939,8 @@ PCM"; a prévia com os dados reais foi aprovada no mesmo dia. Desenho e plano: `
 O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/pcm/quadro` e `/t/pcm/pecas` na versão
 dele (`do_cliente=True` nas duas telas): `telas.quadro` e a tela do `almoxarifado.registrar` desviam para
 `_quadro_do_cliente` e `pcm/almoxarifado_cliente.html` quando `setor_telas.visao_de_cliente()` (desde 16/12/2026 a linha
-de cada usina do Almoxarifado é a grade alinhada dos Extintores: usina, peças, situação, saídas no mês). A conta é de
+de cada usina do Almoxarifado é a grade alinhada dos Extintores: usina, peças, situação, saídas no mês; desde 23/12/2026 a
+leitura mora em `quadro_do_cliente()` e `almoxarifado.do_cliente()`, que o cartão do Início do cliente também usa). A conta é de
 `nexus/campo/versao_cliente.py` (`quadro` e `almoxarifado`), com as regras na seção "O cliente olhando a tela" de
 `nexus/torres/campo/CLAUDE.md`: só as usinas do cliente, o mês do topo, só leitura, sem equipe, responsável, horas,
 reprogramação, motivos, custo, valor, criticidade, curva, avariadas, recusas nem o inventário. As sub-rotas das duas
@@ -1739,7 +1770,8 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   seleções com "sem": Tipo, Classificação 1 (criticidade) e Classificação 2 (Rank).
   - **Tudo sai das peças do Fracttal**, numa leitura só pela ponte (`GET /os/_nexus/inventario/classificacoes`, cópia de 1 h): as
     opções com o id e o mapa por código, de onde vem a sugestão de cada linha. **Não do catálogo do App:** a "Curva ABC" de lá
-    vem VAZIA para os Ranks ("2. Rank A"; o `_almox_curva` do App só aceita a letra sozinha, a revisão do item 3), e a Família
+    vinha VAZIA para os Ranks ("2. Rank A") quando isto foi feito; em 25/12/2026 ela já vem preenchida (A 118, B 276, C 416 de
+    890 peças), e o mapa do Fracttal continua valendo por ter também as outras seleções. A Família
     dele é só a reserva do Tipo. As parecidas são as mesmas da sigla; votam pela chave (o nível "1" junta "1.Crítico" e
     "1.Essencial"; a letra do Rank; o "1.Avariado" não vota), e a classificação sem voto vem da mais comum no Tipo sugerido. Na
     avariada, o Tipo e a Classificação 1 da peça boa, sem o Rank.
@@ -1757,8 +1789,8 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   `Foto` ou em "Fotos dos dados"; o nome nunca é caminho) e a miniatura de 160 px em `mini/<nome>.jpg`, servidas em
   `.../curadoria/foto/<nome>.jpg` (`?mini=1`, a miniatura) atrás do login, só para quem `pode_programar`. Sem a foto, a tela diz
   "sem foto". **Onde aparecem** (01/12/2026, "as fotos que o técnico tira na hora de fazer inventário não estão
-  aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, no
-  cartão "Fotos do técnico" (`curadoria.fotos_da_contagem`, uma entrada por linha do App com foto, só para quem revisa). Até
+  aparecendo"): na Curadoria, enquanto a contagem está aberta, e na etapa Contagem de cada contagem, aberta ou gravada, na
+  linha de cada peça (`curadoria.fotos_nas_pecas`, sobre a `curadoria.fotos_da_contagem`, só para quem revisa). Até
   ali a contagem gravada não mostrava foto em tela nenhuma. Prova: `tests/test_pcm_inventario_fotos_contagem_01_12.py`.
 - **A peça contada por UNIDADE** (App v428, 17/12/2026, a reunião do inventário: "inversor, NCU, RSU e TCU: campo obrigatório
   para serial number com foto, uma foto por ativo"). O App marca a peça pelo nome e pelo código (o nome começa com TCU/RSU/NCU e
@@ -1766,9 +1798,17 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   manda **uma linha `item` (ou `avariado`) por unidade**: Contado 1, o "Número de série" (obrigatório, sem repetir na peça), a
   foto da PLAQUETA em "Fotos dos dados" (`serie:`) e a do EQUIPAMENTO, opcional, na "Foto". O contrato do livro não mudou:
   as contas somam as linhas da mesma peça (`contas._ler`), a avariada por unidade vai ao -AV e soma do mesmo jeito, a lista
-  conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e o "Fotos do técnico" põe a série no título e
+  conta a peça UMA vez (`leitura._conta_as_linhas`: 10 TCUs = 1 contada) e a legenda da foto traz a série e
   chama as fotos de "Plaqueta" e "Equipamento" (`curadoria.e_unidade`). A avariada por unidade sem o -AV no catálogo chega
-  à Curadoria como N achados de 1 (um por série). Prova: `tests/test_pcm_inventario_serie_unidade_17_12.py`.
+  à Curadoria como N achados de 1 (um por série). **App v432 (25/12/2026, pedido do PCM):** a mesma conta vale para toda peça
+  Rank A (a Classificação 2 do Fracttal), menos módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível,
+  vara de manobra); a avariada segue o rank da peça boa. Quem decide é o servidor do App (`_inv_serie_pelo_rank`), e o Nexus não
+  guarda lista de peças. A plaqueta ilegível vem com "n/a" no Número de série e a foto obrigatória: conta 1 e aparece como "sem
+  número legível". **App v436 (28/12/2026, a resposta do
+  PCM):** entra também o Rank B dos tipos com plaqueta (disjuntor, chave, nobreak, motor, switch, câmera, anemômetro e central de
+  alarme, pelo começo do nome); o disjuntor Rank C fica pelo número. E a peça FORA DO CATÁLOGO com número de série vem uma por
+  linha, Contado 1, menos o módulo fotovoltaico: cada unidade é um achado na Curadoria. Prova:
+  `tests/test_pcm_inventario_serie_unidade_17_12.py`.
 - **As fotos chegam pela rota assinada** `POST <raiz>/t/pcm/pecas/inventario/foto` (`fotos_app.py`, 30/10/2026; endpoint
   `torre_pcm.inventario_foto_receber`, em `auth.ROTAS_PUBLICAS`, só POST): multipart com `chave` (a mesma do livro), `ts` (segundos
   Unix), `assinatura` e o arquivo `foto`. Chave da assinatura = HMAC-SHA256(NEXUS_PESSOA_HMAC, `"nexus:pcm:fotos-inventario"`);
@@ -2019,11 +2059,23 @@ Levi (12/11/2026): **Rank A** o PCM aceita no Nexus com um clique; **B e C** o N
   - **A de lote não foi provada:** sem o botão, "aceite na tela do Fracttal" (409 se o pedido chegar).
   - **Provado com este código** (OS 23163, lido de volta e desfeito): sem a série, 409 e a requisição intacta; com ela, o saldo
     de 2 para 1, só a série escolhida fora, a requisição em Entrega total. Testes: `tests/test_pcm_requisicoes_serial_22_12.py`.
+- **Informado pelo técnico** (28/12/2026, o App v438; o PCM: a peça que pede a série no inventário pede também na OS). O cartão
+  mostra, por unidade, a peça instalada e a retirada, com a foto (a caixa do Almoxarifado, `_foto_caixa.html`).
+  - De onde vem: a 16ª coluna do livro Peças do App, "Séries informadas" (`A.series_informadas`), das lançadas, pela OS (só os
+    dígitos), o almoxarifado e o ID da peça (`_informado`, a cópia de 2 min). A foto chega depois da linha (até 10 min): "a foto
+    ainda não chegou". O livro que não se lê não segura a fila: a tela avisa.
+  - A série que sai já vem marcada quando está neste almoxarifado no Fracttal (`_com_o_informado`, sem olhar caixa nem espaço). O
+    número que não está lá aparece no aviso, e **nada se marca no lugar dele**, nem quando só há uma série: quem escolhe é o PCM.
+  - A mesma peça lançada duas vezes na mesma OS são duas requisições, que o livro não separa. Se as que ainda estão no
+    almoxarifado são exatamente as pedidas, são elas; senão mostra todas, avisa e não marca.
+  - Só sugere: o `_com_as_series` valida como antes. **A peça retirada só fica registrada**, sem entrada no almoxarifado, e não
+    aparece depois do aceite (fica no livro do App). Testes: `tests/test_pcm_requisicoes_serie_informada_28_12.py`.
 - **O saldo é conferido antes de aprovar:** a peça sem o bastante (ou não ligada) vai para Falhas sem aprovação ("dê entrada
   antes"); o "Tentar de novo" aceita depois. O "não" do Fracttal (`Recusado`) e a resposta incerta tiram do automático; a pausa
   (429) e o login vencido não registram nada (nada foi feito) e a próxima abertura tenta. Só o `Recusado` diz "não passou".
 - **O Rank é o da peça no Fracttal** (a Classificação 2, "2. Rank A"), pelo código, no mapa da lista de peças inteira
-  (`classificacao.mapa_guardado`, a cópia de 1 h da Curadoria). A "Curva ABC" do catálogo do App vem VAZIA para os Ranks.
+  (`classificacao.mapa_guardado`, a cópia de 1 h da Curadoria). A "Curva ABC" do catálogo do App só passou a
+  trazer o Rank depois (preenchida em 25/12/2026); a regra segue pelo mapa do Fracttal.
   A peça fora do mapa, sem a Classificação 2, "1.Avariado" ou com duas Classificações 2 diferentes no mesmo código (a lista
   traz as inativas) é a curva desconhecida e vai para o PCM, como a A.
 - **O dono:** a saída leva o responsável do Fracttal de quem está na ponte (1 h na memória; o "não achei", 5 min). **Medido em
@@ -2259,7 +2311,7 @@ agenda).
   duas semanas partirem do mesmo dado. **"Importar observações do repositório do PCM"** (09/10/2026) traz o
   `Observacoes_Semana.txt` que o PC do PCM ou o painel mandou por último (funciona no servidor); o leitor do Nexus
   entende as 60 linhas do arquivo de 08/10 (49 `@usina`, 3 OS fora, 8 OS com dia fixo, com tarefa, turno e "só:").
-  No full Nexus, as observações da semana se escrevem no bloco 2, não no arquivo. **O histórico NÃO** (desde 08/10/2026): o arquivo do PC punha por cima a W41 das
+  No full Nexus, as observações da semana se escrevem na tela (Observações), não no arquivo. **O histórico NÃO** (desde 08/10/2026): o arquivo do PC punha por cima a W41 das
   duas gerações. A tela avisa quando um arquivo da pasta mudou depois da importação.
 - **Prova obrigatória** a cada mudança no formato: o que o motor lê do arquivo gerado pelo Nexus tem de ser igual ao
   que ele lia do original, com as mesmas leituras do `programacao_v7.py`. `tests/test_pcm_insumos.py` faz isso com
@@ -2335,7 +2387,7 @@ escolhe a semana ativa pela data de hoje: a W43 publicada na quinta vira a do Ap
   Claude troca a sessão do GitHub por uma que recusa gravar. Testes: `tests/test_pcm_publicar.py` (GitHub falso).
 - **OS 14331 (W42, 09/10):** 4 corretivas "Teste de comando remoto" de 6 h cada (a duração estimada no Fracttal; o
   total de horas da OS é 1,5 h por tarefa) que o motor forçou numa quarta da PR Norte 01: 24,5 h. O conserto é na
-  origem (a duração no Fracttal) ou fixar as tarefas em dias diferentes no bloco 2; a conferência aponta a OS.
+  origem (a duração no Fracttal) ou fixar as tarefas em dias diferentes nas Observações; a conferência aponta a OS.
 
 ## Quadro da semana (`quadro.py`, `templates/pcm/quadro.html` e `reprogramar.html`, `static/pcm-quadro.js`; 09/10/2026)
 
@@ -2445,7 +2497,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
 - **Para onde vai** (`destino`): semana em curso (de segunda a sexta dela) -> `Observacoes_Semana_Atual.txt` do
   repositório do PCM, que o robô aplica na rodada seguinte (reposiciona e empurra as conflitantes, tira a OS, puxa das
   pendentes); semana que o Nexus gera e ainda não começou (rascunho, ou com rodada do Nexus) -> as observações da semana
-  no Nexus (bloco 2 da tela Gerar), que valem na próxima geração; semana gerada no PC do PCM (a W42) -> só "Copiar
+  no Nexus (Observações, na tela Gerar), que valem na próxima geração; semana gerada no PC do PCM (a W42) -> só "Copiar
   tudo", para o painel do PCM; semana que acabou -> só ver.
 - **A mescla** (`mesclar`): a linha nova substitui a do MESMO alvo (OS, tarefas e "só:"); `OS; não` tira todas as
   linhas da OS; a OS inteira num dia tira as linhas por tarefa dela e o `sem:`; a linha por tarefa tira o `não` e, do
@@ -2490,7 +2542,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
 - **Onde o PCM vê a reprogramação** (Levi, 09/10: "Onde o PCM tem essa informação?", sobre a frase "vira linha de
   observação, que só o PCM grava"): a frase da fonte do quadro diz o lugar pelo nome, conforme a semana. Semana em
   curso: o `Observacoes_Semana_Atual.txt` do repositório do PCM (o robô aplica). Semana que o Nexus gera: as
-  observações da semana no Nexus (Gerar a semana, bloco 2, com link). No painel do PCM a fila é só do navegador: vira
+  observações da semana no Nexus (Gerar a semana, Observações, com link). No painel do PCM a fila é só do navegador: vira
   texto que o PCM cola no painel do PC, que grava os arquivos de observação da pasta do PC e os manda ao repositório
   (`publicar_observacoes_github.py`) **sem ler o que está lá**: publicar ajustes pelo PC depois que o Nexus gravou apaga
   as linhas do Nexus (a confirmação avisa). Com o Nexus gravando, os ajustes saem só do Nexus.
@@ -2498,7 +2550,7 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   só filtradas (até 150) ou a pedido (`pend=1`, 1,4 MB): os seletores de dia e turno saem de um `<template>` clonado pelo
   JS, e a lista de tarefas de cada OS vai uma vez em `oss` (antes, em cada cartão: 4,4 MB).
 - **Em pedaços (30/11/2026, para a Minha equipe; Levi: "vai estar escrito ali qual é a equipe"):** o kanban e o `cartao_fama`
-  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcionais, `mostrar_equipe` e `me_notas_por_dia`); a fila de reprogramação,
+  moram em `templates/pcm/_quadro_kanban.html` (usa `q`, `url_todos` e, opcionais, `mostrar_equipe`, `me_notas_por_dia` e `so_leitura`, a Programação do técnico, sem arrastar nem reprogramar); a fila de reprogramação,
   a janela da OS e o aviso, em `_quadro_janela.html` (usa `destino`, `pode`, `sem`, `rodada`, `filtros`, `raiz` e, opcional,
   `volta_equipe`, que vira um `hidden` no formulário da fila). O `quadro.html` só os inclui: o Quadro do PCM renderiza igual.
   O cartão de `montar` leva `uid`/`tid` (as chaves `_uid`/`_tid` que a Minha equipe põe na linha; vazias no PCM), `eq` (a
@@ -2698,13 +2750,33 @@ Antes de ligar a `NEXUS_FAMA_APP`: os técnicos das usinas da FAMA com o "execut
 
 ## A tela Gerar (`templates/pcm/gerar.html` + `_observacoes.html`, estilo em `static/pcm.css`)
 
-Desde 05/10/2026 (Levi: "está confuso, separe por blocos"), em quatro blocos numerados, na ordem do trabalho: **1** o
-que o motor precisa (insumos, em duas colunas, e "Importar da pasta do PCM"), **2** observações da semana (dias por
-usina, OS fora, OS com dia fixo), **3** gerar em sombra, **4** últimas gerações. A semana se escolhe uma vez, no topo.
+Remodelada em 25/12/2026 (Levi: "a gente precisa de um visual mais direto, moderno, porém que não perca elementos";
+"focar literalmente só na geração da semana"). De cima para baixo:
+
+- **A semana**, uma só, no alto, com setas. O campo digitado e o segundo campo do Gerar saíram.
+- **O caminho da semana** (`gs-caminho`): Observações, Gerar o rascunho, Conferir no Quadro, Publicar no App, cada passo
+  com a situação (`rascunho`, a rodada mais nova da semana ou a aberta, e `publicada`, no `_ctx_gerar`). É a resposta de
+  "ela gera uma sombra primeiro para depois ir criar?": na tela a "sombra" se chama **rascunho**.
+- **O que falta para o motor** só aparece quando FALTA (`#falta-insumo`, os itens com `ok` falso do `geracao.conferir`).
+  Com tudo no lugar, nada (Levi: "acho que deveria dizer só caso tenha alguma coisa que o motor precisa e a gente não tem").
+- **A rodada aberta** (`?rodada=`): os números, Baixar, Conferir no Quadro e Publicar numa linha; diferenças e registro
+  do motor recolhidos.
+- **1 Observações**, em destaque: dias sem programação, OS com dia fixo, OS fora e os dias por usina, **recolhidos** numa
+  linha com a contagem por dia e o "Mostrar mais" (Levi: "você não vai estar mostrando linhas à toa"). A regra que não
+  casa com usina nenhuma fica fora do recolhido, à vista. Os importes do PCM moram em "Editar como texto ou importar".
+- **2 Gerar o rascunho**. Com alteração por salvar, o botão vira **"Salvar e gerar"**: salva por `fetch` e só então
+  gera; se não salvar, não gera. O **Gerar no PC** fica recolhido e abre sozinho com o código novo ou com a rodada
+  interrompida.
+- **Últimas gerações**, sempre abertas, todas na página, de 8 em 8 (`data-paginas="8"`, `static/paginas-lista.js`). O
+  "Mostrar tudo" e o `?historico=tudo` saíram.
+- **Backoffice**, no fim e recolhido; abre com `#backoffice` (a volta do Incluir e do Tirar).
+
+Explicação só no "!" do título; um botão verde por vez (o Publicar quando a rodada aberta pode ser publicada; senão o
+Gerar). Prova: `tests/test_pcm_gerar_remodelada_25_12.py`.
 
 - **Dias sem programação** (20/12/2026; o programador do PCM: "alguns feriados coletivos como esse do dia 24/12 não se
-  aplicam na programação"; Levi: "tem como dar a opção de descartar um dia específico na programação?"). No bloco 2,
-  acima dos dias por usina, um quadro por dia da semana com a data: clicado, vira "Sem programação" com o campo do
+  aplicam na programação"; Levi: "tem como dar a opção de descartar um dia específico na programação?"). Nas Observações,
+  no alto, um quadro por dia da semana com a data: clicado, vira "Sem programação" com o campo do
   motivo, e grava a linha `@sem programação qui = Véspera de Natal`. O motor trata o dia como **feriado nacional**
   (`DIAS_SEM_PROGRAMACAO` no `_is_feriado_para_equipe`): nenhuma equipe recebe tarefa; o que caberia nele vai aos
   outros dias ou à `_Pendentes`. Vale no Gerar do servidor e no Gerar no PC (a mesma cópia do motor). O feriado

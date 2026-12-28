@@ -26,7 +26,7 @@ import time
 import unicodedata
 from collections import Counter
 
-from ativos_central import usina_curta
+from ativos_central import _COM_CLIENTE, usina_curta
 
 from . import solic_pops as POPS
 from . import solic_siglas as SIG
@@ -141,11 +141,14 @@ _RX_CODIGO = re.compile(r"[A-Z]{2,6}\d{2,4}")
 
 def codigos_das_usinas(assets) -> dict:
     """{usina: código}: o prefixo dos códigos dos ativos dela (o "CPP100" de "CPP100-INVR2.2"), o mais comum. É como o
-    campo chama a usina (15/11/2026, na prova no ar: "o inversor 2.2 de CPP100" e a IA sem saber de que usina era)."""
+    campo chama a usina (15/11/2026, na prova no ar: "o inversor 2.2 de CPP100" e a IA sem saber de que usina era). Desde
+    24/12/2026 o código começa pelo cliente ("CLNT-CPP100-INVR2.2"), e ler só o 1º pedaço achava 3 das 244 usinas."""
     cont = {}
     for a in assets or []:
         usina = (a or {}).get("usina")
-        pre = str((a or {}).get("code") or "").split("-", 1)[0].strip().upper()
+        code = str((a or {}).get("code") or "").strip().upper()
+        m = _COM_CLIENTE.fullmatch(code)
+        pre = m[2] if m else code.split("-", 1)[0].strip()
         if usina and _RX_CODIGO.fullmatch(pre):
             cont.setdefault(usina, Counter())[pre] += 1
     return {u: c.most_common(1)[0][0] for u, c in cont.items()}
@@ -153,8 +156,11 @@ def codigos_das_usinas(assets) -> dict:
 
 def usina_pelo_codigo(texto, codigos: dict) -> str:
     """A usina cujo código aparece no texto, ou ''. Código de mais de uma usina, ou dois códigos de usinas diferentes, não
-    valem sozinhos: a pessoa escolhe."""
-    achados = {m.upper() for m in re.findall(r"\b[A-Za-z]{2,6}\d{2,4}\b", str(texto or ""))}
+    valem sozinhos: a pessoa escolhe. O espaço e o hífen no meio do código não contam (23/12/2026, o OS Creator Pocket): o
+    reconhecimento de fala escreve "CPP 100", e às vezes "C P P 100"."""
+    t = str(texto or "")
+    achados = {c for c in set((codigos or {}).values())
+               if re.search(r"(?<![A-Za-z0-9])" + r"[\s-]?".join(c) + r"(?!\d)", t, re.I)}
     usinas = sorted({u for u, c in (codigos or {}).items() if c in achados})
     return usinas[0] if len(usinas) == 1 else ""
 

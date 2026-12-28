@@ -161,11 +161,13 @@ def relatorios(linhas: list[dict]) -> list[dict]:
     return out
 
 
-def por_ativo(rels: list[dict]) -> dict[str, list[dict]]:
-    """{código canônico: a última revisão de cada relatório do ativo, o mais recente primeiro}."""
+def por_ativo(rels: list[dict], hoje: dict | None = None) -> dict[str, list[dict]]:
+    """{código canônico: a última revisão de cada relatório do ativo, o mais recente primeiro}. `hoje` = {código antigo: o de
+    hoje} da Confiabilidade: o relatório emitido com o código antigo é do mesmo ativo."""
     out: dict[str, list] = {}
     for r in rels:
-        out.setdefault(canon(r["ultima"]["cod"]), []).append(r["ultima"])
+        c = canon(r["ultima"]["cod"])
+        out.setdefault(canon((hoje or {}).get(c, c)), []).append(r["ultima"])
     return out
 
 
@@ -228,10 +230,11 @@ def _foto(ativo: dict) -> tuple[dict, list, dict]:
 
 
 def emitir(tipo: str, ativo: dict, campos: dict, usuario, pode: bool, *, acompanhamento_id: str | None = None,
-           de: str | None = None) -> dict:
+           de: str | None = None, hoje: dict | None = None) -> dict:
     """Emite o relatório `tipo` ("fmea" ou "rca") do ativo (o item da Confiabilidade: {"cod", "nome", "usina",
     "usina_id", "ligada_por", "nFalha", "os", ...}) com os `campos` da folha. `de` = o número de um relatório já
-    emitido: a revisão seguinte dele (o mesmo tipo e o mesmo ativo). Devolve a linha gravada."""
+    emitido: a revisão seguinte dele (o mesmo tipo e o mesmo ativo; `hoje` = {código antigo: o de hoje} da Confiabilidade:
+    o relatório emitido antes da troca do código segue sendo do mesmo ativo). Devolve a linha gravada."""
     quem = AC._quem(usuario, pode, "emite FMEA e causa raiz")
     if tipo not in TIPOS:
         raise Recusada("Relatório de tipo desconhecido: é FMEA ou causa raiz")
@@ -259,7 +262,8 @@ def emitir(tipo: str, ativo: dict, campos: dict, usuario, pode: bool, *, acompan
             if ant["tipo"] != tipo:
                 raise Recusada(f"O {ant['numero']} é {TIPOS.get(ant['tipo'], ('', ant['tipo']))[1]}: a nova revisão é do "
                                "mesmo tipo")
-            if canon(ant["ultima"]["cod"]) != cod:
+            cod_ant = canon(ant["ultima"]["cod"])
+            if cod not in (cod_ant, canon((hoje or {}).get(cod_ant))):
                 raise Recusada(f"O {ant['numero']} é de outro ativo ({ant['ultima']['cod']})")
             numero, revisao = ant["numero"], max(r["revisao"] for r in ant["revisoes"]) + 1
         else:

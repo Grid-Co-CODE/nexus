@@ -552,7 +552,8 @@ ao Fracttal, a imagem no PDF, e a foto não anexada e o Fracttal recusando sem d
 ## A versão do cliente de Extintores (10/11/2026) e as luvas nas Rondas dele (22/12/2026)
 
 O setor Clientes (o cliente logado, ou o administrador no Modo cliente) abre `/t/hseq/extintores` na versão dele
-(`do_cliente=True`; `_extintores_do_cliente` no `__init__`, template `extintores_cliente.html`, com o Excel e o PDF de
+(`do_cliente=True`; `_extintores_do_cliente` no `__init__`, com a leitura em `extintores_do_cliente()`, a mesma do cartão do
+Início dele, template `extintores_cliente.html`, com o Excel e o PDF de
 cada usina por `?formato=xlsx|pdf&usina=<id>` desde 22/12/2026; desde 16/12/2026 a linha de cada usina dos Extintores é uma grade alinhada
 a um cabeçalho, usina, quantidade, situação e última conferência, `.cli-us-cab` no `campo.css`: Levi, "está tudo muito
 junto"). A tela EPI e EPC saiu do cliente em 22/12/2026: ele lê as luvas nas Rondas, pelo `por_ronda` de `epi.luvas`
@@ -615,6 +616,9 @@ e quando foi registrado; quem é da Segurança registra em cada linha, sempre co
 **Como provar.** `python -m pytest -q tests/test_hseq_colaboradores.py tests/test_hseq_documentacao.py` (a leitura do
 cadastro, o valor da planilha virando situação, a validade pela norma, o casamento pelo cadastro sem chutar, nada
 pessoal nem a situação em claro no livro, a mesma planilha que não grava duas vezes, a ficha, quem pode registrar).
+
+No celular (25/12/2026) cada pessoa é um cartão (`cn-tab--cartao`, `campo.css`): só o nome cabia na tela, e as
+pendências, que são o assunto dela, ficavam fora à direita sem sinal.
 
 ## APR e PT
 
@@ -691,7 +695,7 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
   região de campo e o gestor, **quem assina**, as duas assinaturas lado a lado (a do técnico na APR, do Fracttal pelo
   login de quem olha, carregada ao abrir; desde 26/10/2026 a da APR feita no App sai do PDF dela, sem login; a da
   aprovação, esperando) e a decisão ali mesmo (De acordo / Não autorizo
-  com o motivo, Ver PT, Baixar APR), que volta para a lista com os filtros dela. É o mesmo pedaço da Central de atenção
+  com o motivo, Ver PT, Baixar APR), que volta para a lista com os filtros dela. Era o mesmo pedaço da Central de atenção (que saiu do menu em 22/12/2026)
   > Permissões de trabalho (`campo/_pt_esperando.html`); a Central pede dele o Por responsável (o modo
   `responsaveis`) e a tabela; esta tela, desde 23/11/2026, só a tabela. Desde 26/11/2026 o De acordo do detalhe leva ao
   card de assinar, que pede a assinatura desenhada (regra em `nexus/torres/campo/CLAUDE.md`, "O card de assinar a PT");
@@ -722,7 +726,7 @@ os PDFs) e em `nexus/campo` (`visao.pts`, `pt_fracttal`, `decisao_pt`): a regra 
 
 **Como provar.** `python -m pytest -q tests/test_hseq_apr_pt.py` (a tela no HSEQ com o título e as colunas, o detalhe
 com a assinatura e a decisão que volta, quem pode e quem não pode, o PDF da APR mais perto da PT, o vínculo COS) e os
-testes de PT do Campo (`test_campo_visao.py`, `test_campo_central_supervisor.py`), que agora abrem `/t/hseq/apr-pt`.
+testes de PT do Campo (`test_campo_visao.py`, `test_campo_regiao_e_gestor.py`), que agora abrem `/t/hseq/apr-pt`.
 
 ## Incidentes (24/11/2026)
 

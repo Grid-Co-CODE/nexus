@@ -74,13 +74,13 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert "/entrar?convite=" in link and "esperando a senha" in html
     assert 'id="cli-link"' not in logado.get(URL + "?aba=clientes").get_data(as_text=True)   # o link aparece uma vez
     # o setor Clientes na matriz (08/11/2026): toda tela se marca; a que ainda não recorta pelo cliente leva "falta o
-    # filtro" e não abre para ele (a Central de atenção, marcada, segue fechada para o cliente)
+    # filtro" e não abre para ele (a Visão do gestor, marcada, segue fechada para o cliente)
     mat = logado.get(URL + f"?setor={SID.CLIENTES}").get_data(as_text=True)
-    assert "Clientes" in mat and 'value="campo/cliente"' in mat and 'value="campo/atencao"' in mat
-    item = mat[mat.index('value="campo/atencao"'):].split("</li>", 1)[0]
+    assert "Clientes" in mat and 'value="campo/cliente"' in mat and 'value="campo/gestor"' in mat
+    item = mat[mat.index('value="campo/gestor"'):].split("</li>", 1)[0]
     assert "falta o filtro" in item and "falta o filtro" not in mat[mat.index('value="campo/cliente"'):].split("</li>", 1)[0]
     r = logado.post(URL, data={"codigo": _codigo(logado, URL), "acao": "telas_setor", "setor": str(SID.CLIENTES),
-                               "tela": ["campo/cliente", "campo/atencao"]})
+                               "tela": ["campo/cliente", "campo/gestor"]})
     assert r.status_code == 303
     assert "1 marcada espera o filtro por cliente" in logado.get(r.headers["Location"]).get_data(as_text=True)
     ST.limpar()
@@ -95,13 +95,20 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert r.status_code == 302
     with c.session_transaction() as s:
         assert s["via"] == "cliente" and s["cliente_id"] == 1 and not s["admin"]
-    # o Início leva à tela dele; nela, o cliente da sessão, sem escolha, e o ?cliente= de outro é ignorado
-    assert c.get("/").headers["Location"].endswith("/t/campo/cliente")
+    # abre no Início dele (23/12/2026: o mapa e os cartões das telas), sem nada da Grid
+    ini = c.get("/")
+    assert ini.status_code == 200 and "Thopen</h1>" in ini.get_data(as_text=True) and "Modo cliente" not in ini.get_data(as_text=True)
+    d = c.get("/t/campo/cliente/inicio").get_json()
+    assert d["nome"] == "Thopen" and d["fatos"][0] == ["2", "usinas em operação"]
+    # no Comando, o cliente da sessão, sem escolha, e o ?cliente= de outro é ignorado
     html = c.get("/t/campo/cliente?cliente=2&usina=3").get_data(as_text=True)
-    # o cabeçalho e o menu do próprio cliente (08/11/2026, o mockup): "Bom dia, Thopen", "Comando", só leitura
+    # o cabeçalho e o menu do próprio cliente (08/11/2026, o mockup): "Bom dia, Thopen", "Minhas usinas" ("Comando" até
+    # 23/12/2026), só leitura
     assert re.search(r"(Bom dia|Boa tarde|Boa noite), Thopen</h1>", html) and "2 usinas no contrato" in html
     menu_c = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
-    assert "Acesso de cliente · só leitura" in menu_c and ">Comando</span>" in menu_c and "Sair do modo" not in menu_c
+    assert "<title>Minhas usinas · Grid Co.</title>" in html
+    assert '<p class="gc-eyebrow">Minhas usinas</p>' in html and not re.search(r">\s*Comando\b", html)
+    assert "Acesso de cliente · só leitura" in menu_c and ">Minhas usinas</span>" in menu_c and "Sair do modo" not in menu_c
     assert '<h2 class="vc-nome">' not in html and 'id="vc-cliente"' not in html and 'id="vc-det-3"' not in html
     assert 'class="sino-topo"' not in html and "_nexus/sessao" not in html
     menu = re.findall(r'href="(/t/[^"]+)"', html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0])
@@ -115,7 +122,7 @@ def test_o_cliente_ve_so_as_usinas_dele(app, dados, cliente_tela, logado):
     assert card.status_code == 200 and "OS 901" in pag and "só leitura" in pag and "<form" not in pag.split("<main", 1)[1]
     assert c.get("/t/campo/cliente/os/902").status_code == 404           # a OS 902 é da Coração 1, de outro cliente
     # nada fora da tela dele: telas da Grid, dados, o OS Creator, a gravação
-    for url in ("/t/campo/atencao", "/t/comando/caixa-de-entrada", "/t/base/acessos", "/t/campo/responsaveis",
+    for url in ("/t/campo/gestor", "/t/comando/caixa-de-entrada", "/t/base/acessos", "/t/campo/responsaveis",
                 "/os/", "/t/comando/conversa/pessoas", "/t/base/paleta"):
         assert c.get(url).status_code == 403, url
     assert c.post("/t/campo/cliente").status_code in (403, 405)
@@ -173,13 +180,14 @@ def test_o_modo_cliente_do_administrador(app, dados, cliente_tela, logado):
     assert logado.post("/t/base/modo-cliente", data={"codigo": "errado", "cliente_id": "1"}).status_code == 403
     assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "999"}).status_code == 400
     assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "1"}).status_code == 303
-    # agora ele vê como o cliente: o Início leva à tela dele, o cliente é o do modo, o resto fecha, sem sino
-    assert logado.get("/").headers["Location"].endswith("/t/campo/cliente")
+    # agora ele vê como o cliente: o Início é o do cliente, com o Sair à mão; o resto fecha, sem sino
+    ini = logado.get("/").get_data(as_text=True)
+    assert ">Thopen</h1>" in ini and 'class="ini-modo"' in ini and "/t/base/modo-cliente/sair" in ini.split("</header>", 1)[0]
     pag = logado.get("/t/campo/cliente?cliente=2").get_data(as_text=True)
     assert ", Thopen</h1>" in pag and 'id="vc-cliente"' not in pag and 'class="sino-topo"' not in pag
     menu = pag.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert "<b>Thopen</b>Modo cliente · só leitura" in menu and "Sair do modo cliente" in menu
-    assert ">Comando</span>" in menu and ">Início</span>" not in menu        # o menu do cliente (o mockup)
+    assert re.findall(r'cli-menu-item" href="([^"]+)"', menu)[:2] == ["/", "/t/campo/cliente"]      # o Início dele e o Comando
     assert 'id="modo-cliente-card"' not in pag
     assert 'id="menu-busca"' not in pag and "menu-busca.js" not in pag      # a busca do menu (14/11) é da Grid
     assert logado.get("/t/menu/busca").status_code == 403
@@ -187,6 +195,22 @@ def test_o_modo_cliente_do_administrador(app, dados, cliente_tela, logado):
     # sai pelo menu lateral e volta ao Nexus inteiro
     assert logado.post("/t/base/modo-cliente/sair", data={"codigo": codigo}).status_code == 303
     assert logado.get("/t/base/acessos").status_code == 200
+
+
+def test_o_cliente_nao_tem_o_nexus_pocket(app, dados, cliente_tela, logado):
+    """27/12/2026: nem com as Rondas e as Ocorrências marcadas para o cliente, que são duas das opções dele."""
+    with app.test_request_context():
+        ST.gravar(SID.CLIENTES, ["campo/cliente", "campo/rondas", "cos/normalizacoes"], ST.telas_do_cliente_possiveis(), dados,
+                  "http://pg.falso", app.extensions["nexus_dados_sessao"], "admin@exemplo.test")
+    ST.limpar()
+    html = logado.get("/t/base/acessos").get_data(as_text=True)
+    codigo = re.search(r'data-codigo="([^"]+)"', html.split('id="modo-cliente-card"', 1)[1]).group(1)
+    assert logado.post("/t/base/modo-cliente", data={"codigo": codigo, "cliente_id": "1"}).status_code == 303
+    for url in ("/t/os/pocket", "/t/os/pocket/dados/usinas", "/t/campo/rondas/pocket", "/t/cos/normalizacoes/pocket",
+                "/t/performance/sala-de-controle/pocket"):
+        r = logado.get(url, headers={"Sec-Fetch-Dest": "empty"})
+        assert (r.status_code, r.get_json()) == (403, {"ok": False, "erro": "Fora do seu acesso."}), url
+    assert "/t/os/pocket" not in logado.get("/t/campo/cliente").get_data(as_text=True)
 
 
 def test_quem_nao_e_administrador_nao_entra_no_modo(app, dados, cliente_tela):

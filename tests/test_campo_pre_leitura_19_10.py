@@ -116,7 +116,8 @@ def _aquecer_como_o_servidor():
 def test_a_pre_leitura_cobre_as_fontes(tela, monkeypatch):
     """Toda aba que as fontes da Visão leem pelo `_livro` vem na pré-leitura. Falhou aqui: a fonte nova lê um livro que
     não está em `responsaveis.pre_leitura`, e a 1ª abertura depois do deploy volta a ler aba por aba. A programação do
-    PCM fica fora de propósito: é lida do fim para trás, só as semanas pedidas (`_programacao_recente`)."""
+    PCM fica fora de propósito: a aba inteira pesa 83 MB na memória, e o leitor dela guarda só as semanas recentes
+    (`programacao_semanas`)."""
     from nexus.dados import programacao as PG
     _aba(tela, PG.LIVRO, PG.ABA, [{"data_id_semana": 20261012}])        # no banco real ela existe: o caminho de lá
     _aquecer_como_o_servidor()
@@ -161,6 +162,7 @@ def test_a_programacao_usa_a_listagem_da_pre_leitura(tela):
     meta = {(PG.LIVRO, PG.ABA): (tela.abas[(PG.LIVRO, PG.ABA)]["id"], 2)}
     assert R._programacao_recente({20261012}, meta) == [{"data_id_semana": 20261012, "x": 1}]
     assert b.listagens == 0
+    visao.limpar()                          # a cópia responderia sem ir ao banco
     assert R._programacao_recente({20261012}) == [{"data_id_semana": 20261012, "x": 1}] and b.listagens == 1
 
 

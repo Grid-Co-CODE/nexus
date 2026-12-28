@@ -447,7 +447,15 @@ def demanda_pessoas():
     mapa = AR.ler(current_app.config)
     for p in ps:
         p["areas"] = AR.areas_da_pessoa(mapa, p["setor_id"], p["hmac"])
-    return jsonify(ok=True, pessoas=ps)
+    # os técnicos de campo (25/12/2026), à parte: só o formulário da Nova demanda os oferece, com os temas do setor de quem
+    # pede. Sem lê-los, o formulário segue com os setores
+    try:
+        tecs = [p for p in D.tecnicos_que_recebem() if p["hmac"] != meu]
+        temas = [t["tema_id"] for t in D.temas_para_tecnico((_meu_setor() or {}).get("id"))] if tecs else []
+    except Exception:            # noqa: BLE001
+        current_app.logger.exception("demandas: os técnicos não abriram")
+        tecs, temas = [], []
+    return jsonify(ok=True, pessoas=ps, tecnicos=tecs, temas_do_tecnico=temas)
 
 
 @bp.route("/caixa-de-entrada/demandas/os")

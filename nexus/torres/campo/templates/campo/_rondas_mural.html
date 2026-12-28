@@ -1,0 +1,159 @@
+{# O Mural das Rondas (28/12/2026, Levi: "tenha esse mural de rondas para acompanhamento [...] plotar uma visão de Kanban por
+   supervisor de campo e por supervisor de contrato. E aí conseguir cobrar cada um ali individualmente [...] algo que não
+   fuja do padrão do Nexus"): as usinas de ronda cobrada sem ronda há 7 dias ou mais. É a 3ª opção do seletor das Rondas e
+   mora no mesmo [data-rd-vivo]: a troca no lugar, os números e os Filtros são os de lá. O quadro agrupa PESSOAS, e não
+   estados: por isso não se arrasta. Nada é enviado nem gravado: o "Copiar cobrança" só copia o texto que veio do servidor.
+
+   O rondas.html importa este arquivo `with context` e chama uma macro em cada lugar da tela; o dado é a variável `mural`
+   da rota, e o `lista` (o filtro do painel) e o `dmy` (a data por extenso) são os de lá. Estilo: .rm-* no campo.css.
+   Script: campo-rondas.js. #}
+{% from 'hseq/_legenda.html' import termo %}
+{% from '_kpis.html' import faixa, kpi %}
+{% set ordem = ('nunca', '30', '14', '7') %}
+{# A cor de cada faixa: a MESMA da tabela "Usinas sem ronda" desta tela (vermelho de 14 dias em diante, amarelo de 7 a 13),
+   para a mesma usina não ter duas cores na mesma tela. Mudou a régua, mude aqui, nos números, em .rm-f-* e lá #}
+{% set cor = {'nunca': 'rd-r', '30': 'rd-r', '14': 'rd-r', '7': 'rd-a'} %}
+{% set tom = {'nunca': 'critico', '30': 'critico', '14': 'critico', '7': 'alerta'} %}
+{% set curta = {'nunca': 'Nunca', '30': '30 dias ou mais', '14': '14 a 29', '7': '7 a 13'} %}
+{% set frase = {'nunca': 'nunca tiveram ronda', '30': 'há 30 dias ou mais', '14': 'de 14 a 29 dias', '7': 'de 7 a 13 dias'} %}
+
+{# o técnico é o da ficha da usina; sem ele, os da equipe, ditos como tais (Levi: "técnico responsável") #}
+{% macro tecnico_de(l) %}{{ 'Equipe: ' if l.tecnico_da_equipe }}{{ l.tecnico or 'Sem técnico' }}{% endmacro %}
+{# onde a busca procura: os mesmos campos da planilha (mural_rondas.CAMPOS_DA_BUSCA); mudou um, mude o outro #}
+{% macro alvo_de(l) %}{{ [l.usina, l.cliente, l.cidade, l.uf, l.equipe, l.tecnico, l.campo, l.contrato]|select|join(' ') }}{% endmacro %}
+{% macro dias_de(l) %}{{ 'nunca' if l.faixa == 'nunca' else ('sem data' if l.dias >= 999 else l.dias ~ ' dias') }}{% endmacro %}
+{% macro ultima_ronda(l) %}{{ 'Última ronda em ' ~ dmy(l.ultima) if l.ultima else ('Nenhuma ronda em todo o registro' if l.faixa == 'nunca' else 'Há ronda no registro, sem a data') }}{% endmacro %}
+{% macro ultima_os(o) %}{% if o %}Última OS na usina: OS {{ o.os or '—' }}, {{ dmy(o.data) }}{% if o.tipo %}, {{ o.tipo }}{% endif %}{% if o.tecnico %}, {{ o.tecnico }}{% endif %}{% else %}Nenhuma OS fechada pelo App nos últimos 90 dias{% endif %}{% endmacro %}
+
+{% macro termos() %}
+        {{ termo('O Mural') }}<dd>As usinas com ronda cobrada que estão sem ronda há 7 dias ou mais, agrupadas por supervisor,
+          para acompanhar e cobrar cada um.</dd>
+        {{ termo('Supervisor de campo') }}<dd>O Responsável O&amp;M da ficha da usina, no Registro mestre.</dd>
+        {{ termo('Supervisor de contrato') }}<dd>O Gestor de contrato da ficha da usina, no Registro mestre.</dd>
+        {{ termo('18 de 22') }}<dd>18 usinas sem ronda, das 22 com ronda cobrada na carteira da pessoa. Com um filtro, só as que passam
+          nele. Com uma busca, as encontradas sobre as sem ronda da coluna.</dd>
+        {{ termo('A barra da coluna') }}<dd>Quanto das usinas sem ronda está em cada faixa, nas cores dos números do alto e na mesma ordem:
+          em vermelho, as que nunca tiveram, as de 30 dias ou mais e as de 14 a 29; em amarelo, as de 7 a 13.</dd>
+        {{ termo('Técnico') }}<dd>O técnico da ficha da usina. Sem ele, os técnicos da equipe, com "Equipe:" na frente.</dd>
+        {{ termo('OS 22/12') }}<dd>O dia da última OS, de qualquer tipo, fechada pelo App na usina nos últimos 90 dias.</dd>
+        {{ termo('Copiar cobrança') }}<dd>Copia uma mensagem com as usinas à vista na coluna, para colar onde quiser. Com um filtro ou uma
+          busca, a mensagem diz qual. O Nexus não envia nem registra nada.</dd>
+        {{ termo('Ronda não cobrada') }}<dd>As usinas de cliente sem cobrança de ronda ({{ clientes_sem_ronda|join(', ') }}) ficam fora
+          do Mural.</dd>
+{% endmacro %}
+
+{# cada número filtra a faixa, e o clique de novo tira. Sem dado por falha de leitura, "–": zero ali seria boa notícia falsa #}
+{% macro numeros() %}
+  {% set sem_dado = leitura.erro and not mural.cobradas %}
+  {% macro parte(n) %}{% if mural.total and not sem_dado %}{{ (100 * n / mural.total)|round|int }}% do total{% endif %}{% endmacro %}
+  {% call faixa('Usinas sem ronda, por tempo') %}
+    {{ kpi('Sem ronda', none if sem_dado else mural.total, '' if sem_dado else 'de ' ~ mural.cobradas ~ (' usina' if mural.cobradas == 1 else ' usinas'), href=url(faixa=None), ativo=not mural.faixa, dica='Sem ronda há 7 dias ou mais. Ver todas') }}
+    {% for f, rotulo, dica in (('nunca', 'Nunca tiveram', 'Nenhuma ronda em todo o registro. Ver só estas'), ('30', '30 dias ou mais', 'Ver só as sem ronda há 30 dias ou mais'), ('14', '14 a 29 dias', 'Ver só as sem ronda de 14 a 29 dias'), ('7', '7 a 13 dias', 'Ver só as sem ronda de 7 a 13 dias')) %}
+    {{ kpi(rotulo, none if sem_dado else mural.faixas[f], parte(mural.faixas[f]), tom=tom[f], href=url(faixa=None if mural.faixa == f else f), ativo=mural.faixa == f, dica=dica) }}
+    {% endfor %}
+  {% endcall %}
+{% endmacro %}
+
+{# os filtros do Mural: saem os que são só da ronda feita, e os dois supervisores usam aqui o nome que o quadro usa. A faixa
+   vai no painel, e não escondida, para ganhar a etiqueta com × (DESIGN.md: "uma etiqueta por filtro aplicado") #}
+{% macro filtros(lista) %}
+      <input type="hidden" name="por" value="{{ mural.por }}"><input type="hidden" name="ver" value="{{ mural.ver }}">
+      {{ lista('faixa', 'Sem ronda há', 'Todas as faixas', [('nunca', 'Nunca tiveram ronda'), ('30', '30 dias ou mais'), ('14', '14 a 29 dias'), ('7', '7 a 13 dias')], mural.faixa) }}
+      {{ lista('usina', 'Usina', 'Todas', opcoes_usina, usina) }}
+      {{ lista('cliente', 'Cliente', 'Todos', pares(clientes), cliente) }}
+      {{ lista('equipe', 'Equipe', 'Todas', pares(equipes), equipe) }}
+      {{ lista('responsavel', 'Supervisor de campo', 'Todos', pares(opcoes_responsavel), responsavel, '*', 'Sem supervisor de campo') }}
+      {{ lista('gestor', 'Supervisor de contrato', 'Todos', pares(opcoes_gestor), gestor, '*', 'Sem supervisor de contrato') }}
+      {{ lista('regiao', 'Região do Brasil', 'Todas', pares(regioes), regiao) }}
+      {{ lista('regiao_campo', 'Região de campo', 'Todas', opcoes_regiao, regiao_campo, '*') }}
+{% endmacro %}
+
+{# na Lista, o "Supervisor de" sai: ela já mostra os dois, e a escolha não mudaria nada (o `por` segue no endereço) #}
+{% macro escolhas() %}{# o "campo" vai escrito no endereço: sem o `por`, quem é só gestor de contrato abre por contrato, e o link não sairia dele #}
+    <div class="rm-escolhas">
+      {% if mural.ver == 'quadro' %}<span class="rm-rot" aria-hidden="true">Supervisor de</span>
+      <nav class="rd-seg rm-por" aria-label="Agrupar por supervisor"><a href="{{ url(por='campo', **sem_o_login) }}" data-troca aria-label="Supervisor de campo" title="Uma coluna por supervisor de campo"{% if mural.por == 'campo' %} aria-current="page"{% endif %}>campo</a><a href="{{ url(por='contrato', **sem_o_login) }}" data-troca aria-label="Supervisor de contrato" title="Uma coluna por supervisor de contrato"{% if mural.por == 'contrato' %} aria-current="page"{% endif %}>contrato</a></nav>{% endif %}
+      <nav class="rd-seg rm-ver" aria-label="Como mostrar"><a href="{{ url(ver=None) }}" data-troca aria-label="Quadro" title="Quadro: uma coluna por supervisor"{% if mural.ver == 'quadro' %} aria-current="page"{% endif %}><i class="ph ph-kanban" aria-hidden="true"></i></a><a href="{{ url(ver='lista') }}" data-troca aria-label="Lista" title="Lista: todas as usinas numa tabela"{% if mural.ver == 'lista' %} aria-current="page"{% endif %}><i class="ph ph-list-bullets" aria-hidden="true"></i></a></nav>
+    </div>
+{% endmacro %}
+
+{# uma coluna do quadro. Sem script, tudo fica aberto; no celular o campo-rondas.js liga a dobra (.rm-dobra) #}
+{% macro coluna(c, cid) %}{% set por_campo = mural.por == 'campo' %}
+      {% set nome = ('Sem ' ~ mural.papel|lower) if c.sem_dono else c.nome %}
+      <section class="rm-col" data-n="{{ c.n }}" aria-labelledby="{{ cid }}-t">
+        <header class="rm-cab">
+          <div class="rm-topo"><h3 class="rm-nome" id="{{ cid }}-t" title="{{ nome }}">{{ nome }}</h3>
+            <button type="button" class="rm-abre" aria-expanded="false" aria-controls="{{ cid }}" aria-label="Usinas de {{ nome }}"><i class="ph ph-caret-down" aria-hidden="true"></i></button></div>
+          <div class="rm-linha">
+            <span class="rm-conta" data-rm-conta title="{{ c.n }} de {{ c.carteira }}{{ ' usina' if c.carteira == 1 else ' usinas' }} {{ 'do filtro' if mural.recorte else 'da carteira' }}: {{ frase[mural.faixa] if mural.faixa else 'sem ronda há 7 dias ou mais' }}"><b>{{ c.n }}</b> de {{ c.carteira }}<span class="sr-only"> usinas {{ 'do filtro' if mural.recorte else 'da carteira' }}</span></span>
+            {% if c.sem_dono %}<span class="rm-conta" title="Preencha o supervisor na ficha da usina, em Base, Registro mestre">a definir na ficha</span>
+            {% elif c.cobranca %}<button type="button" class="rm-copiar" data-rm-copiar="{{ c.cobranca }}" data-nome="{{ nome }}" aria-label="Copiar cobrança de {{ nome }}" title="Copia a mensagem com as usinas à vista nesta coluna, para colar onde quiser. Nada é enviado."><i class="ph ph-copy" aria-hidden="true"></i><span>Copiar cobrança</span></button>{% endif %}
+          </div>
+          {# com uma faixa escolhida a barra seria de uma cor só #}
+          {% if not mural.faixa %}{% set partes = [] %}{% for f in ordem if c.faixas[f] %}{% set _ = partes.append(c.faixas[f] ~ ' ' ~ frase[f]) %}{% endfor %}<div class="rm-faixas" role="img" aria-label="{{ partes|join(', ') }}" title="{{ partes|join(' · ') }}">{% for f in ordem if c.faixas[f] %}<i class="rm-f-{{ f }}" style="--q:{{ c.faixas[f] }}"></i>{% endfor %}</div>
+          {# no toque não há dica: a conta das faixas vai escrita (só no celular, .rm-partes) #}
+          <p class="rm-partes" aria-hidden="true">{% for f in ordem if c.faixas[f] %}<span>{{ curta[f] }} <b>{{ c.faixas[f] }}</b></span>{% endfor %}</p>{% endif %}
+        </header>
+        <ul class="rm-corpo" id="{{ cid }}">
+        {% for l in c.usinas %}{% set outro = l.contrato if por_campo else l.campo %}{% if (l.sem_contrato if por_campo else l.sem_campo) %}{% set outro = 'Sem supervisor' %}{% endif %}{% set quem = tecnico_de(l) %}
+          <li data-busca="{{ alvo_de(l) }}"><a class="rm-cartao" href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}">
+            <span class="rm-usina" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}">{{ l.usina }}</span>
+            <span class="rm-dias {{ cor[l.faixa] }}" title="{{ ultima_ronda(l) }}"><span class="sr-only">sem ronda: </span>{{ dias_de(l) }}</span>
+            <span class="rm-corta">{{ l.cliente or 'Sem cliente' }}{% if l.uf %} · {{ l.uf }}{% endif %}</span>
+            <span class="rm-os" title="{{ ultima_os(l.ultima_os) }}">{{ 'OS ' ~ dia_curto(l.ultima_os.data) if l.ultima_os else 'sem OS' }}</span>
+            <span class="rm-quem"><span>Técnico</span><b class="rm-corta" title="{{ quem }}">{{ quem }}</b><span>{{ 'Contrato' if por_campo else 'Campo' }}</span><b class="rm-corta" title="{{ outro }}">{{ outro }}</b></span></a></li>
+        {% endfor %}
+        </ul>
+      </section>
+{% endmacro %}
+
+{% macro quadro() %}
+  <div class="rm-caixa">
+    <h2 class="sr-only">Usinas sem ronda por {{ mural.papel|lower }}</h2>
+    <div class="rm-quadro" style="--n:{{ mural.colunas|length }}">
+    {% for c in mural.colunas %}{{ coluna(c, 'rm-c' ~ loop.index) }}{% endfor %}
+    </div>
+    <p class="rd-lista rd-vazio" data-rd-vazio hidden><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>
+    {# no Windows o mouse comum não rola para o lado: sem as setas, a 5ª pessoa em diante ficaria escondida #}
+    <button type="button" class="rm-seta rm-seta--volta" hidden aria-label="Ver os supervisores anteriores" title="Ver os supervisores anteriores"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+    <button type="button" class="rm-seta rm-seta--vai" hidden aria-label="Ver mais supervisores" title="Ver mais supervisores"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+    <p class="sr-only" role="status" aria-live="polite" data-rm-aviso></p>
+  </div>
+{% endmacro %}
+
+{# as células sem c1/c2 levam o rótulo no data-rot: no celular a linha vira um cartão e o cabeçalho some #}
+{% macro tabela() %}
+  <section class="rd-lista" data-paginas-caixa aria-label="Usinas sem ronda">
+    <div class="rd-rola rm-rola">
+    <table class="rd-t rm-t cn-ordenavel" data-paginas>
+      <thead><tr><th>Usina</th><th>Cliente</th><th>Técnico</th><th>Supervisor de campo</th><th>Supervisor de contrato</th><th>Equipe</th><th data-primeiro="desc" title="A última OS de qualquer tipo fechada pelo App na usina, nos últimos 90 dias">Última OS na usina</th><th data-primeiro="desc" aria-sort="descending">Sem ronda há</th></tr></thead>
+      <tbody>
+      {% for l in mural.lista %}{% set o = l.ultima_os %}{% set quem = tecnico_de(l) %}{% set campo = '' if l.sem_campo else l.campo %}{% set contrato = '' if l.sem_contrato else l.contrato %}
+        <tr data-busca="{{ alvo_de(l) }}"><td class="rd-us c1"><a href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}">{{ l.usina }}</a></td>
+          <td class="rd-s" data-rot="Cliente" title="{{ l.cliente or '' }}">{{ l.cliente or '—' }}</td>
+          <td data-rot="Técnico" title="{{ quem }}">{{ quem }}</td>
+          <td data-rot="Supervisor de campo" title="{{ campo }}">{{ campo or '—' }}</td>
+          <td data-rot="Supervisor de contrato" title="{{ contrato }}">{{ contrato or '—' }}</td>
+          <td class="rd-s" data-rot="Equipe" title="{{ l.equipe or '' }}">{{ l.equipe or '—' }}</td>
+          <td class="rd-s" data-rot="Última OS" data-ordem="{{ o.data if o else '' }}" title="{{ ultima_os(o) }}">{% if o %}OS {{ o.os or '—' }}, {{ dia_curto(o.data) }}{% else %}sem OS pelo App{% endif %}</td>
+          <td class="c2" data-ordem="{{ l.dias }}" title="{{ ultima_ronda(l) }}"><span class="{{ cor[l.faixa] }}">{{ dias_de(l) }}</span></td></tr>
+      {% endfor %}
+      </tbody></table>
+    <p class="rd-vazio" data-rd-vazio hidden><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>
+    </div>
+  </section>
+{% endmacro %}
+
+{# o quadro ou a lista; sem usina, o motivo. Leitura que falhou sem dado guardado não mostra nada daqui: o erro já está em
+   cima, e "Nenhuma usina sem ronda" por falha de leitura seria mentira #}
+{% macro miolo() %}
+  {% if mural.lista %}{{ quadro() if mural.ver == 'quadro' else tabela() }}
+  {% elif mural.total %}
+  <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina nesta faixa</b><a class="cn-link" href="{{ url(faixa=None) }}" data-troca>Ver todas as faixas</a></p></div>
+  {% elif leitura.erro %}
+  {% elif mural.cobradas %}{% set filtrado = usina or cliente or equipe or responsavel or gestor or regiao or regiao_campo %}
+  <div class="rd-lista"><p class="rd-vazio rm-bom"><i class="ph ph-check-circle" aria-hidden="true"></i><b>Nenhuma usina sem ronda há 7 dias ou mais</b><span>{% if mural.cobradas == 1 %}A usina {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} está em dia.{% else %}As {{ mural.cobradas }} usinas {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} estão em dia.{% endif %}</span></p></div>
+  {% else %}
+  <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina com ronda cobrada neste filtro</b><span>Tire um filtro para ver as demais.</span></p></div>
+  {% endif %}
+{% endmacro %}

@@ -34,7 +34,7 @@
           }
         } catch (e) {}
         var t = window.top.location;
-        window.top.location.replace(nexusRota("/entrar") + "?next=" + encodeURIComponent(t.pathname + t.search)
+        window.top.location.replace(nexusRota("/entrar") + "?next=" + encodeURIComponent(t.pathname + t.search + t.hash)
                                     + (motivo ? "&motivo=" + encodeURIComponent(motivo) : ""));
       } catch (e) {}
     })();
@@ -143,6 +143,19 @@
   {% endif %}
 </main>
 <script src="{{ url_for('static', filename='entrar-usina.js') }}"></script>
+{# O link de uma tela do Nexus Pocket (/t/os/pocket#tempo?u=12, 27/12/2026) chega aqui com o # no endereço, que o navegador não
+   manda ao servidor: sem isto, quem abria o link com a sessão vencida entrava e caía no início. Ele vai no `next` de cada
+   caminho de entrada, e o destino_seguro o confere como sempre #}
+<script id="entrar-destino">
+(function () {
+  if (location.hash.length < 2) return;
+  function leva(u) { u = new URL(u, location.href); if (!u.searchParams.get("next")) return ""; u.searchParams.set("next", u.searchParams.get("next") + location.hash); return u.href; }
+  document.querySelectorAll("main form, main a[href]").forEach(function (e) {
+    var campo = e.querySelector("input[name=next]"), qual = e.tagName === "A" ? "href" : "action", novo;
+    if (campo) campo.value += location.hash; else if ((novo = leva(e.getAttribute(qual)))) e.setAttribute(qual, novo);
+  });
+})();
+</script>
 {% if plataforma_sair is not none %}
 {# Porta única (revisão de 10/10/2026): quem chega ao Entrar não herda a sessão do passe de quem usou este navegador
    antes. O POST em /painel/nexus/sair da plataforma (mesma origem, como o Sair) encerra a sessão do passe; a da senha

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block titulo %}OS automáticas · Validação de dados{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='etm_satelite.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='etm_robo.css') }}">
+{# Performance › Validação de dados › OS automáticas (28/12/2026). Levi: "gerar OSs automáticas" das ETMs e, na pergunta de
+   como elas abrem, "Com um clique". A regra: nexus/performance/etm/robo.py. #}
+{% from "_explica.html" import explica %}
+{% set L = q.listas %}
+{% macro pl(n, um, mais) %}{{ n }} {{ um if n == 1 else mais }}{% endmacro %}
+{% macro linhas(x, campo) %}{% for s in x.sensores %}<span class="rb-l">{% if campo == 'dias' %}{% if s.dias %}<b>{{ pl(s.dias, 'dia', 'dias') }}</b>{% if s.regra == 'travado' %} com o mesmo valor{% elif not s.ultima %} (nunca leu){% endif %}{% else %}parcial{% endif %}{% else %}{{ s[campo] }}{% endif %}</span>{% endfor %}{% endmacro %}
+{% macro usina(x) %}<b>{{ x.usina }}</b>{% if x.cliente %}<small class="mudo">{{ x.cliente }}</small>{% endif %}{% endmacro %}
+<p class="gc-eyebrow">{{ torre.nome }}</p>
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Validação de dados</h1>
+  {% call explica('Entenda esta tela') %}
+  <p><b>Para que serve.</b> O Nexus procura as estações com defeito e deixa a OS pronta. Você confere a lista e abre com um
+    clique; a OS sai no seu nome, no Fracttal, e o caso da usina abre em Casos de ETM.</p>
+  <p><b>Quando a OS fica pronta.</b> Só com duas confirmações: o IPOA ou o GHI sem leitura (ou com o mesmo valor) há
+    {{ regra.DIAS_MIN }} ou mais dias com geração no BD, e o mesmo sensor em zero na estação ao vivo, das 9h às 15h de hoje.</p>
+  <p><b>O que fica sem OS.</b> A estação que lê normal ao vivo (falta a coleta), a que não dá para conferir ao vivo, a usina
+    que já tem caso em andamento e a que recebe satélite. O sensor marcado como inexistente nos Furos de coleta não
+    entra. Os sinais (IPOA abaixo de {{ regra.IPOA_MIN|int }}% ou acima de
+    {{ regra.IPOA_MAX|int }}% do GHI, PR acima de {{ regra.PR_MAX|int }}%) são só para olhar.</p>
+  <p><b>Como a OS sai.</b> "{{ regra.OS_TITULO }}", {{ regra.OS_TIPO }}, prioridade alta, para o Responsável O&amp;M da usina
+    no Registro mestre. Uma por usina, com os sensores confirmados na observação.</p>
+  {% endcall %}</div>
+{% include "performance/_validacao_abas.html" %}
+
+<div class="campo-nativa sat rb" id="rb" data-abrir="{{ '/os/_nexus/etm/robo/abrir'|na_raiz }}" data-os="{{ '/t/engenharia/equipe/os/'|na_raiz }}"
+     data-estado="{{ url_for('torre_performance.etm_os_automaticas_estado') }}" data-conferir="{{ url_for('torre_performance.etm_os_automaticas_conferir') }}"
+     data-rodando="{{ 'sim' if andamento.rodando else 'nao' }}">
+{% if aviso %}
+  <div class="cn-erro {{ 'cn-aviso' if falha else 'cn-ok' }}" role="{{ 'alert' if falha else 'status' }}">{{ aviso }}</div>
+{% else %}
+  {% if andamento.erro %}<div class="cn-erro cn-aviso" role="alert"><b>A última conferência falhou ({{ andamento.erro }}).</b> {{ 'A lista é a da conferência anterior.' if q.lido else 'Confira de novo.' }}</div>{% endif %}
+  <header class="rb-cab">
+    <div>
+      <h2 class="rb-t" id="rb-t">{% if not q.lido %}Preparando a lista{% elif L.prontas %}{{ pl(L.prontas|length, 'OS pronta', 'OS prontas') }} para abrir{% else %}Nenhuma OS para abrir{% endif %}</h2>
+      {% if q.lido %}<p class="mudo rb-sub">Dados até {{ q.ate.strftime('%d/%m') }}, {% if q.vivo_em %}conferidos com a estação ao vivo em {{ q.vivo_em.strftime('%d/%m às %H:%M') }}{% if q.fora %} ({{ pl(q.fora, 'fonte não respondeu', 'fontes não responderam') }}){% endif %}{% elif q.cedo %}à espera da estação ao vivo: a conferência começa às {{ regra.HORA_VIVO }}h{% else %}à espera da estação ao vivo{% endif %}</p>{% endif %}
+    </div>
+    <div class="rb-acoes">
+      <button type="button" class="gc-btn gc-btn--contorno" id="rb-conferir"{{ ' disabled' if andamento.rodando }}>Conferir de novo</button>
+      {% if q.lido and L.prontas and pode %}<button type="button" class="gc-btn gc-btn--primario" id="rb-abrir">Abrir {{ 'a OS' if L.prontas|length == 1 else 'as %d OS'|format(L.prontas|length) }}</button>{% endif %}
+    </div>
+  </header>
+  <div class="rb-barra" id="rb-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ andamento.pct }}" aria-label="Andamento"{{ '' if andamento.rodando else ' hidden' }}><i><b style="width:{{ andamento.pct }}%"></b></i><span id="rb-barra-t">Conferindo as estações: {{ andamento.pct }}%</span></div>
+  <div class="cn-erro" id="rb-msg" role="status" hidden></div>
+
+  {% if q.lido and L.prontas %}
+  <div class="sat-tabela-rola"><table class="sat-tabela rb-tab">
+    <thead><tr>{% if pode %}<th scope="col"><input type="checkbox" id="rb-todas" checked aria-label="Marcar todas"></th>{% endif %}
+      <th scope="col">Usina</th><th scope="col">Sensor</th><th scope="col">Sem leitura há</th><th scope="col">Estação ao vivo</th><th scope="col">OS</th></tr></thead>
+    <tbody>{% for x in L.prontas %}
+      <tr data-usina="{{ x.usina_id }}">
+        {% if pode %}<td><input type="checkbox" class="rb-m" checked aria-label="Abrir a OS de {{ x.usina }}"></td>{% endif %}
+        <th scope="row">{{ usina(x) }}</th><td>{{ linhas(x, 'sensor') }}</td><td>{{ linhas(x, 'dias') }}</td>
+        <td><span class="gc-ponto gc-ponto--critico">Em zero</span></td>
+        <td class="rb-os"><button type="button" class="sat-link" data-ver="rb-d-{{ x.usina_id }}">Ver a OS</button></td>
+      </tr>{% endfor %}</tbody>
+  </table></div>
+  {% for x in L.prontas %}
+  <dialog class="sat-dialogo rb-dialogo" id="rb-d-{{ x.usina_id }}" aria-labelledby="rb-dt-{{ x.usina_id }}">
+    <div class="sat-d-cab"><h3 id="rb-dt-{{ x.usina_id }}">{{ x.usina }}</h3><button type="button" class="sat-x" data-fechar aria-label="Fechar">&times;</button></div>
+    <dl>
+      <dt>Título</dt><dd>{{ regra.OS_TITULO }}</dd>
+      <dt>Estação</dt><dd>{{ x.etms|join(', ') or 'Sem estação cadastrada no Fracttal: abra pelo OS Creator' }}</dd>
+      <dt>Responsável</dt><dd>{{ x.responsavel }}</dd>
+      <dt>Tipo</dt><dd>{{ regra.OS_TIPO }}, {{ regra.OS_CLASSIF|join(', ') }}, prioridade alta, {{ regra.OS_DURACAO_S // 60 }} min</dd>
+      <dt>Observação</dt><dd class="rb-nota">{{ x.nota }}</dd>
+      <dt>Subtarefas</dt><dd>{{ regra.OS_SUBTAREFAS|join('; ') }}</dd>
+    </dl>
+  </dialog>{% endfor %}
+  {% endif %}
+
+  {% if q.lido and (L.coleta or L.sem_confirmacao or L.sinais or L.com_caso or L.satelite) %}
+  {% set motivos = (
+    ('coleta', 'A estação lê normal: falta a coleta', url_for('torre_performance.coletas_furos_tela'), 'Abrir os Furos de coleta'),
+    ('sem_confirmacao', 'Sem confirmação ao vivo: o analista decide', '', ''),
+    ('sinais', 'Sinal para conferir, sem defeito confirmado', '', ''),
+    ('com_caso', 'Já têm caso em andamento', url_for('torre_performance.etm'), 'Abrir os Casos de ETM'),
+    ('satelite', 'Recebem dado de satélite', url_for('torre_performance.etm_satelite'), 'Abrir o Satélite')) %}
+  <section class="rb-sem" aria-labelledby="rb-sem-t"><h2 class="ui-kicker sat-h2" id="rb-sem-t">Sem OS, com o motivo</h2>
+    {% for k, nome, url, ver in motivos if L[k] %}
+    <details class="sat-dobra">
+      <summary><span class="rb-mot">{{ nome }}</span> <span class="sat-n">{{ L[k]|length }}</span></summary>
+      <div class="sat-tabela-rola"><table class="sat-tabela">
+        <thead><tr><th scope="col">Usina</th>{% if k in ('coleta', 'sem_confirmacao') %}<th scope="col">Sensor</th><th scope="col">Sem leitura há</th><th scope="col">Estação ao vivo</th>{% elif k == 'sinais' %}<th scope="col">Sinal</th>{% endif %}</tr></thead>
+        <tbody>{% for x in L[k] %}<tr><th scope="row">{{ usina(x) }}</th>
+          {%- if k in ('coleta', 'sem_confirmacao') %}<td>{{ linhas(x, 'sensor') }}</td><td>{{ linhas(x, 'dias') }}</td><td>{{ linhas(x, 'vivo_texto') }}</td>
+          {%- elif k == 'sinais' %}<td>{{ x.motivo }}</td>{% endif %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% if url %}<p class="rb-ir"><a href="{{ url|na_raiz }}">{{ ver }}</a></p>{% endif %}
+    </details>{% endfor %}
+  </section>
+  {% endif %}
+{% endif %}
+</div>
+<script src="{{ url_for('static', filename='etm-robo.js') }}"></script>
+{% endblock %}

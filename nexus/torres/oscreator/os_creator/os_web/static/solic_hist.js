@@ -18,6 +18,8 @@
   function pill(st, cor) {
     return '<span class="spc-pill"' + (cor ? ' style="color:' + esc(cor) + '"' : '') + '>' + esc(st) + '</span>';
   }
+  // na tabela só ganha cor o que espera a pessoa: a devolvida para refazer (a ficha segue com a cor do Fracttal)
+  var PEDE = /refazer/i;
   function unicos(campo, filtro) {
     var vistos = {};
     linhas.forEach(function (d) {
@@ -97,16 +99,17 @@
         .some(function (c) { return String(c == null ? '' : c).toLowerCase().indexOf(q) >= 0; });
     });
     corpo.innerHTML = filtradas.map(function (d, i) {
-      return '<tr><td><button type="button" class="spc-hist-n" data-ficha="' + i + '" title="Clique para ver a solicitação">'
-        + esc(d.id) + '</button></td><td class="spc-hist-quem">' + esc(d.criado_por || '—') + '</td>'
-        + '<td>' + esc(d.cliente) + '</td><td class="spc-hist-usina" title="' + esc(d.usina) + '">' + esc(d.usina_curta || d.usina) + '</td>'
-        + '<td class="spc-hist-ativo" title="' + esc(d.ativo) + '">' + esc(d.ativo_resumo || d.ativo || '—') + '</td>'
-        + '<td class="spc-hist-desc" title="' + esc(d.descricao_full || d.descricao) + '">' + esc(d.descricao) + '</td>'
-        + '<td class="spc-hist-data">' + esc(d.data) + '</td><td>' + (d.status ? pill(d.status, d.cor) : '') + '</td>'
-        + '<td class="spc-hist-osc">' + (d.os_folio && d.id_work_order
+      return '<tr><td class="k-folio"><button type="button" class="spc-hist-n" data-ficha="' + i + '" title="Clique para ver a solicitação">'
+        + esc(d.id) + '</button></td><td class="k-quem">' + esc(d.criado_por || '—') + '</td>'
+        + '<td class="k-cliente">' + esc(d.cliente) + '</td><td class="k-usina" title="' + esc(d.usina) + '">' + esc(d.usina_curta || d.usina) + '</td>'
+        + '<td class="k-ativo" title="' + esc(d.ativo) + '">' + esc(d.ativo_resumo || d.ativo || '—') + '</td>'
+        + '<td class="k-descricao" title="' + esc(d.descricao_full || d.descricao) + '">' + esc(d.descricao) + '</td>'
+        + '<td class="c-data k-data">' + esc(d.data) + '</td><td class="k-status' + (PEDE.test(d.status) ? ' lp-pede' : '') + '">' + esc(d.status || '—') + '</td>'
+        + '<td class="k-os">' + (d.os_folio && d.id_work_order
           ? '<button type="button" class="spc-hist-os" data-os="' + esc(d.id_work_order) + '" title="Clique para ver a OS">' + esc(d.os_folio) + '</button>'
-          : esc(d.os_folio || '—')) + '</td><td class="spc-hist-data">' + esc(d.os_criada || '—') + '</td></tr>';
-    }).join('') || '<tr class="vazio"><td colspan="10">Nenhuma solicitação com esses filtros.</td></tr>';
+          : esc(d.os_folio || '—')) + '</td><td class="c-data k-os_data">' + esc(d.os_criada || '—') + '</td></tr>';
+    }).join('') || '<tr class="vazio" data-sem-pagina><td colspan="10">Nenhuma solicitação com esses filtros.</td></tr>';
+    if (window.PaginasLista) window.PaginasLista.refazer($('hs_tab'));                      // filtrou: volta à página 1
     var comOs = filtradas.filter(function (d) { return d.os_folio; }).length;
     rodape.textContent = filtradas.length + ' solicitação(ões) no período · ' + comOs + ' com OS ligada'
       + (filtradas.length !== linhas.length ? '  ·  ' + linhas.length + ' no total' : '');
@@ -163,7 +166,7 @@
 
   // ── a ficha (SolicitacaoDialog) ──
   var fichaEl = $('hs_ficha'), atual = null, anexos = [];
-  function buscarJson(url) {          // em segundo plano (a contagem dos anexos): sem o círculo de carga, de propósito
+  function buscarJson(url) {          // em segundo plano (a contagem dos anexos): sem a barra de carga, de propósito
     return fetch(url, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }

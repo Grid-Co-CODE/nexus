@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-nexus data-tema="{{ tema }}">
+<html lang="pt-BR" data-nexus data-tema="{{ tema }}"{% if minha_barra == 'icones' %} data-barra="icones"{% endif %}{% if minha_paleta and minha_paleta != 'grid' %} data-paleta="{{ minha_paleta }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <script>
@@ -19,12 +19,20 @@
   <title>{% block titulo %}Nexus{% endblock %} · Grid Co.</title>
   {% include "_icone.html" %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Raleway:wght@700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  {# as letras do tema da pessoa (27/12/2026, casca/personaliza.fontes); a da Grid é a de todos #}
+  <link href="https://fonts.googleapis.com/css2?{{ minhas_fontes }}" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
   <link rel="stylesheet" href="{{ url_for('static', filename='nexus.css') }}">
+  {# a Personalização da pessoa (23/12/2026, casca/personaliza.py): só quem escolheu carrega a folha #}
+  {% if minha_paleta and minha_paleta != 'grid' %}<link rel="stylesheet" href="{{ url_for('static', filename='paletas.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='temas.css') }}">{% endif %}
+  {% if minha_barra == 'icones' %}<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='barra-icones.css') }}">{% endif %}
   {# o card da OS do cliente abre numa janela por cima de qualquer tela dele (16/12/2026, static/cliente-os.js) #}
-  {% if vista_cliente %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
+  {% if vista_cliente or vista_tecnico %}<link rel="stylesheet" href="{{ url_for('static', filename='os-card.css') }}">
   <script src="{{ url_for('static', filename='cliente-os.js') }}" defer></script>{% endif %}
+  {# o estilo que uma página só precisa antes de pintar (o Início do cliente, 23/12/2026) #}
+  {% block cabeca %}{% endblock %}
   {# o pop-up de login (24/11/2026, Levi: os supervisores "perdem tudo" quando o login aparece no meio da OS): a sessão que
      cai abre o pop-up por cima da tela, e a janela não vai mais ao Entrar. Sem defer: a conferência da sessão, no fim da
      página, já pode chamá-lo #}
@@ -45,7 +53,11 @@
   <script>
     // Aplica o menu recolhido antes de pintar, para a página não piscar aberta e depois fechar.
     // localStorage pode faltar (janela privada, dado bloqueado): aí o menu só abre expandido.
-    try { if (localStorage.getItem("nexus.menu") === "recolhido") document.documentElement.classList.add("menu-recolhido"); } catch (e) {}
+    // A barra de ícones (23/12/2026) guarda a escolha dela à parte e nasce recolhida: é o jeito dela, só os símbolos.
+    window.NexusMenu = document.documentElement.dataset.barra === "icones" ? {chave: "nexus.menu.icones", nasce: "recolhido"} : {chave: "nexus.menu", nasce: "expandido"};
+    var menuGuardado = null;
+    try { menuGuardado = localStorage.getItem(NexusMenu.chave); } catch (e) {}
+    if ((menuGuardado || NexusMenu.nasce) === "recolhido") document.documentElement.classList.add("menu-recolhido");
     {% include "_tema_cabeca.html" %}
     {% include "_raiz_js.html" %}
     {% include "_pedir_js.html" %}
@@ -59,7 +71,7 @@
   </button>
   <a class="marca" href="{{ raiz }}/">
     <img src="{{ url_for('static', filename='grid-h-branco.png') }}" alt="Grid Co.">
-    <span class="marca-nexus">Nexus</span>
+    <span class="marca-nexus">Nexus{% block marca_sufixo %}{% endblock %}</span>
   </a>
   {# o vão que empurra o resto do topo para a direita (era o "Setor:", que foi para o menu da conta em 03/11/2026) #}
   <span class="topo-espaco"></span>
@@ -171,7 +183,7 @@
   {# o botão do OS Creator, SÓ com as OS (21/11/2026, Levi: "A do OS Creator tem que ser focada apenas em OS mesmo [...]
      Talvez um capacete"): os avisos das OS da pessoa (comando/avisos.py), na mesma lista do sino; o clique abre o card da
      OS (o mesmo do Histórico, com o PDF) por cima da tela e já marca como lido. O ícone é o capacete (ph-hard-hat) #}
-  {% if sino is not none %}<details class="sino-topo">
+  {% if sino is not none %}<details class="sino-topo" id="sino-os">
     <summary class="gc-btn gc-btn--ui gc-btn--fantasma sino-bt" aria-label="Avisos das OS: {{ sino.n_avisos }}" data-rotulo="Avisos das OS">
       <i class="ph ph-hard-hat" aria-hidden="true"></i>{% if sino.n_avisos %}<b class="sino-n">{{ sino.n_avisos }}</b>{% endif %}<span class="sino-dica" aria-hidden="true"><span class="sino-dica-t">O que chega aqui</span><span class="sino-dica-i">A OS concluída pelo técnico</span><span class="sino-dica-i">A OS pausada</span><span class="sino-dica-i">A OS criada para você</span><span class="sino-dica-i">A solicitação que virou OS</span></span></summary>
     <div class="sino-caixa nt-caixa" role="region" aria-label="Avisos das OS" data-vazio="Nenhum aviso das suas OS.">
@@ -262,10 +274,10 @@
      À direita, o Ativos (17/12/2026, Levi: "do lado direito de usinas vai ter um botão de ativos [...] vai levar para os
      ativos do Fracttal do OS Creator"): a tela Ativos Fracttal do OS Creator (/t/os/ativos), também numa aba nova,
      só para quem tem a tela no menu (o mesmo acesso de Base › Acessos) #}
-  {% if (session.usuario or session.admin) and not vista_cliente %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
+  {% if (session.usuario or session.admin) and not vista_cliente and not vista_tecnico %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas" href="{{ raiz }}/?aba=usinas" target="_blank" rel="noopener" title="As usinas numa aba nova"><i class="ph ph-solar-panel" aria-hidden="true"></i><span>Usinas</span><span class="sr-only"> (abre numa aba nova)</span></a>
   {%- set atalho = namespace(ativos=none) %}{% for t in menu if t.id == 'os' %}{% for s in t.telas if s.id == 'ativos' %}{% set atalho.ativos = s.url %}{% endfor %}{% endfor %}
   {%- if atalho.ativos %}<a class="gc-btn gc-btn--ui gc-btn--contorno topo-usinas topo-ativos" href="{{ raiz }}{{ atalho.ativos }}" target="_blank" rel="noopener" title="Os ativos do Fracttal numa aba nova"><i class="ph ph-cube" aria-hidden="true"></i><span>Ativos</span><span class="sr-only"> (abre numa aba nova)</span></a>{% endif %}{% endif %}
-  <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><i class="ph ph-list"></i> Menu</label>
+  <label for="abre-menu" class="gc-btn gc-btn--ui gc-btn--contorno botao-menu"><span class="bm-abre"><i class="ph ph-list"></i> Menu</span><span class="bm-fecha"><i class="ph ph-x"></i> Fechar</span></label>
   {# O menu da conta (03/11/2026, Levi: "esse negócio de tema e setor fique oculto nessa barra inicial, que só apareça
      quando clica no nome; aí vai ter: Setor, tema e sair"): no topo fica só quem entrou; o clique abre o Setor, o Tema e o
      Sair. Quem entrou é o avatar, o nome e o perfil do Fracttal (13/10/2026: o topo do OS Creator, que saiu de dentro do
@@ -284,6 +296,9 @@
       {# O setor da pessoa (Base → Acessos → Pessoas e setores), no lugar da cadeira, que saiu em 12/10/2026: é o setor
          que diz o que ela vê. A senha de administrador não tem setor: a linha não aparece. #}
       {% if setor %}<p class="conta-setor">Setor: <b>{{ setor.nome }}</b></p>{% endif %}
+      {# as notificações no celular (25/12/2026): os sinos saíram do topo, e a mesma caixa abre daqui, por cima da tela #}
+      {% if sino_dem is not none or sino_fora is not none or n_cx or (sino and sino.perf_on) %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-aviso" data-abre-sino=".sino-dem"><i class="ph ph-bell" aria-hidden="true"></i><span>Notificações</span><b></b></button>{% endif %}
+      {% if sino is not none %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-aviso" data-abre-sino="#sino-os"><i class="ph ph-hard-hat" aria-hidden="true"></i><span>Avisos das OS</span><b></b></button>{% endif %}
       {# Tema escuro (padrão) ou claro (08/10/2026): o botão diz o de agora. Sem JavaScript, o formulário troca pelo
          servidor. O ícone (meio círculo cheio) é desenhado no CSS, sem <svg> no topo: as telas com gráfico procuram o
          primeiro <svg> da página (os testes do Mapa de risco quebraram com um ícone em SVG aqui) e sem depender da fonte
@@ -297,10 +312,13 @@
           <span class="rotulo-tema">Tema: {{ 'Claro' if tema == 'claro' else 'Escuro' }}</span>
         </button>
       </form>
-      {# a Paleta Nexus (04/11/2026): o escuro ao lado do claro, só para administradores #}
-      {% if session.admin %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/paleta"><i class="ph ph-palette" aria-hidden="true"></i><span>Paleta Nexus</span></a>{% endif %}
+      {# a Personalização (23/12/2026): a barra lateral e a paleta de cores de cada pessoa; o cliente não tem. A Paleta Nexus
+         (04/11/2026) mora lá dentro desde 25/12/2026, nos três pontos de cada paleta #}
+      {% if not vista_cliente and not vista_tecnico %}<a class="gc-btn gc-btn--ui gc-btn--fantasma conta-paleta" href="{{ raiz }}/t/base/personalizacao"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i><span>Personalização</span></a>{% endif %}
       {# o Modo cliente (07/11/2026): o administrador vê o Nexus como o cliente escolhido no card #}
-      {% if session.admin and not cliente_modo %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-cliente><i class="ph ph-eye" aria-hidden="true"></i><span>Modo cliente</span></button>
+      {% if vista_tecnico and vista_tecnico.modo %}<form method="post" action="{{ raiz }}/t/base/modo-tecnico/sair" class="conta-modo-form"><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente"><i class="ph ph-eye-slash" aria-hidden="true"></i><span>Sair do modo técnico</span></button></form>
+      {% elif session.admin and not cliente_modo %}<button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-cliente><i class="ph ph-eye" aria-hidden="true"></i><span>Modo cliente</span></button>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente" data-abre-modo-tecnico><i class="ph ph-hard-hat" aria-hidden="true"></i><span>Modo técnico</span></button>
       {% elif cliente_modo %}<form method="post" action="{{ raiz }}/t/base/modo-cliente/sair" class="conta-modo-form"><input type="hidden" name="codigo" value="{{ codigo_casca }}"><button type="submit" class="gc-btn gc-btn--ui gc-btn--fantasma conta-modo-cliente"><i class="ph ph-eye-slash" aria-hidden="true"></i><span>Sair do modo cliente</span></button></form>{% endif %}
       <a class="gc-btn gc-btn--ui gc-btn--fantasma sair" href="{{ raiz }}/sair" aria-label="Sair"><i class="ph ph-sign-out"></i><span class="rotulo-sair">Sair</span></a>
     </div>
@@ -337,6 +355,22 @@
     {% endif %}
     {% endfor %}
     </div>
+    {% elif vista_tecnico %}
+    {# o menu do técnico (25/12/2026): quem é e as telas dele, uma lista só; no Modo técnico do administrador, com o Sair #}
+    <div class="cli-menu-cab{% if vista_tecnico.modo %} modo-cliente-menu{% endif %}" title="{{ vista_tecnico.nome }}">
+      <p class="cli-menu-nome"><i class="ph ph-{{ 'eye' if vista_tecnico.modo else 'hard-hat' }}" aria-hidden="true"></i><span><b>{{ vista_tecnico.nome }}</b>{{ 'Modo técnico' if vista_tecnico.modo else 'Técnico de campo' }}</span></p>
+      {% if vista_tecnico.modo %}<form method="post" action="{{ raiz }}/t/base/modo-tecnico/sair">
+        <input type="hidden" name="codigo" value="{{ codigo_casca }}">
+        <button type="submit" class="item-inicio modo-cliente-sair" title="Sair do modo técnico"><i class="ph ph-sign-out" aria-hidden="true"></i><span>Sair do modo técnico</span></button>
+      </form>{% endif %}
+    </div>
+    <div class="cli-itens">
+    {% for x in vista_tecnico.itens %}
+    <a class="item-inicio cli-menu-item" href="{{ raiz }}{{ x.url }}" {% if caminho == x.url or caminho.startswith(x.prefixos) %}aria-current="page"{% endif %} title="{{ x.nome }}">
+      <i class="ph ph-{{ x.icone }}"></i><span>{{ x.nome }}</span>{% if x.conta %}<b class="menu-conta" title="{{ x.conta }} esperando você">{{ x.conta if x.conta < 100 else '99+' }}<span class="sr-only"> esperando você</span></b>{% endif %}
+    </a>
+    {% endfor %}
+    </div>
     {% else %}
     {# A busca do menu (14/11/2026, Levi: "um campo de busca para a pessoa digitar palavras-chave e aí já aparece tudo.
        Tudo que tem relação, já aparece expandido"): filtra na página pelo nome da área e o da tela, sem acento; a
@@ -354,18 +388,31 @@
       <p class="menu-busca-conta" id="menu-busca-conta" aria-live="polite" hidden></p>
     </div>
     <a class="item-inicio" href="{{ raiz }}/" {% if caminho == '/' or inicio_aceso %}aria-current="page"{% endif %} title="Início">
-      <i class="ph ph-house"></i><span>Início</span>
+      <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-house"></i><span>Início</span>
     </a>
+    {# o Nexus de celular (27/12/2026): só no celular, porque no computador as telas são estas mesmas, inteiras #}
+    {% if pocket %}<a class="item-inicio item-pocket" href="{{ raiz }}{{ pocket }}" {% if caminho == pocket %}aria-current="page"{% endif %} title="Nexus Pocket">
+      <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-device-mobile"></i><span>Nexus Pocket</span>
+    </a>{% endif %}
+    {% macro conta_menu(n) %}<b class="menu-conta" title="{{ n }} esperando você">{{ n if n < 100 else '99+' }}<span class="sr-only"> esperando você</span></b>{% endmacro %}
     {% for t in menu %}
     {# Verde = a torre já tem tela com conteúdo (progresso, Levi 04/10/2026). #}
     <details class="torre{% if t.prontas %} com-conteudo{% endif %}" data-torre="{{ t.id }}" {% if t.aberta %}open{% endif %}>
-      <summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.telas[0].url }}">
+      {# o número vermelho do que espera a pessoa (23/12/2026, casca/personaliza.contar): na área fechada, a soma; aberta, ele
+         desce para a tela, no lugar em que ficaria o ícone dela #}
+      {# a torre com capa (`Tela.capa`, 23/12/2026, o OS Creator): o nome dela é o link da 1ª tela, e abre os itens junto. Na
+         barra de ícones o símbolo já é um atalho (o desenho dela conta com o ícone direto no summary): vai o endereço da capa #}
+      {% if t.capa and minha_barra != 'icones' %}<summary class="tem-capa" tabindex="-1" data-primeira="{{ raiz }}{{ t.primeira }}"><a class="torre-capa" href="{{ raiz }}{{ t.capa.url }}" title="{{ t.nome }}" {% if caminho == t.capa.url %}aria-current="page"{% endif %}>
         <i class="ph ph-{{ t.icone }}"></i>
-        <span>{{ t.nome }}</span>
-      </summary>
-      <ul>
+        <span>{{ t.nome }}</span>{% if t.conta %}{{ conta_menu(t.conta) }}{% endif %}
+      </a></summary>
+      {% else %}<summary title="{{ t.nome }}" data-primeira="{{ raiz }}{{ t.primeira }}"{% if t.capa %} data-capa{% endif %}>
+        <i class="ph{{ '-duotone' if minha_barra == 'icones' }} ph-{{ t.icone }}"></i>
+        <span>{{ t.nome }}</span>{% if t.conta %}{{ conta_menu(t.conta) }}{% endif %}
+      </summary>{% endif %}
+      <ul{% if minha_barra == 'icones' %} data-nome="{{ t.nome }}"{% endif %}>
         {% for s in t.telas %}
-        <li><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a></li>
+        <li{% if s.grupo %} data-grupo="{{ s.grupo }}"{% endif %}><a href="{{ raiz }}{{ s.url }}" {% if s.pronta %}class="com-conteudo"{% endif %} {% if caminho == s.url or caminho in s.filhas or caminho.startswith(s.prefixos or ()) %}aria-current="page"{% endif %}>{{ s.nome }}</a>{% if s.conta %}{{ conta_menu(s.conta) }}{% endif %}</li>
         {% endfor %}
       </ul>
     </details>
@@ -379,28 +426,29 @@
     {% block conteudo %}{% endblock %}
   </main>
 
-  {% if not vista_cliente %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
+  {% if not vista_cliente and not vista_tecnico %}<script src="{{ url_for('static', filename='menu-busca.js') }}" defer></script>{% endif %}
+  {# o clique no OS Creator abre os itens dele na hora e mostra a barra de carga (25/12/2026); a página dele já traz o script #}
+  {% block os_abertura %}{% for t in menu if t.id == 'os' %}<script src="{{ url_for('static', filename='os-abertura.js') }}" defer></script>{% endfor %}{% endblock %}
   {# o pop-up do canto com os avisos do tempo real da Sala (08/12/2026, casca._perf_do_sino): para quem tem a Sala #}
   {% if sino and sino.perf_on %}<div class="tr-pilha" id="tr-pilha" aria-live="polite" hidden data-seq="{{ sino.perf_seq }}"
        data-url="{{ raiz }}/t/performance/sala-de-controle/avisos" data-visto="{{ raiz }}/t/performance/sala-de-controle/avisos/visto"
        data-raiz="{{ raiz }}"></div>
   <script src="{{ url_for('static', filename='sala-avisos.js') }}" defer></script>{% endif %}
-  {% if lembrete_insights %}
-  {# o lembrete ao entrar do supervisor (11/12/2026, Levi: "Assim que eles entram, já aparece na tela coisas que eles
-     poderiam fazer"): a 1ª página do dia abre a janela "Para hoje nas suas usinas" com os "Tem que fazer" mais urgentes
-     das usinas dele (casca._lembrete_insights; o desenho e a marca do dia no insights-supervisor.js). O diag-ia.js (os
-     botões do Insights) só vem se a janela abrir #}
-  <link rel="stylesheet" href="{{ url_for('static', filename='insights-supervisor.css') }}">
-  <script>window.NEXUS_LEMBRETE = {{ lembrete_insights|tojson }};</script>
-  <script src="{{ url_for('static', filename='insights-supervisor.js') }}" defer data-diag-js="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
+  {% if vista_cliente %}
+  {# o símbolo da Grid enquanto a próxima tela do cliente carrega (23/12/2026, static/cliente-casca.js) #}
+  <div class="cli-carrega" id="cli-carrega" role="status" hidden><svg viewBox="0 0 560 560" aria-hidden="true">{% include "_simbolo_grid.html" %}</svg><p>Carregando</p></div>
+  <script src="{{ url_for('static', filename='cliente-casca.js') }}" defer></script>
   {% endif %}
   {% if session.admin and cliente_modo %}<script src="{{ url_for('static', filename='ver-celular.js') }}" defer></script>{% endif %}
-  {% if session.admin and not cliente_modo %}
+  {% if session.admin and not cliente_modo and not vista_tecnico %}
   {# o card do Modo cliente (07/11/2026): na frente, com o fundo desfocado; a lista vem do cadastro quando ele abre #}
   {# montado pelo JavaScript ao abrir: um formulário em toda página de administrador entrava nas telas que conferem os
      formulários delas (o "abrir e salvar sem mexer" do Cadastro, a PT só de leitura) #}
   <dialog class="modo-cliente-card" id="modo-cliente-card" aria-labelledby="modo-cliente-titulo"
           data-lista="{{ raiz }}/t/base/modo-cliente/clientes" data-acao="{{ raiz }}/t/base/modo-cliente" data-codigo="{{ codigo_casca }}"></dialog>
+  {# o do Modo técnico (25/12/2026), no mesmo desenho e pelo mesmo script #}
+  <dialog class="modo-cliente-card" id="modo-tecnico-card" aria-labelledby="modo-tecnico-titulo"
+          data-lista="{{ raiz }}/t/base/modo-tecnico/lista" data-acao="{{ raiz }}/t/base/modo-tecnico" data-codigo="{{ codigo_casca }}"></dialog>
   <script src="{{ url_for('static', filename='modo-cliente.js') }}" defer></script>
   {% endif %}
 </div>
@@ -409,7 +457,7 @@
   var raiz = document.documentElement;
   function alternar() {
     var recolhido = raiz.classList.toggle("menu-recolhido");
-    try { localStorage.setItem("nexus.menu", recolhido ? "recolhido" : "expandido"); } catch (e) {}
+    try { localStorage.setItem(NexusMenu.chave, recolhido ? "recolhido" : "expandido"); } catch (e) {}
   }
   document.getElementById("recolhe-menu").addEventListener("click", alternar);
   // Tecla [ alterna, fora de campos de texto (mesmo atalho da spec R08b).
@@ -477,10 +525,25 @@
   document.addEventListener("click", function (ev) {
     if (!ev.target.closest(".conta-topo, .sino-topo")) fecharSuspensos(null);
   });
+  // no celular (25/12/2026) o topo não tem os sinos: o menu da conta traz o número de cada um e abre a caixa dele
+  document.querySelectorAll("[data-abre-sino]").forEach(function (b) {
+    var d = document.querySelector(".topo " + b.dataset.abreSino);
+    if (!d) return;
+    b.closest("details").addEventListener("toggle", function () {
+      var n = d.querySelector(".sino-n");
+      b.querySelector("b").textContent = n ? n.textContent : "";
+    });
+    b.addEventListener("click", function () { d.open = true; });
+  });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Escape") return;
     var aberto = document.querySelector(".topo details[open]:is(.conta-topo, .sino-topo)");
     if (aberto) { aberto.open = false; aberto.querySelector("summary").focus(); }
+  });
+  // no celular as abas correm para o lado (nexus.css): a aberta vem à vista
+  document.querySelectorAll(".gc-subabas").forEach(function (n) {
+    var a = n.querySelector("[aria-current]");
+    if (a) n.scrollLeft = a.offsetLeft - n.offsetLeft - 16;
   });
   // o "!" das explicações (_explica.html): clicar fora fecha a caixa aberta; o Esc fecha e volta o foco ao "!"
   document.addEventListener("click", function (ev) {
@@ -497,8 +560,13 @@
   {% endif %}
   // No trilho recolhido não há espaço para as sub-telas: o ícone leva direto à primeira tela.
   document.querySelectorAll(".torre summary").forEach(function (s) {
+    // a torre com capa (o OS Creator): o nome já é o link, no trilho e fora dele
+    if (s.classList.contains("tem-capa")) return;
     s.addEventListener("click", function (ev) {
-      if (raiz.classList.contains("menu-recolhido") && window.innerWidth > 820) {
+      // na barra de ícones, sempre: o clique troca de área, e as telas dela aparecem no painel ao lado
+      var procurando = s.closest(".menu").classList.contains("menu-buscando");
+      // a área com capa (`data-capa`, o OS Creator) leva à tela dela também no celular e na busca, como na lista
+      if (s.hasAttribute("data-capa") || ((raiz.classList.contains("menu-recolhido") || (raiz.dataset.barra === "icones" && !procurando)) && window.innerWidth > 820)) {
         ev.preventDefault();
         location.href = s.dataset.primeira;
       }
@@ -521,12 +589,22 @@
     if (!noTrilho()) return;
     clearTimeout(vooRelogio);
     if (vooDe === torre && !voo.hidden) return;
-    var nome = torre.querySelector("summary span"), lista = torre.querySelector("ul");
-    var t = document.createElement("p");
+    var nome = torre.querySelector("summary span"), lista = torre.querySelector("ul"), capa = torre.querySelector(".torre-capa");
+    var t = document.createElement(capa ? "a" : "p");
     t.className = "menu-voo-t" + (torre.classList.contains("com-conteudo") ? " com-conteudo" : "");
     t.textContent = nome ? nome.textContent : "";
+    if (capa) t.setAttribute("href", capa.getAttribute("href"));
     voo.replaceChildren(t);
-    if (lista) voo.appendChild(lista.cloneNode(true));
+    var copia = lista ? voo.appendChild(lista.cloneNode(true)) : null;
+    // mais de 12 telas (o COS e a Zeladoria) em duas colunas na barra de ícones, para a caixa não rolar: a 2ª começa no
+    // grupo que cai mais perto do meio, e nenhum grupo se parte
+    var itens = copia ? [].slice.call(copia.children) : [], duas = raiz.dataset.barra === "icones" && itens.length > 12;
+    voo.classList.toggle("menu-voo--duas", duas);
+    if (duas) {
+      var meio = itens.length / 2, corte = itens.filter(function (li, i) { return i && li.dataset.grupo; })
+        .sort(function (a, b) { return Math.abs(itens.indexOf(a) - meio) - Math.abs(itens.indexOf(b) - meio); })[0];
+      if (corte) corte.classList.add("menu-voo-corte");
+    }
     var ic = torre.querySelector("summary").getBoundingClientRect();
     voo.style.left = (document.querySelector(".menu").getBoundingClientRect().right + 6) + "px";
     voo.style.top = "0px";
@@ -539,7 +617,7 @@
     vooRelogio = setTimeout(function () { voo.hidden = true; vooDe = null; }, agora ? 0 : 150);
   }
   document.querySelectorAll(".menu .torre").forEach(function (torre) {
-    var s = torre.querySelector("summary");
+    var s = torre.querySelector(".torre-capa") || torre.querySelector("summary");
     s.removeAttribute("title");
     torre.addEventListener("mouseenter", function () { abrirVoo(torre); });
     torre.addEventListener("mouseleave", function () { fecharVoo(false); });

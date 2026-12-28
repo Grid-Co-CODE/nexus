@@ -75,7 +75,7 @@ def _ate_ficar_pronto(cli, corpo, teto_s=10):  # noqa: F811
     return respostas
 
 
-def test_o_pedido_nao_espera_a_fila_inteira_e_o_pdf_sai_com_todas_as_fotos(os_de_30_fotos):
+def test_o_pedido_nao_espera_a_fila_inteira_e_o_pdf_sai_com_todas_as_fotos(os_de_30_fotos, monkeypatch):
     cli = os_de_30_fotos
     antes = time.monotonic()
     r = cli.post("/os/api/os/pdf", json={"folio": "9102"})
@@ -89,7 +89,9 @@ def test_o_pedido_nao_espera_a_fila_inteira_e_o_pdf_sai_com_todas_as_fotos(os_de
     assert all(s == 202 for s, _ in respostas[:-1])
     b = cli.get(fim["url"])
     assert b.status_code == 200 and b.data.startswith(b"%PDF")
-    # entregue, o próximo clique monta de novo (a OS pode ter mudado), agora com os links guardados
+    # entregue, o próximo clique monta de novo (a OS pode ter mudado), agora com os links guardados. Aqui não se mede o tempo
+    # (os 0,3 s de cima não bastam para montar o PDF com o computador cheio, 24/12/2026)
+    monkeypatch.setattr(rotas_os_acoes, "PDF_ESPERA_S", 10)
     r = cli.post("/os/api/os/pdf", json={"folio": "9102"})
     assert r.status_code == 200 and r.get_json()["falhas"] == 0
 
@@ -121,6 +123,7 @@ def test_o_pdf_pronto_que_ninguem_buscou_vale_so_1_minuto(os_de_30_fotos, monkey
     pdf = next(iter(rotas_os_acoes._PDFS.values()))
     assert pdf["pronto"].wait(10)
     monkeypatch.setattr(rotas_os_acoes, "_PDF_PRONTO_TTL", 0)
+    monkeypatch.setattr(rotas_os_acoes, "PDF_ESPERA_S", 10)
     time.sleep(0.01)
     r = cli.post("/os/api/os/pdf", json={"folio": "9102"})
     assert r.status_code == 200 and next(iter(rotas_os_acoes._PDFS.values()), None) is not pdf

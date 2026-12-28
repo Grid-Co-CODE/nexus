@@ -181,7 +181,7 @@ PARA_QUE = {
     "observacao_responsavel": "Guarda o que o Responsável O&M escreveu sobre a usina na Visão do responsável, com o dia "
                               "e a hora e se ele cobria outro responsável (férias). O texto e o nome vão cifrados; "
                               "serve para juntar as observações nos relatórios.",
-    "evento_verificacao_os": "Guarda a decisão de quem verificou cada OS em revisão na Verificação de OS (aprovada, "
+    "evento_verificacao_os": "Guarda a decisão de quem verificou cada OS em revisão na Aprovação de OS (aprovada, "
                              "devolvida ao técnico ou aguardando o cliente), com a nota da hora e o comentário, para a "
                              "equipe saber o que já foi olhado. O comentário e o nome vão cifrados. Não é a aprovação do "
                              "Fracttal.",
@@ -309,7 +309,7 @@ PARA_QUE = {
                        "usina e cliente e se o RPN caiu depois das ações. O texto da análise e quem emitiu vão "
                        "cifrados; a tela Engenharia → FMEA e causa raiz mostra.",
     "decisao": "Registra as decisões tomadas no painel do App de Campo: a aprovação de uma tarefa, o tratamento de um "
-               "alerta da Central de atenção e a devolução de uma tarefa ao técnico. Serve para saber quem decidiu o "
+               "alerta da Central de atenção do App e a devolução de uma tarefa ao técnico. Serve para saber quem decidiu o "
                "quê, quando e sobre qual OS.",
     "zeladoria": "Guarda cada etapa da vistoria de zeladoria feita pelo App, com as fotos e as respostas do "
                  "checklist. Serve para acompanhar a conservação das usinas e o que ficou com resposta \"não\".",

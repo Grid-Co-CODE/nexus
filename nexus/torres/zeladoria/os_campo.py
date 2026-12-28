@@ -242,10 +242,11 @@ def _iso(d) -> str | None:
     return d.isoformat() if d else None
 
 
-def em_andamento(abas_sso: dict, hoje: date) -> list[dict]:
+def em_andamento_sem_link(abas_sso: dict, hoje: date) -> list[dict]:
     """Os serviços do App (`S<n>`) em campo e os que esperam a revisão, para Serviços › Em andamento do clone (Levi,
     16/12/2026: "pode colocar aí para em andamento. Tá liberado"). O estado sai do link: a 1ª APR é o início e o
-    último RDO, o fim; os dias são os do mural. O cancelado e o aprovado saem (o aprovado vira OS no Fracttal)."""
+    último RDO, o fim; os dias são os do mural. O cancelado e o aprovado saem (o aprovado vira OS no Fracttal).
+    Sem os links da tela: é o que o Início da Zeladoria lê por trás, fora de um pedido (26/12/2026)."""
     out = []
     for o in S.todos(abas_sso):
         if not o["na_tela"]:
@@ -259,14 +260,19 @@ def em_andamento(abas_sso: dict, hoje: date) -> list[dict]:
                     "empresa": o["empresa"], "status": o["status"], "inicio": _iso(o["inicio"]), "fim": _iso(o["fim"]),
                     "primeira_apr": _iso(min(reg["dias_apr"])) if reg["dias_apr"] else None,
                     "ultimo_rdo": _iso(max(rdos)) if rdos else None,
-                    "dias": {k: c[k] for k in ("completos", "justificados", "vazios")},
-                    "tela": url_for(".os_campo", q=o["numero"]), "revisar": url_for(".os_campo_servico", codigo=o["numero"])})
+                    "dias": {k: c[k] for k in ("completos", "justificados", "vazios")}})
     return out
+
+
+def em_andamento(abas_sso: dict, hoje: date) -> list[dict]:
+    """O mesmo, com os dois links de cada serviço (a tela dele e a revisão): o que a rota entrega ao clone."""
+    return [dict(s, tela=url_for(".os_campo", q=s["codigo"]), revisar=url_for(".os_campo_servico", codigo=s["codigo"]))
+            for s in em_andamento_sem_link(abas_sso, hoje)]
 
 
 @bp.route("/api/servicos-app")
 def api_servicos_app():
-    """Só leitura, como o `/api/cadastro/pessoas`: o SSO fora do ar deixa Em andamento sem os serviços do App, com o
+    """Só leitura: o SSO fora do ar deixa Em andamento sem os serviços do App, com o
     aviso, e não derruba a tela."""
     _radar, sso, erro_radar, aviso_sso = _ler()
     if erro_radar:

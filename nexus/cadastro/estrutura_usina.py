@@ -742,8 +742,10 @@ def dimensao(base: str, sessao) -> dict:
     "lido_em", "erro"}: a dimensão de equipamento do Nexus (`nexus_equipamentos · dim_equipamento`: os ativos do
     Fracttal, já com a usina pelo código), guardada por 1 hora. São ~22 mil linhas (5 s na 1ª leitura, 13/10/2026).
     O `por_codigo` leva também o ativo SEM usina: os 41 THPN-PHS100 da Pharmas (a árvore nova do Fracttal, fora da foto de
-    22/09) não ligam a usina nenhuma pelo código e são justamente os que o de-para vai gravar. Falha = a última boa com o
-    erro, ou vazio com o erro."""
+    22/09) não ligam a usina nenhuma pelo código e são justamente os que o de-para vai gravar. O ativo que teve o código
+    trocado no Fracttal entra no `por_usina` uma vez só, com o código de hoje (25/12/2026: com o antigo junto, a escolha
+    mostraria cada inversor duas vezes, e a contagem de trackers do Início sairia dobrada); no `por_codigo` ficam os dois, e o
+    que já foi gravado com o antigo segue valendo. Falha = a última boa com o erro, ou vazio com o erro."""
     c = _CACHE.get("ativos")
     if c and time.time() - c["lido_em"] < TTL_ATIVOS_S:
         return c
@@ -756,7 +758,7 @@ def dimensao(base: str, sessao) -> dict:
             if cod:
                 por_codigo[cod] = {"equipamento_id": eid, "codigo": cod, "usina_id": uid,
                                    "familia": texto(d.get("familia"))}
-            if uid and eid:
+            if uid and eid and D._id(d.get("equipamento_atual_id")) in (None, eid):
                 por.setdefault(uid, []).append({"equipamento_id": eid, "codigo": texto(d.get("codigo")),
                                                 "descricao": texto(d.get("descricao")),
                                                 "familia": texto(d.get("familia"))})

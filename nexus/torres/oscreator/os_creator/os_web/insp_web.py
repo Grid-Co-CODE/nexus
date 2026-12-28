@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+import ativos_central
 import chamado_insp_spec as ci
 from chamado_garantia.regras import TIPO_TAREFA, TIPO_TAREFA_ACOMPANHAMENTO
 
@@ -115,7 +116,7 @@ def ativo_por_id(cat: list, id_item):
 
 
 def ativo_por_code(cat: list, code):
-    alvo = str(code or "").strip()
+    alvo = ativos_central.codigo_atual(str(code or "").strip())
     return next((a for a in cat if alvo and str(a.get("code") or "").strip() == alvo), None)
 
 

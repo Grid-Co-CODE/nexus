@@ -715,7 +715,7 @@ def _fila(app):
 
 def test_salvar_responde_na_hora_e_grava_por_tras(pagina, cliente, banco, relogio, monkeypatch):
     """O `publicar` dublado leva até `ATRASO_S` (o que o banco leva no ar), e o gravador é uma thread de verdade (pela
-    costura `_disparar`). O POST volta em menos de 300 ms, a página seguinte já mostra a nota com o "gravando…" e o banco
+    costura `_disparar`). O POST volta muito antes do banco, a página seguinte já mostra a nota com o "gravando…" e o banco
     ainda não a tem; o banco respondeu, ela está nele e a marca sai."""
     _responsavel(cliente, *BELTRANO)
     real, liberar = AR.livros.publicar, threading.Event()
@@ -736,7 +736,8 @@ def test_salvar_responde_na_hora_e_grava_por_tras(pagina, cliente, banco, relogi
         r = _salvar(cliente)
         dt = time.perf_counter() - t0
         assert r.status_code == 303
-        assert dt < 0.3, f"o POST levou {dt * 1000:.0f} ms com o publicar de {ATRASO_S} s"
+        # a folga é larga de propósito: com 0,3 s o teste media a carga do PC (308 e 379 ms em 24/12/2026), não a espera
+        assert dt < ATRASO_S / 4, f"o POST levou {dt * 1000:.0f} ms com o publicar de {ATRASO_S} s"
         html = cliente.get(r.headers["Location"]).get_data(as_text=True)
         assert "Anotação salva." in html
         cartao = _cartao(html, TITULO)

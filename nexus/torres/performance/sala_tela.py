@@ -15,6 +15,7 @@ from flask import current_app, request, session
 from ...auth import setor_telas
 from ...performance import sala_avisos
 from ...performance.coletas import servico
+from ...pocket import tempo
 from . import bp
 from .coletas_tela import _fabrica_do_banco, _json
 
@@ -161,3 +162,18 @@ def sala_cos_entradas():
     if dados is None:
         return _json({"erro": erro or "o histórico das strings não respondeu"}, 503)
     return _json(dados)
+
+
+# ── A lista do Tempo real no Nexus Pocket (27/12/2026, `nexus/pocket/tempo.py`) ────────────────────────────────────
+@bp.route("/sala-de-controle/pocket")
+def sala_do_pocket():
+    """As usinas do tempo real, já ligadas ao Registro mestre, com a cor da Sala. `?conferir=1` relê a Performance (no máximo
+    uma vez por minuto, para todos). Só lê; sem leitura nenhuma, 503 com {"erro", "montando"}."""
+    try:
+        d = tempo.lista(current_app.config, conferir=request.args.get("conferir") == "1")
+    except Exception:                          # noqa: BLE001 — o cadastro fora do ar: a tela diz; o log guarda o porquê
+        current_app.logger.exception("sala de controle: a lista do Pocket")
+        return _json({"erro": "Não foi possível ler o cadastro das usinas agora."}, 502)
+    r = _json(d, 503 if d.get("erro") else 200)
+    r.headers["Cache-Control"] = "private, no-store"
+    return r

@@ -62,7 +62,8 @@ def test_a_performance_diz_que_o_mes_parcial_vai_ate_ontem():
 
 def test_o_como_ler_explica_as_tres_janelas():
     regra = next(l for l in DS.COMO_LER if "JANELA" in l)
-    assert "AGORA" in regra and "ATÉ ONTEM" in regra and "JÁ NORMALIZADAS" in regra
+    # 25/12/2026: "até ontem" virou o último dia com dado, que a seção da Performance diz
+    assert "AGORA" in regra and "ATÉ O ÚLTIMO DIA COM DADO" in regra and "JÁ NORMALIZADAS" in regra
 
 
 def test_o_formato_do_dossie_e_o_do_diagnostico_mudaram_de_versao():
@@ -73,7 +74,7 @@ def test_o_formato_do_dossie_e_o_do_diagnostico_mudaram_de_versao():
 # ── o pedido e a conferência ─────────────────────────────────────────────────────────────────────────────────────────
 def test_o_pedido_manda_cada_numero_levar_a_janela():
     regra = next(l for l in DG.PEDIDO.splitlines() if l.startswith("- Janela de tempo"))
-    assert "até ontem" in regra and "normalizados" in regra and "hoje" in regra
+    assert "último dia com dado" in regra and "normalizados" in regra and "hoje" in regra
     assert "zero" in regra and "parada" in regra                 # o caso do Levi: zero no mês com parada aberta hoje
 
 

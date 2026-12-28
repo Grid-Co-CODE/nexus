@@ -47,6 +47,8 @@ import re
 import threading
 import time
 import uuid
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -276,6 +278,42 @@ def _copia(abas: dict) -> dict:
     return {a: [dict(x) for x in l] for a, l in abas.items()}
 
 
+# ── a tela que não espera o banco (25/12/2026: abrir uma contagem relia as três abas a cada 2 min, com a pessoa esperando) ──
+PRONTA_S = 30 * 60
+_PRONTA: ContextVar[bool] = ContextVar("inventario_copia_pronta", default=False)
+_RENOVANDO: set = set()
+
+
+@contextmanager
+def copia_pronta():
+    """Dentro dele, a cópia vencida (de até `PRONTA_S`) vale na hora e o livro se relê por trás, como as contas do
+    `visao._ler`. Só para MOSTRAR (a contagem aberta): a gravação deste Nexus já renova a cópia, e quem decide ou grava lê
+    com `forcar`, que nada aqui muda."""
+    marca = _PRONTA.set(True)
+    try:
+        yield
+    finally:
+        _PRONTA.reset(marca)
+
+
+def _renovar(cfg, chave: str) -> None:
+    """Relê o livro por trás, uma vez por vez. A falha fica para a próxima: a tela segue com a cópia, que uma hora passa do
+    `PRONTA_S` e volta a ser lida na frente (e aí a tela diz que não leu)."""
+    with _TRAVA:
+        if chave in _RENOVANDO:
+            return
+        _RENOVANDO.add(chave)
+
+    def rodar():
+        try:
+            ler(cfg, forcar=True)
+        except Recusada:
+            pass
+        finally:
+            _RENOVANDO.discard(chave)
+    threading.Thread(target=rodar, daemon=True, name="nexus-inventario-renovar").start()
+
+
 def ler(cfg, forcar: bool = False) -> dict:
     """{aba: [linhas]} das três abas de fato, na ordem da gravação, guardadas por 2 minutos (a lista das contagens e a
     tela abrem muitas vezes; a gravação renova a cópia). Cada chamada recebe cópias das linhas. Leitura que falha levanta
@@ -285,8 +323,13 @@ def ler(cfg, forcar: bool = False) -> dict:
     velho por cima do que a gravação acabou de guardar (nesse caso devolve o da gravação)."""
     chave = str(_arquivo_local(cfg) or "banco")
     g = _CACHE.get(chave)
-    if g and not forcar and _relogio() - g["lido_em"] < TTL_S:
-        return _copia(g["abas"])
+    if g and not forcar:
+        idade = _relogio() - g["lido_em"]
+        if idade < TTL_S:
+            return _copia(g["abas"])
+        if _PRONTA.get() and idade < PRONTA_S:
+            _renovar(cfg, chave)
+            return _copia(g["abas"])
     antes = _GERACAO[0]
     try:
         abas = _ler_cru(cfg)

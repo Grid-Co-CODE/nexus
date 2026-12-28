@@ -69,17 +69,21 @@ nesta pasta.
 
   | Tela da torre | Abre em |
   |---|---|
-  | Início | `/os/` |
+  | Início (o clique no nome da torre; não é item da lista) | `/os/` |
   | Histórico de OS | `/os/historico` |
   | Ativos Fracttal | `/os/ativos` |
   | Performance | `/os/performance` |
   | COS | `/os/cos` |
   | PCM | `/os/setor/pcm` |
   | Chamados | `/os/chamados` |
-  | Engenharia | `/os/engenharia` |
-  | Tradicional (o Criar OS do zero, desde 12/11/2026) | `/os/tradicional` |
+  | OS do zero (o Tradicional até 23/12/2026) | `/os/tradicional` |
   | Solicitação | `/os/solicitacao` |
   | Clonagem de OS | `/os/clonar` |
+
+  Em 23/12/2026 (Levi: "clicando em cima do creator já abre a tela de início [...] já mata essa abinha"; "A parte de
+  engenharia, pode tirar do início e pode tirar dessas abinhas"; "Em tradicional, troca para OS do zero"): o Início virou a
+  capa da torre (`Tela.capa`), a Engenharia saiu do menu e do Início (`/t/os/engenharia` leva ao Início; o
+  `/os/engenharia` segue de pé, sem porta) e o Tradicional ganhou o nome novo, com o mesmo id e endereço.
 
   O "Setores" virou um item por setor e entrou "Ativos Fracttal" (Levi, 04/10/2026). O Tradicional entrou em 12/11/2026
   (a sugestão de uma colega da Performance pedia o Tradicional e uma OS com várias tarefas): existia só pelo cartão do
@@ -91,7 +95,8 @@ nesta pasta.
   tela acima"). Com a casca do OS Creator de pé, o clique no menu não recarrega a página: manda à casca
   `{nexusOs: 1, url, rotulo}` e ela abre a tela numa aba nova (ou reativa a que já existe). A porta é posta no
   `abas.js` pela ponte (`_OUVIR_NEXUS`) e só ouve a janela-mãe; a ETag do abas.js ajustado leva o hash do conteúdo,
-  para o navegador largar a versão anterior. Sem a casca (login do Fracttal na tela), o clique abre a página normal.
+  para o navegador largar a versão anterior. Com a casca ainda subindo, o clique espera por ela (25/12/2026,
+  `NexusAbertura.depois`); sem ela (login do Fracttal na tela), abre a página normal.
   Provado num ensaio com o abas.js ajustado de verdade: 2 abas novas, repetir não duplica, "/os/" volta ao Início.
 - **Toda troca da ponte passa por `_trocar`**, que acha o trecho com LF ou CRLF. Num clone do Windows (git com
   `core.autocrlf`) o clone sai em CRLF, e a troca com LF não achava nada, sem erro: no ensaio da T.I. de 05/10, a
@@ -837,7 +842,7 @@ O avatar, o nome, o perfil do Fracttal e o Sair moram no topo do Nexus (`nexus/c
 cima), o OS Creator segue com o topo: é o único lugar com o nome e o "sair". O HTML do clone não muda (o oem segue igual).
 Prova: `tests/test_sem_segundo_cabecalho_13_10.py`.
 
-## O círculo de carga tem prazo (13/10/2026)
+## A carga tem prazo (13/10/2026; o círculo é uma barra desde 23/12/2026, ver a última seção)
 
 Levi: "As vezes o OS Creator Web fica em um loop infinito, isso é por causa do fractal?". O print era o "Carregando…" do
 `carga.js` sobre o Performance, depois do clique num cartão. Não é laço: o círculo espera a página seguinte e não tinha
@@ -1808,7 +1813,10 @@ testes seguem pelo RPC; sem a credencial REST (`FRACTTAL_CLIENT_ID`), não liga 
   detector, e nessa foto ela aparece sem o endereço até a 1ª leitura do Fracttal.
 - **A conferência** (`conferir_paridade`, contra o catálogo de agora: na 1ª noite o do RPC, a sondagem REST x RPC de verdade;
   depois, a leitura anterior): >= 99% dos códigos em comum com o mesmo cliente e usina, os campos obrigatórios (`id`,
-  `id_parent`, `id_type_item`) em >= 99% dos ativos e >= 95% dos códigos da leitura no catálogo. Na 1ª conferência (o REST
+  `id_parent`, `id_type_item`) em >= 99% dos ativos e >= 95% dos ativos da leitura no catálogo, pelo código ou, quando o
+  Fracttal trocou o código, pelo número interno (`id`), que não muda. Só pelo código, a troca em massa parecia "ativo que o
+  catálogo não tem": em 24/12/2026 às 02:24 a leitura não valeu (11,5 mil códigos trocados pelo PCM na véspera) e a foto do
+  banco parou no dia 23. O motivo diz quantos trocaram (`renomeados`). Na 1ª conferência (o REST
   ainda não valeu, ou a última que valeu passou de 30 h), >= 99% nos DOIS sentidos, e o motivo diz até 5 códigos dos que
   faltam de cada lado (revisão 1 da 2.2: com 95%, até 5% dos códigos do RPC podiam faltar no REST, saíam do catálogo e a foto os
   marcava "fora do Fracttal" sem estarem). O resultado vai a `estado()["paridade_rest"]` e ao `ativos_estado.json`, dizendo
@@ -1873,6 +1881,29 @@ uma foto de 11/10 com endereço, e a 2ª noite não muda nada; a linha já marca
 no nível de dentro e no endereço próprio, e os marcadores um a um; o caminho do catálogo que não passa por ele; a contagem
 sem o texto; e a revisão 3, Ruling AQ: a usina de fazenda que fechou no padrão sem passar pelo detector, também a que
 saiu, e a foto servindo de catálogo com as usinas de fazenda separadas).
+
+## O código antigo do ativo: a OS sem usina (25/12/2026)
+
+O caso: na conferência no ar de 25/12/2026, 590 das 2.000 OS do Histórico (~30%) estavam com "—" em Cliente e Usina, e o filtro
+da usina não as achava. O PCM está pondo todos os códigos no padrão cliente-usina-número (aviso de 23/12/2026, "não mudam os
+ativos, só o nome do código"), em ondas: 1.109 ativos em 16/12 e, entre 23/12 à tarde e 24/12 de manhã, 11,5 mil de 70 usinas
+(`ABC100-INVR1.1` virou `THPN-ABC100-INVR1.1`). **A OS guarda o código do dia em que nasceu**, e o catálogo só tem o de agora.
+- `ativos_central._PorCodigo` (os índices `por_codigo` e `local_por_codigo`): o `get` também atende pelo código antigo. Só quando
+  a sigla da usina (`ABC100`) é de UM cliente no catálogo; a sigla de dois clientes fica "—", nunca um chute.
+- `codigo_atual(codigo)`: o de agora. Passam por ele a marcação verde dos Ativos, o Investigar ativo aberto por um endereço
+  antigo, o Solicitar OS e o Criar OS que vêm com o ativo da OS, a administrativa que nasce da Inspeção e os outros chamados do
+  mesmo ativo. O `api._asset_by_code` (criar a OS pelo código que a plataforma manda) usa o índice e já atende os dois.
+  `codigos_da_os(codigo)`: o de agora e o antigo (as OS do Investigar ativo; a trava de "este ativo já tem chamado em aberto").
+- `in`, `[]` e os itens dos índices seguem sendo o catálogo como ele é: a conferência da leitura da noite compara por eles.
+- O cliente que MUDA na frente do código (a usina que trocou de cliente, `THPN-` virou `CGC-`) vem da base de equipamentos,
+  pelo número interno do ativo: `ativos_central.ligar_antigos({código antigo: id})`, que a volta dos chamados em aberto
+  entrega (`chamados_abertos.dimensao`, que já lia a dimensão de hora em hora). Só no servidor e depois da 1ª volta; no PC,
+  vale só a regra da sigla.
+- Fora do OS Creator, quem liga o código antigo ao de hoje é a dimensão de equipamento (`equipamento_atual_id`,
+  `nexus/dados/CLAUDE.md`); a Confiabilidade usa o `id_item` da OS (`nexus/torres/engenharia/CLAUDE.md`).
+- **O livro `nexus_chamados_abertos` segue com o código que a OS guarda** (contrato assinado com o App de Campo, que casa pelo
+  código): traduzir aqui, antes de o App ligar pelos dois, tiraria os avisos de hoje.
+Prova: `tests/test_oscreator_codigo_antigo_25_12.py` e `tests/test_codigo_de_hoje_25_12.py`.
 
 ## Os botões "Atualizar ativos" sem esperar o Fracttal (31/10/2026, tarefa 2.3 do canto central)
 
@@ -3463,7 +3494,7 @@ do `nexus/casca/CLAUDE.md`) e separa o clique da pessoa do que a tela pede sozin
 - **`historico.html`** (a atualização de 10 min é `form.submit()`, e um formulário não manda cabeçalho): `enviar(forcar, auto)`
   põe o campo escondido `nx_auto=1` só nesse envio e o tira em todo outro; a página carregada apaga o `nx_auto` do endereço
   (`history.replaceState`), para o recarregar do navegador ou o link copiado serem cliques;
-- **`carga.js`**, o círculo de carga, pergunta o `/os/historico/progresso` de 350 em 350 ms enquanto o Histórico busca: o
+- **`carga.js`**, a barra de carga, pergunta o `/os/historico/progresso` de 350 em 350 ms enquanto o Histórico busca: o
   `fetch` leva o cabeçalho (sem ele seria, por folga, a rota mais clicada). Desde 16/11/2026 só pergunta de novo depois de
   a pergunta anterior voltar (`perguntando`): com o servidor lento elas se empilhavam, ~600 por aba em 3 min 39 s, cada
   uma numa thread do Nexus e numa vaga do teto do OS Creator;
@@ -3593,7 +3624,9 @@ dia por este pedido.
   citando só usina ou só cliente a depende do que encontrar").
 - **O código da usina:** a IA recebe cada usina com o código dela (o começo do código dos ativos, o "CPP100" de
   "CPP100-INVR2.2", `solic_ia.codigos_das_usinas`), e o código escrito no pedido acha a usina sozinho, valendo mais que o
-  palpite da IA (na prova no ar, "o inversor 2.2 de CPP100" voltava sem cliente e sem usina).
+  palpite da IA (na prova no ar, "o inversor 2.2 de CPP100" voltava sem cliente e sem usina). Desde 24/12/2026 o código do
+  ativo começa pelo cliente, e a conta o pula (`ativos_central._COM_CLIENTE`): lendo só o 1º pedaço, ela achava 3 das 244
+  usinas, e ninguém percebeu até o Falar do Nexus Pocket usar a mesma lista (27/12/2026).
 - **O ativo de nome igual vence o empate** ("Inversor 1.1" contra "Disjuntor do Inversor 1.1"), e no PCM vem a
   Classificação 1 (o impacto): a do tema, senão a que a IA propõe da lista do Fracttal; a pessoa troca.
 - **O tipo de equipamento do pedido filtra os ativos** (Levi: "Se eu pedi a inspeção de inversor então o tipo de
@@ -4047,3 +4080,123 @@ fila inteira (o caminho até o servidor desiste antes: o "servidor não responde
   ocorrência cita todas ("Strings 5 e 16 com corrente nula em ..."). "ST 09" continua fora: não é da régua.
 - O número segue editável no card. Prova: `tests/test_oscreator_contar_strings_22_12.py`; nos 448 textos reais (o banco e as OS
   de dezembro) só mudaram os 51 com lista ou intervalo, e as 9 linhas que alguém tinha corrigido à mão batem com a conta nova.
+
+## As listas em páginas, o filtro antes do teto e a barra de 0 a 100% (23/12/2026)
+
+**As listas em páginas.** Levi, vendo as Rondas: "fez uma visão de uma lista que cabia na tela e dava para passar. Ficou bem
+melhor do que ser um scroll gigante". Valem no Histórico (todas as visões), nas Solicitações e no Investigar ativo.
+- O `static/paginas-lista.js` é a **cópia** do `nexus/static/paginas-lista.js` (a moldura não carrega os arquivos do Nexus): mudou
+  um, mude o outro (o teste compara). O estilo é a seção "a lista em páginas" do `os.css`: a caixa `.lp-caixa`, a tabela
+  `.lp-t` e a largura de cada coluna em %, somando 100 (`.lp-t--geral`, `--cos`, `--solic`, `--ativo`).
+- As linhas vêm todas no HTML. Medido com 2.000 OS: a página abre em ~0,8 s e a seta leva ~20 ms. Por isso não há página no
+  servidor. Para medir a altura, só 5 linhas aparecem (com todas eram 500 ms por clique).
+- Cor só no que pede ação: "Em Verificação" e "Reaberta (refazer)" em amarelo; o ponto amarelo ao lado do nº é a OS "a
+  conferir". O resto do texto cortado aparece ao passar o mouse (`static/lista.js`).
+- No celular cada OS é um cartão, e a moldura ocupa o que sobra da tela (`nexus.css`): antes passava 89 px e escondia as setas.
+
+**O filtro antes do teto.** Levi: "Lê-se 3.000 OS de usinas [...] e aí filtra a usina que a pessoa quer. E aí diz que não conseguiu
+pegar tudo". O período que cabe em 2.000 OS vai inteiro para a tela, e ali o filtro é na hora. O que passa disso é
+recortado no servidor antes do corte (`os_web/historico_recorte.py`): Cliente, Usina, Tipo de ativo, Tipo de tarefa,
+Responsável, Solicitante e o texto da busca (Enter). As contas são as mesmas do `aplica()` da página: mudou uma, mude a outra.
+Na lista central é de graça; ao vivo lê até 10.000 OS (`RECORTE_CAP`).
+
+**A barra de 0 a 100%.** Levi: "para todo tipo de carregamento que for demorar, tem que ter uma barra ali contando de 0 a 100%".
+É uma só, a `OsCarga.barra` do `carga.js`, usada pela janela de carga, pela aba que abre (`abas.js`), pelo card da OS e pelo
+Pedir com IA.
+- No Histórico que lê o Fracttal, o número é a conta dos pedidos (até 95%; o resto é montar a tabela).
+- Nos outros o servidor não diz quanto falta: a barra segue o **tempo que a mesma tela levou das últimas vezes** naquele
+  navegador (`osCargaTempos`; 3 s na 1ª vez). Chega a 90% nesse tempo, segue devagar até 99% e só marca 100% com a resposta.
+- Não volta para trás, não aparece no que leva menos de 250 ms, e a busca que falhou não ensina o tempo.
+- O `os.css`, o `abas.css`, o `carga.js` e o `abas.js` saem com a versão no endereço (`estatico()`): um velho com o outro novo
+  quebra a barra.
+
+**A abertura (25/12/2026).** Levi: "não está aparecendo a barra de carregamento desse início. E ele só expande as outras abas
+disponíveis clicáveis só depois que carrega o início [...] Ele já é para expandir e aí já vai carregando o início ali por fora".
+O clique no OS Creator troca de página, e a tela velha ficava parada até a nova responder (0,3 a 1,2 s no servidor, 1,6 s até
+pintar); depois a moldura ficava mais ~1 s em branco. O `nexus/static/os-abertura.js` cobre as duas páginas com **uma barra só**:
+- na página que sai, os itens da torre abrem no clique (o menu rola até eles) e a barra toma o lugar do conteúdo; o ponto em
+  que ela está vai à página seguinte pelo `sessionStorage` (`nexus.os.abrindo`). Esc, "voltar" ou o aviso de sair recusado desfazem;
+- na que chega (`NexusAbertura.chegar`, no `abrir.html`), ela segue até a casca subir. No Início, vai a 100% e sai; nas outras
+  telas, o `abas.js` pega a mesma barra (`NexusAbertura.entregar`) e termina com ela, sem recomeçar do 0.
+- O tempo esperado é o das últimas vezes (`nexus.os.casca`, mais o da tela no `osCargaTempos`). A conta e os avisos de 15 e 45 s
+  são os do `carga.js`: mudou lá, mude aqui.
+- **A moldura já abre `/os/?aba=<tela>`**, e não a tela: a tela sozinha se redirecionava para lá, e o Histórico era buscado duas
+  vezes (na cópia de prova com os atrasos do servidor, de 14,3 s para 8,4 s).
+
+Prova da abertura: `tests/test_oscreator_abertura_25_12.py`, e no navegador com atraso posto no servidor: a barra amostrada a
+cada 40 ms nunca recua, com o 2º clique na página que sai, na que chega e com o login do Fracttal na moldura.
+
+Prova: `tests/test_oscreator_menu_inicio_23_12.py`, `test_oscreator_lista_paginas_23_12.py`,
+`test_oscreator_historico_recorte_23_12.py` e `test_paginas_lista_js.py`; no navegador, 1440x900, 1366x640, 1920x1000 e
+390x844, nos dois temas, com OS inventadas: sem rolagem no computador e sem erro no console.
+
+## O OS Creator dentro do Nexus Pocket (de 23 a 27/12/2026, o OS Creator Pocket)
+
+- **O pedido** (Levi): "crie uma nova seção separada, focada no OS Creator, versão Pocket, versão de celular [...] só os
+  elementos mais essenciais"; as três partes: "solicitação, criar OS, histórico"; no Histórico, "o número da OS, ativo e
+  descrição [...] e talvez a data da criação. Aí ela clicando em cima da OS, ela consegue ver as mesmas informações".
+- **Onde mora:** é uma das cinco opções do Nexus Pocket (`/t/os/pocket#os`; a página, o menu e quem vê estão em
+  `nexus/pocket/CLAUDE.md`), para quem tem alguma tela do OS Creator. O código é `nexus/static/oscreator-pocket.{js,css}` e
+  `oscreator-pocket-voz.js`. No celular, uma faixa verde em cima do OS Creator leva a ele (`abrir.html`, `.os-porta-pocket`); no
+  computador a faixa não aparece.
+- **A usina em foco do Pocket** chega pronta: a ficha nova já vem com ela, a frase da Solicitação a cita, e o Histórico abre só com
+  as OS dela, com "Ver todas" ao lado. O filtro é o nome exato do catálogo, com o cliente (`pocket_web.Busca`): pelo texto, "Campo
+  Alto 1" trazia a OS da Campo Alto 2 que tivesse um 1 em qualquer lugar. O Criar OS do inversor, do tracker, da estação e da ronda
+  entra por `NP.criarOs({u, ativo, atividade, obs, evento, codes})`, com a ficha preenchida (`fichaPronta`); nada é criado sem o toque
+  da pessoa, e a ficha que ela deixou pela metade só se perde se ela escolher começar outra (`pelaMetade` e `qualDelas`). O voltar dessa
+  ficha leva à tela do equipamento, num passo só (a marca `direto` do histórico, em `nexus/pocket/CLAUDE.md`). A sessão do Nexus que acaba abre o login por cima, como nas outras opções, e a
+  tela segue sozinha depois dele; só a do Fracttal passa pela tela de entrar. A OS criada fica na memória da aba por 2 h
+  (`lembrarCriadas`), para a tela do equipamento já a mostrar.
+- **Quem grava são as rotas de sempre**, com o mesmo corpo das telas de computador: `/os/api/solic/criar`,
+  `/os/api/solicitacao/<setor>/criar`, `/os/api/performance/criar` e `/os/api/tradicional/criar`. O Pocket não tem rota de
+  gravação, e não deve ganhar: é nelas que moram a ocorrência do ticket de string e tracker, a etiqueta e as datas. Mudou o
+  corpo de uma delas, mude aqui também (`criarSolic` e `criarOs`).
+- **O que ele lê** (`os_web/rotas_pocket.py`, regras em `pocket_web.py`): `/os/api/pocket/inicio`, tudo o que a tela precisa
+  numa leitura; `/os/api/pocket/historico`, as OS dos últimos 30 dias, 10 por página (as setas e os números do
+  `paginas-lista.js`, o padrão das listas), da mesma lista do Histórico (`rotas.ler_lista`), com a busca no servidor,
+  antes do teto de 2.000 OS (`pocket_web.Busca`, o recorte do Histórico); o número que não está na lista abre pelo card; e
+  `/os/api/pocket/solicitacoes`, o que a pessoa pediu.
+- **O Histórico tem duas partes** (Levi, 25/12/2026: "tem que ter a opção de histórico de solicitações e histórico de OS [...]
+  vai ser o que a pessoa solicitou, e aí ele vai dizer se virou OS ou não"). **Solicitações:** as 200 mais novas da própria
+  pessoa ao PCM, separadas pelo Fracttal (`rotas_solic.minhas`; a lista das telas do PCM são as 400 de todo mundo), com
+  "Virou a OS N", "Ainda sem OS", "Não virou OS" ou "Devolvida para refazer" (`pocket_web.virou_os`, pela coluna do Painel);
+  o toque abre o pedido, com as fotos, e a OS dele. A pedida à Performance e à Engenharia nasce como OS: está em **OS**, com as
+  visões Criadas por mim, Para mim e Todas.
+- **O desenho** (Levi, 25/12/2026, vendo a 1ª versão: "muita cara de IA [...] Muito cardzinho arredondado, essa borda só de um
+  lado pintado"): nada de caixa em volta das coisas, nem pílula, nem borda de um lado; linhas finas de ponta a ponta, a ficha
+  como numa OS de papel (o campo à esquerda, o valor à direita) e um botão verde por vez, o próximo passo, embaixo, no
+  polegar. O Falar é uma onda sonora no lugar do microfone, e ela cresce quando o navegador ouve a pessoa. As três partes são
+  abas em cima do conteúdo (a barra de baixo é a das cinco opções do Pocket). O topo é o do Nexus no celular
+  (`nexus/casca/CLAUDE.md`); só aqui ele sai junto com a rolagem, para sobrar tela. Com o teclado aberto, a tela encolhe pelo `visualViewport` e o "Preencher com IA" fica logo acima dele. Na ficha, o que
+  ninguém disse (vazio ou o valor de sempre) sai em letra leve; em negrito, o que a pessoa ou a IA pôs.
+- **A IA de criar OS** (`/os/api/solic/ia/os`): a pessoa diz a atividade, os ativos, a usina e o responsável, e a ficha volta
+  preenchida. Mora debaixo de `solic/ia` porque é nesse caminho que a ponte diz quem pede e se a IA está liberada. Vale o que
+  vale no Pedir com IA: a chave do Claude, o teto do mês, a IA só propõe e o catálogo decide; o que ela não soube fica em
+  amarelo. A Solicitação usa o `/os/api/solic/ia/preencher` de sempre. Nada é enviado sem o toque em enviar.
+- **A voz é a do navegador** (Levi: "vai ser usado mais no Chrome e Safari mesmo", "sem transcrição paga nem nada"). O
+  Whisper aberto rodaria no servidor sem custo, mas na CPU leva mais que o recurso do navegador e disputa a memória com o
+  resto: ficou de fora. As diferenças de cada navegador estão no alto do `oscreator-pocket-voz.js`. Onde ela falha (Nexus
+  Field, que não tem a permissão do microfone; o app na tela inicial do iPhone), a tela manda usar o microfone do teclado.
+  **Teste de voz nunca abre o microfone do PC**: o reconhecedor dos testes é de mentira.
+- **O Falar está sempre à vista** (Levi, 25/12/2026, no celular dele: "não está aparecendo ali a opção de você falar [...] Tem que
+  aparecer"), com a palavra no botão, também com texto escrito e na ficha. Sem a IA, o que a pessoa disse vai como foi dito
+  para o campo de texto da ficha, e a tela avisa. **O que o escondia:** a página de Serviços do App (Zeladoria) cria o clone
+  com o `current_app`; aberta antes do OS Creator depois de um reinício, o clone passava a procurar as chaves do Nexus nele
+  mesmo, e o Pedir com IA sumia para todos, no computador também, até o reinício seguinte. O `ponte.clone` agora guarda o app
+  de verdade, venha o que vier.
+- **Mais de um ativo:** em Criar OS e nas solicitações à Performance e à Engenharia sai uma OS com uma tarefa por ativo; ao
+  PCM, uma solicitação por ativo, e a planta e a estação, uma OS por ativo (como no `perf.js`). As fotos de Criar OS vão na
+  tarefa do 1º ativo, reduzidas no aparelho (o limite é de 4 MB).
+- **A quantidade da ocorrência é por ativo.** "String 3 do 2.1 e string 5 do 2.3" conta 2 strings, e não 2 em cada inversor:
+  com mais de um inversor e mais de uma string no texto, a pessoa diz quantas em cada um antes de criar. A "Estrutura
+  Trackers" da usina e as controladoras valem por um conjunto e também pedem o número; "todos os trackers" não as inclui.
+- **A IA nunca deixa o valor de antes calado:** se ela mudou um campo e o catálogo não resolveu (dois responsáveis com o mesmo
+  nome), o campo fica vazio e amarelo. A hora é a do servidor, e não a do celular (em MS e MT, uma hora atrás).
+- **Queda no meio do envio não diz se a OS saiu:** a internet, o erro 5xx, a resposta sem corpo e a sessão do Fracttal que cai
+  (com vários ativos, a 1ª tarefa pode ter nascido) dão no mesmo. O rascunho guarda que havia um envio, e a tela manda
+  conferir no Histórico antes de repetir. As tarefas que nasceram sem o número da OS (`pendentes`)
+  contam como criadas.
+- **Fora, de propósito:** Fila do PCM, Chamados, COS, Clonagem, temas e subtarefas padrão, OS já realizada, etiquetas,
+  classificações extras e OS pai (só se a IA a trouxer). Para isso, o OS Creator de computador.
+- **Prova:** `tests/test_oscreator_pocket_23_12.py` (o que a tela lê e a IA), `test_pocket_acesso_27_12.py` (quem vê) e
+  `tests/test_oscreator_pocket_voz_js_23_12.py` (a voz no Node, um caso por navegador).

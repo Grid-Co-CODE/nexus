@@ -76,7 +76,7 @@ def onde_do_ativo(assets: list, code: str) -> dict | None:
     """O cliente e a usina de um ativo pelo código, para a sugestão da Nova solicitação (24/10/2026, o "Solicitar OS" da
     OS do Quadro da equipe da Engenharia): só o ativo que a cascata mostra (com tipo, de cliente que aparece), sem
     diferença de caixa nem de espaço. None quando o catálogo não tem."""
-    alvo = " ".join(str(code or "").split()).upper()
+    alvo = " ".join(str(ativos_central.codigo_atual(str(code or "").strip())).split()).upper()
     if not alvo:
         return None
     for a in (assets or []):
@@ -322,7 +322,8 @@ def mensagem_bulk(res: list) -> dict:
         msg += f"\n\n⚠ {len(avisos)} com ressalva:\n" + "\n".join(avisos[:4])
     if fail:
         msg += f"\n\n{len(fail)} falharam:\n" + "\n".join(f"• {r.get('code')}: {r.get('erro')}" for r in fail[:4])
-    return {"ok": True, "mensagem": msg, "folios": [(r.get("os") or {}).get("wo_folio") for r in ok]}
+    # `alerta` (23/12/2026): o OS Creator Pocket não mostra o visto verde quando parte ficou de fora ou tem ressalva
+    return {"ok": True, "mensagem": msg, "folios": [(r.get("os") or {}).get("wo_folio") for r in ok], "alerta": bool(avisos or fail)}
 
 
 def mensagem_agrupada(res: dict) -> dict:
@@ -336,4 +337,5 @@ def mensagem_agrupada(res: dict) -> dict:
         msg += "\n\n⚠ " + str(res["aviso"])
     if res.get("erros"):
         msg += "\n\n%d ativo(s) ficaram de fora:\n" % len(res["erros"]) + "\n".join("• " + str(e) for e in res["erros"][:4])
-    return {"ok": True, "mensagem": msg, "folios": [o.get("wo_folio")] if o.get("wo_folio") else []}
+    return {"ok": True, "mensagem": msg, "folios": [o.get("wo_folio")] if o.get("wo_folio") else [],
+            "alerta": bool(res.get("aviso") or res.get("erros") or not o.get("wo_folio"))}

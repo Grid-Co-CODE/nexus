@@ -1,84 +1,10 @@
-{# As PT esperando o De acordo: a MESMA tela na Central de atenção (aba Permissões de trabalho) e em Permissões de trabalho
-   (aba Esperando o De acordo) (Levi, 05/10/2026: "a mesma tela do Central de atenção > Permissões de Trabalho").
-   Cartões compactos por equipe (o da Central), por região de campo ou por gestor de contrato (a estrutura de O&M de
-   10/2026; era "por supervisor", Levi, 08/10/2026: "adicione mais um botão (por supervisor). Faça o mesmo na tela
-   permissões de trabalho") ou a tabela (a da tela de PT: só a OS, em verde, abre a PT; Equipamento; Espera no fim; a
-   linha abre o detalhe). Espera do contexto: modo, cartoes (visao.por_equipe), cartoes_reg (visao.por_regiao),
-   cartoes_gest (visao.por_gestor), sem_regiao, sem_gestor, lista, contagem, total, f, status (visao.PT_STATUS),
-   situacoes (SITUACAO_PT), equipe, idade_min, url. Em APR e PT (24/10/2026, Levi: "Em tabela tire a coluna região e
-   coloque a coluna responsável") a tabela leva o Responsável UFV no lugar da região (`coluna_responsavel`). #}
-{% from 'campo/_cartoes_papeis.html' import cab_regiao, cab_gestor, alterna, quem %}
-{% macro capacete_pt() %}<svg class="cn-capacete" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 10a5.5 5.5 0 0 1 11 0"/><path d="M4.5 10.2h15"/><path d="M12 4.5v2.8"/><path d="M8.2 11.2a3.8 3.8 0 0 0 7.6 0"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>{% endmacro %}
+{# As PT esperando o De acordo, a aba de abrir da APR e PT (Segurança): a tabela em que só a OS, em verde, abre a PT e a
+   linha abre o detalhe com a decisão. Era o mesmo pedaço da Central de atenção (Levi, 05/10/2026), que saiu do menu em
+   22/12/2026; os cartões por equipe, região, gestor e responsável saíram com ela (a APR e PT é só a tabela desde
+   23/11/2026: "tire a visão por responsável e deixe só a tabela"). Espera do contexto: lista, contagem, total, f, status
+   (visao.PT_STATUS), idade_min, url. #}
 {% macro os_link(p) %}<a class="cn-link cn-os" href="{{ url_for('torre_campo.pt_aprovar', numero=p.numero, ativo=p.codigo) }}" title="Abrir a PT {{ p.numero }}">{{ p.os or p.numero }}</a>{% endmacro %}
 {% macro equipamento(p) %}{{ p.ativo or p.codigo or '—' }}{% if p.codigo and p.codigo != p.ativo %}<span class="det m">{{ p.codigo }}</span>{% endif %}{% endmacro %}
-{% if modo == 'responsaveis' %}
-{# por Responsável UFV (a Central de atenção, Levi, 19/10/2026: "Em permissão de trabalho deixe por responsável"): as PT
-   esperando nas usinas de cada um, uma linha por pessoa (16/11/2026, Levi: "Central de atenção em formato de tabela por
-   linhas!"; eram cartões); a linha leva à tabela das PT dela. A cor num ponto pequeno, ao lado do número (03/11/2026) #}
-<div class="cn-tab"><table class="cn-resp-tab">
-  <thead><tr><th>Responsável UFV</th><th class="n">PT esperando</th><th class="n"><span class="cn-min-st cn-min-st--critico">Paradas há mais de 2 h</span></th>
-    <th class="n"><span class="cn-min-st cn-min-st--alerta">Aguardando</span></th><th class="n">Usinas</th><th class="n">Equipes</th></tr></thead>
-  <tbody>
-  {% for s in cartoes_resp_pt %}{% set sem = s.responsavel == sem_responsavel %}{% set ag = s.pts - s.parada %}
-    <tr class="cn-resp-linha{% if sem %} cn-resp-linha--sem{% endif %}" data-href="{{ url(modo='tabela', responsavel=s.responsavel, f=None) }}">
-      <td><a class="cn-resp-nome" href="{{ url(modo='tabela', responsavel=s.responsavel, f=None) }}">{{ s.responsavel }}</a>{% if sem %}<span class="det">PT de usinas sem responsável UFV no cadastro</span>{% endif %}</td>
-      <td class="n"><b>{{ s.pts }}</b></td>
-      <td class="n">{% if s.parada %}<span class="cn-min-st cn-min-st--critico">{{ s.parada }}</span>{% else %}<span class="mudo">0</span>{% endif %}</td>
-      <td class="n">{% if ag %}<span class="cn-min-st cn-min-st--alerta">{{ ag }}</span>{% else %}<span class="mudo">0</span>{% endif %}</td>
-      <td class="n">{{ s.usinas }}</td><td class="n">{{ s.equipes|length }}</td>
-    </tr>
-  {% else %}<tr><td colspan="6" class="mudo">Nenhuma PT esperando com esses filtros.</td></tr>{% endfor %}
-  </tbody></table></div>
-<script>
-  // a linha inteira leva aonde o nome leva (o nome é o link, para o teclado e o leitor de tela)
-  document.querySelectorAll('.cn-resp-tab tr[data-href]').forEach(function (tr) {
-    tr.addEventListener('click', function (ev) { if (!ev.target.closest('a')) { location.href = tr.getAttribute('data-href'); } });
-  });
-</script>
-{% elif modo == 'equipes' %}
-<div class="cn-equipes">
-  {% for c in cartoes %}{% set cor = 'critico' if c.parada else 'alerta' %}
-    <a class="cn-equipe cn-equipe--{{ cor }}" href="{{ url(modo='tabela', equipe=c.equipe, f=None) }}">
-      <div class="cn-eq-cab">
-        <div class="cn-eq-titulo"><b>{{ c.equipe }}</b>
-          <span class="cn-eq-tec" title="{{ c.tecnicos }} técnico{{ 's' if c.tecnicos != 1 }} na equipe (cadastro){% for k, n in c.cargos.items() %}{{ ':' if loop.first else ',' }} {{ n }} {{ k }}{% endfor %}">{{ capacete_pt() }}<b>{{ c.tecnicos }}</b></span></div>
-        <span>{{ c.regioes|join(', ') or '—' }}{% if c.ufs %} · {{ c.ufs|join(', ') }}{% endif %}</span>
-        {% if c.regiao_campo == sem_regiao %}<span>{{ sem_regiao }}</span>{% else %}<span>{% if c.codigo %}{{ c.codigo }} · {% endif %}{{ c.regiao_campo }} · Supervisor de Campo: {{ quem(c.supervisor_campo) }}</span>{% endif %}
-      </div>
-      <div class="cn-eq-num"><span><span class="v cn-t-{{ cor }}">{{ c.pts }}</span><span class="d">PT esperando o De acordo</span></span></div>
-      <div class="cn-eq-pe"><span class="cn-st cn-t-critico">{{ c.parada }} parada{{ 's' if c.parada != 1 }} há mais de 2 h</span><span class="cn-st cn-t-alerta">{{ c.pts - c.parada }} aguardando</span></div>
-    </a>
-  {% else %}<p class="mudo">Nenhuma PT esperando com esses filtros.</p>{% endfor %}
-</div>
-{% elif modo in ('regioes', 'gestores') %}
-{# por região de campo: as equipes dela com PT esperando, somadas, com o Supervisor de Campo e o Coordenador (ou a vaga);
-   a alternância leva aos cartões por gestor de contrato (pelas usinas dele). O cartão leva à tabela da região ou do
-   gestor #}
-{{ alterna(modo == 'gestores', url(modo='regioes', equipe=None), url(modo='gestores', equipe=None)) }}
-<div class="cn-equipes">
-  {% for s in (cartoes_reg if modo == 'regioes' else cartoes_gest) %}{% set cor = 'critico' if s.parada else 'alerta' %}
-    {% if modo == 'regioes' %}
-    <a class="cn-equipe cn-equipe--{{ cor }} cn-sup{% if s.regiao == sem_regiao %} cn-sup--sem{% endif %}" href="{{ url(modo='tabela', regiao_campo=s.regiao, equipe=None, f=None) }}">
-      {{ cab_regiao(s, sem_regiao, ' com PT esperando') }}
-    {% else %}
-    <a class="cn-equipe cn-equipe--{{ cor }} cn-sup{% if s.gestor == sem_gestor %} cn-sup--sem{% endif %}" href="{{ url(modo='tabela', gestor=s.gestor, equipe=None, f=None) }}">
-      {{ cab_gestor(s, sem_gestor, ' com PT esperando') }}
-    {% endif %}
-      <div class="cn-eq-num"><span><span class="v cn-t-{{ cor }}">{{ s.pts }}</span><span class="d">PT esperando o De acordo</span></span></div>
-      <div class="cn-eq-pe"><span class="cn-st cn-t-critico">{{ s.parada }} parada{{ 's' if s.parada != 1 }} há mais de 2 h</span><span class="cn-st cn-t-alerta">{{ s.pts - s.parada }} aguardando</span></div>
-    </a>
-  {% else %}<p class="mudo">Nenhuma PT esperando com esses filtros.</p>{% endfor %}
-</div>
-{% else %}
-{% if equipe %}{% set ce = (cartoes|selectattr('equipe', 'equalto', equipe)|list or [none])[0] %}
-{# a tabela de uma equipe diz de quem ela é (Levi, 05/10: "mostrando também qual é o supervisor") #}
-<div class="cn-faixa-equipe">
-  <b>{{ equipe }}</b>
-  <span>{% if ce and ce.regiao_campo != sem_regiao %}{{ ce.regiao_campo }} · Supervisor de Campo: {{ quem(ce.supervisor_campo) }}{% else %}{{ sem_regiao }}{% endif %}</span>
-  {% if ce %}<span class="cn-eq-tec">{{ capacete_pt() }}<b>{{ ce.tecnicos }}</b> técnico{{ 's' if ce.tecnicos != 1 }}</span>
-  <span><b class="cn-t-alerta">{{ ce.pts }}</b> PT esperando · <b class="cn-t-critico">{{ ce.parada }}</b> parada{{ 's' if ce.parada != 1 }} há +2 h</span>{% endif %}
-</div>
-{% endif %}
 <div class="cn-chips">
   <a href="{{ url(f=None) }}"{% if not f %} aria-current="page"{% endif %}>Todas <b>{{ total }}</b></a>
   {% for s, (rot, cor) in status.items() %}<a href="{{ url(f=s) }}"{% if s == f %} aria-current="page"{% endif %}><span class="cn-st cn-t-{{ cor }}">{{ rot }}</span> <b>{{ contagem.get(s, 0) }}</b></a>{% endfor %}
@@ -88,14 +14,14 @@
    equipe embaixo do responsável, a tarefa embaixo da OS só quando não é a APR do dia (o dia já está no "desde"); na
    APR, as respostas NÃO; Assinar abre o card de assinar da linha #}
 <div class="cn-tab"><table class="cn-expande pt-enxuta">
-  <thead><tr><th>Espera</th><th>OS</th><th>Usina</th><th>{{ 'Responsável UFV' if coluna_responsavel else 'Região' }}</th><th>Técnico</th><th>APR</th><th aria-label="Ações"></th></tr></thead>
+  <thead><tr><th>Espera</th><th>OS</th><th>Usina</th><th>Responsável UFV</th><th>Técnico</th><th>APR</th><th aria-label="Ações"></th></tr></thead>
   <tbody>
   {% for p in lista %}
     <tr class="cn-linha" tabindex="0" aria-expanded="false">
       <td class="pt-espera"><span class="cn-st cn-t-{{ 'critico' if p.parada else 'alerta' }}">{{ idade_min(p.idade_min) }}</span>{% if p.criada %}<span class="det">desde {{ p.criada.strftime('%d/%m %H:%M') }}</span>{% endif %}</td>
       <td class="m">{{ os_link(p) }}{% if p.tarefa and not p.apr_dia and not p.tarefa.startswith('APR do dia') %}<span class="det">{{ p.tarefa[:60] }}</span>{% endif %}</td>
       <td>{{ p.usina or '—' }}{% if p.ativo or p.codigo %}<span class="det">{{ p.ativo or p.codigo }}</span>{% endif %}</td>
-      <td>{% if coluna_responsavel %}{% if p.responsavel %}{{ p.responsavel }}{% else %}<span class="mudo">sem responsável</span>{% endif %}{% else %}{{ p.regiao_br or '—' }}{% endif %}{% if p.equipe %}<span class="det">{{ p.equipe }}</span>{% endif %}</td>
+      <td>{% if p.responsavel %}{{ p.responsavel }}{% else %}<span class="mudo">sem responsável</span>{% endif %}{% if p.equipe %}<span class="det">{{ p.equipe }}</span>{% endif %}</td>
       <td>{{ p.solicitante or '—' }}</td>
       <td>{% if p.respostas_nao %}<span class="cn-t-critico pt-nao">{{ p.respostas_nao }} NÃO</span>{% else %}<span class="mudo">ok</span>{% endif %}</td>
       <td class="pt-acoes"><a class="gc-btn gc-btn--primario pt-assinar" href="{{ url_for('torre_campo.pt_assinar', numero=p.numero, ativo=p.codigo or '', de=request.full_path.rstrip('?')) }}">Assinar</a><a class="cn-link" href="{{ url_for('torre_campo.pt_apr_pdf', numero=p.numero) }}" title="O PDF da APR que o App anexou na tarefa do Fracttal">PDF da APR</a></td></tr>
@@ -196,4 +122,3 @@
     tr.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); alterna(ev); } });
   });
 </script>
-{% endif %}

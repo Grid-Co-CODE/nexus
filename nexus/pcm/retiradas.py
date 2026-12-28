@@ -3,7 +3,7 @@ que foram retiradas na criação da semana. Ele marca que não vai ter a OS X, m
 porém o PCM não consegue voltar para a programação. Trazer como reprogramada as OS que não entraram na programação ou por
 que entraram na listagem das observações ou por que o robô não leu").
 
-**De onde vem.** As observações da semana no Nexus (`insumos.observacoes`, o bloco 2 do Gerar a semana), as mesmas que
+**De onde vem.** As observações da semana no Nexus (`insumos.observacoes`, as Observações do Gerar a semana), as mesmas que
 o Publicar no App manda ao repositório do PCM: `OS; não` tira a OS inteira; `OS; ...; sem: tarefa, tarefa` tira só
 aquelas tarefas. A linha que o motor não entende (`observacoes.ler_linha` com `problema`, as mesmas mensagens do motor)
 vai à parte, como "o robô não leu". Na W51 eram 55 OS inteiras e 5 com `sem:`. Cada OS é cruzada com as tarefas do

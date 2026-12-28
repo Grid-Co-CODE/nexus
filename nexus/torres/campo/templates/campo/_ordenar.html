@@ -5,10 +5,13 @@
    - a célula traz `data-ordem` quando o que ela mostra não ordena sozinho ("05/10", "1h04", "nunca"); sem ela, o texto;
    - vazio ("" ou "—") fica sempre no fim, nas duas ordens;
    - a linha que acompanha a de cima (fotos, detalhe: `tr.cn-fotos-linha`, `tr.cn-detalhe`) anda junto com ela;
+   - cabeçalho de dois andares (as áreas em cima, as colunas embaixo): a linha das colunas leva <tr data-colunas>;
+   - <tr data-ordem-fim> no corpo fica por último em qualquer ordem ("Sem responsável", 23/12/2026);
    - <th data-sem-ordem> não ordena. A ordem que veio do servidor é a de quem tem `aria-sort` no HTML;
    - <th data-ordem-menu> ordena por um menu do próprio cabeçalho (a Duração das Rondas, 03/11/2026: "ao clicar em
      'Duração' no cabeçalho, aí vai ter essas opções ou 'ordenar'"): não vira botão, e o menu chama `th._ordenar(desc)`. #}
 <script>
+  // `NexusOrdenar(raiz)`: a tela que troca a tabela sem recarregar liga a nova (as Rondas, 23/12/2026)
   (function () {
     var ACOMPANHA = /(^|\s)(cn-fotos-linha|cn-detalhe)(\s|$)/;
     function valor(tr, col) {
@@ -22,9 +25,10 @@
       if (!isNaN(na) && !isNaN(nb)) return na - nb;
       return a.localeCompare(b, 'pt-BR', {numeric: true, sensitivity: 'base'});
     }
-    document.querySelectorAll('table.cn-ordenavel').forEach(function (tab) {
-      if (!tab.tHead || !tab.tBodies[0]) return;
-      var corpo = tab.tBodies[0], ths = tab.tHead.rows[0].cells;
+    function ligar(raiz) { (raiz || document).querySelectorAll('table.cn-ordenavel').forEach(function (tab) {
+      if (!tab.tHead || !tab.tBodies[0] || tab._ordena) return;
+      tab._ordena = true;
+      var corpo = tab.tBodies[0], ths = (tab.tHead.querySelector('tr[data-colunas]') || tab.tHead.rows[0]).cells;
       Array.prototype.forEach.call(ths, function (th, col) {
         if (th.hasAttribute('data-sem-ordem')) return;
         th._ordenar = function (desc) {
@@ -36,6 +40,8 @@
           });
           if (grupos.length < 2 || grupos.some(function (g) { return g[0].cells.length < 2; })) return;  // "nenhuma linha"
           grupos.sort(function (x, y) {
+            var fim = x[0].hasAttribute('data-ordem-fim') - y[0].hasAttribute('data-ordem-fim');
+            if (fim) return fim;
             var a = valor(x[0], col), c = valor(y[0], col);
             if (vazio(a) || vazio(c)) return vazio(a) === vazio(c) ? 0 : (vazio(a) ? 1 : -1);
             return desc ? compara(c, a) : compara(a, c);
@@ -43,6 +49,7 @@
           grupos.forEach(function (g) { g.forEach(function (tr) { corpo.appendChild(tr); }); });
           Array.prototype.forEach.call(ths, function (o) { if (o !== th) o.removeAttribute('aria-sort'); });
           th.setAttribute('aria-sort', desc ? 'descending' : 'ascending');
+          tab.dispatchEvent(new CustomEvent('ordenada', {bubbles: true}));      // as páginas voltam à 1ª (paginas-lista.js)
         };
         if (th.hasAttribute('data-ordem-menu')) return;
         var b = document.createElement('button');
@@ -55,6 +62,8 @@
           th._ordenar(agora === 'ascending' ? true : (agora === 'descending' ? false : th.dataset.primeiro === 'desc'));
         });
       });
-    });
+    }); }
+    window.NexusOrdenar = ligar;
+    ligar(document);
   })();
 </script>

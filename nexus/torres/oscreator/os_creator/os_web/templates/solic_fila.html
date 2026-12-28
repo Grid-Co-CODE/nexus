@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Fila do PCM{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/solic_pcm.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('solic_pcm.css') }}">{% endblock %}
 {# A Fila do PCM do app (`steps/solic_pcm.py::_Fila`, Levi, 13/10/2026: "referência é a fila do app desktop"): a lista
    das que aguardam aprovação à esquerda e a ficha da escolhida à direita — o título no padrão do tema (clique para
    editar), O PEDIDO (o que se lê) ao lado de A DECISÃO (o que se preenche), as subtarefas em faixa inteira e a OS nascendo

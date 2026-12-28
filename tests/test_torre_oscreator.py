@@ -7,15 +7,17 @@ falam com o Fracttal (login, arquivos, redirecionamentos) — nenhum teste aqui 
 import hashlib
 import hmac
 import logging
+import re
 import types
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 from nexus.torres import descobrir_torres
 
 DESTINOS = {"inicio": "/os/", "historico": "/os/historico", "ativos": "/os/ativos", "performance": "/os/performance",
-            "cos": "/os/cos", "pcm": "/os/setor/pcm", "chamados": "/os/chamados", "engenharia": "/os/engenharia",
+            "cos": "/os/cos", "pcm": "/os/setor/pcm", "chamados": "/os/chamados",
             "solicitacao": "/os/solicitacao", "clonagem": "/os/clonar", "tradicional": "/os/tradicional"}
 
 
@@ -25,15 +27,21 @@ def _torre_os():
 
 def test_cada_tela_da_torre_abre_o_os_creator_na_secao_dela(logado):
     torre = _torre_os()
-    assert {t.id for t in torre.telas} == set(DESTINOS)
+    # o Nexus Pocket (27/12/2026) é página do Nexus, sem a moldura: `tests/test_pocket_acesso_27_12.py`
+    assert {t.id for t in torre.telas} - {"pocket"} == set(DESTINOS)
     for tela in torre.telas:
+        if tela.id == "pocket":
+            continue
         resp = logado.get(f"/t/os/{tela.id}")
         assert resp.status_code == 200, tela.id
         html = resp.get_data(as_text=True)
         assert tela.nome in html
         # Dentro do Nexus, com o menu lateral (Levi, 30/09: "quero que continue no espaço do Nexus"), e não em
         # tela cheia: a seção abre numa moldura da página da torre.
-        assert f'<iframe class="os-moldura" src="{DESTINOS[tela.id]}"' in html, tela.id
+        # fora do Início, a casca já com a tela pedida: a tela aberta sozinha se redirecionava para lá e era buscada duas vezes
+        d = DESTINOS[tela.id]
+        src = d if d == "/os/" else "/os/?aba=" + d.replace("/", "%2F")
+        assert f'<iframe class="os-moldura" src="{src}"' in html, tela.id
         assert 'class="menu"' in html, tela.id
         assert "location.replace" not in html, tela.id
         assert "Em construção" not in html, tela.id
@@ -251,6 +259,9 @@ def test_a_volta_do_login_do_fracttal_cai_na_tela_de_origem(app, logado):
     r = logado.get("/os/_nexus/card/voltar?de=/t/pcm/gestao%3Fmodo%3Dplano")
     assert r.status_code == 302 and r.headers["Location"] == "/t/pcm/gestao?modo=plano"
     assert logado.get("/os/_nexus/card/voltar?de=//exemplo.invalid/x").headers["Location"] == "/"
+    # o Nexus Pocket (27/12/2026) abre no começo: quem entrou pelo OS Creator dele volta ao OS Creator, pelo `#os` do endereço
+    entrar = parse_qs(urlsplit(re.search(r'data-login="([^"]+)"', logado.get("/t/os/pocket").get_data(as_text=True)).group(1)).query)["next"][0]
+    assert logado.get(entrar).headers["Location"] == "/t/os/pocket#os"
     from nexus.torres.oscreator import ponte
     clone = ponte.clone(app)
     # o módulo do CLONE (`os_web`, depois de o `ponte.clone` pôr a pasta dele no sys.path): importar pelo pacote do Nexus
@@ -259,6 +270,7 @@ def test_a_volta_do_login_do_fracttal_cai_na_tela_de_origem(app, logado):
     from os_web import rotas
     with clone.test_request_context():
         assert rotas._destino_local("/os/_nexus/card/voltar?de=/t/pcm/gestao") == "/os/_nexus/card/voltar?de=/t/pcm/gestao"
+        assert rotas._destino_local(entrar) == entrar
 
 
 def test_o_card_da_os_pelo_numero(app, logado):
@@ -284,7 +296,7 @@ def test_link_do_card_abre_a_torre_os_creator_com_a_tela_numa_aba(logado):
     r = logado.get("/os/_nexus/ir?url=/os/clonar?folio=15101")
     assert r.status_code == 302 and r.headers["Location"].endswith("/t/os/clonagem?abrir=%2Fos%2Fclonar%3Ffolio%3D15101")
     h = logado.get("/t/os/clonagem?abrir=/os/clonar?folio=15101").get_data(as_text=True)
-    assert '<iframe class="os-moldura" src="/os/clonar?folio=15101"' in h
+    assert '<iframe class="os-moldura" src="/os/?aba=%2Fos%2Fclonar%3Ffolio%3D15101"' in h
     # só endereço do próprio OS Creator: o resto cai no Início, e a moldura não sai do /os
     assert logado.get("/os/_nexus/ir?url=https://exemplo.invalid").headers["Location"].endswith("/t/os/inicio?abrir=%2Fos%2F")
     h = logado.get("/t/os/inicio?abrir=//exemplo.invalid").get_data(as_text=True)

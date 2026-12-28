@@ -1,0 +1,190 @@
+{# O Início do setor Zeladoria (26/12/2026, Levi: "faz uma visão de início focada na zeladoria, puxando ali programações,
+   o que está mais urgente. Dá uma olhada em tudo que está, todas as abas da zeladoria e puxa o que foi importante ali
+   para o início deles"; com o esboço na tela: "Pode implementar"). O desenho é o dos outros Inícios: o parecer, seis
+   painéis de número + gráfico, a gaveta com a tabela em cartão e o link da tela dona, e a faixa das pendências. Os
+   números vêm prontos de `nexus/inicio/zeladoria_vista.vista` (cada um é o da tela dona, pela conta do Radar que roda
+   no servidor; nada se calcula aqui). Este arquivo é o bloco inteiro: a página o inclui e o `inicio-setor.js` o busca
+   de novo (`/?parte=zeladoria`) enquanto falta a 1ª leitura. Nome de fornecedor, de equipe e de pessoa não aparece:
+   só a usina, o cliente e o serviço. #}
+{% from "_inicio_macros.html" import sem_leitura, pe, mil, vazio %}
+{# as barras deitadas com a marca das que pedem ação e, com `valor`, a coluna do número mais larga #}
+{% macro barras(hb) -%}
+<div class="ip-hbs">{% for b in hb %}<div class="ip-hb"><span class="ip-hb-r" title="{{ b.r }}">{{ b.r }}</span><span class="ip-hb-t"><i{% if b.al %} class="ip-al"{% endif %} style="width:{{ b.p }}%"></i></span><b>{{ b.v }}</b></div>{% endfor %}</div>
+{%- endmacro %}
+{# as colunas empilhadas (`pcm_vista.pilhas`): as partes de baixo para cima, o total em cima e o rótulo embaixo #}
+{% macro colunas(g, rot) -%}
+<svg viewBox="0 0 {{ g.w }} {{ g.base + 22 }}" role="img" aria-label="{{ rot }}">
+{%- for c in g.cols %}<g><title>{{ c.dica }}</title>{% for r in c.rs %}<rect x="{{ c.x }}" y="{{ r.y }}" width="{{ c.l }}" height="{{ r.a }}" rx="1.5" class="{{ r.c }}"/>{% endfor %}<text x="{{ c.cx }}" y="{{ c.yv }}" class="ip-g-val">{{ c.valor }}</text><text x="{{ c.cx }}" y="{{ g.base + 15 }}" class="ip-g-eixo">{{ c.rot }}</text></g>{% endfor -%}
+<line x1="0" y1="{{ g.base }}" x2="{{ g.w }}" y2="{{ g.base }}" class="ip-g-base"/></svg>
+{%- endmacro %}
+{% macro s(n) %}{{ '' if n == 1 else 's' }}{% endmacro %}
+{% macro dias(n) %}{{ n }} dia{{ '' if n == 1 else 's' }}{% endmacro %}
+{% macro nota(n, pede) %}{% if n is none %}<span class="ip-apagado">–</span>{% elif pede %}<b class="ip-num ip-pede">{{ n }}</b>{% else %}{{ n }}{% endif %}{% endmacro %}
+<section class="ip" id="ip" data-espera="{{ 1 if v.espera else 0 }}" data-url="{{ url_for('casca.inicio', parte='zeladoria') }}">
+{% if not v.lido %}
+<p class="ip-lendo" data-topo="lendo" role="status">Lendo o cronograma, os serviços, as cotações e as rondas da Zeladoria. Os números aparecem aqui em instantes, sem recarregar a página.</p>
+{% else %}
+{% if v.prog.ok or v.serv.ok or v.cot.ok or v.crit.ok %}
+<p class="ip-parecer">
+  {%- if v.prog.ok %}A semana de {{ v.prog.de }} a {{ v.prog.ate }} tem <b>{{ mil(v.prog.n) }} serviço{{ s(v.prog.n) }} programado{{ s(v.prog.n) }}</b> e o cronograma carrega <b>{{ mil(v.prog.atras) }} atrasado{{ s(v.prog.atras) }}</b>. {% endif -%}
+  {%- if v.serv.ok %}{% if v.serv.n == 1 %}O único serviço em andamento {{ 'está atrasado' if v.serv.atras else 'está em dia' }}{% else %}Dos {{ mil(v.serv.n) }} serviços em andamento, <b>{{ mil(v.serv.atras) }} {{ 'está atrasado' if v.serv.atras == 1 else 'estão atrasados' }}</b>{% endif %}. {% endif -%}
+  {%- if v.cot.ok %}{{ 'Espera' if v.cot.n == 1 else 'Esperam' }} decisão <b>{{ mil(v.cot.n) }} cotaç{{ 'ão' if v.cot.n == 1 else 'ões' }}</b> ({{ v.cot.an }} com o Analista e {{ v.cot.hd }} com o Head){% if v.crit.ok %} e <b>{{ mil(v.crit.n) }} usina{{ s(v.crit.n) }}</b> {{ 'está' if v.crit.n == 1 else 'estão' }} em estado crítico pela última ronda{% endif %}.
+  {%- elif v.crit.ok %}<b>{{ mil(v.crit.n) }} usina{{ s(v.crit.n) }}</b> {{ 'está' if v.crit.n == 1 else 'estão' }} em estado crítico pela última ronda.{% endif -%}
+</p>
+{% endif %}
+
+<p class="ip-kp">Programação e o que espera decisão</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--zel">
+  {% if v.prog.ok %}{% set g = v.prog %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="prog">
+    <div class="ip-lbl">Programação · semana de {{ g.de }} a {{ g.ate }}</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(g.n) }}</span><span class="ip-note">serviço{{ s(g.n) }} · <b>{{ g.exec }}</b> em execução · <b>{{ g.par }}</b> parado{{ s(g.par) }} · <b{% if g.atras %} class="ip-pede"{% endif %}>{{ mil(g.atras) }}</b> atrasado{{ s(g.atras) }} no cronograma</span></div>
+    <div class="ip-gr">{% if g.graf %}{{ colunas(g.graf, "Serviços programados por semana: os programados e os parados") }}{% endif %}</div>
+    {% set t %}<i class="ip-lg ip-lg--forte"></i>programados <i class="ip-lg ip-lg--leve"></i>parados · por semana{% endset %}{{ pe(t, "Ver a programação") }}
+  </div>
+  {% else %}{{ sem_leitura("Programação da semana", v.prog) }}{% endif %}
+  {% if v.serv.ok %}{% set a = v.serv %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="serv">
+    <div class="ip-lbl">Serviços atrasados</div>
+    <div class="ip-linha"><span class="ip-val{% if a.atras %} ip-val--pede{% endif %}">{{ mil(a.atras) }}</span><span class="ip-note">de <b>{{ mil(a.n) }}</b> em andamento · <b>{{ a.fechar }}</b> já executado{{ s(a.fechar) }}, faltando fechar</span></div>
+    <div class="ip-gr">{{ barras(a.hb) }}</div>
+    {{ pe("serviços em andamento, por situação", "Ver os atrasados") }}
+  </div>
+  {% else %}{{ sem_leitura("Serviços atrasados", v.serv) }}{% endif %}
+  {% if v.cot.ok %}{% set c = v.cot %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="cot">
+    <div class="ip-lbl">Cotações esperando decisão</div>
+    <div class="ip-linha"><span class="ip-val">{{ mil(c.n) }}</span><span class="ip-note"><b>{{ c.an }}</b> com o Analista · <b>{{ c.hd }}</b> com o Head{% if c.hd %}, em {{ c.hd_usinas }} usina{{ s(c.hd_usinas) }}{% endif %}</span></div>
+    <div class="ip-gr">{{ barras(c.hb) }}</div>
+    {{ pe("há quanto tempo esperam", "Ver por usina") }}
+  </div>
+  {% else %}{{ sem_leitura("Cotações esperando decisão", v.cot) }}{% endif %}
+</div>
+{% if v.prog.ok %}{% set g = v.prog %}
+<div class="ip-gav" id="ip-gav-prog" hidden>
+  <div class="ip-gav-t"><h3>Programação das duas próximas semanas</h3><a class="ip-ir" href="{{ v.urls.planejamento|na_raiz }}">Abrir Planejamento →</a></div>
+  <p class="ip-res"><b>{{ mil(g.total) }} serviço{{ s(g.total) }}</b> por fazer no cronograma, <b>{{ g.par_total }}</b> {{ 'dele parado' if g.total == 1 else 'deles parado' ~ s(g.par_total) }}. Na semana de {{ g.de }} a {{ g.ate }} {{ 'é' if g.n == 1 else 'são' }} {{ g.n }}; na seguinte, {{ g.seguinte }} a mais. <b>{{ mil(g.atras) }}</b> {{ 'passou' if g.atras == 1 else 'passaram' }} da data planejada e {{ 'segue aberto' if g.atras == 1 else 'seguem abertos' }}.</p>
+  <div class="ip-dois ip-dois--zel">
+    <div class="ip-cartao">{% if g.linhas %}<table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Serviço</th><th class="ip-d">Início</th><th class="ip-d">Fim</th><th>Situação</th><th>Origem</th></tr></thead>
+      <tbody>{% for x in g.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td>{{ x.servico }}</td><td class="ip-d">{{ x.inicio }}</td><td class="ip-d">{{ x.fim }}</td><td>{% if x.atrasado %}<b class="ip-num ip-pede">{{ x.sit }} · atrasado</b>{% else %}{{ x.sit }}{% endif %}</td><td class="ip-c2">{{ x.origem }}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if g.n_duas > g.linhas|length %}Os {{ g.linhas|length }} primeiros de {{ g.n_duas }}{% else %}{{ g.n_duas }} serviço{{ s(g.n_duas) }}{% endif %}, de {{ g.de }} a {{ g.ate2 }}, pela data de início.</p>
+      {% else %}<p class="ip-tudo-ok">Nenhum serviço programado de {{ g.de }} a {{ g.ate2 }}.</p>{% endif %}</div>
+    <div class="ip-cartao"><h4 class="ip-ct">Atrasados no cronograma</h4>{% if g.atrasados %}<table class="ip-t"><thead><tr><th>Usina</th><th>Serviço</th><th class="ip-d">Planejado</th><th>Situação</th></tr></thead>
+      <tbody>{% for x in g.atrasados %}<tr><td class="ip-cli">{{ x.usina }}</td><td>{{ x.servico }}</td><td class="ip-d ip-nw">{{ x.plan }}</td><td class="ip-nw">{{ x.sit }}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if g.atras > g.atrasados|length %}Os {{ g.atrasados|length }} mais antigos de {{ g.atras }}.{% else %}Do mais antigo para o mais novo.{% endif %}</p>
+      {% else %}<p class="ip-tudo-ok">Nenhum serviço passou da data planejada.</p>{% endif %}</div>
+  </div>
+</div>{% endif %}
+{% if v.serv.ok %}{% set a = v.serv %}
+<div class="ip-gav" id="ip-gav-serv" hidden>
+  <div class="ip-gav-t"><h3>Serviços em andamento atrasados</h3><a class="ip-ir" href="{{ v.urls.andamento|na_raiz }}">Abrir Serviços › Em andamento →</a></div>
+  <p class="ip-res"><b>{{ mil(a.atras) }} serviço{{ s(a.atras) }}</b> com a execução ou alguma etapa além da data prevista, de {{ mil(a.n) }} em andamento ({{ mil(a.de_cotacao) }} de contrato e cotação, {{ a.de_rota }} da rota da equipe{% if a.do_app %}, {{ a.planejados }} planejado{{ s(a.planejados) }} e {{ a.do_app }} do App{% else %} e {{ a.planejados }} planejado{{ s(a.planejados) }}{% endif %}).{% if a.aviso_app %} Os serviços do App não entraram nesta leitura.{% endif %}</p>
+  {% if a.linhas %}
+  <div class="ip-dois ip-dois--zel">
+    <div class="ip-cartao"><table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Serviço</th><th>Situação</th><th class="ip-d">Etapas em falta</th></tr></thead>
+      <tbody>{% for x in a.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td>{{ x.servico }}</td><td>{{ x.sit }}</td><td class="ip-d ip-nw"><b class="ip-num">{{ x.faltas }}</b>{% if x.vencidas %} <span class="ip-de">· {{ x.vencidas }} vencida{{ s(x.vencidas) }}</span>{% endif %}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if a.atras > a.linhas|length %}Os {{ a.linhas|length }} primeiros de {{ a.atras }}{% else %}{{ a.atras }} serviço{{ s(a.atras) }}{% endif %}: os que estão em execução primeiro.</p></div>
+    <div class="ip-cartao"><h4 class="ip-ct">Em andamento, por serviço</h4><div class="ip-cgr">{{ barras(a.por_servico) }}</div>
+      <p class="ip-cpe">{{ a.fechar }} já {{ 'foi executado e espera' if a.fechar == 1 else 'foram executados e esperam' }} as etapas de fechamento (vistoria final e documentos).</p></div>
+  </div>
+  {% else %}<p class="ip-tudo-ok">Nenhum serviço em andamento passou da data prevista.</p>{% endif %}
+</div>{% endif %}
+{% if v.cot.ok %}{% set c = v.cot %}
+<div class="ip-gav" id="ip-gav-cot" hidden>
+  <div class="ip-gav-t"><h3>Cotações esperando decisão, por usina</h3><a class="ip-ir" href="{{ v.urls.cotacoes|na_raiz }}">Abrir Cotações →</a></div>
+  <p class="ip-res"><b>{{ c.an }}</b> cotaç{{ 'ão espera' if c.an == 1 else 'ões esperam' }} a análise do Analista e <b>{{ c.hd }}</b>, a escolha do Head{% if c.hd %} (em {{ c.hd_usinas }} usina{{ s(c.hd_usinas) }}){% endif %}.{% if c.n %} A mais antiga espera há {{ dias(c.max) }}.{% endif %} {% if c.abertas %}{{ c.abertas }} rodada{{ s(c.abertas) }} {{ 'está aberta' if c.abertas == 1 else 'estão abertas' }}{% else %}Nenhuma rodada está aberta{% endif %}: {{ c.vencidas }} {{ 'venceu' if c.vencidas == 1 else 'venceram' }} sem fechar e {{ c.fechadas }} {{ 'foi fechada' if c.fechadas == 1 else 'foram fechadas' }}.</p>
+  {% if c.linhas %}
+  <div class="ip-cartao"><table class="ip-t"><thead><tr><th style="width:26%">Usina</th><th style="width:14%">Cliente</th><th>Serviço</th><th>Cotações esperando</th><th>Com quem</th><th class="ip-d">Esperando há</th></tr></thead>
+    <tbody>{% for x in c.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td>{{ x.servico }}</td><td><span class="ip-ibar"><b class="ip-num">{{ x.n }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td>{{ x.quem }}</td><td class="ip-d ip-nw">{% if x.pede %}<b class="ip-num ip-pede">{{ dias(x.dias) }}</b>{% else %}{{ dias(x.dias) }}{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p class="ip-cpe">{% if c.n_pares > c.linhas|length %}As {{ c.linhas|length }} que esperam há mais tempo, de {{ c.n_pares }} pares de usina e serviço.{% else %}Da que espera há mais tempo para a mais nova.{% endif %}</p></div>
+  {% else %}<p class="ip-tudo-ok">Nenhuma cotação esperando decisão.</p>{% endif %}
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Onde atacar</p>
+<div class="ip-bloco"><div class="ip-fileira ip-fileira--zel">
+  {% if v.crit.ok %}{% set k = v.crit %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="crit">
+    <div class="ip-lbl">Usinas em estado crítico</div>
+    <div class="ip-linha"><span class="ip-val{% if k.n %} ip-val--pede{% endif %}">{{ mil(k.n) }}</span><span class="ip-note">de <b>{{ mil(k.total) }}</b> · <b>{{ k.nota }}</b> pela nota da ronda · <b>{{ k.sem_ronda }}</b> sem ronda nenhuma</span></div>
+    <div class="ip-gr">{{ barras(k.hb) }}</div>
+    {{ pe("vegetação, sujidade e dias sem ronda", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Usinas em estado crítico", v.crit) }}{% endif %}
+  {% if v.farol.ok %}{% set f = v.farol %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="farol">
+    <div class="ip-lbl">Lavagem vencida, não feita</div>
+    <div class="ip-linha"><span class="ip-val{% if f.n %} ip-val--pede{% endif %}">{{ mil(f.n) }}</span><span class="ip-note">usina{{ s(f.n) }} de <b>{{ mil(f.total) }}</b> em operação · <b>{{ f.cont.sv_venc }}</b> com roçagem vencida</span></div>
+    <div class="ip-gr">{% if f.graf %}{{ colunas(f.graf, "Usinas com a lavagem vencida, por cliente") }}{% endif %}</div>
+    {{ pe("pelo período do contrato · por cliente", "Ver as usinas") }}
+  </div>
+  {% else %}{{ sem_leitura("Lavagem vencida, não feita", v.farol) }}{% endif %}
+  {% if v.pag.ok %}{% set p = v.pag %}
+  <div class="ip-pn" role="button" tabindex="0" aria-expanded="false" data-abre="pag">
+    <div class="ip-lbl">Pagamentos atrasados</div>
+    <div class="ip-linha"><span class="ip-val{% if p.n %} ip-val--pede{% endif %}">{{ mil(p.n) }}</span><span class="ip-note">parcela{{ s(p.n) }}{% if p.n %} · {{ p.valor_mil }}{% endif %} · <b>{{ p.breve }}</b> vence{{ '' if p.breve == 1 else 'm' }} em 7 dias</span></div>
+    <div class="ip-gr">{{ barras(p.hb) }}</div>
+    {{ pe("parcelas em aberto, por situação", "Ver as parcelas") }}
+  </div>
+  {% else %}{{ sem_leitura("Pagamentos atrasados", v.pag) }}{% endif %}
+</div>
+{% if v.crit.ok %}{% set k = v.crit %}
+<div class="ip-gav" id="ip-gav-crit" hidden>
+  <div class="ip-gav-t"><h3>Usinas em estado crítico</h3><a class="ip-ir" href="{{ v.urls.criticidade|na_raiz }}">Abrir Criticidade →</a></div>
+  <p class="ip-res"><b>{{ mil(k.n) }} usina{{ s(k.n) }}</b> com 10 pontos ou mais (vegetação + sujidade + um a cada 7 dias sem ronda) e sem serviço recente.{% if k.sem_ronda %} {{ k.sem_ronda }} {{ 'dela nunca teve' if k.sem_ronda == 1 else 'delas nunca tiveram' }} ronda registrada.{% endif %} <b>{{ mil(k.ra.atrasadas) }}</b> usina{{ s(k.ra.atrasadas) }} {{ 'está' if k.ra.atrasadas == 1 else 'estão' }} com a ronda atrasada.</p>
+  <div class="ip-dois ip-dois--zel">
+    <div class="ip-cartao">{% if k.linhas %}<table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Pontos</th><th class="ip-d">Vegetação</th><th class="ip-d">Sujidade</th><th class="ip-d">Sem ronda há</th><th class="ip-d">Última ronda</th></tr></thead>
+      <tbody>{% for x in k.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td><span class="ip-ibar"><b class="ip-num">{{ x.pont }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td><td class="ip-d">{{ nota(x.veg, x.veg_pede) }}</td><td class="ip-d">{{ nota(x.suj, x.suj_pede) }}</td><td class="ip-d ip-nw">{{ dias(x.dias) }}</td><td class="ip-d">{{ vazio(x.ultima) }}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if k.nota > k.linhas|length %}As {{ k.linhas|length }} com mais pontos de {{ k.nota }}{% else %}{{ k.nota }} usina{{ s(k.nota) }}{% endif %} com nota de ronda{% if k.sem_ronda %}; {{ 'a outra entra por nunca ter tido' if k.sem_ronda == 1 else 'as outras ' ~ k.sem_ronda ~ ' entram por nunca terem tido' }} ronda{% endif %}.</p>
+      {% else %}<p class="ip-tudo-ok">Nenhuma usina crítica pela nota da ronda.</p>{% endif %}</div>
+    <div class="ip-cartao"><h4 class="ip-ct">Rondas atrasadas</h4><div class="ip-cgr">{{ barras(k.ra.hb) }}</div>
+      <p class="ip-cpe">{{ k.ra.ok }} de {{ k.ra.total }} usinas tiveram ronda nos últimos 15 dias.</p></div>
+  </div>
+</div>{% endif %}
+{% if v.farol.ok %}{% set f = v.farol %}
+<div class="ip-gav" id="ip-gav-farol" hidden>
+  <div class="ip-gav-t"><h3>Usinas com a lavagem vencida e não feita</h3><a class="ip-ir" href="{{ v.urls.farol|na_raiz }}">Abrir Farol Contratual →</a></div>
+  <p class="ip-res">O período do contrato (12 meses da mobilização) acabou sem a lavagem em <b>{{ mil(f.n) }} usina{{ s(f.n) }}</b>. Outras {{ f.cont.lm_pend }} ainda estão no prazo e {{ f.cont.lm_fora }} só tiveram lavagem fora dele.{% if f.cont.none_exp %} {{ f.cont.none_exp }} usina{{ s(f.cont.none_exp) }} {{ 'está' if f.cont.none_exp == 1 else 'estão' }} sem roçagem nem lavagem com o período vencido.{% endif %}</p>
+  <div class="ip-dois ip-dois--zel">
+    <div class="ip-cartao">{% if f.linhas %}<table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Sem lavagem há</th><th class="ip-d">O período venceu há</th><th>Roçagem</th></tr></thead>
+      <tbody>{% for x in f.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td>{% if x.dias_lm is none %}<span class="ip-apagado">sem lavagem registrada</span>{% else %}<span class="ip-ibar"><b class="ip-num">{{ mil(x.dias_lm) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span>{% endif %}</td><td class="ip-d ip-nw">{{ dias(x.venceu_ha) }}</td><td>{{ x.sv }}</td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if f.n > f.linhas|length %}As {{ f.linhas|length }} vencidas há mais tempo, de {{ f.n }}.{% else %}Da vencida há mais tempo para a mais nova.{% endif %}</p>
+      {% else %}<p class="ip-tudo-ok">Nenhuma usina com a lavagem vencida.</p>{% endif %}</div>
+    <div class="ip-cartao"><h4 class="ip-ct">O placar do Farol</h4><table class="ip-t"><thead><tr><th></th><th class="ip-d">No prazo</th><th class="ip-d">Fora do prazo</th><th class="ip-d">Vencida</th><th class="ip-d">Pendente</th></tr></thead>
+      <tbody><tr><td class="ip-cli">Roçagem</td><td class="ip-d">{{ f.cont.sv_win }}</td><td class="ip-d">{{ f.cont.sv_fora }}</td><td class="ip-d">{% if f.cont.sv_venc %}<b class="ip-num ip-pede">{{ f.cont.sv_venc }}</b>{% else %}0{% endif %}</td><td class="ip-d">{{ f.cont.sv_pend }}</td></tr>
+      <tr><td class="ip-cli">Lavagem</td><td class="ip-d">{{ f.cont.lm_win }}</td><td class="ip-d">{{ f.cont.lm_fora }}</td><td class="ip-d">{% if f.cont.lm_venc %}<b class="ip-num ip-pede">{{ f.cont.lm_venc }}</b>{% else %}0{% endif %}</td><td class="ip-d">{{ f.cont.lm_pend }}</td></tr></tbody></table>
+      <p class="ip-cpe">{{ f.cont.na }} usina{{ s(f.cont.na) }} {{ 'está' if f.cont.na == 1 else 'estão' }} sem a data de mobilização: sem ela o prazo não se confere.</p></div>
+  </div>
+</div>{% endif %}
+{% if v.pag.ok %}{% set p = v.pag %}
+<div class="ip-gav" id="ip-gav-pag" hidden>
+  <div class="ip-gav-t"><h3>Parcelas atrasadas</h3><a class="ip-ir" href="{{ v.urls.financeiro|na_raiz }}">Abrir Financeiro →</a></div>
+  <p class="ip-res"><b>{{ mil(p.n) }} parcela{{ s(p.n) }}</b> {{ 'passou' if p.n == 1 else 'passaram' }} da data prevista sem pagamento{% if p.n %}, somando {{ p.valor }}{% endif %}. {{ 'Outra' if p.breve == 1 else 'Outras' }} {{ p.breve }} vence{{ '' if p.breve == 1 else 'm' }} em até 7 dias{% if p.breve %} ({{ p.valor_breve }}){% endif %}.</p>
+  <div class="ip-dois ip-dois--zel">
+    <div class="ip-cartao">{% if p.linhas %}<table class="ip-t"><thead><tr><th>Cliente</th><th class="ip-d">Prevista para</th><th class="ip-d">Atraso</th><th>Valor</th></tr></thead>
+      <tbody>{% for x in p.linhas %}<tr><td class="ip-cli">{{ vazio(x.cliente) }}</td><td class="ip-d">{{ x.prev }}</td><td class="ip-d ip-nw">{{ dias(x.dias) }}</td><td><span class="ip-ibar ip-ibar--valor"><b class="ip-num">{{ x.valor }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span></td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if p.n > p.linhas|length %}As {{ p.linhas|length }} mais atrasadas de {{ p.n }}.{% else %}Da mais atrasada para a mais nova.{% endif %}</p>
+      {% else %}<p class="ip-tudo-ok">Nenhuma parcela atrasada.</p>{% endif %}</div>
+    <div class="ip-cartao"><h4 class="ip-ct">Vencem em 7 dias</h4>{% if p.linhas_breve %}<table class="ip-t"><thead><tr><th>Cliente</th><th class="ip-d">Prevista para</th><th class="ip-d">Vence</th><th class="ip-d">Valor</th></tr></thead>
+      <tbody>{% for x in p.linhas_breve %}<tr><td class="ip-cli">{{ vazio(x.cliente) }}</td><td class="ip-d">{{ x.prev }}</td><td class="ip-d ip-nw">{{ x.em }}</td><td class="ip-d ip-nw"><span class="ip-num">{{ x.valor }}</span></td></tr>{% endfor %}</tbody></table>
+      <p class="ip-cpe">{% if p.breve > p.linhas_breve|length %}As {{ p.linhas_breve|length }} primeiras de {{ p.breve }}.{% else %}Pela data prevista.{% endif %}</p>
+      {% else %}<p class="ip-tudo-ok">Nenhuma parcela vence nos próximos 7 dias.</p>{% endif %}</div>
+  </div>
+</div>{% endif %}
+</div>
+
+<p class="ip-kp">Pendências</p>
+<div class="ip-kpis ip-kpis--zel" style="--ip-n:{{ v.pend|length }}">{% for k in v.pend %}
+  <a class="ip-kpi" href="{{ k.url|na_raiz }}"><div class="ip-lbl">{{ k.rot }}</div><div class="ip-linha">{% if k.val is not none %}<span class="ip-val{% if k.pede %} ip-val--pede{% endif %}">{{ k.val }}</span>{% else %}<span class="ip-sem">{{ k.sem }}</span>{% endif %}<span class="ip-note">{{ k.nota }}</span></div></a>{% endfor %}
+</div>
+
+<details class="ip-fontes"><summary>De onde vêm os números</summary>
+  Leitura de {{ v.lido_em }}{% if v.atrasos %}; alguma parte não respondeu agora e o número dela é o da leitura boa anterior{% endif %}. Tudo vem das telas da Zeladoria: cada número é o da tela para onde o painel leva, pela mesma regra dela.<br>
+  Programação: a Linha do tempo do Planejamento (contratos anuais, cotações fechadas, rota da equipe e planejados), sem o que já foi feito. De segunda a sexta, a semana de agora; no sábado e no domingo, a que começa na segunda. "Parado" é o serviço que o Planejamento marca como parado.<br>
+  Serviços atrasados: a lista de Serviços › Em andamento; atrasado é o serviço com a execução ou alguma etapa além da data prevista.<br>
+  Cotações: a fila do Analista e a do Head; a espera do Head conta da análise. Criticidade: a última ronda de cada usina. Lavagem vencida: o Farol Contratual, nas usinas em operação que não são responsabilidade do cliente.<br>
+  Pagamentos: as parcelas de Financeiro › Pagamentos pela situação de cada uma. Pendências: Fornecedores, Documentação, Controle de Danos, Prioridades e Contratos Anuais.<br>
+  Ficou de fora: o orçamento do mês contra a meta (segue na Visão Geral e no Financeiro) e a Segurança das OS, que entra quando os terceiros usarem o link.
+</details>
+{% endif %}
+</section>

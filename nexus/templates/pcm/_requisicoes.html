@@ -8,14 +8,31 @@
 {% macro curva(c) %}<span class="rq-curva rq-curva--{{ c|lower if c else 'x' }}">{{ ('Rank ' ~ c) if c else 'curva desconhecida' }}</span>{% endmacro %}
 {% macro pecas(x) %}{% if x.pecas %}<ul class="rq-pecas">{% for p in x.pecas %}<li><span class="alm-cod">{{ p.codigo or ('peça ' ~ p.id_item) }}</span> {{ p.nome }} · {{ n(p.qtd) }} {{ p.unidade }} {{ curva(p.curva) }}</li>{% endfor %}</ul>{% elif x.erro_pecas %}<p class="alm-det">{{ x.erro_pecas }}</p>{% else %}<p class="alm-det">Sem peças lidas.</p>{% endif %}{% endmacro %}
 {# a peça "Controlado por serial" (22/12/2026): o PCM diz qual série sai, porque o Fracttal recusa a saída sem ela. Uma unidade
-   é uma escolha só (radio); com as séries contadas, vêm marcadas #}
+   é uma escolha só (radio). Vêm marcadas as que o técnico informou na OS ou, sem isso, as séries contadas (28/12/2026) #}
 {% macro series(x) %}{% for p in x.pecas or [] if p.controle == 'serial' %}
 <fieldset class="rq-series" data-rq-serie="{{ p.linha }}" data-rq-serie-n="{{ n(p.qtd) }}" data-rq-serie-cod="{{ p.codigo }}">
-  <legend class="gc-rotulo">{{ 'Série que sai' if p.qtd == 1 else 'Séries que saem (' ~ n(p.qtd) ~ ')' }} · <span class="alm-cod">{{ p.codigo }}</span></legend>
+  <legend class="gc-rotulo">{{ 'Série que sai do almoxarifado' if p.qtd == 1 else 'Séries que saem do almoxarifado (' ~ n(p.qtd) ~ ')' }} · <span class="alm-cod">{{ p.codigo }}</span></legend>
   {% if p.series is none %}<p class="alm-det rq-aviso">Não consegui ler as séries agora: recarregue a página.</p>
   {% elif p.series|length < (p.qtd or 0) %}<p class="alm-det rq-aviso">O Fracttal tem {{ p.series|length }} número(s) de série desta peça aqui e a requisição pede {{ n(p.qtd) }}: acerte lá antes de aceitar.</p>
-  {% else %}{% for s in p.series %}<label><input type="{{ 'radio' if p.qtd == 1 else 'checkbox' }}" name="serie-{{ x.id }}-{{ p.linha }}" value="{{ s }}"{% if p.series|length == p.qtd %} checked{% endif %}> {{ s }}</label>{% endfor %}{% endif %}
+  {% else %}{% for s in p.series %}<label><input type="{{ 'radio' if p.qtd == 1 else 'checkbox' }}" name="serie-{{ x.id }}-{{ p.linha }}" value="{{ s }}"{% if s in p.marcadas %} checked{% endif %}> {{ s }}</label>{% endfor %}{% endif %}
 </fieldset>
+{% endfor %}{% endmacro %}
+{# o que o técnico informou no App ao lançar a peça: a instalada e a retirada de cada unidade, com a foto (28/12/2026) #}
+{% macro lado(v, titulo) %}{% if v.nao %}<span class="mudo">Não houve retirada</span>{% else %}{% if v.numero %}<span class="alm-cod sr-serie">{{ v.numero }}</span>{% elif v.sem %}<span>Plaqueta ilegível ou sem número</span>{% else %}<span class="mudo">Não informada</span>{% endif %}
+  {% if v.foto and v.foto.tem %}<button type="button" class="cu-mini cu-mini--dado" data-cu-foto="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ v.foto.foto_id }}.jpg?v={{ v.foto.versao }}" data-cu-legenda="{{ titulo }} · {{ 'série ' ~ v.numero if v.numero else 'sem número legível' }}" aria-label="Ampliar a foto: {{ titulo }}" title="Ampliar a foto"><img loading="lazy" src="{{ raiz }}/t/pcm/pecas/inventario/curadoria/foto/{{ v.foto.foto_id }}.jpg?mini=1&amp;v={{ v.foto.versao }}" alt=""></button>{% elif v.foto %}<span class="alm-det">a foto ainda não chegou</span>{% endif %}{% endif %}{% endmacro %}
+{% macro informado(x) %}{% for p in x.pecas or [] if p.informadas %}
+<div class="rq-inf" data-cu-grupo>
+  <p class="gc-rotulo">Informado pelo técnico{% if x.pecas|length > 1 %} · <span class="alm-cod">{{ p.codigo }}</span>{% endif %}</p>
+  <div class="inv-tw"><table class="alm-t inv-t">
+    <thead><tr><th>Unidade</th><th>Peça instalada</th><th>Peça retirada</th></tr></thead>
+    <tbody>{% for u in p.informadas %}
+    <tr><td data-r="Unidade"><span class="alm-v">{{ loop.index }}</span></td>
+      <td data-r="Peça instalada"><span class="alm-v rq-lado">{{ lado(u.instalada, 'Peça instalada') }}</span></td>
+      <td data-r="Peça retirada"><span class="alm-v rq-lado">{{ lado(u.retirada, 'Peça retirada') }}</span></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% if p.informadas_a_mais %}<p class="alm-det rq-aviso">Esta peça tem mais de um lançamento nesta OS: confira qual é o desta requisição.</p>{% endif %}
+  {% for s in p.fora_do_almox %}<p class="alm-det rq-aviso">O número {{ s }} não está neste almoxarifado no Fracttal. Confira a foto e escolha a série que sai do almoxarifado.</p>{% endfor %}
+</div>
 {% endfor %}{% endmacro %}
 {% macro aceitar(x, rotulo='Aceitar') %}
 {% if x.controle == 'lote' %}<p class="alm-det rq-aviso">Tem peça controlada por lote: aceite na tela do Fracttal, que pede o lote que sai.</p>{% else %}
@@ -47,6 +64,7 @@
   <div class="inv-tile inv-tile--ok"><b class="inv-tile-v">{{ d.aceitas_sozinhas|length }}</b><span class="inv-tile-r">Aceitas sozinhas (30 dias)</span></div>
 </div>
 {% if not d.livro_lido %}<div class="cn-erro cn-aviso" role="status"><span><b>O livro do inventário não se lê agora:</b> as falhas e as aceitas sozinhas não aparecem, e o automático espera.</span></div>{% endif %}
+{% if not d.informado_lido %}<div class="cn-erro cn-aviso" role="status"><span><b>Os números de série informados na OS não se leem agora:</b> recarregue a página em instantes para vê-los.</span></div>{% endif %}
 {% if auto and auto.estado != 'gravando' and auto.texto %}<p class="alm-det rq-auto-fim">Último automático ({{ auto.fim_txt }}): {{ auto.texto }}</p>{% endif %}
 
 <section class="inv-card">
@@ -56,7 +74,7 @@
   <p class="cu-tit">{% if x.rank_a %}<span class="inv-selo inv-selo--alerta">Rank A</span>{% elif x.controle %}<span class="inv-selo inv-selo--info">Controlada por {{ x.controle }}</span>{% elif x.de_quem == 'sozinha' %}<span class="inv-selo inv-selo--info">Rank B e C</span>{% else %}<span class="inv-selo inv-selo--info">Curva desconhecida</span>{% endif %} {{ a_os(x) }}</p>
   <p class="alm-det">{{ x.almox }}{% if x.usina %} · {{ x.usina }}{% endif %} · criada em {{ x.criada_txt or '?' }} · {{ x.estado_txt }}{% if x.aprovada %} · aprovada, falta a saída{% endif %}</p>
   {% if x.antiga and x.de_quem == 'sozinha' %}<p class="alm-det rq-aviso">Criada antes do automático ({{ d.auto_desde }}): confira se a Saída Geral já foi dada no Fracttal.</p>{% endif %}
-  {{ pecas(x) }}
+  {{ pecas(x) }}{{ informado(x) }}
   {{ aceitar(x) }}
   {% if not x.aprovada %}{{ recusar(x) }}{% endif %}
 </article>
@@ -90,7 +108,7 @@
   <p class="cu-tit"><span class="inv-selo inv-selo--critico">{{ 'Confira no Fracttal' if x.falha.travada else 'Aprovada, saída falhou' if x.aprovada else 'Não aceita' }}</span> {{ a_os(x) }}</p>
   <p class="alm-det">{{ x.almox }}{% if x.usina %} · {{ x.usina }}{% endif %} · criada em {{ x.criada_txt or '?' }}</p>
   <p class="rq-motivo"><b>{{ x.falha.motivo }}</b>{% if x.falha.quando_txt %} <span class="alm-det">({{ 'automático' if x.falha.por == 'sozinha' else 'PCM' }}, {{ x.falha.quando_txt }})</span>{% endif %}</p>
-  {{ pecas(x) }}
+  {{ pecas(x) }}{{ informado(x) }}
   {# a travada (a saída do Nexus já feita ou de resposta incerta, a Saída Geral do PCM achada) não se tenta de novo pelo Nexus:
      o que falta se faz no Fracttal (a revisão do item 6, C1 e C2) #}
   {% if x.falha.travada %}<p class="alm-det">O Nexus não faz outra saída desta requisição: conclua no Fracttal.</p>{% else %}{{ aceitar(x, 'Tentar de novo') }}{% endif %}

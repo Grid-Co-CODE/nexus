@@ -68,6 +68,8 @@ ESCURO_DE_SEMPRE = {
     "--cli-mapa-terra": "#1d2a47", "--cli-mapa-area": "#17315f", "--cli-mapa-celula": "rgba(170,195,240,.20)",
     "--cli-mapa-divisa": "rgba(180,200,235,.26)", "--cli-mapa-contorno": "rgba(196,231,85,.75)",
     "--cli-mapa-halo": "#0d1527", "--cli-disp-pronta": "#758a32",
+    # o Início do cliente: o símbolo da Grid e a sombra dos cartões suspensos (tokens novos, 23/12/2026)
+    "--cli-marca": "#9fcc3a", "--cli-cartao-sombra": "rgba(0,0,0,.65)",
     "--mapa-mar": "#0d1526",
     "--mapa-terra": "#1c2640", "--mapa-borda": "rgba(255,255,255,.22)", "--mapa-sigla": "rgba(233,238,246,.42)",
     "--clarao-a04": "rgba(255,255,255,.04)", "--clarao-a05": "rgba(255,255,255,.05)",
@@ -87,6 +89,12 @@ ESCURO_DE_SEMPRE = {
     # a folha do FMEA e da causa raiz da Engenharia (29/10/2026): tokens novos, nenhum valor de antes mudou
     "--papel-preencher": "#fbfbe8", "--papel-sugerido": "#eaf6dc", "--papel-crit-suave": "#fde2e2",
     "--papel-alerta-suave": "#fdf0d5", "--papel-ok-suave": "#e3f6ea",
+    # o campo de trackers, os cartões suspensos e o cinza das barras do Nexus Pocket (27/12/2026): tokens novos, nenhum
+    # valor de antes mudou
+    "--np-ceu": "#13254a", "--np-chao": "#0a1120", "--np-painel": "#132a55", "--np-painel-luz": "#234a8f",
+    "--np-painel-costas": "#0d1831", "--np-painel-linha": "rgba(170,195,240,.20)", "--np-poste": "rgba(150,175,220,.16)",
+    "--np-neutra": "#7d8aa6", "--np-trilho": "rgba(255,255,255,.10)", "--np-sombra": "rgba(0,0,0,.70)",
+    "--np-cartao": "#161d30",
     # as camadas de calor do Mapa de risco (09/10/2026): tokens novos, nenhum valor de antes mudou
     "--calor-risco-1": "#503f2b", "--calor-risco-2": "#724a26", "--calor-risco-3": "#985224", "--calor-risco-4": "#bf582b",
     "--calor-risco-5": "#e75b3c", "--calor-densidade-1": "#5e3420", "--calor-densidade-2": "#8a3c19",
@@ -96,6 +104,24 @@ ESCURO_DE_SEMPRE = {
     # a faixa do bloco destacado da Visão geral (18/10/2026, Levi: "deixe 1/3 do que está", "uma cor só destacando a
     # área inteira"): o verde Grid a 10% já misturado na superfície da lista, opaco; token novo, nenhum valor mudou
     "--faixa-verde": "#24302b",
+    # o tema da Grid (27/12/2026, Levi: "faz todos" e a proposta da Grid como o padrão): só acréscimo, nenhum valor de antes mudou
+    "--tema-2": "#2f7fd6",
+    "--tema-sobre-2": "#06101f",
+    "--tema-2-suave": "rgba(47,127,214,.22)",
+    "--tema-fundo": "linear-gradient(0deg,var(--fundo),transparent 60%) 0 0/100% 300px no-repeat, "
+        "linear-gradient(200deg,transparent,var(--fundo) 62%) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(90deg,rgba(120,165,230,.10) 0 1px,transparent 1px 16px) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(90deg,rgba(163,217,0,.15) 0 2px,transparent 2px 96px) 0 0/100% 300px no-repeat, "
+        "repeating-linear-gradient(0deg,rgba(163,217,0,.15) 0 2px,transparent 2px 48px) 0 0/100% 300px no-repeat",
+    "--tema-menu": "transparent",
+    "--tema-cartao-linha": "var(--linha)",
+    "--tema-cartao-sombra": "none",
+    "--tema-botao-sombra": "none",
+    "--tema-marca": "linear-gradient(90deg,var(--verde) 0 34px,var(--tema-2) 34px 46px,transparent 46px)",
+    "--tema-cartao": "var(--tema-marca) 0 0/100% 3px no-repeat border-box,var(--superficie)",
+    "--tema-titulo": "var(--tinta)",
+    "--tema-titulo-sombra": "none",
+    "--tema-num-sombra": "none",
 }
 
 COR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(", re.I)
@@ -268,9 +294,12 @@ def test_css_do_nexus_sem_cor_fixa_fora_dos_tokens():
     erros = []
     for arq in _css_do_nexus():
         for seletor, corpo in _regras(arq.read_text(encoding="utf-8")):
-            bloco_de_tema = arq.name == "nexus.css" and seletor in (SELETOR_ESCURO, SELETOR_CLARO)
+            # e as paletas da Personalização (23/12/2026), que são blocos de token: tests/test_personalizacao_23_12.py
+            bloco_de_tema = (arq.name == "nexus.css" and seletor in (SELETOR_ESCURO, SELETOR_CLARO)) or arq.name == "paletas.css"
             for prop, valor in _declaracoes(corpo):
                 if bloco_de_tema and prop.startswith("--"):
+                    continue
+                if prop.startswith("--font-"):              # o nome da letra não é cor ("Red Hat Text", 27/12/2026)
                     continue
                 if COR.search(valor) or NOMES_DE_COR.search(valor):
                     erros.append(f"{arq.name}: {seletor} {{{prop}:{valor}}}")
@@ -346,7 +375,8 @@ def _razao(a, b):
 
 def _contrastes_do_claro():
     t = _tokens(SELETOR_CLARO)
-    c = {k: _rgba(v) for k, v in t.items()}
+    # os --tema-* são cores compostas (gradiente, sombra): o contraste deles se confere na tela (27/12/2026)
+    c = {k: _rgba(v) for k, v in t.items() if not k.startswith("--tema-")}
     superficies = ["--fundo", "--superficie", "--superficie-2", "--superficie-3"]
     casos = []
 

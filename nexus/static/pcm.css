@@ -56,15 +56,67 @@
 .pcm-sit--ok{color:var(--verde-texto);background:var(--verde-suave)}
 .pcm-sit--rodando,.pcm-sit--no_pc{color:var(--alerta);background:var(--alerta-a10)}
 .pcm-sit--falhou,.pcm-sit--interrompida{color:var(--critico);background:var(--critico-suave)}
-.pcm-rodada{border:1px solid var(--linha);border-radius:var(--raio-md);padding:16px 18px;margin:0 0 22px;display:grid;gap:10px}
+.pcm-rodada{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:16px 18px;margin:0 0 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .pcm-rodada-topo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .pcm-rodada-topo .pcm-h2{margin:0}
 .pcm-rodada .pcm-numeros{margin:0}
 .pcm-rodada .pcm-aviso{margin:0}
+/* A remodelagem de 25/12/2026 (Levi: "um visual mais direto"): a semana com setas, o caminho dela no alto e o que quase
+   não se usa recolhido */
+.gs-semana{display:flex;align-items:center;gap:4px;padding:4px;border:1px solid var(--linha-forte);border-radius:var(--raio-md);background:var(--superficie)}
+.gs-semana a{text-decoration:none;display:grid;place-items:center;width:38px;height:38px;border-radius:6px;color:var(--tinta-2)}
+.gs-semana a:hover{background:var(--superficie-2);color:var(--tinta)}
+.gs-semana a:focus-visible,.gs-passo:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.gs-semana span{flex:1;min-width:160px;text-align:center;line-height:1.3}
+.gs-semana b{display:block;font-size:14px;font-weight:600;color:var(--tinta)}
+.gs-semana small{font-size:12px;color:var(--mudo);font-variant-numeric:tabular-nums}
+.gs-caminho{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 16px;padding:0;list-style:none;
+  border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
+.gs-passo{position:relative;display:flex;align-items:center;gap:12px;height:100%;min-height:64px;padding:10px 18px;color:var(--mudo);text-decoration:none}
+.gs-passo::after{content:"";position:absolute;left:16px;right:16px;bottom:-1px;height:2px;border-radius:2px}
+.gs-passo[aria-current]::after{background:var(--verde)}
+.gs-passo b{display:block;font-size:14px;font-weight:600;color:var(--tinta-2)}
+.gs-passo[aria-current] b,a.gs-passo:hover b{color:var(--tinta)}
+.gs-passo small{display:block;margin-top:1px;font-size:12px;line-height:1.35}
+.gs-passo-n{display:grid;place-items:center;flex:none;width:28px;height:28px;border:1.5px solid var(--linha-forte);border-radius:50%;font:600 13px/1 var(--font-sans)}
+.gs-passo--ok .gs-passo-n{border-color:transparent;background:var(--ok-suave);color:var(--ok);font-size:15px}
+.gs-passo--falta .gs-passo-n{border-color:transparent;background:var(--alerta-a10);color:var(--alerta);font-size:15px}
+.gs-passo--falta small{color:var(--alerta)}
+.gs-passo--roda .gs-passo-n{border-top-color:var(--verde);color:transparent;animation:gs-gira 1s linear infinite}
+@keyframes gs-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gs-passo--roda .gs-passo-n{animation:none;color:inherit}}
+#falta-insumo{max-width:none}
+.gs-falta{margin:4px 0 0;padding-left:18px}
+.gs-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.gs-gerar-cab{align-items:center;flex-wrap:wrap;margin-bottom:0}
+.gs-gerar-cab .pcm-gerar{align-items:center}
+.gs-porque{margin:10px 0 0 44px}
+.gs-recolhe>summary{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:32px;font-size:13px;font-weight:500;color:var(--mudo)}
+.gs-recolhe>summary::-webkit-details-marker{display:none}
+.gs-recolhe>summary::before{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .12s}
+.gs-recolhe[open]>summary::before{transform:rotate(45deg)}
+.gs-recolhe>summary:hover{color:var(--tinta)}
+.gs-recolhe>summary:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:4px}
+.pcm-passo>.gs-recolhe{margin-top:12px;padding-top:10px;border-top:1px solid var(--linha)}
+.gs-recolhe--bloco{padding:12px 20px}
+.gs-recolhe--bloco>summary{display:flex;font-weight:600;color:var(--tinta-2)}
+/* sem OS fixada, a tabela inteira (cabeçalho incluído) não aparece: só o botão Fixar uma OS */
+#obs .pcm-rolagem:not(:has(.obs-fixa)){display:none}
+@media (max-width:900px){.gs-caminho{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-passo::after{bottom:0}}
+@media (max-width:820px){.gs-gerar-cab .pcm-gerar{grid-column:1/-1;width:100%}.gs-gerar-cab .gc-btn{flex:1 0 100%;justify-content:center;min-height:44px}
+  .gs-porque{margin-left:0}.gs-acoes{margin-left:0;width:100%}.gs-acoes .gc-btn{flex:1 1 auto;justify-content:center;min-height:44px}
+  #passo-historico .pcm-passo-cab{display:flex;align-items:baseline}
+  .obs-por-dia{margin-left:0;width:100%;justify-content:space-between}.obs-abrir,.obs-fechar{width:100%;min-height:44px;margin:6px 0 0}
+  .obs-cli{min-height:40px}}
+@media (max-width:640px){.pcm-topo .gs-semana{width:100%}.gs-semana a{width:44px;height:44px}.gs-passo{gap:10px;padding:10px 12px}.gs-passo b{font-size:13px}
+  .obs-bloco-cab .obs-dir{margin-left:0;width:100%;justify-content:center;min-height:44px}}
+.gs-centro th,.gs-centro td{text-align:center;vertical-align:middle}
+.gs-tabela{overflow-x:auto}
+.gs-tabela td{white-space:nowrap}
+.gs-tabela .pcm-sit--publicada{margin-left:0}
+.gs-aberta td{background:var(--verde-suave)}
 /* Blocos numerados da tela Gerar (05/10/2026, Levi: "está confuso, separe por blocos"): cada passo do trabalho num
    cartão, com número, título, o que faz e o estado; a semana é escolhida uma vez só, no topo. */
-.pcm-semana-sel{display:flex;align-items:center;gap:8px}
-.pcm-semana-sel .gc-campo{width:118px}
 .pcm-passo{background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md);padding:18px 20px 20px;margin:16px 0}
 .pcm-passo-cab{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
 .pcm-passo-n{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--verde);
@@ -72,25 +124,14 @@
 .pcm-passo-txt{flex:1;min-width:0}
 .pcm-passo-tit{font:700 18px/24px var(--font-display);color:var(--tinta);margin:2px 0}
 .pcm-passo-sub{margin:0;font-size:12.5px;line-height:18px;color:var(--mudo);max-width:900px}
-.pcm-passo-estado{flex:none;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
-  border:1px solid var(--linha-forte);font-size:12.5px;font-weight:600;white-space:nowrap}
-.pcm-passo-estado--ok{color:var(--verde-texto);border-color:var(--verde);background:var(--verde-suave)}
-.pcm-passo-estado--falta{color:var(--critico);border-color:var(--critico);background:var(--critico-suave)}
+@media (max-width:820px){                         /* o texto na largura toda (era uma coluna de 100 px) */
+  .pcm-passo{padding:16px}
+  .pcm-passo .gc-btn{max-width:100%;white-space:normal}
+  .pcm-passo-cab{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px 12px}
+}
 .pcm-passo-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .pcm-passo .pcm-gerar{margin:0}
 .pcm-passo .pcm-rolagem{margin-top:0}
-/* insumos em duas colunas: as dez linhas cabem na altura de cinco */
-.pcm-conf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(420px,100%),1fr));gap:0 28px}
-.pcm-conf-linha{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;
-  border-top:1px solid var(--linha);font-size:13px}
-.pcm-conf-item{display:inline-flex;gap:6px;align-items:flex-start;color:var(--tinta-2)}
-.pcm-conf-item i{font-size:16px;margin-top:2px}
-.pcm-conf-item--ok i{color:var(--verde-texto)}
-.pcm-conf-item--falta{color:var(--tinta)}
-.pcm-conf-item--falta i{color:var(--critico)}
-.pcm-conf-item--aviso{color:var(--tinta)}
-.pcm-conf-item--aviso i{color:var(--alerta)}
-.pcm-conf-ajuda{max-width:760px;margin:-4px 0 10px}
 .pcm-obs{display:flex;flex-direction:column;gap:8px;max-width:760px}
 .pcm-obs-texto{width:100%;font:500 13px/20px var(--font-mono);resize:vertical}
 .pcm-obs-acoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -104,8 +145,11 @@
 .obs-topo{flex-wrap:wrap}
 .obs-resumo{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 0;font-size:13px;color:var(--mudo)}
 /* as partes do bloco 2, separadas por uma linha e com título próprio */
-.obs-sec{margin-top:20px;padding-top:16px;border-top:1px solid var(--linha)}
+.obs-sec{margin-top:18px;padding-top:16px;border-top:1px solid var(--linha)}
 form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.obs-dir{margin-left:auto}
+.obs-fora{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.obs-fora .obs-bloco-cab{margin:0}
 .obs-sec-tit{font:700 14px/20px var(--font-display);color:var(--tinta)}
 .obs-legenda{display:inline-flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12px;color:var(--mudo)}
 .obs-legenda>span{display:inline-flex;align-items:center;gap:5px}
@@ -125,14 +169,11 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-add-item small{font-weight:500;color:var(--mudo)}
 .obs-vazio{margin:4px 0 10px}
 .obs-ufr.obs-recem{border-style:dashed;border-color:var(--verde-a42)}
-.obs-herdada{margin:0 0 14px}
-.obs-fechar{display:none}
-.obs-bloco--usinas[open] .obs-fechar{display:inline;margin-left:auto}
 .obs-resumo b{color:var(--tinta);font-weight:600}
 .obs-resumo-ruim{color:var(--alerta)}
 .obs-topo-acoes{margin-left:auto}
 .obs-bloco{margin-top:14px}
-.obs-bloco-cab{display:flex;gap:10px;align-items:baseline;margin-bottom:6px}
+.obs-bloco-cab{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}
 /* Dias sem programação (20/12/2026): um quadro por dia; marcado, a borda e o estado em alerta e o campo do motivo */
 .obs-sp{margin-top:6px;padding-top:0;border-top:0}
 .obs-sp-dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
@@ -142,7 +183,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
 .obs-sp-cab{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
 .obs-sp-nome{font:600 14px/20px var(--font-sans)}
-.obs-sp-data{font:500 12px/16px var(--font-mono);color:var(--mudo)}
+.obs-sp-data{font:500 12px/16px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--mudo)}
 .obs-sp-est{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--verde-texto)}
 .obs-sp-mot{display:none}
 .obs-sp-mot input{width:100%;box-sizing:border-box;font-size:12.5px;padding:5px 8px}
@@ -164,37 +205,32 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-sp-dia--feriado{cursor:default;border-style:dashed}
 .obs-sp-dia--feriado .obs-sp-est{color:var(--mudo)}
 .obs-sp-res{margin-top:10px}
-.obs-bloco--usinas>summary{list-style:none;cursor:pointer;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--linha);
-  border-radius:var(--raio-controle);background:var(--superficie)}
+/* a lista das usinas: fechada, uma linha com a contagem por dia e o Mostrar mais (25/12/2026) */
+.obs-bloco--usinas{margin-top:0}
+.obs-bloco--usinas>summary{list-style:none;cursor:pointer;margin:0;align-items:center}
 .obs-bloco--usinas>summary::-webkit-details-marker{display:none}
-.obs-bloco--usinas>summary:hover{background:var(--superficie-2)}
-.obs-bloco--usinas[open]>summary{margin-bottom:6px}
+.obs-bloco--usinas>summary:focus-visible{outline:2px solid var(--foco);outline-offset:4px;border-radius:6px}
+.obs-bloco--usinas[open]>summary{margin-bottom:12px}
 .obs-bloco--usinas[open] .obs-abrir{display:none}
-.obs-por-dia{display:inline-flex;gap:12px;font-size:12.5px;color:var(--mudo)}
+.obs-bloco--usinas:not([open]) .obs-fechar{display:none}
+.obs-por-dia{display:inline-flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12.5px;color:var(--mudo)}
 .obs-por-dia b{color:var(--tinta)}
-.obs-abrir{margin-left:auto}
+.obs-abrir,.obs-fechar{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:138px;min-height:34px;margin-left:10px;
+  padding:0 14px;border:1px solid var(--linha-forte);border-radius:var(--raio-controle);font:600 13px/1 var(--font-sans);color:var(--tinta)}
+summary:hover>.obs-abrir,summary:hover>.obs-fechar{border-color:var(--verde)}
 /* Colunas largas o bastante para o nome inteiro ao lado dos dias: com cartão de 205 px, 42 dos 49 nomes
    saíam cortados ("Bonfim Limoeiro do Norte"). */
 .obs-usinas{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:4px 8px}
 .obs-usina{display:flex;align-items:center;gap:6px;padding:3px 4px 3px 9px;background:var(--superficie);
   border:1px solid var(--linha);border-radius:var(--raio-controle);min-width:0;flex-wrap:wrap}
-/* as 143 usinas abertas davam 2.100 px de página: a lista rola por dentro e o filtro fica sempre à vista */
-.obs-usinas--fracttal{max-height:60vh;overflow-y:auto;padding-right:4px;align-content:start}
 .obs-filtro{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:2px 0 8px}
-/* cards de cliente no topo: clicar filtra a lista de usinas (o mesmo grid simétrico, largura igual para todos) */
-.obs-cab-usinas{margin-top:14px}
-.obs-cli-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:8px}
-.obs-cli{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px;text-align:left;cursor:pointer;
-  padding:8px 10px;border:1px solid var(--linha);border-radius:var(--raio-controle);background:var(--superficie);color:var(--tinta);
-  font:inherit;min-width:0}
-.obs-cli:hover{background:var(--superficie-2)}
-.obs-cli[aria-pressed="true"]{border-color:var(--verde);background:var(--verde-suave)}
-.obs-cli-nome{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.obs-cli-num{font-size:15px;font-weight:600}
-.obs-cli-sub{grid-column:1/-1;font-size:11px;color:var(--mudo)}
-.obs-clientes{display:flex;flex-wrap:wrap;gap:5px}
-.obs-clientes .gc-chip{padding:4px 10px;font-size:11.5px}
-.obs-clientes .gc-chip span{color:var(--mudo);margin-left:2px}
+/* o filtro de cliente: uma linha de botões baixos, com as usinas de dia restrito de cada um */
+.obs-cli-cards{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.obs-cli{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid var(--linha);border-radius:999px;
+  background:transparent;color:var(--tinta-2);font:500 12.5px/1 var(--font-sans);cursor:pointer}
+.obs-cli b{font-weight:600;color:var(--tinta)}
+.obs-cli:hover{border-color:var(--linha-forte)}
+.obs-cli[aria-pressed="true"]{border-color:var(--verde);background:var(--verde-suave);color:var(--tinta)}
 .obs-busca{width:200px}
 .obs-so{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;color:var(--tinta-2)}
 /* O dia que a usina atende é VERDE (05/10/2026, Levi: "não está aparecendo os dias selecionados das usinas, está
@@ -212,6 +248,7 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-dias{display:inline-flex;gap:2px;flex:none}
 .obs-dia{width:21px;height:21px;border-radius:6px;border:1px solid var(--linha-forte);background:transparent;
   color:var(--mudo);font:600 11px/1 var(--font-sans);cursor:pointer;padding:0}
+@media (max-width:820px){.obs-dias{gap:6px}.obs-dia{width:36px;height:36px}}
 .obs-dia:hover{border-color:var(--verde-a60)}
 .obs-dia[aria-pressed="true"]{background:var(--verde-a16);border-color:var(--verde-a42);color:var(--verde-texto)}
 .obs-tirar{flex:none;width:22px;height:22px;border:0;background:transparent;color:var(--fraco);font-size:16px;line-height:1;
@@ -222,15 +259,15 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
   border-radius:6px;padding:4px 8px;min-width:0;width:100%}
 .obs-nova .obs-campo{border:0;background:transparent;padding:4px 2px}
 .obs-campo:focus{outline:none;border-color:var(--foco)}
-.obs-campo--os{width:96px;font-family:var(--font-mono)}
+.obs-campo--os{width:96px;font-variant-numeric:tabular-nums}
 .obs-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .obs-chip{display:inline-flex;align-items:center;gap:4px;padding:2px 2px 2px 10px;border:1px solid var(--linha-forte);
   border-radius:999px;background:var(--superficie)}
 .obs-chips .obs-campo--os{width:150px;border-style:dashed;border-radius:999px}
 .obs-tabela{width:100%;border-collapse:collapse;font-size:13px}
+.obs-herdada{margin:-6px 0 14px}
 .obs-tabela th{font:700 10.5px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);text-align:left;padding:6px 6px}
 .obs-tabela td{padding:4px 6px;border-top:1px solid var(--linha);vertical-align:middle}
-.obs-tabela tbody:empty::after{content:"Nenhuma OS com dia fixo nesta semana.";display:block;padding:6px;color:var(--mudo);font-size:12.5px}
 .obs-notas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .obs-notas li{display:flex;gap:8px;align-items:center;padding:4px 6px 4px 10px;border:1px solid var(--linha);border-radius:6px}
 .obs-notas li .gc-dado{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -239,18 +276,11 @@ form#obs-form>.obs-sec:first-of-type{margin-top:0;padding-top:0;border-top:0}
 .obs-notas .obs-problema{flex-basis:auto}
 .obs-salvar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .obs-estado--pendente{color:var(--alerta)}
-.obs-texto{margin-top:12px;max-width:760px}
-.obs-texto summary{cursor:pointer;font-size:13px;color:var(--mudo)}
-.obs-texto form{display:flex;flex-direction:column;gap:8px;margin-top:8px;align-items:flex-start}
+.obs-texto form{display:flex;flex-direction:column;gap:8px;max-width:760px;align-items:flex-start}
+.obs-texto form+form{margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
 .pcm-pre{font:12px/1.5 var(--font-mono);white-space:pre-wrap;word-break:break-word;margin:6px 0 0;color:var(--tinta-2)}
-.pcm-log summary{cursor:pointer;font-size:13px;color:var(--mudo)}
-.pcm-log .pcm-pre{background:var(--superficie-2);border:1px solid var(--linha);border-radius:var(--raio-md);padding:10px 12px;max-height:360px;overflow:auto}
 
 @media (max-width:640px){
-  .pcm-passo{padding:14px 14px 16px}
-  .pcm-passo-cab{flex-wrap:wrap}
-  .pcm-passo-estado{margin-left:44px}
-  .pcm-conf-linha{grid-template-columns:1fr;gap:4px}
   .obs-legenda{margin-left:0}
   .pcm-tabela{font-size:12px}
   .pcm-tabela td,.pcm-tabela th{padding:8px 9px}
@@ -442,8 +472,7 @@ tr.pg-det p{margin:4px 0}
 }
 
 /* Publicar no App (09/10/2026): o botão na rodada e a tela de conferência antes de mandar a semana para o campo */
-.pcm-sit--publicada{color:var(--verde-texto);background:var(--verde-suave);margin-left:6px}
-.pcm-pub-barra{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.pcm-sit--publicada{color:var(--info);background:var(--info-suave);margin-left:6px}
 .pcm-pub-sub{max-width:760px;margin:0 0 16px}
 .pcm-pub-h3{font:700 11px/14px var(--font-sans);letter-spacing:.05em;text-transform:uppercase;color:var(--mudo);margin:10px 0 0}
 .pcm-pub-lista{margin:6px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--tinta-2);max-width:820px}
@@ -451,9 +480,6 @@ tr.pg-det p{margin:4px 0}
 .pcm-pub-pre{margin:6px 0;max-height:180px;overflow:auto}
 .pcm-pub-form{display:grid;gap:10px;margin:0 0 22px;max-width:760px}
 .pcm-pub-acoes{display:flex;gap:10px;flex-wrap:wrap}
-.pcm-quadro-link{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin:0;font-size:14px}
-.pcm-quadro-link .pcm-link{display:inline-flex;gap:6px;align-items:center;font-weight:600}
-.pcm-quadro-link .gc-ajuda{margin:0}
 
 /* ── Quadro da semana (09/10/2026): o quadro da aba Semana do painel do PCM, com a janela da OS e a fila de
    reprogramação (nexus/pcm/quadro.py, templates/pcm/quadro.html, static/pcm-quadro.js). Cor do TIPO = categoria (só o
@@ -1094,6 +1120,7 @@ details.pgc-clu--sem{border-style:dashed}
 .fp-lapis{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border:0;border-radius:6px;
   background:transparent;color:var(--mudo);cursor:pointer;opacity:.6}
 .fp-tab tr:hover .fp-lapis,.fp-lapis:focus-visible{opacity:1;color:var(--verde-texto)}
+@media (max-width:820px){.fp-lapis,.fp-vezes,.fp-mot,.fp-os-n,.fp-mais-b{min-width:36px;min-height:36px}}      /* o dedo acerta */
 .fp-lapis:hover{background:var(--superficie-3)}
 .fp-lapis:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 /* o campo ocupa a largura que a célula já tinha: abrir não alarga a tabela (a 1366 px ela vazava) */
@@ -1169,8 +1196,6 @@ details.pgc-clu--sem{border-style:dashed}
 .fp-cad-tirar{border:0;background:transparent;color:var(--mudo);cursor:pointer;width:32px;height:32px;border-radius:50%;
   display:inline-grid;place-items:center;font-size:16px}
 .fp-cad-tirar:hover,.fp-cad-tirar:focus-visible{color:var(--critico);background:var(--critico-suave);outline:none}
-.pcm-bo{margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)}
-.pcm-bo-tit{font:700 14px/20px var(--font-sans);color:var(--tinta);margin:0 0 4px}
 .pcm-bo-lista{list-style:none;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
 .pcm-bo-lista li{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border:1px solid var(--linha);
   border-radius:999px;font-size:13px;color:var(--tinta)}
@@ -1184,15 +1209,53 @@ details.pgc-clu--sem{border-style:dashed}
 @media (max-width:640px){.fp-obs{max-width:none;min-width:140px}.fp-obs-form,.fp-form{min-width:0}.fp-tarefa{min-width:200px}}
 
 /* ── Técnicos por usina (17/10/2026; templates/pcm/tecnicos.html, no estilo da tela de PT do Campo: campo.css) ──── */
-.tu-tabela{min-width:1080px}
-.tu-tabela--estreita{min-width:0}
-.cn-tab td.tu-esq{text-align:left}
-.tu-nome{font-weight:600;color:var(--tinta)}
 .cn-tab td.tu-nw{white-space:nowrap}
-.cn-tab td.tu-usina{min-width:150px}
+/* a pergunta ao lado do título (23/12/2026, Levi: "para não ocupar espaço de uma linha a mais"); sem espaço, desce */
+.tu-pergunta{margin:0;font-size:13.5px;color:var(--mudo)}
+/* a barra de filtro, uma linha só: o rótulo em cima e todos os campos com a mesma altura (23/12/2026). Os `display` daqui vencem
+   o [hidden] do navegador, por isso a regra dele */
+.tu-barra{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:16px}
+.tu-filtro{display:flex;flex-direction:column;gap:6px;flex:1 1 120px;max-width:240px;min-width:0}
+.tu-filtro--seg{flex:none}
+.tu-filtro--busca{flex:1.6 1 150px;max-width:420px}
+.tu-barra [hidden]{display:none}
+.tu-barra .gc-campo{width:100%;height:38px;box-sizing:border-box}
+.tu-barra .cn-seg{height:38px;box-sizing:border-box;flex-wrap:nowrap}
+.tu-barra .cn-seg a{display:flex;align-items:center;padding-block:0}
+.tu-barra .cn-filtro-ativo{display:flex;align-items:center;flex:none;height:38px;box-sizing:border-box;padding-block:0}
+/* as tabelas da tela: tudo no centro (o `.cn-tab`), menos o nome da 1ª coluna, e a linha baixa: o que ia embaixo vai ao lado */
+.tu-caixa{margin-top:14px}
+.tu-caixa .tu-t{min-width:0}
+.tu-caixa .tu-t th{padding:10px}
+.tu-caixa .tu-t td{padding:9px 10px}
+.tu-caixa .tu-t :is(th,td):first-child{padding-left:14px}
+.tu-caixa .tu-t tr.cn-detalhe>td{padding:16px 20px}
+.tu-caixa .tu-t td.tu-nome{text-align:left;font-weight:600}
+.tu-forte{font-weight:600}
+.tu-lado{font:400 12px/16px var(--font-sans);color:var(--mudo);white-space:nowrap}
+.tu-sit{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;gap:2px 8px}
+/* o nome da pessoa e o cargo não quebram (em 1366 px a linha dobrava de altura por causa deles); a equipe, que é longa, quebra */
+@media (min-width:1180px){.tu-t--usina :is(td:nth-child(2),td:nth-child(4)),.tu-t--tecnico td:nth-child(2),
+  .tu-t--logs :is(td:nth-child(6),td:nth-child(7)){white-space:nowrap}}
+.tu-t--usina th:first-child{width:24%}
+@media (min-width:641px){
+  /* o status da usina fora de operação ao lado do nome: sem lugar, corta com reticências (inteiro no title), não desce */
+  .tu-caixa .tu-t--usina td.tu-nome{max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* o × fora da conta da largura: invisível, ele tirava o nome do centro da coluna */
+  .tu-t--usina .tu-tec{position:relative}
+  .tu-t--usina .tu-tec form{position:absolute;left:100%;top:0;padding-left:3px}
+}
+.tu-t--tecnico th:first-child{width:17%}
+.tu-t--tecnico th:nth-child(4){width:38%}
+.tu-lapis{font-size:14px;color:var(--mudo)}
+tr:hover .tu-lapis,tr:focus-visible .tu-lapis{color:var(--verde-texto)}
 /* os técnicos um embaixo do outro, sem a borda (Levi, 17/10: "ao invés de ficar lado a lado fica um em cima do outro,
    não precisa dessa borda verde em volta") */
 .tu-tecs{display:flex;flex-direction:column;align-items:center;gap:3px}
+/* as usinas de um técnico, que podem ser dez, correm na mesma linha, com vírgula */
+.tu-tecs--linha{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2px 0}
+.tu-tecs--linha .tu-tec{gap:0;white-space:normal}
+.tu-tecs--linha .tu-tec:not(:last-child)::after{content:",";margin-right:5px}
 .tu-tec{display:inline-flex;align-items:center;gap:4px;font:500 13px/18px var(--font-sans);color:var(--tinta);white-space:nowrap}
 .tu-tec small{font-size:11.5px;color:var(--mudo)}
 .tu-tec--agendado{color:var(--tinta-2)}
@@ -1224,20 +1287,15 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-datas{display:flex;gap:10px;flex-wrap:wrap}
 .tu-datas .campo{display:flex;flex-direction:column;gap:5px;flex:1 1 140px}
 .tu-por-form textarea.gc-campo{width:100%;box-sizing:border-box;resize:vertical}
-.tu-por-pe{display:flex;justify-content:flex-end;margin-top:4px}
+.tu-por-pe{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .tu-hist{margin:0;padding:0;list-style:none}
 .tu-hist li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--linha);font-size:13px;color:var(--tinta-2)}
 .tu-hist li:first-child{border-top:0}
 .tu-hist-quando{font:600 11.5px/16px var(--font-sans);color:var(--mudo)}
-/* a revisão de 24/11/2026 (Levi): a tabela de cara nova (a usina com o cliente e a equipe embaixo, alinhada à esquerda, sem
-   largura mínima de 1080 px), a linha do técnico que abre a janela das usinas, o Histórico no modelo do Histórico de OS
+/* a revisão de 24/11/2026 (Levi): a linha do técnico que abre a janela das usinas, o Histórico no modelo do Histórico de OS
    (filtros-os.js) e a Comparação com o App por grupo */
-.tu-nova{min-width:0}
-.tu-nova th,.cn-tab .tu-nova td{text-align:left}
-.tu-nova .tu-tecs{align-items:flex-start}
 .tu-escolhe{cursor:pointer}
 .tu-escolhe:hover td{background:var(--superficie-2)}
-.tu-escolhe-dica{color:var(--verde)}
 .tu-us-form{display:flex;flex-direction:column;gap:8px}
 .tu-us-lista{max-height:48vh;overflow-y:auto;border:1px solid var(--linha);border-radius:var(--raio-md)}
 .tu-us-grupo{margin:0;padding:0 0 6px;border:0;border-top:1px solid var(--linha)}
@@ -1247,11 +1305,20 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-us-item{display:flex;align-items:center;gap:8px;padding:5px 10px;font-size:13px;color:var(--tinta);cursor:pointer}
 .tu-us-item:hover{background:var(--superficie-2)}
 .tu-hist-tudo{display:inline-block;margin-top:8px;font-size:12.5px}
-.tu-hist-filtros{margin:6px 0 10px}
+/* a barra dos Logs (filtros-os.js) no mesmo alinhamento da das outras abas (23/12/2026) */
+.tu-hist-filtros{margin-top:16px}
+.tu-hist-filtros.fo-barra{align-items:flex-end;gap:12px}
+.tu-hist-filtros :is(.fo-campo,.fo-btn){height:38px}
+.tu-hist-filtros .fo-busca{position:relative;margin-top:20px}
+.tu-hist-filtros .fo-busca::before{content:"Buscar";position:absolute;left:0;top:-21px;font:700 11px/14px var(--font-sans);letter-spacing:.05em;
+  text-transform:uppercase;color:var(--mudo)}
+.tu-ninguem{margin:0;padding:12px;font-size:13px;color:var(--mudo)}
+.tu-hf-data{display:flex;flex-direction:column;gap:6px}
+.tu-hf-data .gc-campo{height:38px;box-sizing:border-box}
 .tu-hf-busca .gc-campo{min-width:240px}
-.tu-hist-resumo{display:flex;gap:12px;align-items:baseline;margin:6px 0;font-size:13px}
-.tu-obs{display:block;margin-top:3px;font-size:12px;color:var(--tinta-2)}
-.tu-app-intro{margin:6px 0 12px;font-size:13px;color:var(--mudo)}
+.tu-hist-resumo{display:flex;gap:12px;align-items:baseline;margin:14px 0 0;font-size:13px}
+.tu-hist-resumo+.tu-caixa{margin-top:8px}
+.tu-app-intro{margin:14px 0;font-size:13px;color:var(--mudo)}
 .tu-app-grupos{display:flex;flex-direction:column;gap:10px}
 .tu-app-g{border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
 .tu-app-g summary{display:flex;align-items:center;gap:14px;padding:12px 14px;cursor:pointer;list-style:none}
@@ -1266,9 +1333,29 @@ details.pgc-clu--sem{border-style:dashed}
 .tu-app-t{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--tinta-2)}
 .tu-app-t b{font-size:14px;color:var(--tinta)}
 .tu-app-g .cn-tab{margin:0 14px 12px}
+@media (max-width:640px){
+  .tu-filtro{flex:1 1 calc(50% - 6px);max-width:none}
+  .tu-filtro--seg,.tu-filtro--busca{flex-basis:100%}
+  .tu-barra .cn-seg a{flex:1;justify-content:center}
+  /* cada linha vira um cartão: o nome em cima e, embaixo, o rótulo (data-r) e o valor */
+  .tu-caixa{border:0;background:none;overflow:visible}
+  .tu-caixa .tu-t,.tu-caixa .tu-t tbody{display:block}
+  .tu-caixa .tu-t thead{display:none}
+  .tu-caixa .tu-t tr:not([hidden]){display:block;margin-bottom:10px;padding:10px 12px;border:1px solid var(--linha);
+    border-radius:var(--raio-md);background:var(--superficie)}
+  .tu-caixa .tu-t td,.tu-caixa .tu-t td:first-child{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0;text-align:right}
+  .tu-caixa .tu-t tbody tr:is(.cn-linha,.cn-detalhe,.tu-escolhe,:hover)>td{background:none}
+  .tu-caixa .tu-t tr.cn-linha[aria-expanded="true"],.tu-caixa .tu-t tr.cn-detalhe:not([hidden]){background:var(--superficie-2)}
+  .tu-caixa .tu-t td[data-r]::before{flex:none;content:attr(data-r);font-size:12px;color:var(--mudo)}
+  .tu-caixa .tu-t td.tu-nome:first-child{justify-content:flex-start;padding-bottom:5px;font-size:14px}
+  .tu-caixa .tu-t tr.cn-detalhe:not([hidden]){margin-top:-8px}
+  .tu-caixa .tu-t tr.cn-detalhe>td:first-child{display:block;padding:4px 0;text-align:left}
+  .tu-caixa .tu-tecs{align-items:flex-end;min-width:0}
+  .tu-caixa .tu-tecs--linha,.tu-caixa .tu-sit{justify-content:flex-end}
+}
 
 /* ── Almoxarifado (25/10/2026, a prévia aprovada pelo Levi): o saldo de cada peça em cada almoxarifado do Fracttal. A
-   faixa de números é a kb-kpis da casa (engenharia.css), com 6 números; a barra do saldo é a parte do mínimo que o
+   faixa de números é a kb-kpis da casa (nexus.css), com 6 números; a barra do saldo é a parte do mínimo que o
    saldo cobre; abaixo de 640 px as tabelas viram cartões, com o data-r como rótulo de cada valor. */
 /* os números do Almoxarifado no molde de Chamados → Garantias (22/12/2026, Levi: "compacto e direto"): quatro, numa faixa baixa, o
    número e a nota curta na mesma linha (a nota que não cabe corta com reticências, como lá). O recuo é o mesmo dos dois lados */
@@ -1787,6 +1874,16 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .rq-series label{display:flex;align-items:center;gap:7px;min-height:32px;font-size:13px;color:var(--tinta);cursor:pointer;
   overflow-wrap:anywhere}
 .rq-card .cu-op{max-width:520px}
+/* o que o técnico informou na OS (28/12/2026): a instalada e a retirada de cada unidade, com a foto */
+.rq-inf{margin-top:14px;max-width:520px}
+.rq-inf .alm-t{table-layout:fixed}
+.rq-inf th:first-child{width:84px}
+.rq-inf .gc-rotulo{margin:0 0 6px}
+.rq-inf .inv-tw{border:1px solid var(--linha);border-radius:8px}
+.rq-inf tbody tr:last-child td{border-bottom:0}
+.rq-inf>.rq-aviso{margin:8px 0 0}
+.rq-lado{display:flex;flex-direction:column;align-items:center;gap:6px}
+@media (max-width:640px){.rq-inf .inv-tw{border:0}.rq-inf .alm-t.inv-t tr{margin:8px 0}.rq-lado{align-items:flex-end;text-align:right}}
 .rq-erro{margin:0;color:var(--critico);font-size:13px}
 .rq-erro[hidden],.rq-auto[hidden]{display:none}
 .rq-aviso{color:var(--alerta)}
@@ -1820,9 +1917,15 @@ details.inv-card:not([open])>summary{border-bottom:0}
   color:var(--foto-tinta)}
 .cu-caixa::backdrop{background:transparent}
 .cu-caixa-in{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;
-  min-height:100%;padding:24px 16px}
-.cu-caixa-fig{display:grid;justify-items:center;gap:8px;max-width:min(1100px,100%);margin:0}
-.cu-caixa-img{display:block;max-width:100%;max-height:calc(100vh - 170px);border-radius:8px;object-fit:contain}
+  height:100%;padding:24px 16px}
+.cu-caixa-fig{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-height:0;width:100%;margin:0}
+/* o palco do zoom (foto-zoom.js): a foto aproximada se arrasta dentro dele, e o dedo não rola a página */
+.cu-caixa-palco{display:flex;align-items:center;justify-content:center;flex:1;min-height:0;width:100%;overflow:hidden;touch-action:none}
+.cu-caixa-img{display:block;max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;cursor:zoom-in;user-select:none}
+.cu-caixa-palco.perto .cu-caixa-img{cursor:zoom-out;border-radius:0}.cu-caixa-palco.arrastando .cu-caixa-img{cursor:grabbing}
+.cu-caixa-zoom{display:inline-flex;gap:8px;margin:0 8px}
+.cu-caixa-zoom [data-z="ajustar"]{width:68px;padding:0;font-variant-numeric:tabular-nums}
+.cu-caixa-bt:disabled{opacity:.4;cursor:default}
 .cu-caixa-img:not([src]){display:none}
 .cu-caixa-legenda{max-width:640px;color:var(--foto-legenda);font:13px var(--font-sans);text-align:center;overflow-wrap:anywhere}
 .cu-caixa-acoes{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
@@ -1836,7 +1939,6 @@ details.inv-card:not([open])>summary{border-bottom:0}
   .cu-card{flex-direction:column}
   .cu-foto{width:100%}
   .cu-sem-foto{width:100%;height:64px}
-  .cu-caixa-img{max-height:calc(100vh - 190px)}
 }
 
 /* ── O topo, os filtros, o cartão e as colunas do Quadro (27/10/2026, Levi, num protótipo em quatro rodadas) ──────────
@@ -2116,8 +2218,7 @@ details.inv-card:not([open])>summary{border-bottom:0}
 }
 
 /* Gerar no PC (27/11/2026): o motor no computador do PCM pelo aplicativo Nexus PCM */
-.pcm-pc{margin-top:18px;padding-top:16px;border-top:1px solid var(--linha);display:grid;gap:10px}
-.pcm-pc-tit{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pcm-pc{margin-top:8px;max-width:860px;display:grid;gap:10px}
 .pcm-pc-acoes{display:flex;gap:8px;flex-wrap:wrap}
 .pcm-pc-copia{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pcm-pc-copia .gc-campo{flex:1 1 280px;min-width:0}
@@ -2127,11 +2228,12 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .pcm-pc-item form{margin-left:auto}
 .pcm-pc-item--desligado{opacity:.6}
 .pcm-pc-nome{font-weight:600}
-.pcm-historico-pe{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 0}
 /* a equipe e o técnico no cartão, só na Minha equipe (30/11/2026) */
 .q-c-eq{font-size:11.5px;color:var(--mudo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* as fotos do técnico na tela da contagem (01/12/2026): uma linha por achado, com as miniaturas da Curadoria */
+/* a peça de onde a pessoa veio (o Abrir do Nº de série) */
+.inv-alvo{background:var(--superficie-2)}
 .inv-fotos-lista{list-style:none;margin:0;padding:12px 16px;display:grid;gap:12px}
 .inv-fotos-l{display:grid;gap:6px}
 .inv-fotos-t{margin:0;font-size:13px;color:var(--tinta-2)}
@@ -2315,12 +2417,16 @@ a.tt-kpi-n:focus-visible{outline:2px solid var(--foco);outline-offset:2px;border
 
 /* PCM → Almoxarifado → Estoque → Nº de série (21/12/2026, pcm/inventario_series.html): o cartão da lista, a série e o código sem partir no hífen e as
    miniaturas das fotos lado a lado */
+.sr-filtros{margin-top:16px}
 .sr-card{margin-top:16px}
+.sr-fora{color:var(--alerta)}
 .sr-serie{white-space:nowrap}
 /* o que o técnico digitou no campo da série com 30 e tantos caracteres (o caso de 21/12/2026: 39) alargava a tabela além do
    cartão; a série comprida quebra, a de tamanho normal segue inteira */
 .sr-serie--longa{display:inline-block;max-width:24ch;white-space:normal;overflow-wrap:anywhere}
-.sr-fotos{display:flex;flex-wrap:wrap;gap:6px}
+.sr-fotos{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+@media (min-width:641px){.sr-card .sr-fotos{flex-wrap:nowrap}}
+@media (min-width:901px){.inv-contado .sr-fotos{min-width:178px}}   /* as quatro de uma peça numa linha */
 .sr-fotos .alm-det{white-space:nowrap}
 /* no celular a linha vira cartão: a série comprida (20 e tantos caracteres) inteira alargava a tabela além da tela e
    cortava a direita de todos os cartões; ali ela quebra onde couber */

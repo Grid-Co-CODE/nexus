@@ -620,6 +620,13 @@ os mesmos). Mudou a regra do MTTR ou o agrupamento por código? A Gestão PCM mu
 - O robô do PCM (`gerar_engenharia_json.py`) pagina a conta INTEIRA a cada rodada; aqui não.
 
 ### As regras (as do robô do PCM, para os números baterem)
+- **O ativo é o `id_item` da OS, e o nome dele é o código da OS mais nova** (25/12/2026): a OS guarda o código do dia em que
+  nasceu, e o PCM trocou 11,5 mil em 23/12. Agrupando só pelo código, as falhas de antes e de depois se dividiam: com as
+  10.207 OS reais e a troca simulada em 12 dias, 11 dos 61 ativos com sinal sumiam; pelo `id_item`, os 61 ficam iguais.
+  `calcular` devolve `codigoHoje` ({código antigo: o de hoje}), e **tudo que outro livro guardou pelo código passa por ele**:
+  `acompanhamento.estado(eventos, hoje)` e `aberto_de(..., hoje)` (sem isso o ativo já pego voltava sem dono, e quem o
+  pegasse criaria outra OS), os chamados da gaveta, os relatórios (`fmea.por_ativo`, `fmea.emitir`) e o link antigo da gaveta.
+  Os livros não são regravados. O código que foi de dois ativos não traduz.
 - **Sinal** (só corretiva e corretiva emergencial, criadas nos últimos 30 dias): A = falhas em 30 dias; B = falhas em 7
   dias; D = falhas acima do P90 da família (`sorted(n)[round(.9*(len-1))]`, padrão 2).
 - **Serviço registrado como corretiva** (`RX_SERVICO`: limpeza, ensaio, teste, revisão, readequação, projeto, AVCB,

@@ -861,6 +861,8 @@ def instalar_portao(app) -> None:
             return None
         if not com_pessoa():
             # a senha de administrador no Modo cliente (07/11/2026) vê o que o cliente veria
+            if setor_telas.em_modo_tecnico():
+                return setor_telas.portao_tecnico()
             return setor_telas.portao_cliente() if setor_telas.em_modo_cliente() else None
         # a sessão do Fracttal acaba junto com a dele; a da Microsoft, nas 12 h do login (o Fracttal fica só no OS
         # Creator, que pede o login dele de novo quando precisa, como para a senha de administrador)
@@ -875,10 +877,13 @@ def instalar_portao(app) -> None:
         _admin_em_dia()
         if not session.get("admin"):
             session.pop("modo_cliente", None)       # perdeu o administrador: sai do Modo cliente junto
+            session.pop("modo_tecnico", None)       # e do Modo técnico
         if resposta is not None:
             return resposta
         if setor_telas.em_modo_cliente():
             return setor_telas.portao_cliente()
+        if setor_telas.em_modo_tecnico():
+            return setor_telas.portao_tecnico()
         # o que o setor da pessoa vê (Base → Acessos, 12/10/2026): sem setor, só a mensagem; tela fora do setor, 403
         return setor_telas.portao()
 

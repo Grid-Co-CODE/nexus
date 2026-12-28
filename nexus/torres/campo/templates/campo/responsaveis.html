@@ -16,6 +16,9 @@
 {% macro reguas_do_titulo() %}
   {% call explica('De onde vem cada número e a régua de cada alerta') %}
     <p><b>Lido às {{ lido }}</b>, pelo banco do Nexus: Gerencial, Confiabilidade, chamados, extintores, rondas e PT.</p>
+    {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
+    {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
+    {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}
     <p><b>De onde vem cada número, e a régua de cada alerta.</b> Nada é recalculado com régua nova: cada número é o da tela
     dona dele, e o alerta usa a régua de lá. Cada linha abre ao clicar.</p>
     {% for b, nome, _txt, _bl in blocos_geral %}
@@ -23,7 +26,7 @@
     {% endfor %}
     {# a procedência da Manutenção morava dentro do cartão dela na Visão geral (até 12/11/2026, a revisão de desenho) #}
     {% if manut_i is defined and foto_os is defined %}<p><b>Manutenção.</b> A semana vem do arquivo do PCM, copiado para o banco de hora em hora{% if manut_i.get('semana_passada') %} (semana passada: {{ manut_i.semana_passada }}){% endif %}. As OS são lidas do Fracttal pelo Nexus{% if foto_os.quando %}; a leitura no banco é {{ foto_os.quando }}{% endif %}.</p>{% endif %}
-    <p>Responsável O&amp;M é o da ficha da usina no cadastro (o mesmo da Central de atenção); só usina mobilizada. Fonte sem
+    <p>Responsável O&amp;M é o da ficha da usina no cadastro; só usina mobilizada. Fonte sem
     dado da usina não alerta nem conta como em dia: fica "—". Usina com duas linhas no Gerencial (Santarém 1 e 2) soma
     as duas.</p>
   {% endcall %}
@@ -36,7 +39,6 @@
 {% macro pct(x, casas=0) %}{{ '—' if x is none else ('%.*f'|format(casas, x))|replace('.', ',') ~ '%' }}{% endmacro %}
 {% macro c_meta(a) %}{{ 'cn-t-neutro' if a is none else ('cn-t-ok' if a >= limites.meta_ok else ('cn-t-alerta' if a >= limites.meta_atencao else 'cn-t-critico')) }}{% endmacro %}
 {% macro c_disp(x) %}{{ 'cn-t-neutro' if x is none else ('cn-t-ok' if x >= limites.disp_ok else ('cn-t-alerta' if x >= limites.disp_critico else 'cn-t-critico')) }}{% endmacro %}
-{% macro triagem(t) %}<div class="cr-triagem" role="img" aria-label="{{ t.critico }} para focar, {{ t.atencao }} para acompanhar e {{ t.ok }} que podem esperar">{% if t.critico %}<span class="c" style="flex: {{ t.critico }}"></span>{% endif %}{% if t.atencao %}<span class="a" style="flex: {{ t.atencao }}"></span>{% endif %}{% if t.ok %}<span class="o" style="flex: {{ t.ok }}"></span>{% endif %}</div>{% endmacro %}
 {# o detalhe de um bloco de uma usina, na linha da Visão geral (18/10/2026; era o detalhe dos blocos de Onde focar) #}
 {# as linhas de um bloco (a Central da usina, 04/11/2026, mostra só as que pedem cada quadro, com os mesmos botões) #}
 {% macro det_linhas(u, linhas, perf=false, marca=none) %}
@@ -62,21 +64,53 @@
     <ol class="pn-lista pn-lista--jan" aria-label="Todas as PT esperando o De acordo">
       {% for x in pt.linhas %}
       <li><button type="button" class="pn-it cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_pt', numero=x.numero, ativo=x.codigo, volta=request.full_path) }}" title="Abrir a PT {{ x.numero }} para decidir">
-        <span class="pn-it-nome"><b>{{ x.numero }} · {{ x.usina }}</b><small>{{ x.tarefa or '—' }}</small></span>
+        <span class="pn-it-nome"><b>{{ x.numero }} · {{ x.usina }}</b><small>{{ x.tarefa or '—' }}</small>{% if x.fora %}<small>{{ x.fora }}</small>{% endif %}</span>
         <b class="pn-v {{ 'cn-t-critico' if x.parada else 'cn-t-alerta' }}">{% if x.parada and x.hoje %}agora · {% endif %}{{ idade(x.idade_min) }}</b></button></li>
       {% else %}<li class="pn-vazio">Nenhuma PT esperando o De acordo.</li>{% endfor %}
     </ol>
 {% endmacro %}
-<div class="campo-nativa{% if modo == 'painel' and painel %} pn-pagina{% endif %}">
+{% macro paradas_agora() %}
+  {# a Parada agora numa linha (12/11/2026, a revisão de desenho: eram as paradas em texto corrido num bloco vermelho,
+     6 nas abas e todas no Painel): o total, a mais antiga e o "ver as N", que abre a lista INTEIRA ali mesmo (a regra do
+     Painel segue valendo, Levi, 28/10/2026: "não podemos deixar nada de fora") #}
+  {% if faixa %}{% set n_par = faixa|length %}{% set u0, p0 = faixa[0] %}
+  <details class="cr-parada">
+    <summary><b>{{ n_par }}</b> <span>parada{{ 's' if n_par != 1 }} agora</span>
+      {% if n_par == 1 %}<span><strong>{{ u0.usina }} · {{ p0.escopo }}</strong> · OS {{ p0.os }} · desde {{ p0.inicio }}</span>
+      {% else %}<span>a mais antiga: <strong>{{ u0.usina }} · {{ p0.escopo }}</strong>, desde {{ p0.inicio }}</span>
+      <span class="cr-parada-ver">ver as {{ n_par }}</span>{% endif %}</summary>
+    {% if n_par > 1 %}<ul class="cr-parada-lista">{% for u, p in faixa %}<li><b>{{ u.usina }}</b> · {{ p.escopo }} · OS {{ p.os }} · desde {{ p.inicio }}</li>{% endfor %}</ul>{% endif %}
+  </details>
+  {% endif %}
+{% endmacro %}
+<div class="campo-nativa{% if modo == 'painel' and painel %} pn-pagina{% elif modo == 'cartoes' %} rd-tela rs{% endif %}"{% if modo == 'cartoes' %} data-rs{% endif %}>
+  {# a tabela de todos os responsáveis tem o alto do padrão de tela (23/12/2026): o nome da tela, o "!" e os botões #}
+  {% if modo == 'cartoes' %}
+  <div class="rd-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>{{ reguas_do_titulo() }}</div></div>
+    <div class="rd-acoes">
+      <a class="fo-btn" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None) }}" aria-label="Painel"><i class="ph ph-squares-four" aria-hidden="true"></i><span>Painel</span></a>
+      <a class="fo-btn" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None) }}" aria-label="Visão em tabela"><i class="ph ph-table" aria-hidden="true"></i><span>Visão em tabela</span></a>
+    </div>
+  </div>
+  {% else %}
   <div class="cn-cab">
     {# no Painel, o nome do responsável é o título (Levi, 28/10/2026: "vai ter o nome do responsável como [título]") #}
     {% if modo == 'painel' and painel %}
     <div><p class="gc-eyebrow">{{ torre.nome }} · {{ tela.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ painel.nome }}</h1>{{ reguas_do_titulo() }}</div>
       <p class="cn-pergunta">{{ painel.usinas }} usina{{ 's' if painel.usinas != 1 }}{% if painel.clientes %} · {{ painel.clientes|join(', ') }}{% endif %}{% if painel.equipes %} · {{ painel.equipes|length }} equipe{{ 's' if painel.equipes|length != 1 }}{% endif %}</p></div>
+    {% elif modo == 'geral' %}
+    {# de quem são as usinas é o título, como no Painel, e as paradas ficam ao lado dele (25/12/2026, Levi: "tem um campo
+       gigante ocupando a tela, dizendo qual supervisor que está filtrado ali. E tem outro dizendo quantos está parado
+       [...] Acho que poderia ficar ali em paralelo com o título para não ocupar tanto espaço") #}
+    <div><p class="gc-eyebrow">{{ torre.nome }} · {{ tela.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ responsavel or 'Todos os responsáveis' }}</h1>{{ reguas_do_titulo() }}</div>
+      <p class="cn-pergunta">{{ resumo.usinas }} usina{{ 's' if resumo.usinas != 1 }} mobilizada{{ 's' if resumo.usinas != 1 }}{% if cliente or q or equipe %}, com os filtros{% endif %}</p></div>
+    {{ paradas_agora() }}
     {% else %}
     <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>{{ reguas_do_titulo() }}</div><p class="cn-pergunta">{{ tela.pergunta }}</p></div>
     {% endif %}
   </div>
+  {% endif %}
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% for f, e in erros.items() %}<div class="cn-erro cn-aviso" role="status">Não consegui ler {{ fonte_nome.get(f, f) }} ({{ e }}): essa parte ficou de fora, o resto da tela vale.</div>{% endfor %}
   {% if not leitura.erro and not (info.get('metas') or {}).get('publicado') %}
@@ -108,6 +142,10 @@
   {# a Minha equipe aberta sem um responsável escolhido volta para cá (30/11/2026, Levi: o botão só existe com UM
      responsável; o endereço guardado ou o "Todos" cai aqui com o recado, sem abrir a equipe de ninguém) #}
   {% if aviso == 'minha_equipe' and not responsavel %}<div class="cn-erro cn-aviso" role="status"><b>Escolha um responsável para abrir a Minha equipe.</b> Ela mostra as equipes e as usinas de um responsável por vez.</div>{% endif %}
+  {% if modo == 'cartoes' %}{% include 'campo/_responsaveis_todos.html' %}{% else %}
+  {% set fg = filtros_geral.get(filtro) if filtro else none %}
+  {% set nome_bloco = {'perf': 'Performance', 'acomp': 'Acompanhamento', 'manut': 'Manutenção'} %}
+  {% if modo == 'geral' %}<div class="cr-gr-barra">{% endif %}
   <form class="cn-filtros" method="get" data-fs>
     {# o responsável que entrou pelo Fracttal não vê os cartões dos outros: vai direto para a Visão geral, que desde
        18/10/2026 ocupa o lugar de Onde focar. O Ranking das equipes saiu em 09/11/2026 (Levi, pelo Scrum master: "Pode
@@ -120,12 +158,15 @@
     <select class="gc-campo" id="cr-cliente" name="cliente" onchange="this.form.submit()">
       <option value="">Todos</option>{% for c in opcoes_cliente %}<option value="{{ c }}"{% if c == cliente %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select>
+    {# o limite das atrasadas é de quem olha (Levi, 18/10/2026: "o supervisor decide, começa com 30 dias mas pode alterar"),
+       guardado no navegador dele; mora no Filtros desde 25/12/2026 (era um formulário dentro do cartão da Manutenção) #}
+    {% if modo == 'geral' %}<label class="gc-rotulo" for="cr-gr-limite">Focar tarefa atrasada há mais de (dias)</label>
+    <input class="gc-campo" id="cr-gr-limite" type="number" name="limite" min="{{ limites_atrasada[0] }}" max="{{ limites_atrasada[2] }}" value="{{ limite }}" data-fs-campo data-padrao="{{ limites_atrasada[1] }}">{% endif %}
     <input class="gc-campo" type="search" name="q" value="{{ q }}" placeholder="usina, cidade ou equipe" aria-label="Buscar">
     {% if request.args.get('modo') %}<input type="hidden" name="modo" value="{{ request.args.get('modo') }}">{% endif %}
     {% if equipe %}<input type="hidden" name="equipe" value="{{ equipe }}">{% endif %}
     {% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
     {% if bloco_ordem %}<input type="hidden" name="bloco" value="{{ bloco_ordem }}">{% endif %}
-    {% if ver == 'mapa' %}<input type="hidden" name="ver" value="mapa">{% endif %}
     {# o relatório do Painel em PDF (Levi, 29/10/2026: "ao extremo lado direto da mesma linha dos filtros deve ter um botão
        de exportar relatório (...) um resumo no início e depois aprofunda"), com os filtros da tela
        (nexus/campo/painel_relatorio.py). O botão abre a escolha dos temas na janela (30/10/2026: "a pessoa possa marcar o
@@ -141,23 +182,28 @@
        o "Painel" de quem olha todos vai ao Painel de todos, e a "Visão em tabela" à Visão geral. A "Minha equipe" (a dele)
        ou "Equipe" (a de outro) só existe com UM responsável escolhido #}
     <div class="pn-acoes">
-      {% if modo == 'cartoes' %}
-      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>
-      <a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel='*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
-      {% else %}
       {# o caminho de volta à tabela comparativa (30/11/2026, revisão: "nenhuma entrada de hoje se perde"): com "Todos" no filtro o
          `modo` escondido mantém o Painel ou a Visão geral de todos, e a tabela só abria pelo menu. O responsável logado nunca a vê (12/10/2026) #}
-      {% if not responsavel_logado and not responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='cartoes', responsavel='*', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-users" aria-hidden="true"></i> Por responsável</a>{% endif %}
-      {% if modo == 'painel' %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel=responsavel or '*', filtro=None, bloco=None, ver=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
-      {% else %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', equipe=None, filtro=None, bloco=None, ver=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>{% endif %}
+      {% if not responsavel_logado and not responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='cartoes', responsavel='*', equipe=None, filtro=None, bloco=None) }}"><i class="ph ph-users" aria-hidden="true"></i> Por responsável</a>{% endif %}
+      {% if modo == 'painel' %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='geral', responsavel=responsavel or '*', filtro=None, bloco=None) }}"><i class="ph ph-table" aria-hidden="true"></i> Visão em tabela</a>
+      {% else %}<a class="gc-btn gc-btn--contorno" href="{{ url(modo='painel', equipe=None, filtro=None, bloco=None) }}"><i class="ph ph-squares-four" aria-hidden="true"></i> Painel</a>{% endif %}
       {% if responsavel and responsavel != sem_responsavel %}<a class="gc-btn gc-btn--contorno" href="{{ url_for('torre_campo.responsaveis_equipe', responsavel=responsavel) }}"><i class="ph ph-users-three" aria-hidden="true"></i> {{ 'Minha equipe' if responsavel == responsavel_logado else 'Equipe' }}</a>{% endif %}
     {% if modo == 'painel' and painel and insights_ia %}<a class="gc-btn gc-btn--contorno pn-dossie" data-pn-dossie aria-disabled="true" title="Clique numa usina para baixar o dossiê dela"><i class="ph ph-file-text" aria-hidden="true"></i> Baixar dossiê</a>{% endif %}
     {% if modo == 'painel' and painel %}<button type="button" class="gc-btn gc-btn--contorno pn-exportar" data-pn-rel aria-haspopup="dialog" title="Escolher os temas e baixar o relatório do Painel em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Exportar relatório</button>{% endif %}
-      {% endif %}
     </div>
   </form>
   {# o filtro suspenso (10/11/2026, Levi: "a estrutura de filtros usando como referência os filtros de histórico de OS, um filtro suspenso e simples"): o campo-filtros.js monta o botão Filtros, o painel com o Aplicar e as etiquetas com as listas deste formulário #}
   <script src="{{ url_for('static', filename='campo-filtros.js') }}"></script>
+  {% if modo == 'geral' %}
+  {# o que mais recorta a lista (o número clicado, a ordem pela área, a equipe), na mesma linha das etiquetas dos filtros #}
+  {% if fg or bloco_ordem or equipe %}<div class="cr-gr-estado">
+    {% if fg %}<a class="rd-etiqueta" href="{{ url(filtro=None, bloco=None) }}" title="Tirar este filtro">{{ nome_bloco[fg[0]] }}: <b>{{ fg[1] }}</b><span class="rd-x" aria-hidden="true">×</span></a>
+    {% elif bloco_ordem %}<a class="rd-etiqueta" href="{{ url(bloco=None) }}" title="Voltar à ordem geral">Ordenado por: <b>{{ nome_bloco[bloco_ordem] }}</b><span class="rd-x" aria-hidden="true">×</span></a>{% endif %}
+    {% if equipe %}<a class="rd-etiqueta" href="{{ url(equipe=None) }}" title="As usinas de todas as equipes">Equipe: <b>{{ equipe }}</b><span class="rd-x" aria-hidden="true">×</span></a>{% endif %}
+  </div>{% endif %}
+  </div>
+  {% endif %}
+  {% endif %}
 
   {# o Nexus IA Insights das usinas do responsável, entre os filtros e os KPIs (29/11/2026, Levi: "Quero trazer esse
      Nexus IA Insights de Usinas > Prontuário usinas para Usinas 360° · Visão do responsável [...] uma não anula a outra,
@@ -176,23 +222,11 @@
     </div>
     <div class="pn-ia-alvo" data-pn-ia-alvo></div>
     <template id="pn-ia-modelo">
-      <section class="pu-parecer pu-parecer--neutro pu-diag pn-ia-usina" data-pu-diag-aberto>
-        <div class="pu-diag-linha">
-          <span class="pu-par-selo"><i class="pu-ponto pu-ponto--neutro" aria-hidden="true"></i><span data-pu-diag-selo>Nexus IA Insights</span></span>
-          <a class="pn-ia-nome" target="_blank" rel="noopener"></a>
-          {# o dia a dia da meta da usina (29/11/2026, Levi: "A parte do dia a dia não deve ficar aparecendo nas usinas
-             ordenadas pela performance [...] para ver o dia a dia a pessoa tem que clicar"): aqui, no Insights dela #}
-          <button type="button" class="pn-pront cr-abre" data-pn-ia-meta>Dia a dia da meta</button>
-          <p class="pu-par-t" data-pu-diag-frase>Carregando o diagnóstico de hoje…</p>
-          <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
-        </div>
-        <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
-        <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
-      </section>
+      {# o mesmo pedaço do prontuário, vazio: o script põe a usina clicada (25/12/2026) #}
+      {% with x=none, p=none, no_painel=True %}{% include "comando/_topo.html" %}{% endwith %}
     </template>
   </section>
   <script src="{{ url_for('static', filename='comando/diag-ia.js') }}"></script>
-  <script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
   <script>
   (function () {
     var alvo = document.querySelector('[data-pn-ia-alvo]'), linha = document.querySelector('.pn-ia');
@@ -203,31 +237,29 @@
     function carregar(bt) {
       var id = bt.getAttribute('data-pn-ia-usina'), nome = bt.getAttribute('data-pn-ia-nome');
       document.querySelectorAll('[data-pn-ia-usina]').forEach(function (b) { b.setAttribute('aria-pressed', String(b === bt)); });
-      var el = modelo.content.firstElementChild.cloneNode(true);
+      var topo = modelo.content.firstElementChild.cloneNode(true), el = topo.querySelector('.pt-ia');
       el.setAttribute('data-pu-diag', nexusRota('/t/campo/usinas/' + id + '/ia/diagnostico'));
       el.setAttribute('data-pu-diag-usina', id);
       el.setAttribute('data-pu-diag-nome', nome);
-      var meta = el.querySelector('[data-pn-ia-meta]');
+      var meta = topo.querySelector('[data-pn-ia-meta]');
       meta.setAttribute('data-cr-painel', nexusRota('/t/campo/responsaveis/usina/' + id + '/meta'));
       meta.title = nome + ': ver o dia a dia da meta';
-      var a = el.querySelector('.pn-ia-nome');
+      var a = topo.querySelector('.pn-ia-nome');
       a.href = nexusRota('/t/campo/usinas/' + id); a.textContent = nome;
       alvo.innerHTML = '';
-      alvo.appendChild(el);
+      alvo.appendChild(topo);
       NexusDiag.ligar(el, {fora: true, cardOs: true});
-      // a conversa com a IA sobre a usina, embaixo do Insights (29/11/2026, Levi: "senti falta do chat, de eu conseguir
-      // perguntar para IA coisas específicas ali da usina"): o mesmo pedaço do prontuário, com o comando/ia.js
-      var chat = document.createElement('div');
-      chat.className = 'pu-ia pn-ia-chat';
-      alvo.appendChild(chat);
-      fetch(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1', {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
-        .then(function (r) { return r.ok ? r.text() : ''; })
-        .then(function (h) { chat.innerHTML = h; })
-        .catch(function () { /* fica sem a conversa; o Insights vale */ });
-      // o dossiê da usina já pedido por trás (29/11/2026, Levi: "Tá dizendo aí que a IA demorou 4 segundos para
-      // responder, só que na verdade demorou uns 40"): a pergunta monta o mesmo dossiê, e com as fontes frias isso leva
-      // de 4 a 24 s; pedido no clique, fica pronto enquanto ele lê o Insights
-      fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'}).catch(function () { /* só aquece */ });
+      // a coluna da usina, a frase calculada e os ofensores, o mesmo alto do prontuário (25/12/2026, Levi: "tem que aparecer no mesmo estilo
+      // também"). O pedido monta o dossiê junto (29/11/2026, Levi: "Tá dizendo aí que a IA demorou 4 segundos para responder,
+      // só que na verdade demorou uns 40": com as fontes frias, montar leva de 4 a 24 s): fica pronto para a pergunta ao
+      // robô enquanto ele lê
+      fetch(nexusRota('/t/campo/usinas/' + id + '/ia/insights'), {credentials: 'same-origin', headers: {'Accept': 'text/html'}})
+        .then(function (r) { return r.ok && !(r.redirected && /\/entrar/.test(r.url)) ? r.text() : ''; })
+        .then(function (h) { if (h) NexusDiag.completar(el, h); })
+        .catch(function () { /* fica sem os ofensores; o que fazer vale */ });
+      // a conversa com a IA sobre a usina é o robô do canto, como no prontuário (25/12/2026, Levi: "até o pergunte para IA
+      // também tem que estar do mesmo jeito"; antes, uma caixa embaixo do Insights)
+      if (window.NexusRobo) NexusRobo.usina(nexusRota('/t/campo/usinas/' + id + '/ia') + '?parcial=1&chat=1', nome);
       var dos = document.querySelector('[data-pn-dossie]');
       if (dos) {
         dos.href = nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?baixar=1';
@@ -242,7 +274,7 @@
     });
     // o card da OS abre aqui mesmo (o mesmo do prontuário, oscreator/card_os_abrir.html)
     document.addEventListener('click', function (ev) {
-      var b = ev.target.closest('.pn-ia [data-pu-os]');
+      var b = ev.target.closest('.pn-ia [data-pu-os], .cia [data-pu-os]');
       if (!b || !window.NexusOsCard) return;
       ev.preventDefault();
       NexusOsCard.abrirFolio(b.getAttribute('data-pu-os'), {folio: b.getAttribute('data-pu-os'), status: ''});
@@ -272,18 +304,7 @@
       <span class="pn-kpi-txt"><small>OSs em verificação</small><span><b data-pn-verif-num>…</b> esperando concluir</span></span>
       <i class="ph ph-caret-right pn-kpi-seta" aria-hidden="true"></i></button>
   {% endif %}
-  {# a Parada agora numa linha (12/11/2026, a revisão de desenho: eram as paradas em texto corrido num bloco vermelho,
-     6 nas abas e todas no Painel): o total, a mais antiga e o "ver as N", que abre a lista INTEIRA ali mesmo (a regra do
-     Painel segue valendo, Levi, 28/10/2026: "não podemos deixar nada de fora") #}
-  {% if faixa %}{% set n_par = faixa|length %}{% set u0, p0 = faixa[0] %}
-  <details class="cr-parada">
-    <summary><b>{{ n_par }}</b> <span>parada{{ 's' if n_par != 1 }} agora</span>
-      {% if n_par == 1 %}<span><strong>{{ u0.usina }} · {{ p0.escopo }}</strong> · OS {{ p0.os }} · desde {{ p0.inicio }}</span>
-      {% else %}<span>a mais antiga: <strong>{{ u0.usina }} · {{ p0.escopo }}</strong>, desde {{ p0.inicio }}</span>
-      <span class="cr-parada-ver">ver as {{ n_par }}</span>{% endif %}</summary>
-    {% if n_par > 1 %}<ul class="cr-parada-lista">{% for u, p in faixa %}<li><b>{{ u.usina }}</b> · {{ p.escopo }} · OS {{ p.os }} · desde {{ p.inicio }}</li>{% endfor %}</ul>{% endif %}
-  </details>
-  {% endif %}
+  {% if modo not in ('cartoes', 'geral') %}{{ paradas_agora() }}{% endif %}
   {% if modo == 'painel' and painel %}</div>{% endif %}
 
   {% if modo == 'painel' and painel %}
@@ -441,205 +462,99 @@
       <div class="pn-rel-pe"><button type="submit" class="gc-btn gc-btn--primario"><i class="ph ph-file-pdf" aria-hidden="true"></i> Baixar PDF</button></div>
     </form>
   </template>
-  {% elif modo == 'cartoes' %}
-  {# o quadro comparativo (12/11/2026, a revisão de desenho; Levi, vendo a prévia: "Segue pai"). Até aqui era um cartão
-     por Responsável O&M com os três blocos, 20 números do mesmo peso e a legenda das cores em cada bloco. Agora uma
-     linha por pessoa: o "Focar primeiro" (o `pior`, a resposta da pergunta da tela) ao lado do nome; cada frente com a
-     barra da triagem (quantas usinas em cada nível, o número dentro) e UM número (a meta do mês, as rondas pendentes,
-     as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só o que a régua de sempre já pintava de
-     crítico (a disponibilidade crítica, a PT parada de hoje, o extintor vencido). O resto dos números (abaixo da meta,
-     chamados, tarefas pausadas, semana passada) fica nas usinas da pessoa, que a linha abre #}
-  {% macro frente(t, valor, cls, fora) %}{% set tot = t.critico + t.atencao + t.ok %}
-        <div class="cr-qf">
-          <div class="cr-qbar" role="img" aria-label="{{ t.critico }} para focar, {{ t.atencao }} para acompanhar e {{ t.ok }} em dia" title="{{ t.critico }} para focar, {{ t.atencao }} para acompanhar e {{ t.ok }} em dia">{% for k, n in (('c', t.critico), ('a', t.atencao), ('o', t.ok)) if n %}<span class="{{ k }}" style="flex: {{ n }}">{{ n if n * 10 >= tot else '' }}</span>{% endfor %}</div>
-          <b class="cr-qnum {{ cls }}">{{ valor }}</b>
-          {% if fora %}<div class="cr-qfora">{% for f in fora %}<span>{{ f }}</span>{% endfor %}</div>{% endif %}
-        </div>{% endmacro %}
-  {% if cartoes %}
-  <p class="cr-quadro-leg"><span><i class="c"></i>focar</span><span><i class="a"></i>acompanhar</span><span><i class="o"></i>em dia</span></p>
-  <table class="cr-quadro">
-    <colgroup><col class="q1"><col class="q2"><col><col><col><col class="q6"></colgroup>
-    <thead><tr><th scope="col">Responsável</th><th scope="col">Focar primeiro</th>
-      <th scope="col">Performance<small>meta do mês</small></th><th scope="col">Acompanhamento<small>rondas pendentes</small></th>
-      <th scope="col">Manutenção<small>tarefas atrasadas</small></th><th scope="col" aria-hidden="true"></th></tr></thead>
-    <tbody>
-    {% for c in cartoes %}
-    {% set fora_perf = ['disponibilidade ' ~ pct(c.disp, 1)] if c_disp(c.disp) == 'cn-t-critico' else [] %}
-    {% set fora_acomp = ([c.paradas ~ ' PT parada' ~ ('s' if c.paradas != 1 else '') ~ ', ' ~ c.agora ~ ' hoje'] if c.agora else [])
-                        + ([c.ext_vencidos ~ (' extintores vencidos' if c.ext_vencidos != 1 else ' extintor vencido')] if c.ext_vencidos else []) %}
-    <tr class="cr-qlin{% if c.responsavel == sem_responsavel %} cr-qlin--sem{% endif %}">
-      <th scope="row"><a class="cr-qquem" href="{{ url(responsavel=c.responsavel, modo=None, filtro=None, bloco=None) }}">{{ c.responsavel }}</a>
-        <small>{{ c.usinas }} usina{{ 's' if c.usinas != 1 }}{{ ' sem responsável no cadastro' if c.responsavel == sem_responsavel }}</small></th>
-      <td class="cr-qfoco" data-rot="Focar primeiro">{{ c.pior|join(', ') if c.pior else '—' }}</td>
-      <td data-rot="Performance · meta do mês">{{ frente(c.perf, pct(c.meta_pct, 1), c_meta(c.meta_pct), fora_perf) }}</td>
-      <td data-rot="Acompanhamento · rondas pendentes">{{ frente(c.acomp, c.rondas, '', fora_acomp) }}</td>
-      <td data-rot="Manutenção · tarefas atrasadas">{{ frente(c.manut, c.atrasadas, '', []) }}</td>
-      <td class="cr-qir" aria-hidden="true"><i class="ph ph-caret-right"></i></td>
-    </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="mudo">Nenhum responsável com esses filtros.</p>
-  {% endif %}
   {% elif modo == 'geral' %}
-  {# a Visão geral (18/10/2026, Levi: "uma visão onde unifica todas as usinas"; no mesmo dia, no lugar de Onde focar: "A
-     IDEIA É QUE A VISÃO GERAL SEJA UMA MELHORIA DO ONDE FOCAR, ENTÃO PODE TIRAR O ONDE FOCAR"). Os três blocos em cima,
-     na ordem Performance, Manutenção e Acompanhamento, com os números do resumo (`soma`), e as usinas do filtro numa
-     lista só. O clique no bloco (o cartão inteiro: "deve ser possível clicar no bloco (...) inteiro, e não só no
-     título") ordena a lista pela régua do bloco e destaca as colunas dele numa faixa verde (`bloco`; "AO CLICAR NO BLOCO
-     EM VISÃO GERAL DESTAQUE AS COLUNAS DAQUELE BLOCO E ORDENE DE ACORDO COM AQUELE BLOCO"); o "pedem atenção", o nível e
-     cada número, por cima do link do bloco, filtram (`filtro`; FILTROS_GERAL em nexus/campo/responsaveis.py, a condição
-     de cada número do resumo: "funcionará como filtro os KPIs do bloco") e destacam o bloco deles. Número zero não é
-     link #}
-  {% set fg = filtros_geral.get(filtro) if filtro else none %}
-  {% set nome_bloco = {'perf': 'Performance', 'acomp': 'Acompanhamento', 'manut': 'Manutenção'} %}
-  {% macro kpi(chave, rot, valor, cls, sub) %}{% set n = contagem_geral.get(chave, 0) if chave else 0 %}{% if n %}<a class="cr-gr-kpi{% if filtro == chave %} cr-gr-sel{% endif %}" href="{{ url(filtro=None if filtro == chave else chave, bloco=None) }}" title="Ver {{ 'a usina' if n == 1 else 'as ' ~ n ~ ' usinas' }}">{% else %}<div class="cr-gr-kpi">{% endif %}<span class="r">{{ rot }}</span><b class="{{ cls }}">{{ valor }}</b><small>{{ sub }}</small>{% if n %}</a>{% else %}</div>{% endif %}{% endmacro %}
-  {% macro chip(chave, n, cls, rot) %}{% if n %}<a class="cr-gr-chip{% if filtro == chave %} cr-gr-sel{% endif %}" href="{{ url(filtro=None if filtro == chave else chave, bloco=None) }}"><b class="{{ cls }}">{{ n }}</b> {{ rot }}</a>{% else %}<span class="cr-gr-chip"><b class="{{ cls }}">0</b> {{ rot }}</span>{% endif %}{% endmacro %}
+  {# a Visão em tabela (18/10/2026, Levi: "uma visão onde unifica todas as usinas"), no desenho de 25/12/2026: cada área é
+     um bloco separado, como na tabela de todos os responsáveis ("divide certinho performance, manutenção, acompanhamento
+     [...] Dividido bonitinho"), e o número do grupo mora no alto da coluna dele. Os três cartões de KPI em cima da lista
+     saíram ("eles precisam ser tão grandes assim?"), com o mapa, o checklist e a frase de instrução.
+     Os cliques são os de sempre: o número filtra (`filtro`; FILTROS_GERAL em nexus/campo/responsaveis.py), o nome da área
+     ordena a lista pela régua dela e destaca o bloco (`bloco`), e o "focar"/"acompanhar" filtram pelo nível. Número zero
+     não é link #}
+  {% set colunas = {'perf': (('meta', 'Meta'), ('pr', 'PR / prev.'), ('disp', 'Disp.')),
+                    'manut': (('os', 'OS abertas'), ('atrasadas', 'Atrasadas'), ('paradas', 'Pausadas'), ('semana', 'Semana passada')),
+                    'acomp': (('ronda', 'Ronda'), ('limpeza', 'Limpeza'), ('pt', 'PT'), ('chamados', 'Chamados'), ('extintores', 'Extintores'))} %}
+  {% macro usinas_de(n) %}Ver {{ 'a usina' if n == 1 else 'as ' ~ n ~ ' usinas' }}{% endmacro %}
+  {% macro kpi(chave, rot, valor, sub, dica, cls='') %}{% set n = contagem_geral.get(chave, 0) %}{% if n %}<a class="cr-gr-kpi{% if filtro == chave %} cr-gr-sel{% endif %}" href="{{ url(filtro=None if filtro == chave else chave, bloco=None) }}"{% if filtro == chave %} aria-current="true"{% endif %} title="{{ dica }}. {{ usinas_de(n) }}">{% else %}<div class="cr-gr-kpi" title="{{ dica }}">{% endif %}<span class="r">{{ rot }}</span><b{% if cls and cls != 'cn-t-ok' %} class="{{ cls }}"{% endif %}>{{ valor }}</b><small>{{ sub }}</small>{% if n %}</a>{% else %}</div>{% endif %}{% endmacro %}
+  {% macro chip(chave, n, tom, rot) %}{% if n %}<a class="cr-gr-chip{% if filtro == chave %} cr-gr-sel{% endif %}" href="{{ url(filtro=None if filtro == chave else chave, bloco=None) }}" title="{{ usinas_de(n) }}"><i class="cr-gr-nv cr-gr-nv--{{ tom }}" aria-hidden="true"></i>{{ n }} {{ rot }}</a>{% endif %}{% endmacro %}
   <div class="cr-gr">
-  <div class="cn-faixa-equipe">
-    <b>{{ responsavel or 'Todos os responsáveis' }}</b>
-    <span>{{ resumo.usinas }} usina{{ 's' if resumo.usinas != 1 }} mobilizada{{ 's' if resumo.usinas != 1 }}{% if cliente or q or equipe %}, com os filtros{% endif %}</span>
-    {% if responsavel %}<a class="cn-filtro-ativo" href="{{ url(responsavel='*', modo='geral') }}" title="As usinas de todos os responsáveis">Todos os responsáveis <span aria-hidden="true">×</span></a>{% endif %}
-    {% if equipe %}<a class="cn-filtro-ativo" href="{{ url(equipe=None) }}" title="As usinas de todas as equipes">Equipe {{ equipe }} <span aria-hidden="true">×</span></a>{% endif %}
-  </div>
-  <div class="cr-gr-blocos">
-    {% for b, nome, txt, bl in blocos_geral %}{% set t = bl.tri %}{% set atn = t.critico + t.atencao %}{% set so_ordem = bloco_ordem == b %}
-    <section class="cr-gr-bloco{% if bloco_sel == b %} cr-gr-bloco--sel{% endif %}" id="cr-gr-{{ b }}" aria-labelledby="cr-gr-tit-{{ b }}">
-      <header class="cr-gr-cab">
-        <h2 id="cr-gr-tit-{{ b }}"><a class="cr-gr-tit" href="{{ url(bloco=None if so_ordem else b, filtro=None) }}" title="{{ 'Voltar à ordem geral' if so_ordem else 'Ordenar as usinas por ' ~ nome }}"{% if bloco_sel == b %} aria-current="true"{% endif %}><i class="ph ph-{{ icone[b] }}" aria-hidden="true"></i>{{ nome }}</a></h2>
-        {% if atn %}<a class="cr-gr-atn{% if filtro == b %} cr-gr-sel{% endif %}" href="{{ url(filtro=None if filtro == b else b, bloco=None) }}" title="Ver as usinas para focar ou acompanhar em {{ nome }}">{{ atn }} pede{{ 'm' if atn != 1 }} atenção</a>{% else %}<span class="cr-gr-atn">tudo em dia</span>{% endif %}
-      </header>
-      <div class="cr-gr-kpis">
-        {% if b == 'perf' %}
-        {{ kpi('perf.abaixo_meta', 'Meta do mês', pct(resumo.meta_pct, 1), c_meta(resumo.meta_pct), 'produção ÷ meta do grupo') }}
-        {{ kpi('perf.abaixo_meta', 'Abaixo da meta', resumo.abaixo_meta, 'cn-t-alerta' if resumo.abaixo_meta else '', 'usinas com menos de 97%') }}
-        {{ kpi('perf.pr_abaixo', 'PR abaixo', resumo.pr_abaixo, 'cn-t-alerta' if resumo.pr_abaixo else '', 'usinas abaixo do previsto') }}
-        {{ kpi('perf.disp', 'Disponibilidade', pct(resumo.disp, 1), c_disp(resumo.disp), 'média do mês, pela potência') }}
-        {% elif b == 'manut' %}
-        {{ kpi('manut.os', 'OS abertas', resumo.os_abertas, '', 'em processo e em verificação') }}
-        {{ kpi('manut.atrasadas', 'Tarefas atrasadas', resumo.atrasadas, 'cn-t-alerta' if resumo.atrasadas else '', 'programadas há mais de 10 dias') }}
-        {{ kpi('manut.paradas', 'Tarefas pausadas', resumo.tarefas_paradas, 'cn-t-alerta' if resumo.tarefas_paradas else '', 'fora da programação') }}
-        {{ kpi('manut.semana', 'Semana passada', pct(resumo.semana_pct, 0), '', 'do plano feito (meta de 85%)') }}
-        {% else %}
-        {{ kpi('acomp.rondas', 'Rondas pendentes', resumo.rondas, 'cn-t-alerta' if resumo.rondas else '', 'nunca, 7 dias ou mais, ou a longa') }}
-        {{ kpi('acomp.pts', 'PT esperando', resumo.pts, 'cn-t-critico' if resumo.agora else '', resumo.agora ~ ' parada' ~ ('s' if resumo.agora != 1 else '') ~ ' hoje') }}
-        {{ kpi('acomp.chamados', 'Chamados', resumo.chamados, '', 'em aberto com o fabricante') }}
-        {{ kpi('acomp.ext', 'Extintores', resumo.ext_vencidos, 'cn-t-critico' if resumo.ext_vencidos else '', 'vencidos (recarga ou hidrostático)') }}
-        {% endif %}
-      </div>
-      {{ triagem(t) }}
-      <div class="cr-gr-tri">{{ chip(b ~ '.critico', t.critico, 'cn-t-critico', 'focar') }}{{ chip(b ~ '.atencao', t.atencao, 'cn-t-alerta', 'acompanhar') }}<span class="cr-gr-chip"><b class="cn-t-ok">{{ t.ok }}</b> em dia</span></div>
-      {% if b == 'manut' %}
-      {# o limite das atrasadas é de quem olha (Levi, 18/10/2026: "o supervisor decide, começa com 30 dias mas pode
-         alterar"), guardado no navegador dele; os filtros da tela vão junto #}
-      <form class="cr-limite cr-gr-limite" method="get">
-        {% for k, v in request.args.items() if k != 'limite' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
-        <label for="cr-gr-limite">Focar atrasada há mais de</label>
-        <input class="gc-campo" id="cr-gr-limite" type="number" name="limite" min="10" max="365" value="{{ limite }}">
-        <span>dias</span>
-        <button class="gc-btn gc-btn--contorno" type="submit">Aplicar</button>
-      </form>
-      {% endif %}
-    </section>
-    {% endfor %}
-  </div>
-  {# os Insights das usinas desta visão (11/12/2026, Levi: "Faça uma visão na tela início e na parte de visão geral, para
-     os supervisores aparecer isso"): o mesmo bloco do Início, recortado pelas usinas e filtros da Visão geral, depois dos
-     KPIs. Com "Todos" acima de `TETO_USINAS_TODOS` usinas, a linha pede o responsável (o bloco de todas pesaria) #}
-  {% if insights_geral %}{% from "_insights_supervisor.html" import insights_supervisor, isv_recursos %}
-  {{ isv_recursos() }}
-  {{ insights_supervisor(insights_geral, titulo="Nexus IA Insights de hoje nestas usinas") }}
-  {% elif insights_pesado %}
-  <p class="mudo">Escolha um responsável para ver os Insights de hoje das usinas dele.</p>
-  {% endif %}
-  <div class="cr-gr-estado">
-    <div class="cn-seg cr-gr-ver" aria-label="Ver as usinas"><a href="{{ url(ver=None, usina=None) }}"{% if ver != 'mapa' %} aria-current="page"{% endif %}>Lista</a><a href="{{ url(ver='mapa') }}"{% if ver == 'mapa' %} aria-current="page"{% endif %}>Mapa</a></div>
-    <b>{{ lista_geral|length }} de {{ usinas|length }} usina{{ 's' if usinas|length != 1 }}</b>
-    {% if fg %}<span class="cr-gr-filtro">{{ nome_bloco[fg[0]] }} · {{ fg[1] }}<a class="cr-gr-limpar" href="{{ url(filtro=None, bloco=None) }}" title="Tirar o filtro" aria-label="Tirar o filtro">×</a></span>
-    {% elif bloco_ordem %}<span class="cr-gr-filtro">Ordenado por {{ nome_bloco[bloco_ordem] }}<a class="cr-gr-limpar" href="{{ url(bloco=None) }}" title="Voltar à ordem geral" aria-label="Voltar à ordem geral">×</a></span>
-    {% else %}<span class="mudo">Clique num bloco para ordenar as usinas por ele; num número dele, para ver só as usinas que o número conta.</span>{% endif %}
-  </div>
-  {# as colunas na ordem do Levi (18/10/2026): Performance (Meta, PR / prev., Disp.), Manutenção (OS abertas, Atrasadas,
-     Pausadas, Semana passada) e Acompanhamento (Ronda, Limpeza, PT, Chamados, Extintores); o resto fica no detalhe #}
-  {% set cols = (('perf', 'meta', 'Meta'), ('perf', 'pr', 'PR / prev.'), ('perf', 'disp', 'Disp.'),
-                 ('manut', 'os', 'OS abertas'), ('manut', 'atrasadas', 'Atrasadas'), ('manut', 'paradas', 'Pausadas'),
-                 ('manut', 'semana', 'Semana passada'), ('acomp', 'ronda', 'Ronda'), ('acomp', 'limpeza', 'Limpeza'),
-                 ('acomp', 'pt', 'PT'), ('acomp', 'chamados', 'Chamados'), ('acomp', 'extintores', 'Extintores')) %}
-  {% if ver == 'mapa' %}
-  {# o mapa das usinas (18/10/2026): o desenho vem pronto do servidor, na projeção do Mapa de risco e com o contorno dos
-     estados do IBGE; a coordenada nunca vira texto. O ponto leva ao resumo da usina ao lado (`usina=`) #}
-  <div class="cr-mapa">
-    <div class="cr-mapa-quadro">
-      {% if mapa and mapa.viewbox %}
-      <svg class="cr-mapa-svg" viewBox="{{ mapa.viewbox }}" role="img" aria-label="As usinas do filtro no mapa">
-        <g class="cr-mapa-ufs">{% for f in mapa.ufs %}<path d="{{ f.d }}"/>{% endfor %}</g>
-        <g class="cr-mapa-siglas" aria-hidden="true">{% for f in mapa.ufs if f.x %}<text x="{{ f.x }}" y="{{ f.y }}">{{ f.sigla }}</text>{% endfor %}</g>
-        <g class="cr-mapa-pontos">{% for p in mapa.pontos %}<a href="{{ url(ver='mapa', usina=p.usina_id) }}"><circle class="cr-mapa-p cr-mapa-p--{{ cor[p.nivel] }}{% if usina_sel and usina_sel.usina_id == p.usina_id %} cr-mapa-p--sel{% endif %}" cx="{{ p.x }}" cy="{{ p.y }}" r="7"><title>{{ p.usina }}</title></circle></a>{% endfor %}</g>
-      </svg>
-      {% elif erro_mapa %}
-      <p class="mudo cr-vazio">O mapa precisa do cadastro desta máquina ({{ erro_mapa }}); a lista continua valendo.</p>
-      {% else %}
-      <p class="mudo cr-vazio">Nenhuma usina do filtro tem coordenada no cadastro.</p>
-      {% endif %}
-    </div>
-    <aside class="cr-mapa-lado">
-      {% if usina_sel %}{% set u = usina_sel %}
-      <h3>{{ u.usina }}</h3>
-      <p class="mudo">{{ u.cliente or '—' }} · {{ u.equipe or '—' }}{% if not responsavel %} · {{ u.responsavel or sem_responsavel }}{% endif %}</p>
-      {% for b, nome, txt, bl in blocos_geral %}
-      <div class="cr-mapa-bloco"><h4><i class="cr-mapa-nv cr-mapa-nv--{{ cor[u[b].nivel] }}" aria-hidden="true"></i>{{ nome }}</h4>
-        {% for a in u[b].alertas %}<p class="cn-t-{{ cor[a.nivel] }}">{{ a.titulo }}</p>{% else %}<p class="mudo">{{ u[b].bem[0] if u[b].bem else 'sem alerta' }}</p>{% endfor %}
-      </div>
+  {# `data-bloco`: o destaque na área que ordena a lista (campo.css, "o bloco destacado"); o número que filtra já se marca
+     sozinho, no alto da coluna dele #}
+  <div class="cr-gr-lista"{% if bloco_ordem %} data-bloco="{{ bloco_ordem }}"{% endif %}>
+    <div class="cr-gr-g cr-gr-cabe">
+      <div class="cr-gr-b cr-gr-b--usina"><span class="r">Usina</span><b>{{ lista_geral|length }}</b><small>{% if lista_geral|length != usinas|length %}de {{ usinas|length }} {% endif %}usina{{ 's' if usinas|length != 1 }}</small></div>
+      {% for b, nome, txt, bl in blocos_geral %}{% set t = bl.tri %}{% set so_ordem = bloco_ordem == b %}
+      <section class="cr-gr-b cr-gr-b--{{ b }}" id="cr-gr-{{ b }}" aria-labelledby="cr-gr-tit-{{ b }}">
+        <header class="cr-gr-cab"><h2 id="cr-gr-tit-{{ b }}"><a class="cr-gr-tit" href="{{ url(bloco=None if so_ordem else b, filtro=None) }}" title="{{ 'Voltar à ordem geral' if so_ordem else 'Ordenar as usinas por ' ~ nome }}"{% if bloco_sel == b %} aria-current="true"{% endif %}>{{ nome }}</a></h2>
+          <span class="cr-gr-tri">{{ chip(b ~ '.critico', t.critico, 'critico', 'focar') }}{{ chip(b ~ '.atencao', t.atencao, 'alerta', 'acompanhar') }}
+          {# a PT de usina que a lista não tem (22/12/2026): o número a conta, o filtro não a acha; a janela mostra todas #}
+          {% if b == 'acomp' and pts_geral %}<button type="button" class="cr-gr-chip" data-pn-pts aria-haspopup="dialog" title="PT de usina que não está na lista. Ver todas as que esperam o De acordo"><b>{{ pts_fora|length }}</b> PT fora da lista</button>
+          <template id="pn-pts-lista">{{ lista_pts(pts_geral, responsavel or 'Todos os responsáveis') }}</template>{% endif %}</span></header>
+        <div class="cr-gr-kpis cr-gr-cols cr-gr-cols--{{ b }}">
+          {% if b == 'perf' %}
+          {{ kpi('perf.abaixo_meta', 'Meta', pct(resumo.meta_pct, 1), resumo.abaixo_meta ~ ' abaixo', 'Produção do mês ÷ meta do grupo; abaixo é a usina com menos de 97%', c_meta(resumo.meta_pct)) }}
+          {{ kpi('perf.pr_abaixo', 'PR / prev.', resumo.pr_abaixo, 'abaixo', 'Usinas com o PR abaixo do previsto') }}
+          {{ kpi('perf.disp', 'Disp.', pct(resumo.disp, 1), 'média', 'Disponibilidade média do mês, pela potência', c_disp(resumo.disp)) }}
+          {% elif b == 'manut' %}
+          {{ kpi('manut.os', 'OS abertas', resumo.os_abertas, 'OS', 'OS em processo e em verificação') }}
+          {{ kpi('manut.atrasadas', 'Atrasadas', resumo.atrasadas, 'tarefas', 'Tarefas programadas há mais de 10 dias') }}
+          {{ kpi('manut.paradas', 'Pausadas', resumo.tarefas_paradas, 'tarefas', 'Tarefas fora da programação, com o motivo') }}
+          {{ kpi('manut.semana', 'Semana', pct(resumo.semana_pct, 0), 'do plano', 'O que foi feito do plano da semana passada; a meta é 85%') }}
+          {% else %}
+          {{ kpi('acomp.rondas', 'Ronda', resumo.rondas, 'pendentes', 'Usinas sem ronda, com 7 dias ou mais, ou com a longa pendente') }}
+          <div class="cr-gr-kpi cr-gr-kpi--so"><span class="r">Limpeza</span></div>
+          {{ kpi('acomp.pts', 'PT', resumo.pts, resumo.agora ~ ' de hoje', 'PT esperando o De acordo') }}
+          {{ kpi('acomp.chamados', 'Chamados', resumo.chamados, 'abertos', 'Chamados em aberto com o fabricante') }}
+          {{ kpi('acomp.ext', 'Extintores', resumo.ext_vencidos, 'vencidos', 'Extintores com a recarga ou o teste hidrostático vencido') }}
+          {% endif %}
+        </div>
+      </section>
       {% endfor %}
-      <a class="cn-link" href="{{ url(ver=None, usina=None) }}#u-{{ u.usina_id }}">Ver na lista</a>
-      {% else %}
-      <p class="mudo">Clique numa usina para ver o resumo dela. A cor é o nível {{ 'do bloco ' ~ nome_bloco[bloco_sel] if bloco_sel else 'da usina (o pior dos três blocos)' }}:</p>
-      <p class="cr-mapa-leg"><span><i class="cr-mapa-nv cr-mapa-nv--critico"></i>focar</span><span><i class="cr-mapa-nv cr-mapa-nv--alerta"></i>acompanhar</span><span><i class="cr-mapa-nv cr-mapa-nv--ok"></i>em dia</span></p>
-      {% endif %}
-      {% if mapa and mapa.sem_coordenada %}<p class="mudo cr-mapa-sem">Sem coordenada no cadastro: {{ mapa.sem_coordenada|join(', ') }}.</p>{% endif %}
-    </aside>
-  </div>
-  {% else %}
-  {# `data-bloco`: a faixa verde nas colunas do bloco destacado (campo.css, "o bloco destacado") #}
-  <div class="cr-gr-lista"{% if bloco_sel %} data-bloco="{{ bloco_sel }}"{% endif %}>
-    <div class="cr-g cr-gr-grupos cr-gr-g"><span></span>{% for b in ('perf', 'manut', 'acomp') %}<span class="cr-gr-gp cr-gr-gp--{{ b }}{% if bloco_sel == b %} cr-gr-gp--sel{% endif %}">{{ nome_bloco[b] }}</span>{% endfor %}<span></span></div>
-    <div class="cr-cols cr-g cr-gr-g"><span>Usina</span>{% for b, k, rot in cols %}<span class="cr-col-{{ k }}{% if bloco_sel == b %} cr-gr-csel{% endif %}">{{ rot }}</span>{% endfor %}<span></span></div>
+    </div>
     {% for u in lista_geral %}{% set nv = u[bloco_sel].nivel if bloco_sel else u.nivel %}
     {# a cor da bolinha: o nível do bloco escolhido (a lista está na ordem dele); sem bloco, o nível da usina #}
     <details class="cr-gr-lin cr-lin cr-lin--{{ nv }}" id="u-{{ u.usina_id }}" data-perf="{{ u.perf.nivel }}" data-manut="{{ u.manut.nivel }}" data-acomp="{{ u.acomp.nivel }}">
-      <summary class="cr-g cr-gr-g">
+      <summary class="cr-gr-g">
         {# a etiqueta no nome, a de cada bloco (revisão de 18/10/2026: a usina parada saía sem ela, com a Manutenção em
            "—", e o supervisor a lia como em dia) #}
-        <span class="cr-u"><i class="cr-dot" aria-hidden="true"></i><span><b>{{ u.usina }}{% for b in ('perf', 'manut', 'acomp') %}{% set x = u[b] %}{% if x.tag %}{% if b == 'perf' %}<button type="button" class="cr-tag cr-tag--{{ x.tag[0] }} cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=u.usina_id, painel='ativos') }}" title="Ver os ativos falhando">{{ x.tag[1] }}</button>{% else %}<em class="cr-tag cr-tag--{{ x.tag[0] }}">{{ x.tag[1] }}</em>{% endif %}{% endif %}{% endfor %}{% if (u.manutencao or {}).get('zeladoria_vencida') %}<em class="cr-tag cr-tag--alerta">zeladoria vencida</em>{% endif %}</b><small>{{ u.cliente or '—' }} · {{ u.equipe or '—' }}{% if not responsavel %} · {{ u.responsavel or sem_responsavel }}{% endif %}</small></span></span>
+        <span class="cr-gr-b cr-gr-b--usina cr-u"><i class="cr-dot" aria-hidden="true"></i><span><b>{{ u.usina }}{% for b in ('perf', 'manut', 'acomp') %}{% set x = u[b] %}{% if x.tag %}{% if b == 'perf' %}<button type="button" class="cr-tag cr-tag--{{ x.tag[0] }} cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=u.usina_id, painel='ativos') }}" title="Ver os ativos falhando">{{ x.tag[1] }}</button>{% else %}<em class="cr-tag cr-tag--{{ x.tag[0] }}">{{ x.tag[1] }}</em>{% endif %}{% endif %}{% endfor %}{% if (u.manutencao or {}).get('zeladoria_vencida') %}<em class="cr-tag cr-tag--alerta">zeladoria vencida</em>{% endif %}</b><small>{{ u.cliente or '—' }} · {{ u.equipe or '—' }}{% if not responsavel %} · {{ u.responsavel or sem_responsavel }}{% endif %}</small></span><i class="ph ph-caret-down cr-seta" aria-hidden="true"></i></span>
         {# na Performance, o valor abre a janela do dia a dia (Levi, 12/10/2026: "precisamos mostrar para o supervisor de
            onde está vindo!"), como fazia o bloco de Onde focar #}
-        {% for b, k, rot in cols %}{% set v = u[b].valores[k] %}<span class="cr-col-{{ k }}{% if bloco_sel == b %} cr-gr-csel{% endif %}">{% if b == 'perf' %}<button type="button" class="cr-v cr-v--{{ v.cls }} cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=u.usina_id, painel=k) }}" title="{{ v.get('dica') or (rot ~ ': ver o dia a dia') }}">{{ v.txt }}{% if v.sub %} <small>{{ v.sub }}</small>{% endif %}</button>{% else %}<span class="cr-v cr-v--{{ v.cls }}"{% if v.get('dica') %} title="{{ v.dica }}"{% endif %}>{{ v.txt }}{% if v.sub %} <small>{{ v.sub }}</small>{% endif %}</span>{% endif %}</span>{% endfor %}
-        {# no celular e até 1366 px as colunas saem e ficam as três etiquetas, na cor do nível de cada bloco #}
+        {% for b, _n, _t, _bl in blocos_geral %}<span class="cr-gr-b cr-gr-b--{{ b }} cr-gr-cols cr-gr-cols--{{ b }}">{% for k, rot in colunas[b] %}{% set v = u[b].valores[k] %}<span class="cr-col-{{ k }}">{% if b == 'perf' %}<button type="button" class="cr-v cr-v--{{ v.cls }} cr-abre" data-cr-painel="{{ url_for('torre_campo.responsaveis_painel', usina_id=u.usina_id, painel=k) }}" title="{{ v.get('dica') or (rot ~ ': ver o dia a dia') }}">{{ v.txt }}{% if v.sub %} <small>{{ v.sub }}</small>{% endif %}</button>{% else %}<span class="cr-v cr-v--{{ v.cls }}"{% if v.get('dica') %} title="{{ v.dica }}"{% endif %}>{{ v.txt }}{% if v.sub %} <small>{{ v.sub }}</small>{% endif %}</span>{% endif %}</span>{% endfor %}</span>{% endfor %}
+        {# até 1180 px as colunas saem e ficam as três etiquetas, na cor do nível de cada bloco #}
         <span class="cr-gr-pills">{% for b, letra in (('perf', 'P'), ('manut', 'M'), ('acomp', 'A')) %}{% set al = u[b].alertas %}<span class="cr-tag cr-tag--{{ cor[u[b].nivel] }} cr-gr-pill{% if bloco_sel == b %} cr-gr-pill--sel{% endif %}" title="{{ nome_bloco[b] }}"><em>{{ letra }}</em>{{ al[0].titulo if al else 'em dia' }}</span>{% endfor %}</span>
-        <i class="ph ph-caret-down cr-seta" aria-hidden="true"></i>
       </summary>
-      <div class="cr-gr-det">
-        {% for b, nome, txt, bl in blocos_geral %}<div class="cr-det"><h3>{{ nome }}</h3>{% if not u[b].det %}<p class="mudo">Nada a mostrar neste bloco.</p>{% endif %}{{ det_bloco(u, b) }}</div>{% endfor %}
+      {# o detalhe segue nos mesmos blocos, cada um embaixo da área dele #}
+      <div class="cr-gr-g cr-gr-det">
+        <div class="cr-gr-b cr-gr-b--usina"></div>
+        {% for b, nome, txt, bl in blocos_geral %}<div class="cr-gr-b cr-gr-b--{{ b }} cr-det"><h3>{{ nome }}</h3>{% if not u[b].det %}<p class="mudo">Nada a mostrar neste bloco.</p>{% endif %}{{ det_bloco(u, b) }}</div>{% endfor %}
       </div>
     </details>
     {% else %}
     <p class="mudo cr-vazio">Nenhuma usina com esse filtro.</p>
     {% endfor %}
   </div>
-  {% endif %}
   </div>
+  <script>
+  // a lista das paradas ao lado do título fecha no clique fora e no Esc, como a janela dos filtros
+  (function () {
+    var d = document.querySelector('.cn-cab > .cr-parada');
+    if (!d) { return; }
+    document.addEventListener('click', function (ev) { if (d.open && !d.contains(ev.target)) { d.open = false; } });
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { d.open = false; } });
+  })();
+  </script>
   {% endif %}
 
   {# As réguas ("De onde vem cada número, e a régua de cada alerta") foram para o "!" do título (05/11/2026, o padrão do
-     Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). O que muda com o dado fica aqui. #}
-  {% if (info.get('disp') or {}).get('ate') or (info.get('metas') or {}).get('sem_usina') or (info.get('chamados') or {}).get('sem_usina') or (info.get('extintores') and not info.extintores.publicado) or (info.get('ativos') and not info.ativos.completa) %}
+     Nexus, _explica.html; antes, 18/10/2026, ficavam atrás de um "!" abaixo da tabela). Até que dia vai a disponibilidade e o que ficou fora do de-para foram
+     para lá em 23/12/2026 (Levi: "esse disclaimer aí pode tirar, disclaimer de baixo, não faz sentido"); aqui só fica o
+     aviso de leitura que falhou, e só quando falha. #}
+  {% set sem_ext = info.get('extintores') and not info.extintores.publicado %}
+  {% set sem_ativos = modo != 'cartoes' and info.get('ativos') and not info.ativos.completa %}  {# a tabela de todos não mostra os ativos #}
+  {% if sem_ext or sem_ativos %}
   <div class="cn-nota">
-    {% if (info.get('disp') or {}).get('ate') %}<p>Disponibilidade até {{ dia_curto(info.disp.ate) }} (dias fechados do mês).</p>{% endif %}
-    {% if (info.get('metas') or {}).get('sem_usina') %}<p>{{ info.metas.sem_usina|length }} usina{{ 's' if info.metas.sem_usina|length != 1 }} do Gerencial sem usina no cadastro (fora do de-para): {{ info.metas.sem_usina[:8]|join(', ') }}{% if info.metas.sem_usina|length > 8 %} e mais {{ info.metas.sem_usina|length - 8 }}{% endif %}.</p>{% endif %}
-    {% if (info.get('chamados') or {}).get('sem_usina') %}<p>{{ info.chamados.sem_usina }} chamado{{ 's' if info.chamados.sem_usina != 1 }} em aberto sem usina no cadastro (o site do Fracttal fora do de-para) ficou de fora.</p>{% endif %}
-    {% if info.get('extintores') and not info.extintores.publicado %}<p>O livro de extintores do App ainda não chegou ao banco: a coluna Extintores fica vazia.</p>{% endif %}
-    {% if info.get('ativos') and not info.ativos.completa %}<p>A leitura das OS de falha do Fracttal ainda não terminou: os ativos podem estar incompletos.</p>{% endif %}
+    {% if sem_ext %}<p>O livro de extintores do App ainda não chegou ao banco: a coluna Extintores fica vazia.</p>{% endif %}
+    {% if sem_ativos %}<p>A leitura das OS de falha do Fracttal ainda não terminou: os ativos podem estar incompletos.</p>{% endif %}
   </div>
   {% endif %}
 
@@ -659,6 +574,8 @@
   </dialog>
 </div>
 {% include "oscreator/card_os_abrir.html" %}
+{# o robô da Nexus IA, fora da página a 80% (o tamanho do prontuário); aparece com a usina clicada #}
+{% if modo == 'painel' and painel and insights_ia %}{% include "comando/_robo.html" %}{% endif %}
 <script>
 // o número das PT no cabeçalho do Painel abre a lista delas na janela (29/10/2026); a PT da lista abre a decisão na
 // mesma janela, pelo `data-cr-painel` de sempre

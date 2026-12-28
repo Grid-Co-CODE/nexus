@@ -64,7 +64,7 @@ _CACHE: dict = {}
 # `casca.janela_entrou` (19/11/2026): onde termina o login que a Sala de controle abre numa janela à parte; não é tela de
 # torre, e o `pode` a barraria para quem tem setor (a página só avisa a Sala e fecha)
 LIVRES = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.saude", "static", "sso.voltar", "casca.menu_busca",
-                    "casca.janela_entrou"})
+                    "casca.janela_entrou", "casca.personalizacao", "casca.paleta"})
 # Telas que mudaram de endereço: a decisão gravada com o nome antigo vale para o novo (a mais nova de cada setor × tela
 # ganha, pela hora, como sempre). 13/10/2026: o Criador de relatório e o Relatório semanal saíram da Performance para
 # Relatórios → Central de emissão (Levi: "Sai da parte de Performance!"); quem já os via continua vendo.
@@ -81,6 +81,10 @@ RENOMEADAS = {"performance/relatorio": "relatorios/relatorio",
               # 16/11/2026: a Usinas saiu do Comando para a Usinas 360° (Levi: "Usinas sai de comando e vai para Usinas
               # 360 abaixo de Visão do responsável!"); o endereço antigo responde 308 (nexus/torres/comando, `bp_usinas`)
               "comando/usinas": "campo/usinas",
+              # 22/12/2026: a Verificação de OS entrou na Aprovação e a Central de atenção na Visão do responsável (Levi:
+              # "pode construir"); os endereços antigos levam para lá (nexus/torres/campo)
+              "campo/verificacao-os": "campo/aprovacao",
+              "campo/atencao": "campo/responsaveis",
               # 24/11/2026: as ETMs saíram da Engenharia para a Performance (Levi: "a parte de ETM agora vem para
               # performance"); o endereço antigo responde 308 (nexus/torres/engenharia, `etm_mudou`)
               "engenharia/etm": "performance/etm",
@@ -365,11 +369,19 @@ def acesso() -> dict:
         # administrador no Modo cliente vê exatamente o mesmo
         request._nexus_acesso = r = _acesso_do_cliente()
         return r
+    if em_modo_tecnico():
+        # o administrador vê todas as telas do técnico, marcadas ou não: é como ele as confere antes de liberar
+        request._nexus_acesso = r = _acesso_do_tecnico(tecnico_da_sessao() or {}, telas_do_tecnico_possiveis())
+        return r
     r = {"tudo": True, "telas": set(), "setor": None, "erro": ""}
     if ligado(cfg) and session.get("logado") and not session.get("admin"):
         try:
             base, sessao = _banco()
             setor = setor_da_pessoa(cfg, _email(), base, sessao)
+            # o Profissional de campo (28/12/2026): só a visão do técnico, sem o que o Radar e a Visão do gestor somam abaixo
+            if setor and setor["id"] == SID.PROFISSIONAL_CAMPO:
+                request._nexus_acesso = r = _acesso_do_profissional(setor)
+                return r
             # quem está aprovado no Radar entra na Zeladoria (11/11/2026, na troca; `nexus/zeladoria/acesso.py`): sem
             # setor no Nexus, vale como do setor Zeladoria; com outro setor, ganha as telas da Zeladoria além das dele
             from ..zeladoria import acesso as ZA
@@ -382,13 +394,24 @@ def acesso() -> dict:
                 d = _telas_no_clique(base, sessao)
                 # erro só quando nunca houve leitura boa: com a cópia velha, vale ela
                 # as marcas do setor, as telas que são DELE (Tela.do_setor) e a de fora de cada uma
-                telas = vigentes(d["decisoes"]).get(setor["id"], set()) | das_do_setor(setor)
+                telas = telas_do_setor(setor, d["decisoes"])
                 if do_radar:
                     telas = telas | ZA.telas(current_app)
                 r = {"tudo": False, "telas": com_as_de_fora(telas), "setor": setor,
                      "erro": d["erro"] if not d.get("lido_em") else ""}
             else:
                 r = {"tudo": False, "telas": set(), "setor": None, "erro": ""}
+                # sem setor e executa em alguma usina: a visão do técnico inteira, sem ninguém liberar (28/12/2026, Levi:
+                # "sempre que entrar alguém com status técnico, já fica liberado")
+                from ..campo import tecnicos
+                # com o próprio try, como o gestor abaixo: a falha daqui diz "não consegui ler" sem tirar a tela dele
+                try:
+                    tec = tecnicos.tecnico_do_login(current_app, _email())
+                    if tec:
+                        r = _acesso_do_tecnico(tec, telas_do_tecnico_possiveis())
+                except Exception as e:   # noqa: BLE001 — só o tipo no log
+                    log.warning("visão do técnico: não li os técnicos (%s)", type(e).__name__)
+                    r["erro"] = type(e).__name__
             # a Visão do gestor (30/11/2026; Levi: "só vai aparecer para administradores e gestores de contrato"): não há
             # setor de gestor de contrato, então a marca de setor NUNCA dá a tela (sai das do setor) e só o gestor do
             # cadastro a ganha, pelo e-mail exato da ficha, numa lista já pronta na memória (`campo/gestores.py`: o
@@ -437,6 +460,8 @@ def das_do_setor(setor) -> set[str]:
     sid = setor.get("id") if isinstance(setor, dict) else setor
     if sid is None:
         return set()
+    if sid == SID.PROFISSIONAL_CAMPO:            # só a visão do técnico: nem as telas "de todos" (o Mapa de equipe, os Contratos)
+        return telas_do_tecnico_possiveis()
     escolhas = escolhas_de_dono()
     out = set()
     for t in current_app.extensions.get("nexus_torres", []):
@@ -450,6 +475,13 @@ def das_do_setor(setor) -> set[str]:
             elif sid in donos_do_codigo(s):
                 out.add(k)
     return out
+
+
+def telas_do_setor(setor: dict, decisoes: list[dict]) -> set[str]:
+    """As telas de um setor agora: as marcadas em Base › Acessos, mais as que são dele. O Profissional de campo não tem
+    marca: as 39 que ele tinha até 28/12/2026 (zeladoria, chamados, HSEQ) seguem no livro e não valem."""
+    dele = das_do_setor(setor)
+    return dele if setor["id"] == SID.PROFISSIONAL_CAMPO else vigentes(decisoes).get(setor["id"], set()) | dele
 
 
 def dono_de(torre_id: str, tela, escolhas: dict, setores: list[dict]) -> dict:
@@ -480,7 +512,20 @@ def com_as_de_fora(telas: set[str]) -> set[str]:
         if decl and decl.dentro_de and chave(torre_id, decl.dentro_de) not in out:
             out.add(chave(torre_id, decl.dentro_de))
             falta.append(chave(torre_id, decl.dentro_de))
-    return out
+    # a que acompanha outras (`Tela.acompanha`) não é marca de ninguém: a gravada antes de 27/12/2026 não vale sozinha
+    return {k for k in out if not acompanha(k)}
+
+
+def acompanha(k: str) -> tuple[str, ...]:
+    """As telas que a tela `k` mostra noutro formato (`Tela.acompanha`, o Nexus Pocket); vazio nas outras."""
+    torre_id, _, tela_id = k.partition("/")
+    return next((s.acompanha for t in current_app.extensions.get("nexus_torres", []) if t.id == torre_id
+                 for s in t.telas if s.id == tela_id), ())
+
+
+def tem_alguma(telas: set[str], de: tuple[str, ...]) -> bool:
+    """A pessoa tem uma das telas de `de` ("torre/tela", ou "torre/" para qualquer uma da torre)?"""
+    return any(t == d or (d.endswith("/") and t.startswith(d)) for t in telas for d in de)
 
 
 def telas_do_email(cfg, email: str) -> set[str]:
@@ -494,7 +539,7 @@ def telas_do_email(cfg, email: str) -> set[str]:
     if not setor:
         return set()
     d = _telas_no_clique(base, sessao)
-    return com_as_de_fora(vigentes(d["decisoes"]).get(setor["id"], set()) | das_do_setor(setor))
+    return com_as_de_fora(telas_do_setor(setor, d["decisoes"]))
 
 
 def liberadas_do_menu() -> set[str] | None:
@@ -526,9 +571,9 @@ TELAS_DA_PAGINA_DA_OS = ("engenharia/equipe", "performance/equipe", "chamados/ga
 
 
 def pode(caminho: str, telas: set[str]) -> bool:
-    """O caminho abre para quem tem estas telas? A tela segue a marca dela; o resto da torre (dados, sub-rotas), quem tem
-    ao menos uma tela da torre; o OS Creator em /os/ (fora as ações /os/_nexus/), quem tem uma tela da torre OS; o
-    resto, sim."""
+    """O caminho abre para quem tem estas telas? A tela segue a marca dela (a que acompanha outras, a marca delas); o resto da
+    torre (dados, sub-rotas), quem tem ao menos uma tela da torre; o OS Creator em /os/ (fora as ações /os/_nexus/), quem tem
+    uma tela da torre OS; o resto, sim."""
     if caminho.startswith("/os/") and not caminho.startswith("/os/_nexus/"):
         return any(t.startswith("os/") for t in telas)
     if PAGINA_DA_OS.match(caminho):
@@ -537,7 +582,8 @@ def pode(caminho: str, telas: set[str]) -> bool:
     if torre_id is None or torre_id in TORRES_EXTINTAS:
         return True
     if tela:
-        return tela in telas
+        de = acompanha(tela)
+        return tem_alguma(telas, de) if de else tela in telas
     return any(t.startswith(torre_id + "/") for t in telas)
 
 
@@ -552,6 +598,10 @@ LIVRES_CLIENTE = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.sau
 # para escolher o cliente"; "No menu lateral também tem que ter 'sair do modo cliente'"): o administrador vê o Nexus como
 # o cliente escolhido veria. As rotas de entrar, trocar e sair do modo (casca) passam pelo portão do cliente só nele
 MODO_CLIENTE_ROTAS = frozenset({"casca.modo_cliente_entrar", "casca.modo_cliente_sair", "casca.modo_cliente_clientes"})
+
+
+# o Início do cliente e os números dele (23/12/2026)
+INICIO_DO_CLIENTE = frozenset({"casca.inicio", "torre_campo.cliente_inicio"})
 
 
 def em_modo_cliente() -> bool:
@@ -639,11 +689,109 @@ def _acesso_do_cliente() -> dict:
             "erro": erro}
 
 
+# ── a visão do técnico (25/12/2026) ───────────────────────────────────────────────────────────────────────────────
+# Levi: o técnico entra no Nexus pelo computador e vê só as usinas dele. Vale para quem NÃO tem setor e executa em alguma
+# usina (`campo/tecnicos.py`) e para quem é do setor Profissional de campo; quem tem outro setor segue com o dele. Sempre com
+# todas as telas dela: desde 28/12/2026 não há o que marcar em Base › Acessos, e o técnico novo entra liberado.
+SETOR_TECNICOS = {"id": SID.TECNICOS, "nome": "Técnicos de campo"}
+TORRE_TECNICO = "tecnico"
+LIVRES_TECNICO = frozenset({"auth.entrar", "auth.sair", "casca.tema", "casca.saude", "static", "casca.janela_entrou"})
+MODO_TECNICO_ROTAS = frozenset({"casca.modo_tecnico_entrar", "casca.modo_tecnico_sair", "casca.modo_tecnico_lista"})
+
+
+def em_modo_tecnico() -> bool:
+    """O administrador está vendo o Nexus como um técnico? Só administrador: quem perde o acesso sai do modo."""
+    return bool(has_request_context() and session.get("admin") and isinstance(session.get("modo_tecnico"), dict))
+
+
+def telas_do_tecnico_possiveis() -> set[str]:
+    return {chave(t.id, s.id) for t in current_app.extensions.get("nexus_torres", []) for s in t.telas if s.do_tecnico}
+
+
+def tecnico_da_sessao() -> dict | None:
+    """{"pessoa_id", "nome"} de quem as telas do técnico recortam: a pessoa do login, ou a do Modo técnico do
+    administrador. Nunca a do endereço. None = a sessão não é de técnico."""
+    if not has_request_context():
+        return None
+    if em_modo_tecnico():
+        m = session["modo_tecnico"]
+        return {"pessoa_id": m.get("id"), "nome": m.get("nome") or ""} if m.get("id") else None
+    return acesso().get("tecnico")
+
+
+def visao_de_tecnico() -> bool:
+    """A sessão vê o Nexus como técnico (o login dele ou o Modo técnico do administrador)?"""
+    return tecnico_da_sessao() is not None
+
+
+def usinas_do_tecnico() -> set[int]:
+    """Os usina_id em que o técnico da sessão executa hoje. Sem técnico ou sem a leitura, conjunto vazio: fecha, nunca
+    abre tudo."""
+    t = tecnico_da_sessao()
+    if not t:
+        return set()
+    from ..campo import tecnicos
+    try:
+        return tecnicos.usinas(current_app, t["pessoa_id"])
+    except Exception:            # noqa: BLE001
+        return set()
+
+
+def _acesso_do_tecnico(tecnico: dict | None, telas: set[str], erro: str = "") -> dict:
+    return {"tudo": False, "telas": telas & telas_do_tecnico_possiveis(), "setor": dict(SETOR_TECNICOS), "erro": erro,
+            "tecnico": tecnico}
+
+
+def _acesso_do_profissional(setor: dict) -> dict:
+    """O setor Profissional de campo: as telas todas do técnico, como no Modo técnico, e nada mais (`so_tecnico`). Quem ainda
+    não executa em usina nenhuma, ou não foi lido, fica sem tela: nunca cai no portão dos setores, que deixa passar o que não
+    é de torre."""
+    from ..campo import tecnicos
+    tec, erro = None, ""
+    try:
+        tec = tecnicos.tecnico_do_login(current_app, _email())
+    except Exception as e:       # noqa: BLE001 — só o tipo no log
+        log.warning("profissional de campo: não li os técnicos (%s)", type(e).__name__)
+        erro = type(e).__name__
+    return dict(_acesso_do_tecnico(tec, telas_do_tecnico_possiveis() if tec else set(), erro), setor=setor, so_tecnico=True)
+
+
+def portao_tecnico():
+    """O portão do técnico: a torre dele (cada rota confere a pessoa e a usina), pela marca de cada tela, e o Início, que é
+    a 1ª tela dele. O resto do Nexus, 403, sem dizer o que há atrás."""
+    if request.endpoint in LIVRES_TECNICO or (request.endpoint or "").endswith(".static"):
+        return None
+    if request.endpoint in MODO_TECNICO_ROTAS and em_modo_tecnico():
+        return None
+    a = acesso()
+    telas = a["telas"]
+    if request.endpoint == "casca.inicio" and request.method in ("GET", "HEAD"):
+        primeira = next((s.id for t in current_app.extensions.get("nexus_torres", []) if t.id == TORRE_TECNICO
+                         for s in t.telas if chave(t.id, s.id) in telas), None)
+        if primeira:
+            from flask import redirect
+            from ..prefixo import na_raiz
+            return redirect(na_raiz(f"/t/{TORRE_TECNICO}/{primeira}"))
+    torre_id, tela = _tela_do_caminho(request.path)
+    if torre_id == TORRE_TECNICO and tela in telas:
+        return None
+    if not _quer_pagina():
+        return jsonify(ok=False, erro="Fora do seu acesso."), 403
+    # sem tela nenhuma, o motivo é a leitura ou a falta de usina, e não a tela fechada
+    leitura = not telas and bool(a["erro"])
+    return render_template("sem_setor.html", bloqueada=bool(telas), leitura=leitura, sem_usina=not telas and not leitura,
+                           setor=a["setor"], tecnico=True), 403
+
+
+def tem_inicio_do_cliente() -> bool:
+    """O cliente da sessão tem o Início dele (23/12/2026, `campo/inicio_cliente.py`)? O mapa de lá é o status das usinas, que
+    é do Comando: vale com ele, e sem ele o Início leva à 1ª tela, como antes."""
+    return visao_de_cliente() and "campo/cliente" in acesso()["telas"]
+
+
 def primeira_do_cliente() -> str | None:
-    """O endereço da 1ª tela do cliente, na ordem do menu (o Início dele leva até ela)."""
+    """O endereço da 1ª tela do cliente que não tem o Comando, na ordem do menu (o `/` leva até ela)."""
     telas = acesso()["telas"]
-    if "campo/cliente" in telas:
-        return "/t/campo/cliente"            # o Comando do cliente (o mockup: "Abre sempre no Comando")
     for t in sorted(current_app.extensions.get("nexus_torres", []), key=lambda x: x.ordem):
         for s in t.telas:
             if chave(t.id, s.id) in telas:
@@ -652,13 +800,15 @@ def primeira_do_cliente() -> str | None:
 
 
 def portao_cliente():
-    """O portão do cliente: só a tela exata (nada do "resto da torre" que vale para os setores), e o Início leva à 1ª
-    tela dele. O resto, 403 (página) ou JSON (dados), sem dizer o que há atrás."""
+    """O portão do cliente: só a tela exata (nada do "resto da torre" que vale para os setores), e o Início dele (sem o
+    Comando, a 1ª tela). O resto, 403 (página) ou JSON (dados), sem dizer o que há atrás."""
     if request.endpoint in LIVRES_CLIENTE or (request.endpoint or "").endswith(".static"):
         return None
     if request.endpoint in MODO_CLIENTE_ROTAS and em_modo_cliente():
         return None
     a = acesso()
+    if tem_inicio_do_cliente() and request.method in ("GET", "HEAD") and request.endpoint in INICIO_DO_CLIENTE:
+        return None
     if request.endpoint == "casca.inicio" and request.method == "GET":
         from flask import redirect
         from ..prefixo import na_raiz
@@ -697,17 +847,25 @@ def portao():
     cfg = current_app.config
     if not ligado(cfg) or not session.get("logado") or session.get("admin"):
         return None
-    if request.endpoint in LIVRES or (request.endpoint or "").endswith(".static"):
-        return None
+    if request.endpoint in LIVRES_TECNICO or (request.endpoint or "").endswith(".static"):
+        return None                              # livre para todos, sem ler o setor (os arquivos da página passam por aqui)
     a = acesso()
     if a["tudo"]:
         return None
+    # o Profissional de campo antes de tudo (28/12/2026): nem as livres dos setores (a volta à Gestão do SSO dos
+    # fornecedores, a busca do menu, a Personalização) nem a Visão do gestor
+    if a.get("so_tecnico"):
+        return portao_tecnico()
+    if request.endpoint in LIVRES:
+        return None if not a.get("tecnico") else portao_tecnico()
     # a Visão do gestor decide sozinha (30/11/2026): não é de setor nenhum, e quem leva 403 deve ler a regra dela ("é dos
     # administradores e dos gestores de contrato"), não "tela não liberada para o seu setor" nem "sem setor"
     # revisão final, 01/12/2026: valia só o endpoint da página; a gaveta, o ofensor e os dois relatórios do gestor sem setor
     # caíam em "Sem setor". Cada rota confere `quem_ve_o_gestor()` (403 com a regra), então abrir os cinco não alarga nada
     if request.endpoint in ENDPOINTS_DO_GESTOR:
         return None
+    if a.get("tecnico"):
+        return portao_tecnico()
     if not a["setor"]:
         if not _quer_pagina():
             return jsonify(ok=False, erro="Sem setor, fale com o responsável."), 403

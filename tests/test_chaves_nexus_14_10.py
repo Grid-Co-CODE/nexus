@@ -326,7 +326,9 @@ def test_a_chave_da_anthropic_e_conferida_pela_ficha_do_haiku(monkeypatch):
         setattr(falso, nome, type(nome, (_Erro,), {}))
     monkeypatch.setitem(sys.modules, "anthropic", falso)
     chave = "sk-ant-api03-" + "a" * 40
-    assert "Haiku 5.5" in CH._conferir_anthropic(chave) and pedidos == [(chave, "claude-haiku-5-5")]
+    dito = CH._conferir_anthropic(chave)                     # os dois que o Nexus usa: a pergunta e a madrugada
+    assert "Sonnet 5.6" in dito and "Haiku 5.5" in dito
+    assert {m for _c, m in pedidos} == {"claude-sonnet-5-6", "claude-haiku-5-5"} and {c for c, _m in pedidos} == {chave}
     with pytest.raises(CH.Recusada, match="sk-ant-"):
         CH._conferir_anthropic("sk-or-v1-" + "a" * 40)                  # a do OpenRouter no lugar errado
 

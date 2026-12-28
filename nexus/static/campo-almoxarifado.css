@@ -1,5 +1,5 @@
 /* Almoxarifado do Usinas 360° (21/12/2026): só o que a tela tem de seu. O resto vem pronto: inv-card,
-   inv-selo, alm-t, alm-kpi-ir e pg-seg do pcm.css; kb-kpis do engenharia.css. Prefixo amx-. */
+   inv-selo, alm-t, alm-kpi-ir e pg-seg do pcm.css; kb-kpis do nexus.css. Prefixo amx-. */
 /* o mesmo vão de 14 px entre os blocos do Almoxarifado do PCM */
 .amx-abas{margin:14px 0 0}
 .amx>.inv-card,.amx>.amx-lado{margin-top:14px}

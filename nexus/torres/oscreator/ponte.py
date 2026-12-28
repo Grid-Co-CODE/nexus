@@ -46,8 +46,7 @@ DESTINOS = {
     "cos": "/os/cos",
     "pcm": "/os/setor/pcm",
     "chamados": "/os/chamados",
-    "engenharia": "/os/engenharia",
-    "tradicional": "/os/tradicional",          # o Criar OS do zero (12/11/2026)
+    "tradicional": "/os/tradicional",          # a OS do zero (12/11/2026)
     "solicitacao": "/os/solicitacao",
     "clonagem": "/os/clonar",
 }
@@ -464,7 +463,11 @@ class _SessaoDoClone(SecureCookieSessionInterface):
 def clone(app):
     """O app do clone, criado na primeira vez que alguém abre /os/ (e não na subida do Nexus): quem não usa o
     OS Creator não paga o app dele, e um clone quebrado não impede o Nexus de subir. Os MÓDULOS do clone o `servir.py` já
-    importa na subida, ao ligar os leitores do canto central, cada um num try (`ligar_leitor_do_clone`)."""
+    importa na subida, ao ligar os leitores do canto central, cada um num try (`ligar_leitor_do_clone`).
+
+    Os ganchos guardam o app do Nexus, e nunca o `current_app`: a tela da Zeladoria abria o clone com ele, e dentro do clone
+    ele é o próprio clone, sem as chaves do Nexus. O Pedir com IA sumia de todos até o reinício seguinte (25/12/2026)."""
+    app = getattr(app, "_get_current_object", lambda: app)()
     ext = app.extensions
     if "os_web_clone" not in ext:
         with _trava:
@@ -1561,7 +1564,7 @@ def engenharia_acomp_pegar():
         try:
             d, lido, acomps, sep = T._agora_do_livro()
             _livro_lido(lido, "criado")
-            ab = AC.aberto_de(acomps, cod)
+            ab = AC.aberto_de(acomps, cod, d.get("codigoHoje"))
             if ab:
                 raise AC.Recusada(f"Este ativo já está com {ab['responsavel']['nome'] or 'outra pessoa'}: recarregue a "
                                   "página")
@@ -1575,7 +1578,8 @@ def engenharia_acomp_pegar():
             agora = _agora_brt()
             os_ = _no_fracttal(lambda api, regra, curto: _os_para(api, cod, s, para, quem["nome"], agora, falhas,
                                                                   curto), de)
-            _depois_do_fracttal(lambda: AC.pegar(T._para_gravar(s), usuario, pode, os=os_), os_["folio"],
+            _depois_do_fracttal(lambda: AC.pegar(T._para_gravar(s), usuario, pode, os=os_, hoje=d.get("codigoHoje")),
+                                os_["folio"],
                                 f"Tente de novo: o Nexus usa a mesma OS {os_['folio']}, sem criar outra "
                                 "(se o Nexus reiniciar antes, cancele a OS repetida no Fracttal).")
             _OS_SEM_LIVRO.pop(canon(cod), None)
@@ -1647,7 +1651,7 @@ def engenharia_acomp_encaminhar():
                 with _trava_da_os(ab["os_folio"]):     # a linha da nota, como o comentário: um não apaga o outro
                     extra = "; " + _no_fracttal(trocar, de)
             gravar = (lambda: AC.encaminhar(T._para_gravar(s) if s and not ab else {"cod": cod}, para["hmac"], usuario,
-                                            pode, pessoas, os=os_))
+                                            pode, pessoas, os=os_, hoje=d.get("codigoHoje")))
             if os_:
                 _depois_do_fracttal(gravar, os_["folio"],
                                     f"Tente de novo: o Nexus usa a mesma OS {os_['folio']}, sem criar outra "
@@ -1848,14 +1852,14 @@ def engenharia_acomp_gerar_os(aid):
         try:
             lido = AC.ler(forcar=True)
             _livro_lido(lido, "criado")
-            a = AC.estado(lido["eventos"]).get(aid)
+            d = T._dados()["dados"]
+            a = AC.estado(lido["eventos"], d.get("codigoHoje")).get(aid)
             if not (a and a["aberto"]):
                 raise AC.Recusada("Este acompanhamento não está aberto: recarregue a página")
             if a.get("os_id"):
                 raise AC.Recusada(f"Este acompanhamento já tem a OS {a['os_folio']}: recarregue a página")
             resp = next((p for p in T._pessoas(pode) if p.get("hmac") == a["responsavel"]["hmac"]), None) or {}
             para = {"fid": resp.get("fid"), "nome": a["responsavel"]["nome"] or resp.get("nome") or ""}
-            d = T._dados()["dados"]
             ativo = T._ativo_da_conf(a["cod"]) or {"cod": a["cod"], "nome": a["cod"]}
             falhas = (d.get("falhasEm") or {}).get(canon(a["cod"]), [])
             agora = _agora_brt()
@@ -1997,3 +2001,5 @@ def engenharia_os_coment_apagar(wid: int, cid: str):
 # concluir a OS de ETM no Fracttal antes de finalizar pela Performance (25/11/2026): as rotas em etm_concluir.py, no mesmo
 # blueprint, porque rodam na sessão do Fracttal de quem conclui (como o comentário que vai à nota da OS, acima)
 from . import etm_concluir  # noqa: E402,F401
+# abrir a OS que o robô das ETMs preparou (28/12/2026), pelo mesmo motivo
+from . import etm_robo  # noqa: E402,F401

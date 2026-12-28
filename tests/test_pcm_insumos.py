@@ -265,8 +265,8 @@ def test_tela_importa_da_pasta_do_pcm(logado, tela):
     assert resp.status_code == 303 and "semana=2026-W41" in resp.headers["Location"]
     html = logado.get(resp.headers["Location"]).get_data(as_text=True)
     assert "ainda não está no Nexus" not in html and "Importado da pasta do PCM" in html
-    # o histórico não é importado: a tela diz que ele vem do banco
-    assert "historico" not in I.carregar(trab) and "do banco a cada geração" in html
+    # o histórico não é importado: a tela diz (no "!") que ele vem do banco
+    assert "historico" not in I.carregar(trab) and "o histórico sai do banco" in html
 
 
 def test_tela_edita_as_observacoes_da_semana(logado, tela):
@@ -275,7 +275,7 @@ def test_tela_edita_as_observacoes_da_semana(logado, tela):
     assert resp.status_code == 303
     assert I.observacoes(trab, "2026-W42") == "10400; seg\nsem: 15021"
     html = logado.get("/t/pcm/gerar?semana=2026-W42").get_data(as_text=True)
-    assert "10400; seg" in html and "2 para a semana 2026-W42" in html
+    assert "10400; seg" in html and "Observações da Semana 42" in html and "Salvas" in html
 
 
 def test_tela_recusa_semana_invalida_nas_observacoes(logado, tela):

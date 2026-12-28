@@ -7,8 +7,7 @@
 {# Técnicos por usina (17/10/2026, Levi: "cria uma estrutura que liga usina e técnico e o PCM pode editar a vontade" e
    "é normal usinas terem dois técnicos e receberem de vez em quando mais técnicos"). A lista de uma usina é quem VÊ e
    pode rondar aquela usina no App de Campo (o papel executa do App). No estilo da tela de PT do Campo (Levi, 17/10:
-   "quero que a tabela seja no mesmo estilo de PT e APR"): os números do topo, as abas, os filtros, os chips das
-   situações e a tabela em que a linha abre o detalhe (com o histórico da usina). O dado: nexus/pcm/atribuicoes.py; as
+   "quero que a tabela seja no mesmo estilo de PT e APR"): as abas, a barra de filtros e a tabela em que a linha abre o detalhe (com os logs da usina). O dado: nexus/pcm/atribuicoes.py; as
    contas da tela: nexus/pcm/tecnicos_usina.py. #}
 {% macro manter() %}{% for k, v in pedido.items() if v %}<input type="hidden" name="v_{{ k }}" value="{{ v }}">{% endfor %}{% if ver != 'usina' %}<input type="hidden" name="v_ver" value="{{ ver }}">{% endif %}{% if todas %}<input type="hidden" name="v_todas" value="1">{% endif %}{% endmacro %}
 {% macro url() -%}
@@ -32,12 +31,12 @@
   <div class="cn-cab">
     <div><p class="gc-eyebrow">PCM · Campo</p><div class="gc-titulo-explica"><h1 class="cn-titulo">Técnicos por usina</h1>
       {% call explica('De onde vem') %}<p><b>De onde vem.</b> As usinas e as pessoas são as do cadastro do Nexus; "em campo" são as rondas e as
-    tarefas fechadas no App nos últimos 30 dias e a programação da semana. Clique na linha para ver o detalhe e o histórico
+    tarefas fechadas no App nos últimos 30 dias e a programação da semana. Clique na linha para ver o detalhe e os logs
     da usina. <b>O App de Campo ainda não lê esta lista:</b> hoje a aba Ronda segue a tela Organização do site de gestão. A
     troca é ligada quando as pendências da comparação com o App chegarem a zero. Fixo = sem datas; apoio = com a data
     final (sai sozinho depois dela); a partir de = começa nesse dia.</p>
-    <p><b>Quando foi lido.</b> Cadastro, rondas e decisões do banco, lido às {{ lido }}.</p>{% endcall %}</div>
-      <p class="cn-pergunta">Quem vê e pode rondar cada usina no App? Quem esteve lá nos últimos 30 dias?</p></div>
+    <p><b>Quando foi lido.</b> Cadastro, rondas e decisões do banco, lido às {{ lido }}.</p>{% endcall %}
+      <p class="cn-pergunta tu-pergunta">Quem vê e pode rondar cada usina no App? Quem esteve lá nos últimos 30 dias?</p></div></div>
   </div>
   {% if ok %}<div class="cn-certo" role="status"><span><b>{{ ok }}</b></span></div>{% endif %}
   {% if erro_acao %}<div class="cn-erro" role="alert"><span><b>{{ erro_acao }}</b></span></div>{% endif %}
@@ -76,45 +75,55 @@
   <nav class="cn-abas" aria-label="Abas">
     <a href="{{ url(ver='') }}" data-aba="usina"{% if ver == 'usina' %} aria-current="page"{% endif %}>Por usina<i data-fl-conta="usina">{{ chips.get('todas', 0) }}</i></a>
     <a href="{{ url(ver='tecnico') }}" data-aba="tecnico"{% if ver == 'tecnico' %} aria-current="page"{% endif %}>Por técnico<i data-fl-conta="tecnico">{{ tecnicos|length }}</i></a>
-    {# o Histórico (24/11/2026) e a Comparação são outras páginas: o link navega #}
-    <a href="{{ raiz }}/t/pcm/tecnicos-por-usina?ver=historico"{% if ver == 'historico' %} aria-current="page"{% endif %}>Histórico{% if hist %}<i>{{ hist.linhas|length }}</i>{% endif %}</a>
     {% if app.existe %}<a href="{{ url(ver='app') }}"{% if ver == 'app' %} aria-current="page"{% endif %}>Comparação com o App<i>{{ app.pendencias|length }}</i></a>{% endif %}
+    {# os Logs (o Histórico até 23/12/2026; Levi: "muda o nome de histórico por logs. E aí joga para a aba para o final"). O
+       endereço segue ?ver=historico: os links guardados continuam abrindo #}
+    <a href="{{ raiz }}/t/pcm/tecnicos-por-usina?ver=historico"{% if ver == 'historico' %} aria-current="page"{% endif %}>Logs{% if hist %}<i>{{ hist.linhas|length }}</i>{% endif %}</a>
   </nav>
 
   {% if ver in ('usina', 'tecnico') %}
-  {# o filtro é na própria página (filtro-local.js, 17/10/2026): escolher não recarrega a tela #}
-  <form class="cn-filtros" method="get" id="tu-f" data-filtro-local>
-    <div class="cn-seg" aria-label="Usinas" data-fl-seg="tu-f" data-so-aba="usina"{% if ver != 'usina' %} hidden{% endif %}>
-      <a href="{{ url(todas='') }}" data-fl-todas="0"{% if not todas %} aria-current="page"{% endif %}>Em operação</a>
-      <a href="{{ url(todas='1') }}" data-fl-todas="1"{% if todas %} aria-current="page"{% endif %}>Todas</a>
+  {# o filtro é na própria página (filtro-local.js, 17/10/2026): escolher não recarrega a tela. Uma barra só, com o rótulo em
+     cima e todos os campos da mesma altura (23/12/2026, Levi: "Você bota tudo na mesma linha, entendeu? Tudo alinhado"): a
+     situação, que era uma fila de chips embaixo, virou mais um campo dela #}
+  <form class="tu-barra" method="get" id="tu-f" data-filtro-local>
+    <div class="tu-filtro tu-filtro--seg" data-so-aba="usina"{% if ver != 'usina' %} hidden{% endif %}>
+      <span class="gc-rotulo" id="tu-seg-r">Usinas</span>
+      <div class="cn-seg" role="group" aria-labelledby="tu-seg-r" data-fl-seg="tu-f">
+        <a href="{{ url(todas='') }}" data-fl-todas="0"{% if not todas %} aria-current="page"{% endif %}>Em operação</a>
+        <a href="{{ url(todas='1') }}" data-fl-todas="1"{% if todas %} aria-current="page"{% endif %}>Todas</a>
+      </div>
     </div>
-    {% for chave, rotulo in (('equipe', 'Equipe'), ('cliente', 'Cliente'), ('responsavel', 'Responsável')) %}
-    <span class="tu-filtro"{% if chave == 'responsavel' %} data-so-aba="usina"{% if ver != 'usina' %} hidden{% endif %}{% endif %}>
-    <label class="gc-rotulo" for="f-{{ chave }}">{{ rotulo }}</label>
-    <select class="gc-campo" id="f-{{ chave }}" name="{{ chave }}" data-fl>
-      <option value="">{{ 'Todos' if chave == 'responsavel' else 'Todas' }}</option>
-      {% set conta = dict(opcoes.get(chave, [])) %}
-      {% for v in opcoes_todas.get(chave, []) %}<option value="{{ v }}" data-rotulo="{{ v }}"{% if v == pedido[chave] %} selected{% endif %}>{{ v }} ({{ conta.get(v, 0) }})</option>{% endfor %}
-    </select>
-    </span>
+    {% for chave, rotulo in (('cliente', 'Cliente'), ('equipe', 'Equipe'), ('responsavel', 'Responsável')) %}
+    <div class="tu-filtro"{% if chave == 'responsavel' %} data-so-aba="usina"{% if ver != 'usina' %} hidden{% endif %}{% endif %}>
+      <label class="gc-rotulo" for="f-{{ chave }}">{{ rotulo }}</label>
+      <select class="gc-campo" id="f-{{ chave }}" name="{{ chave }}" data-fl>
+        <option value="">{{ 'Todas' if chave == 'equipe' else 'Todos' }}</option>
+        {% set conta = dict(opcoes.get(chave, [])) %}
+        {% for v in opcoes_todas.get(chave, []) %}<option value="{{ v }}" data-rotulo="{{ v }}"{% if v == pedido[chave] %} selected{% endif %}>{{ v }} ({{ conta.get(v, 0) }})</option>{% endfor %}
+      </select>
+    </div>
     {% endfor %}
-    <input class="gc-campo" type="search" name="q" value="{{ pedido.q }}" aria-label="Buscar" data-fl-texto="contem"
-           placeholder="usina ou técnico" autocomplete="off">
-    <a class="cn-filtro-ativo" href="{{ raiz }}/t/pcm/tecnicos-por-usina" data-fl-limpar{% if not algum_filtro %} hidden{% endif %}>Limpar filtros <span aria-hidden="true">×</span></a>
+    <div class="tu-filtro" data-so-aba="usina"{% if ver != 'usina' %} hidden{% endif %}>
+      <label class="gc-rotulo" for="f-situacao">Situação</label>
+      <select class="gc-campo" id="f-situacao" name="situacao" data-fl>
+        <option value="">Todas</option>
+        {% for v, r in situacoes.items() %}<option value="{{ v }}" data-rotulo="{{ r }}"{% if v == pedido.situacao %} selected{% endif %}>{{ r }} ({{ chips.get(v, 0) }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="tu-filtro tu-filtro--busca">
+      <label class="gc-rotulo" for="f-q">Buscar</label>
+      <input class="gc-campo" type="search" id="f-q" name="q" value="{{ pedido.q }}" data-fl-texto="contem"
+             placeholder="Usina ou técnico" autocomplete="off">
+    </div>
+    <a class="cn-filtro-ativo" href="{{ raiz }}/t/pcm/tecnicos-por-usina" data-fl-limpar{% if not algum_filtro %} hidden{% endif %}>Limpar <span aria-hidden="true">×</span></a>
   </form>
 
-  {# Por usina, de cara nova (24/11/2026, Levi: "Faça um rebrand aí dessa tabela"): a usina com o cliente e a equipe embaixo,
-     o responsável, os técnicos e a situação. "Em campo (30 dias)" saiu da linha (Levi: "Não precisa ficar aparecendo toda
-     hora [...] parece mais uma curiosidade"): fica no detalhe, ao abrir a usina, e no título dos técnicos #}
+  {# Por usina: o cliente e a equipe em coluna própria, e não embaixo do nome (23/12/2026, Levi: "ter um cliente embaixo aí
+     engrossa a linha"); tudo no centro, menos o nome da usina. "Em campo (30 dias)" fica no detalhe (24/11/2026, "Não precisa
+     ficar aparecendo toda hora"). No celular cada linha vira um cartão, com o rótulo do data-r #}
   <section data-aba-secao="usina"{% if ver != 'usina' %} hidden{% endif %}>
-  <div class="cn-chips" data-fl-chips="tu-f" data-fl-chave="situacao">
-    <a href="{{ url(situacao='') }}" data-fl-chip=""{% if not pedido.situacao %} aria-current="page"{% endif %}>Todas <b>{{ chips.get('todas', 0) }}</b></a>
-    {% for s, cor in (('com_tecnico', 'ok'), ('sem_tecnico', 'critico'), ('com_aviso', 'alerta')) %}
-    <a href="{{ url(situacao=s) }}" data-fl-chip="{{ s }}"{% if pedido.situacao == s %} aria-current="page"{% endif %}><span class="cn-st cn-t-{{ cor }}">{{ situacoes[s] }}</span> <b>{{ chips.get(s, 0) }}</b></a>
-    {% endfor %}
-  </div>
-  <div class="cn-tab"><table class="cn-expande tu-tabela tu-nova" data-fl-grupo="tu-f" data-fl-nome="usina">
-    <thead><tr><th>Usina</th><th>Responsável</th><th>Técnicos</th><th>Situação</th></tr></thead>
+  <div class="cn-tab tu-caixa"><table class="cn-expande tu-t tu-t--usina" data-fl-grupo="tu-f" data-fl-nome="usina">
+    <thead><tr><th>Usina</th><th>Cliente</th><th>Equipe</th><th>Responsável</th><th>Técnicos</th><th>Situação</th></tr></thead>
     <tbody>
     {% for l in todas_linhas %}
       <tr class="cn-linha" tabindex="0" aria-expanded="false" data-usina="{{ l.usina_id }}" data-usina-nome="{{ l.nome }}"
@@ -122,12 +131,14 @@
           data-fl-linha{% if not l.op %} data-fl-fora="1"{% endif %} data-f-equipe="{{ l.equipe }}" data-f-cliente="{{ l.cliente }}"
           data-f-responsavel="{{ l.responsavel }}" data-f-situacao="{{ 'com_tecnico' if l.tem_tecnico else 'sem_tecnico' }}{% if l.avisos %}|com_aviso{% endif %}"
           data-f-busca="{{ l._busca }}"{% if not l._visivel %} hidden{% endif %}>
-        <td class="tu-usina"><span class="tu-nome">{{ l.nome }}</span><span class="tu-sub">{{ l.cliente }} · {{ l.equipe }}{% if todas and l.status != 'OPERAÇÃO' %} · {{ l.status|lower or 'sem status' }}{% endif %}</span></td>
-        <td>{{ l.responsavel }}</td>
-        <td><div class="tu-tecs">{% for t in l.tecnicos %}{{ selo(t, t.nome, l.usina_id, l.nome) }}{% else %}<span class="mudo">Ninguém</span>{% endfor %}</div></td>
-        <td><span class="cn-st cn-t-{{ l.sit[0] }}">{{ l.sit[1] }}</span>{% if l.avisos %}<span class="det">{{ l.avisos|length }} aviso{{ 's' if l.avisos|length > 1 }}</span>{% endif %}</td>
+        <td class="tu-nome" title="{{ l.nome }}{% if not l.op %} · {{ l.status|lower or 'sem status' }}{% endif %}">{{ l.nome }}{% if not l.op %} <span class="tu-lado">{{ l.status|lower or 'sem status' }}</span>{% endif %}</td>
+        <td data-r="Cliente">{{ l.cliente }}</td>
+        <td data-r="Equipe">{{ l.equipe }}</td>
+        <td data-r="Responsável">{{ l.responsavel }}</td>
+        <td data-r="Técnicos"><div class="tu-tecs">{% for t in l.tecnicos %}{{ selo(t, t.nome, l.usina_id, l.nome) }}{% else %}<span class="mudo">Ninguém</span>{% endfor %}</div></td>
+        <td data-r="Situação"{% if l.avisos %} title="{{ l.avisos|join('\n') }}"{% endif %}><span class="tu-sit"><span class="cn-st cn-t-{{ l.sit[0] }}">{{ l.sit[1] }}</span>{% if l.avisos %}<span class="tu-lado">{{ l.avisos|length }} aviso{{ 's' if l.avisos|length > 1 }}</span>{% endif %}</span></td>
       </tr>
-      <tr class="cn-detalhe" hidden><td colspan="4">
+      <tr class="cn-detalhe" hidden><td colspan="6">
         <div class="cn-detalhe-grade">
           <div>
             <dl class="cn-dados">
@@ -144,35 +155,36 @@
                 <button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit"><i class="ph ph-arrows-clockwise"></i> Reenviar ao App</button></form>{% endif %}
             </div>{% endif %}
           </div>
-          <div><h3>Histórico da usina</h3><div class="tu-hist-caixa" data-historico="{{ l.usina_id }}"><p class="mudo">Carregando…</p></div>
-            <a class="tu-hist-tudo" href="{{ raiz }}/t/pcm/tecnicos-por-usina?ver=historico&amp;usina={{ l.usina_id }}">Ver no Histórico</a></div>
+          <div><h3>Logs da usina</h3><div class="tu-hist-caixa" data-historico="{{ l.usina_id }}"><p class="mudo">Carregando…</p></div>
+            <a class="tu-hist-tudo" href="{{ raiz }}/t/pcm/tecnicos-por-usina?ver=historico&amp;usina={{ l.usina_id }}">Ver nos Logs</a></div>
         </div>
       </td></tr>
     {% endfor %}
-    <tr data-fl-vazio="usina"{% if linhas %} hidden{% endif %}><td colspan="4" class="mudo">Nenhuma usina com esses filtros.</td></tr>
+    <tr data-fl-vazio="usina"{% if linhas %} hidden{% endif %}><td colspan="6" class="mudo">Nenhuma usina com esses filtros.</td></tr>
     </tbody></table></div>
   </section>
 
   {# Por técnico: a linha abre a janela das usinas dele (24/11/2026, Levi: "clicar no técnico e escolher as usinas, que ele
      vai ver"; decidiu a janela com o Salvar, que grava de uma vez) #}
   <section data-aba-secao="tecnico"{% if ver != 'tecnico' %} hidden{% endif %}>
-  <div class="cn-tab"><table class="tu-tabela tu-nova" data-fl-grupo="tu-f" data-fl-nome="tecnico">
-    <thead><tr><th>Pessoa</th><th>Usinas que vê no App</th><th>Situação</th></tr></thead>
+  <div class="cn-tab tu-caixa"><table class="tu-t tu-t--tecnico" data-fl-grupo="tu-f" data-fl-nome="tecnico">
+    <thead><tr><th>Técnico</th><th>Cargo</th><th>Equipe</th><th>Usinas que vê no App</th><th>Situação</th></tr></thead>
     <tbody>
     {% for t in todos_tecnicos %}
       <tr data-fl-linha data-f-equipe="{{ t.equipe }}" data-f-cliente="{{ t.clientes|join('|') }}" data-f-busca="{{ t._busca }}"{% if not t._visivel %} hidden{% endif %}
-          {% if pode %} class="tu-escolhe" tabindex="0" data-escolher-usinas="{{ t.pessoa_id }}" data-nome="{{ t.nome }}" data-usinas-dele="{{ t.usinas|map(attribute='usina_id')|join(',') }}"{% endif %}>
-        <td class="tu-usina"><span class="tu-nome">{{ t.nome }}</span><span class="tu-sub">{{ t.cargo or 'sem cargo' }} · {{ t.equipe }}</span></td>
-        <td><div class="tu-tecs">{% for u in t.usinas %}{{ selo(u, u.nome, None, '') }}{% else %}<span class="mudo">Nenhuma</span>{% endfor %}</div></td>
-        <td><span class="cn-st cn-t-{{ t.sit[0] }}">{{ t.sit[1] }}</span>{% if t.sem_email and t.sit[0] != 'alerta' %}<span class="det">sem e-mail</span>{% endif %}
-          {% if pode %}<span class="det tu-escolhe-dica"><i class="ph ph-pencil-simple"></i> escolher as usinas</span>{% endif %}</td></tr>
+          {% if pode %} class="tu-escolhe" tabindex="0" title="Escolher as usinas de {{ t.nome }}" data-escolher-usinas="{{ t.pessoa_id }}" data-nome="{{ t.nome }}" data-usinas-dele="{{ t.usinas|map(attribute='usina_id')|join(',') }}"{% endif %}>
+        <td class="tu-nome">{{ t.nome }}</td>
+        <td data-r="Cargo">{{ t.cargo or 'sem cargo' }}</td>
+        <td data-r="Equipe">{{ t.equipe }}</td>
+        <td data-r="Usinas que vê no App"><div class="tu-tecs tu-tecs--linha">{% for u in t.usinas %}{{ selo(u, u.nome, None, '') }}{% else %}<span class="mudo">Nenhuma</span>{% endfor %}</div></td>
+        <td data-r="Situação"><span class="tu-sit"><span class="cn-st cn-t-{{ t.sit[0] }}">{{ t.sit[1] }}</span>{% if t.sem_email and t.sit[0] != 'alerta' %}<span class="tu-lado">sem e-mail</span>{% endif %}{% if pode %}<i class="ph ph-pencil-simple tu-lapis" aria-hidden="true"></i>{% endif %}</span></td></tr>
     {% endfor %}
-    <tr data-fl-vazio="tecnico"{% if tecnicos %} hidden{% endif %}><td colspan="3" class="mudo">Nenhuma pessoa de campo com esses filtros.</td></tr>
+    <tr data-fl-vazio="tecnico"{% if tecnicos %} hidden{% endif %}><td colspan="5" class="mudo">Nenhuma pessoa de campo com esses filtros.</td></tr>
     </tbody></table></div>
   </section>
 
   {% elif ver == 'historico' %}
-  {# o Histórico no modelo do Histórico de OS do OS Creator Web (24/11/2026, Levi: "Mesmo design, mesma lógica, mesma
+  {# os Logs no modelo do Histórico de OS do OS Creator Web (24/11/2026, Levi: "Mesmo design, mesma lógica, mesma
      funcionalidade"): a barra com a busca, o período e o botão Filtros (static/filtros-os.js: o painel com as listas
      digitáveis, o Aplicar que só acende com mudança e as etiquetas do que está aplicado), o resumo e a lista; a linha abre
      o detalhe. O filtro é no servidor (o Aplicar envia) #}
@@ -192,20 +204,25 @@
   </form>
   {% if hist %}
   <div class="fl-resumo tu-hist-resumo"><span>{{ hist.linhas|length }} {{ 'decisão' if hist.linhas|length == 1 else 'decisões' }}{% if hist.linhas|length != hist.total %} de {{ hist.total }}{% endif %}</span><span class="mudo">da mais nova para a mais antiga</span></div>
-  <div class="cn-tab"><table class="tu-tabela tu-nova tu-hist-t" id="tu-hist">
-    <thead><tr><th>Quando</th><th>O que fez</th><th>Técnico</th><th>Usina</th><th>Período</th><th>Quem decidiu</th></tr></thead>
+  {# a Observação só entra quando alguma decisão à vista tem uma: a coluna inteira de traços só gastava largura #}
+  {% set com_obs = hist.linhas|selectattr('obs')|list %}
+  <div class="cn-tab tu-caixa"><table class="tu-t tu-t--logs" id="tu-hist">
+    <thead><tr><th>Quando</th><th>O que fez</th><th>Técnico</th><th>Usina</th><th>Cliente</th><th>Período</th><th>Quem decidiu</th><th>Como</th>{% if com_obs %}<th>Observação</th>{% endif %}</tr></thead>
     <tbody>
     {% for h in hist.linhas %}
-      <tr class="tu-h-linha" tabindex="0">
-        <td class="tu-nw">{{ h.quando_txt }}</td>
-        <td><span class="cn-st cn-t-{{ 'ok' if h.acao == 'pôs' else 'critico' }}">{{ 'Pôs' if h.acao == 'pôs' else 'Tirou' }}</span></td>
-        <td>{{ h.nome }}</td>
-        <td class="tu-usina"><span class="tu-nome">{{ h.usina }}</span><span class="tu-sub">{{ h.cliente }}</span></td>
-        <td>{% if h.acao == 'tirou' %}—{% elif h.ate %}apoio até {{ h.ate }}{% elif h.de %}a partir de {{ h.de }}{% else %}fixo{% endif %}</td>
-        <td>{{ h.quem }}<span class="tu-sub">{{ h.origem_txt }}</span>{% if h.obs %}<span class="tu-obs">{{ h.obs }}</span>{% endif %}</td>
+      <tr class="tu-h-linha">
+        <td class="tu-nw" data-r="Quando">{{ h.quando_txt }}</td>
+        <td data-r="O que fez"><span class="cn-st cn-t-{{ 'ok' if h.acao == 'pôs' else 'critico' }}">{{ 'Pôs' if h.acao == 'pôs' else 'Tirou' }}</span></td>
+        <td data-r="Técnico"><b class="tu-forte">{{ h.nome }}</b></td>
+        <td data-r="Usina">{{ h.usina }}</td>
+        <td data-r="Cliente">{{ h.cliente }}</td>
+        <td data-r="Período">{% if h.acao == 'tirou' %}—{% elif h.ate %}apoio até {{ h.ate }}{% elif h.de %}a partir de {{ h.de }}{% else %}fixo{% endif %}</td>
+        <td data-r="Quem decidiu">{{ h.quem }}</td>
+        <td data-r="Como">{{ h.origem_txt }}</td>
+        {% if com_obs %}<td data-r="Observação">{{ h.obs or '—' }}</td>{% endif %}
       </tr>
     {% else %}
-      <tr><td colspan="6" class="mudo">Nenhuma decisão com esses filtros.</td></tr>
+      <tr><td colspan="9" class="mudo">Nenhuma decisão com esses filtros.</td></tr>
     {% endfor %}
     </tbody></table></div>
   {% endif %}
@@ -221,8 +238,8 @@
   {% for g in app.grupos %}
     <details class="tu-app-g tu-app-g--{{ g.tom }}"{% if loop.first %} open{% endif %}>
       <summary><span class="tu-app-n">{{ g.n }}</span><span class="tu-app-t"><b>{{ g.titulo }}</b><span>{{ g.o_que_fazer }}</span></span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
-      <div class="cn-tab"><table class="tu-tabela tu-nova"><thead><tr><th>Usina</th><th>Pessoa</th><th>Detalhe</th></tr></thead><tbody>
-        {% for x in g.itens %}<tr><td>{{ x.usina }}</td><td>{{ x.pessoa or '—' }}</td><td class="m">{{ x.detalhe or '—' }}</td></tr>{% endfor %}
+      <div class="cn-tab tu-caixa">{% set com_det = g.itens|selectattr('detalhe')|list %}<table class="tu-t tu-t--app"><thead><tr><th>Usina</th><th>Pessoa</th>{% if com_det %}<th>Detalhe</th>{% endif %}</tr></thead><tbody>
+        {% for x in g.itens %}<tr><td class="tu-nome">{{ x.usina }}</td><td data-r="Pessoa">{{ x.pessoa or '—' }}</td>{% if com_det %}<td data-r="Detalhe">{{ x.detalhe or '—' }}</td>{% endif %}</tr>{% endfor %}
       </tbody></table></div>
     </details>
   {% endfor %}

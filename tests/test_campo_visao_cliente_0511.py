@@ -30,6 +30,8 @@ def test_o_status_para_quem_le():
     assert VC.status_da_usina(_tr("x", "sem_producao"))["tom"] == "critico"
     assert VC.status_da_usina(_tr("x", "atencao"))["rotulo"] == "Gerando com perda"
     assert VC.status_da_usina(_tr("x", "sem_comm"))["rotulo"] == "Sem comunicação"
+    pausada = VC.status_da_usina(dict(_tr("x", "sem_comm"), fonte_pausada="SunOp pausada (domingo)"))
+    assert (pausada["rotulo"], pausada["tom"], pausada["chave"]) == ("Sem leitura", "neutro", "sem_leitura")
     assert VC.status_da_usina(_tr("x", "critico"))["lido"] == "14:20"
     # a última leitura de outro dia leva a data (na bancada: "última leitura 22:43" era de ontem)
     assert VC.status_da_usina(_tr("x", "sem_comm", lida="2026-11-04 22:43:00"), date(2026, 11, 5))["lido"] == "04/11 22:43"
@@ -348,10 +350,31 @@ def test_o_tempo_real_vem_pela_ponte_e_sem_ela_e_sem_leitura(monkeypatch):
     assert pedidos[0]["headers"]["X-Nexus-Leitura"] == "x" and not pedidos[0]["params"]     # nada de force
     VC.ler_tempo_real(cfg)
     assert len(pedidos) == 1                                              # guardado 2 min
+    assert d["montando"] is False
+    # a plataforma que acabou de reiniciar responde 200 sem usina nenhuma (25/12/2026): não é erro, é "ainda não montou"
+    monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, {"aquecendo": True, "grupos": [], "cache_ts": None}))
+    VC.limpar()
+    frio = VC.ler_tempo_real(cfg)
+    assert frio["montando"] is True and frio["usinas"] == [] and not frio["erro"]
     monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, corpo, ok=False))
     VC.limpar()
     assert VC.ler_tempo_real(cfg)["erro"]                                 # a plataforma que não confirma a chave
     VC.limpar()
+
+
+def test_a_hora_em_utc_da_solaredge_vira_a_de_brasilia(monkeypatch):
+    """27/12/2026: as usinas da RenoGrid vêm "12:15:00Z" (UTC); às 9h44 o técnico lia "Leitura de 12:15", 3 h no futuro, e a
+    leitura parada nunca passava dos 60 min."""
+    from nexus.performance import ponte
+    corpo = {"grupos": [{"usinas": [_tr("UTC", "ok", lida="2026-12-27T12:15:00Z"), _tr("Virada", "ok", lida="2026-12-27T01:10:00Z"),
+                                    _tr("Local", "ok", lida="2026-12-27T09:40:22"), _tr("Sem hora", "sem_comm", lida=None),
+                                    _tr("Torta", "ok", lida="agoraZ")]}]}
+    monkeypatch.setattr(ponte, "enviar", lambda **p: _Resp(200, corpo))
+    VC.limpar()
+    us = VC.ler_tempo_real({"NEXUS_PLATAFORMA_URL": "https://plataforma.exemplo", "NEXUS_PLATAFORMA_TOKEN": "x"})["usinas"]
+    VC.limpar()
+    assert [u["ultima_leitura"] for u in us] == ["2026-12-27 09:15:00", "2026-12-26 22:10:00", "2026-12-27T09:40:22", None, "agoraZ"]
+    assert VC.status_da_usina(us[0], date(2026, 12, 27))["lido"] == "09:15"
 
 
 # ── a tela ──────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -534,6 +534,7 @@ def _versao_da_foto(cfg, chave) -> str:
 _DADOS_DA_PECA = (("fabricante", "Fabricante", "Fabricante"), ("modelo", "Modelo", "Modelo"),
                   ("serie", "Número de série", "Série"))
 NAO_TEM = "não tem"
+SEM_NUMERO = "sem número legível"       # o "n/a" da peça contada por unidade: a plaqueta não se lê (App v432)
 
 
 def _dado(v) -> str:
@@ -601,7 +602,8 @@ _TITULO_DO_TIPO = {"fora_do_catalogo": "Fora do catálogo", "vazio": "Almoxarifa
                    "identificar": "Genérico a identificar", "item": "Peça"}
 
 
-# O App v428 (17/12/2026, "inversor, NCU, RSU e TCU: campo obrigatório para serial number com foto, uma foto por ativo"):
+# O App v428 (17/12/2026, "inversor, NCU, RSU e TCU: campo obrigatório para serial number com foto, uma foto por ativo") e o
+# v432 (25/12/2026, toda peça Rank A; o "n/a" é a plaqueta ilegível ou sem número, com a foto obrigatória):
 # essas peças se contam por UNIDADE, uma linha `item`/`avariado` por unidade, com Contado 1, o "Número de série", a foto da
 # PLAQUETA em "Fotos dos dados" (o rótulo serie) e a do EQUIPAMENTO, opcional, na "Foto". As contas somam as linhas da mesma
 # peça; a tela das fotos diz a série de cada unidade e o que é cada foto.
@@ -667,12 +669,55 @@ def fotos_da_contagem(cfg, linhas: list[dict]) -> list[dict]:
         titulo = _TITULO_DO_TIPO.get(tipo, "Linha do App")
         detalhe = "" if tipo == "vazio" else (_txt(l.get("Descrição")) or _txt(l.get("Código")))
         if e_unidade(l):                    # a unidade (o App v428): a série no título, e o que é cada foto
-            detalhe = f"{detalhe} · série {' '.join(_dado(l.get('Número de série')).split())}" if detalhe \
-                else f"série {' '.join(_dado(l.get('Número de série')).split())}"
+            serie = " ".join(_dado(l.get("Número de série")).split())
+            serie = SEM_NUMERO if serie == NAO_TEM else f"série {serie}"
+            detalhe = f"{detalhe} · {serie}" if detalhe else serie
             for f in fotos:
                 f["rotulo"] = _ROTULO_DA_UNIDADE.get(f["rotulo"], f["rotulo"])
-        out.append({"titulo": f"{titulo}: {detalhe}" if detalhe else titulo, "fotos": fotos})
+        out.append({"titulo": f"{titulo}: {detalhe}" if detalhe else titulo, "fotos": fotos, "linha": _id(l.get("ID da linha"))})
     return out
+
+
+def escrito(l: dict) -> str:
+    """O que o técnico escreveu da peça: "Medidor de Energia · FABRICANTE · MODELO" (o "n/a" e o vazio saem)."""
+    dados = (_dado(l.get(c)) for c in ("Descrição", "Fabricante", "Modelo"))
+    return " · ".join(" ".join(d.split()) for d in dados if d and d != NAO_TEM)
+
+
+def fotos_nas_pecas(itens: list[dict], linhas: list[dict], decididas: dict, grupos: list[dict], alvo: str = "") -> list[dict]:
+    """Põe em cada peça da tabela "Peças contadas" as fotos dela (`fotos`, cada uma com a `legenda`) e marca a da linha `alvo`
+    (de onde o "Abrir" do Nº de série veio). Devolve os `grupos` que não são de peça nenhuma da tabela (o almoxarifado vazio, o
+    achado descartado). 25/12/2026, Levi: "quando vai para a contagem, não tem a foto do item": as fotos só apareciam numa
+    lista à parte, longe da peça. A linha é da peça que o PCM decidiu (`decididas`, `leitura.curadoria_da`), da que espera a
+    curadoria (`pendentes`) ou da que ela mesma diz, nesta ordem. A peça sem nome no catálogo (a cadastrada que saiu dele) ganha
+    o que o técnico escreveu, como no Nº de série."""
+    por_id, por_linha = {}, {}
+    for x in itens:
+        x["fotos"] = []
+        if x.get("id_item"):
+            por_id.setdefault(x["id_item"], x)
+        for chave in x.get("pendentes") or []:
+            por_linha[chave] = x
+    for l in linhas or []:
+        chave = _id(l.get("ID da linha"))
+        dec = decididas.get(chave) or {}
+        if chave in por_linha or _txt(dec.get("decisao")) == "descartar":
+            continue
+        x = por_id.get(_id(dec.get("id_item"))) or por_id.get(A.id_ou_vazio(l.get("ID do item")))
+        if x:
+            por_linha[chave] = x
+            x["nome"] = x.get("nome") or escrito(l) or ("" if x.get("codigo") else _txt(l.get("_codigo_av") or l.get("Código")))
+    alvo = _id(alvo)
+    if alvo in por_linha:
+        por_linha[alvo]["alvo"] = True
+    sobra = []
+    for g in grupos:
+        x = por_linha.get(g["linha"])
+        if x is None:
+            sobra.append(g)
+        else:
+            x["fotos"] += [dict(f, legenda=f"{f['rotulo']} · {g['titulo']}") for f in g["fotos"]]
+    return sobra
 
 
 # ── as pendências ────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -410,7 +410,24 @@ dos livros antigos não mudaram (`nexus_engenharia_etm` fica). Nenhum `.py` impo
 | `linha_do_tempo.py` | a linha do tempo da gaveta no estilo A (06/12/2026): os passos do caso (menos os da virada, que não se desenham), quatro fontes lidas no clique e UMA linha por OS do Fracttal em cada bloco (`_linha_da_os`: o status atual da cópia e o fio da abertura ao fim com a duração); data de outro ano leva o ano (`_dia_txt`, a régua também do "Resolvido em" do `vista`); a pai do ciclo corrente sem linha nenhuma ganha uma no ciclo (`_linhas_que_faltam`, rodada 4: as ações dela moram nos três pontos da linha) |
 | `resumo.py` | o resumo do caso pela Nexus IA grátis (rodada 4, parte B, 06/12/2026): o dossiê do caso em Python puro (`dossie`, sem nome de pessoa e com o `IA.neutro`; a demanda pelos campos separados do passo, sem o "<nome> respondeu"; os nomes conhecidos do caso apagados de todo texto, `apagador`), a `assinatura` (sem o "Hoje" e os "(há N dias)"), a leitura e a conferência da resposta (a OS, o número de 4+ algarismos ou a data que o dossiê não tem tira o tópico; na 1ª frase, recusa; os formatos exatos em `nexus/torres/performance/CLAUDE.md`), o modelo só grátis (`modelo`), o guardado por caso em `<NEXUS_DADOS>/ia/resumos_etm/` (o `.json`, o `.erro.json` com o tempo que segura o botão, a trava e o `.md` com o dossiê que foi à IA), a frase do limite (só o do dia fala das 21h), o `para_tela` (com o `incompleto` do caso pela metade) e o fio de fundo (`gerar`/`comecar`, com o código de quem clicou para o registro do mês). NÃO grava no livro dos casos |
 | `virada.py` | a virada (dia 1): `planejar` (puro), `planilha` (o ensaio), `ja_rodou`, `gravar` e `conferir`; a linha de comando é `ferramentas/etm_virada.py` |
+| `robo.py` | as OS automáticas (28/12/2026): acha a estação com defeito e prepara a OS (seção "OS automáticas", abaixo) |
 | `analise.py` | PURO e fora dos casos (04/12/2026): a aba Análise, a planilha de análise de ETM da Engenharia. `ler` o arquivo que a pessoa traz, `analisar` (as regras da planilha, a faixa física, o parecer e o CSV); não grava nada nem vai à rede. As regras e os casos: `nexus/torres/performance/CLAUDE.md`, seção "ETMs › Análise" |
+
+### OS automáticas (`robo.py`, 28/12/2026)
+
+A OS só fica **pronta com duas fontes de acordo**. Medido em 27/12: 42 usinas com sensor sem leitura no BD, 22 delas sem
+caso, e só 4 com o defeito confirmado ao vivo; nas outras faltava a coleta ou não havia como conferir. Abrir pelo BD só
+mandaria técnico a estação boa.
+- **BD:** IPOA ou GHI vazio, zero ou com o mesmo valor há 3 ou mais dias COM geração, até ontem. Usina sem geração há 10
+  dias não se julga; sensor que nunca leu em 90 dias, estando o outro lendo, não se cobra (a usina não tem), nem o que a
+  analista validou nos Furos de coleta como "sem sensor" ou "não mobilizada" (`sem_sensor`). Usina com
+  mais de uma aba só falha se todas falham.
+- **Ao vivo:** o mesmo sensor em zero na estação, pela `api/etm` da plataforma (que julga das 9h às 15h). Antes das 10h
+  vale a conferência de ontem. Lê normal → "falta a coleta"; sem veredito → "sem confirmação".
+- **Fora da lista:** caso em andamento, satélite vigente e a usina que acabou de ganhar OS (24 h, até a cópia das OS ver).
+- IPOA fora de 92% a 150% do GHI e PR acima de 100% são **sinal para olhar**, nunca OS.
+- A OS é a de campo que as pessoas já abriam (medido nas corretivas de campo): os valores estão nas constantes `OS_*`.
+- A cópia mora em `<dados>/performance/etm_robo.json` (cache; nada vai ao banco): o BD vale 3 h e a estação, 15 min.
 
 ### O livro `nexus_etm_casos · fato_caso_etm_evento`
 

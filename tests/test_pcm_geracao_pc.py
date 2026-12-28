@@ -160,12 +160,14 @@ def test_tela_liga_e_desliga_o_computador(app, logado, config):
     app.config.update({k: v for k, v in config.items() if k != "TESTING"})
     html = logado.get("/t/pcm/gerar").get_data(as_text=True)
     assert "Gerar no PC" in html and "entregue pelo administrador" in html
+    assert '<details class="gs-recolhe" id="gerar-no-pc">' in html                   # recolhido, até o código sair
     app.config["NEXUS_PCM_APP_URL"] = "https://exemplo.test/NexusPCM.exe"
     assert 'href="https://exemplo.test/NexusPCM.exe"' in logado.get("/t/pcm/gerar").get_data(as_text=True)
     # o endereço do código é o de fora (o Origin da tela), e não o de dentro do servidor atrás do proxy (a prova de 27/11)
     r = logado.post("/t/pcm/gerar/pc/ligar", data={"nome": "PC do PCM"}, headers={"Origin": "http://localhost"})
     html = r.get_data(as_text=True)
     assert r.status_code == 200 and P.PREFIXO in html and "não aparece de novo" in html
+    assert '<details class="gs-recolhe" id="gerar-no-pc" open>' in html
     import re as _re
     cod = _re.search(r'id="pc-codigo"[^>]*value="([^"]+)"', html).group(1)
     import base64 as _b64
@@ -327,7 +329,7 @@ def _rodadas(config, n):
     return base, ids
 
 
-def test_mostrar_tudo_e_a_pasta_sem_status(app, logado, config):
+def test_todas_as_geracoes_em_paginas_e_a_pasta_sem_status(app, logado, config):
     """Uma pessoa do PCM, 27/11/2026: "deixar o histórico visível? todas as que foram geradas, como um botão de mostrar
     tudo". E as tentativas que morreram antes de gravar o status (a cota de disco cheia) contavam nas 8 e a lista encolhia."""
     app.config.update({k: v for k, v in config.items() if k != "TESTING"})
@@ -337,9 +339,9 @@ def test_mostrar_tudo_e_a_pasta_sem_status(app, logado, config):
     assert len(G.ultimas(app.config)) == 8 and len(G.ultimas(app.config, None)) == 10
     html = logado.get("/t/pcm/gerar").get_data(as_text=True)
     lista = html.split('id="passo-historico"')[1]
-    assert lista.count('class="linha"') == 8 and "Mostrar tudo (10)" in lista
-    tudo = logado.get("/t/pcm/gerar?historico=tudo").get_data(as_text=True).split('id="passo-historico"')[1]
-    assert tudo.count('class="linha"') == 10 and "Mostrar só as últimas" in tudo
+    # desde 25/12/2026 vêm todas, de 8 em 8 pelo paginas-lista.js (1, 2, 3), no lugar do "Mostrar tudo"
+    assert lista.count('class="linha"') == 10 and 'data-paginas="8"' in lista and "10 gerações" in lista
+    assert "paginas-lista.js" in lista and "Mostrar tudo" not in html
     # a limpeza tira a pasta sem status com mais de 1 h
     import os, time
     velha = base / "20261130-080000-2026-W49"

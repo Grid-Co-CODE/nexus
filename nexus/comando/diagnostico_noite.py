@@ -3,7 +3,7 @@
 Levi, 19/11/2026: "Insights de madrugada: gerar de noite, fora do período solar, para todas as usinas. Se o dossiê de uma
 usina estiver idêntico ao do dia anterior, reaproveite o insight em vez de chamar o Haiku". Com a conta medida no dia
 (só 12 de 144 dossiês ficaram idênticos de um dia para o outro: 132 chamadas por noite, US$ 12 a 16 por mês chamando direto
-ou a metade pela API em lote), a decisão: "Madrugada em lote, com teto de US$ 12. O lote só garante a resposta em até 24 h,
+ou a metade pela API em lote), a decisão: "Madrugada em lote, com teto de US$ 12 [30 desde 25/12/2026]. O lote só garante a resposta em até 24 h,
 então comece logo depois da meia-noite e, se às 6h ainda faltar alguma usina, gere essas direto. Registre quantas caíram
 nessa rede de segurança".
 
@@ -15,7 +15,7 @@ servidor que reinicia no meio retoma dele):
    com `reaproveitado_de` (a tela diz "sem mudança no dossiê desde dd/mm"). As outras vão num lote da Anthropic (Message
    Batches, 50% do preço), com o MESMO pedido da chamada direta em Busca (`ia.pedido_do_lote`).
 2. Até as 6h (`colher`): quando o lote acaba, cada resposta passa pela leitura e pela conferência de sempre
-   (`diagnostico.ler`, `tirar_sem_dado`, `conferir`). O que não confere é guardado com o "A conferir" e entra num 2º lote,
+   (`diagnostico.ler`, `tirar_sem_dado`, as regras de `diagnostico_regras`, `conferir`). O que não confere é guardado com o "A conferir" e entra num 2º lote,
    pensando (o mesmo "refaz uma vez pensando" da chamada direta, pela metade do preço).
 3. 06:00 (`rede`): o lote que ainda roda é cancelado, e toda usina sem o insight de hoje é gerada direto
    (`diagnostico.gerar`). Quantas caíram aqui fica nas contas da noite (`contas["rede"]`), no log e no painel de uso.
@@ -171,6 +171,7 @@ def colher(cfg, dia: str, setores, cliente) -> dict:
         diag = DG.ler(r.get("texto") or "", dossie, setores) if r.get("ok") else None
         DG.tirar_sem_dado(diag, dossie)
         DG.tirar_da_performance(diag)                    # conferir o dado é da Performance (Levi, 09/12/2026)
+        DG.RG.aplicar(diag, dossie, setores)             # a frase calculada e o que vai em cada lista (Levi, 25/12/2026)
         if not r.get("ok") or not (diag or r.get("texto")):
             e["usinas"][uid] = "pronto" if pensar else "falhou"
             continue

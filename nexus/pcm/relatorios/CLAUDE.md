@@ -62,6 +62,9 @@ numa moldura em `nexus/pcm/relatorio_exec` (tela `pcm-executivo`, ver o CLAUDE.m
   09/11 (`rexBoOS`). O Python do PCM não tirava. A preventiva fora da planilha já conta no plano sozinha: desde
   16/11 o robô a grava com `foraDoPlano: false`. Prova: `tests/test_relatorios_pcm_backoffice.py`.
 
+No celular (25/12/2026), com um relatório aberto, a ordem da coluna é o período, a folha e só depois a lista de relatórios
+(`relatorios-pcm.css`): com a lista em cima, o toque num item parecia voltar à mesma lista.
+
 ## Como provar
 
 - **Contas iguais às do PCM, byte a byte:** `python ferramentas/prova_relatorios_pcm.py <cópia do repositório do PCM>`

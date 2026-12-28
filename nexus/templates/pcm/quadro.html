@@ -18,7 +18,7 @@
     {% call aviso('Como o Quadro lê e conta a semana', fonte_frase if not rodada else '') %}
       {% if rodada %}
       {{ termo('De onde vem') }}<dd>A planilha que o Nexus gerou nesta rodada, que ainda não é a programação do App.</dd>
-      {{ termo('Reprogramar') }}<dd>Grava nas observações da semana no Nexus (Gerar a semana, bloco 2), que valem na próxima
+      {{ termo('Reprogramar') }}<dd>Grava nas observações da semana no Nexus (Gerar a semana, Observações), que valem na próxima
         geração; o que já foi gravado fica em "Já gravadas para esta semana", no fim da página.</dd>
       {% else %}
       {{ termo('De onde vem') }}<dd>O <span class="gc-dado">banco_dados.json</span> do repositório do PCM, o mesmo que o App de
@@ -212,7 +212,7 @@
     <li><span class="q-grav-quando">{{ g.quando[8:10] }}/{{ g.quando[5:7] }} {{ g.quando[11:16] }}</span> · {{ g.quem }} · em
       {% if g.destino == 'atual' %}ajustes da semana em curso (Observacoes_Semana_Atual.txt do repositório do PCM){% if g.commit %},
       commit {{ g.commit }}{% endif %}{% else %}<a class="pcm-link" href="{{ raiz }}/t/pcm/gerar?semana={{ sem.week }}">observações da
-      semana no Nexus (Gerar a semana, bloco 2)</a>{% endif %}
+      semana no Nexus (Gerar a semana, Observações)</a>{% endif %}
       <pre class="pcm-pre q-pre">{{ g.linhas|join('\n') }}</pre></li>
   {% endfor %}
   </ul>

@@ -218,9 +218,11 @@ def _abre(cofre, l: dict) -> dict:
         return {}
 
 
-def estado(eventos: list[dict]) -> dict[str, dict]:
+def estado(eventos: list[dict], hoje: dict | None = None) -> dict[str, dict]:
     """{acompanhamento_id: acompanhamento} a partir dos eventos, na ordem da gravação. Evento sem o começo dele no livro
-    (um `dados` cujo `pegou` não está) fica fora: não há de quem nem de que ativo ele é."""
+    (um `dados` cujo `pegou` não está) fica fora: não há de quem nem de que ativo ele é.
+    `hoje` = o `codigoHoje` da Confiabilidade ({código antigo: o de hoje}): o ativo pego antes de o PCM trocar o código dele
+    continua sendo o mesmo (25/12/2026). Sem isso ele voltava a Ativos com sinal, sem dono, e quem o pegasse criaria outra OS."""
     cofre = _cofre_ou_nada()
     ordem = {id(e): i for i, e in enumerate(eventos)}
     linhas = sorted(eventos, key=lambda e: (_quando(e.get("registrado_em")) or datetime.min.replace(tzinfo=_BRT),
@@ -237,7 +239,8 @@ def estado(eventos: list[dict]) -> dict[str, dict]:
         quem = dados.get("quem") or {}
         if a is None:
             a = out[aid] = {
-                "id": aid, "cod": _txt(l.get("codigo_ativo")), "equipamento_id": _int(l.get("equipamento_id")),
+                "id": aid, "cod": (hoje or {}).get(canon(l.get("codigo_ativo")), _txt(l.get("codigo_ativo"))),
+                "equipamento_id": _int(l.get("equipamento_id")),
                 "usina_id": _int(l.get("usina_id")), "usina_ligada_por": _txt(l.get("usina_ligada_por")),
                 "responsavel": {"hmac": "", "nome": ""}, "encaminhado_por": "", "desde": q, "com_desde": q,
                 "respondeu": False,
@@ -283,9 +286,9 @@ def estado(eventos: list[dict]) -> dict[str, dict]:
     return out
 
 
-def aberto_de(acomps: dict[str, dict], cod) -> dict | None:
-    """O acompanhamento aberto do ativo (pelo código canônico), ou None."""
-    c = canon(cod)
+def aberto_de(acomps: dict[str, dict], cod, hoje: dict | None = None) -> dict | None:
+    """O acompanhamento aberto do ativo (pelo código canônico), ou None. `hoje` = o mesmo do `estado`."""
+    c = canon((hoje or {}).get(canon(cod), cod))
     return next((a for a in acomps.values() if a["aberto"] and canon(a["cod"]) == c), None)
 
 
@@ -371,7 +374,7 @@ def _publicar(eventos: list[dict], diags: list[dict]) -> None:
     limpar()
 
 
-def pegar(ativo: dict, usuario, pode: bool, os: dict | None = None) -> dict:
+def pegar(ativo: dict, usuario, pode: bool, os: dict | None = None, hoje: dict | None = None) -> dict:
     """A pessoa do login começa a acompanhar o ativo, com o início da análise em hoje. `ativo` = o item de sinais da
     Confiabilidade no formato {"cod", "usina_id", "usina_ligada_por", "nivel", "nFalha", "n7"}; `os` = a OS de análise
     que a ponte acabou de criar no Fracttal ({"id", "folio"}; sem ela, o acompanhamento só no Nexus)."""
@@ -381,7 +384,7 @@ def pegar(ativo: dict, usuario, pode: bool, os: dict | None = None) -> dict:
         raise Recusada("Ativo sem código")
     with _TRAVA:
         lido = _reler()
-        ab = aberto_de(estado(lido["eventos"]), ativo.get("cod"))
+        ab = aberto_de(estado(lido["eventos"], hoje), ativo.get("cod"), hoje)
         if ab:
             raise Recusada(f"Este ativo já está com {ab['responsavel']['nome'] or 'outra pessoa'}")
         nova = _evento(cofre, "pegou", quem, uuid.uuid4().hex[:12], ativo, responsavel=quem,
@@ -404,7 +407,8 @@ def _do_livro(lido: dict, acompanhamento_id) -> dict:
     return a
 
 
-def encaminhar(ativo: dict, para_hmac: str, usuario, pode: bool, pessoas: list[dict], os: dict | None = None) -> dict:
+def encaminhar(ativo: dict, para_hmac: str, usuario, pode: bool, pessoas: list[dict], os: dict | None = None,
+               hoje: dict | None = None) -> dict:
     """Passa o ativo para uma pessoa da Engenharia (`pessoas`, de `pessoas_da_engenharia`). Ativo livre: começa o
     acompanhamento com quem recebeu, o início em hoje (e `os`, a OS de análise criada no nome dela). Ativo acompanhado:
     troca quem acompanha (para si mesmo = assumir); a OS dele, se tem, a ponte já passou para quem recebe."""
@@ -418,7 +422,7 @@ def encaminhar(ativo: dict, para_hmac: str, usuario, pode: bool, pessoas: list[d
     resp = {"hmac": para["hmac"], "nome": para.get("nome") or ""}
     with _TRAVA:
         lido = _reler()
-        ab = aberto_de(estado(lido["eventos"]), ativo.get("cod"))
+        ab = aberto_de(estado(lido["eventos"], hoje), ativo.get("cod"), hoje)
         if ab and ab["responsavel"]["hmac"] == resp["hmac"]:
             raise Recusada(f"Este ativo já está com {ab['responsavel']['nome'] or resp['nome']}")
         if ab and os:

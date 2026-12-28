@@ -1,10 +1,10 @@
 {# A conversa de um objeto (Fase 2, 03/11/2026): as mensagens, com as menções em selo, e o formulário. O @ abre a lista de
    pessoas e áreas (conversa.js, que pede /t/comando/conversa/pessoas só quando alguém digita @); sem JavaScript, as
    áreas se marcam na caixa "Mencionar áreas". Quem é mencionado vê na Caixa de entrada e no sino. #}
-{% macro fio(ob, conv, codigo, voltar, tem_login, areas, titulo='Conversa', areas_abertas=false) %}
+{% macro fio(ob, conv, codigo, voltar, tem_login, areas, titulo='Conversa', areas_abertas=false, janela=false) %}
 {% set ancora = 'conv-' ~ ob|replace(':', '-') %}
-<section class="conv" id="{{ ancora }}" aria-label="{{ titulo }}">
-  <p class="ins-rot">{{ titulo }}{% if conv.n %} <span class="conv-n">{{ conv.n }}</span>{% endif %}</p>
+<section class="conv" id="{{ ancora }}" aria-label="{{ titulo or 'Comentários' }}">
+  {% if titulo %}<p class="ins-rot">{{ titulo }}{% if conv.n %} <span class="conv-n">{{ conv.n }}</span>{% endif %}</p>{% endif %}
   {% if conv.mensagens %}
   <ol class="conv-lista">
     {% for m in conv.mensagens %}
@@ -15,23 +15,23 @@
     </li>
     {% endfor %}
   </ol>
-  {% else %}<p class="mudo ins-nota">Ninguém escreveu ainda. Use @ para chamar uma pessoa ou uma área.</p>{% endif %}
+  {% else %}<p class="mudo ins-nota">{% if janela %}Ninguém comentou ainda. Escreva o primeiro; use @ para chamar uma pessoa ou uma área.{% else %}Ninguém escreveu ainda. Use @ para chamar uma pessoa ou uma área.{% endif %}</p>{% endif %}
   {% if tem_login %}
   <form class="conv-form" method="post" action="{{ raiz }}/t/comando/conversa/acao" data-conversa="{{ raiz }}/t/comando/conversa/pessoas">
     <input type="hidden" name="codigo" value="{{ codigo }}"><input type="hidden" name="objeto" value="{{ ob }}"><input type="hidden" name="voltar" value="{{ voltar }}">
-    <label class="gc-rotulo" for="tx-{{ ancora }}">Escrever na conversa</label>
+    <label class="{{ 'so-leitor' if janela else 'gc-rotulo' }}" for="tx-{{ ancora }}">{{ 'Seu comentário' if janela else 'Escrever na conversa' }}</label>
     <div class="conv-campo">
-      <textarea class="gc-campo" id="tx-{{ ancora }}" name="texto" rows="2" maxlength="1000" required placeholder="Escreva e use @ para mencionar (ex.: @Engenharia)"></textarea>
+      <textarea class="gc-campo" id="tx-{{ ancora }}" name="texto" rows="{{ 3 if janela else 2 }}" maxlength="1000" required placeholder="{{ 'Ex.: a equipe volta na segunda para trocar a string' if janela else 'Escreva e use @ para mencionar (ex.: @Engenharia)' }}"></textarea>
       <ul class="conv-sugestoes" role="listbox" hidden></ul>
     </div>
     <div class="conv-escolhidas" aria-live="polite"></div>
-    {# na janela da usina (13/11/2026) as áreas vêm abertas: escolher o setor é metade do que se faz ali #}
     <details class="ins-outras conv-areas"{% if areas_abertas %} open{% endif %}>
       <summary>Mencionar áreas</summary>
       <div class="ins-chk">{% for t, nome in areas %}<label><input type="checkbox" name="area" value="{{ t }}"> {{ nome }}</label>{% endfor %}</div>
     </details>
     <div class="conv-botoes">
-      <button class="gc-btn gc-btn--ui gc-btn--primario" name="acao" value="mensagem" type="submit"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> Enviar</button>
+      {% if janela %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-pu-seg="pedir">Pedir a um setor</button>{% endif %}
+      <button class="gc-btn gc-btn--ui gc-btn--primario" name="acao" value="mensagem" type="submit"><i class="ph ph-paper-plane-tilt" aria-hidden="true"></i> {{ 'Comentar' if janela else 'Enviar' }}</button>
     </div>
   </form>
   {% endif %}

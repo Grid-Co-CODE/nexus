@@ -61,9 +61,10 @@ def test_o_menu_do_cliente_traz_as_ocorrencias_depois_do_comando_e_nao_tem_epi(c
     menu = _menu(_html(entrar(), "/t/campo/cliente"))
     assert '<div class="cli-itens">' in menu
     itens = re.findall(r'cli-menu-item" href="([^"]+)".*?<span>([^<]+)</span>', menu, re.S)
-    assert [n for _u, n in itens] == ["Comando", "Ocorrências", "Chamados", "Rondas", "Quadro da semana", "Almoxarifado",
-                                      "Extintores"]
-    assert itens[1][0] == "/t/cos/normalizacoes" and "ph-warning-diamond" in menu
+    # o Início dele, com o mapa, é o primeiro desde 23/12/2026
+    assert [n for _u, n in itens] == ["Início", "Minhas usinas", "Ocorrências", "Chamados", "Rondas", "Quadro da semana",
+                                      "Almoxarifado", "Extintores"]
+    assert itens[2][0] == "/t/cos/normalizacoes" and "ph-warning-diamond" in menu
 
 
 def test_as_ocorrencias_abrem_com_o_comando_ate_alguem_decidir():
@@ -75,7 +76,7 @@ def test_as_ocorrencias_abrem_com_o_comando_ate_alguem_decidir():
     assert "cos/normalizacoes" not in ST.vigentes(d)[SID.CLIENTES]
 
 
-# ── o Comando: todas as usinas de uma vez, e o mapa ─────────────────────────────────────────────────────────────────
+# ── o Comando: todas as usinas de uma vez; o mapa (no Início do cliente desde 23/12/2026) ─────────────────────────────────────────────────────────────────
 def test_o_comando_mostra_todas_as_usinas_numa_tabela_so(cliente_tela, entrar):  # noqa: F811
     html = _html(entrar(), "/t/campo/cliente")
     sec = html.split('aria-labelledby="vc-usinas"', 1)[1].split("</section>", 1)[0]
@@ -85,28 +86,27 @@ def test_o_comando_mostra_todas_as_usinas_numa_tabela_so(cliente_tela, entrar): 
 
 def test_o_mapa_das_usinas_leva_a_posicao_no_desenho_e_nunca_a_coordenada(cliente_tela, entrar, monkeypatch):  # noqa: F811
     monkeypatch.setattr(MR, "coordenadas", lambda: ({"1": (-20.4321, -49.8765, "SP"), "3": (-26.1, -52.3, "SC")}, ""))
-    html = _html(entrar(), "/t/campo/cliente")
-    pts = json.loads(re.search(r'id="cli-mapa-dados">(.*?)</script>', html, re.S).group(1))
+    r = entrar().get("/t/campo/cliente/inicio")
+    html, d = r.get_data(as_text=True), r.get_json()
+    pts = d["pontos"]
     assert [p["id"] for p in pts] == [1]                                  # só as dele, e só com posição
     p = pts[0]
     assert p["n"] == "Altair" and p["uf"] == "SP" and p["tom"] == "critico" and p["st"] == "Parada"
-    assert set(p) == {"id", "n", "uf", "x", "y", "tom", "st", "perf"}
+    assert set(p) == {"id", "n", "uf", "x", "y", "g", "tom", "st", "det"}
     assert "20.4321" not in html and "49.8765" not in html
-    assert "Ainda sem posição no mapa: Brodowski 1." in html
-    assert "cliente-mapa.js" in html and "Coração" not in html
+    assert d["fora"] == ["Brodowski 1"] and "Coração" not in html
 
 
 def test_a_usina_com_a_coordenada_de_outro_estado_nao_vai_ao_mapa(cliente_tela, entrar, monkeypatch):  # noqa: F811
     """Medido em 22/12/2026: 1 das 175 usinas com posição, do Rio de Janeiro, tem no cadastro uma coordenada do Ceará, e o
     mapa a desenhava a 2 mil km de onde ela está."""
     monkeypatch.setattr(MR, "coordenadas", lambda: ({"1": (-20.4321, -49.8765, "SP"), "2": (-4.9, -39.1, "SP")}, ""))
-    html = _html(entrar(), "/t/campo/cliente")
-    pts = json.loads(re.search(r'id="cli-mapa-dados">(.*?)</script>', html, re.S).group(1))
-    assert [p["id"] for p in pts] == [1] and "Ainda sem posição no mapa: Brodowski 1." in html
+    d = entrar().get("/t/campo/cliente/inicio").get_json()
+    assert [p["id"] for p in d["pontos"]] == [1] and d["fora"] == ["Brodowski 1"]
     # na divisa a folga do contorno simplificado vale: o ponto que cai em MG a 12 km de SP fica
     monkeypatch.setattr(MR, "coordenadas", lambda: ({"1": (-20.4321, -49.8765, "SP"), "2": (-20.3, -47.15, "SP")}, ""))
-    html = _html(entrar(), "/t/campo/cliente")
-    assert "Ainda sem posição no mapa" not in html
+    d = entrar().get("/t/campo/cliente/inicio").get_json()
+    assert len(d["pontos"]) == 2 and d["fora"] == []
 
 
 def test_a_leitura_que_falhou_nao_diz_que_o_cliente_nao_tem_usina(cliente_tela, entrar, monkeypatch):  # noqa: F811
@@ -118,11 +118,12 @@ def test_a_leitura_que_falhou_nao_diz_que_o_cliente_nao_tem_usina(cliente_tela, 
     assert "Ainda não há usina ligada" not in html and "ReadTimeout" not in html
 
 
-def test_sem_posicao_nenhuma_o_comando_abre_sem_o_mapa(cliente_tela, entrar, monkeypatch):  # noqa: F811
+def test_sem_posicao_nenhuma_o_inicio_abre_com_os_nomes(cliente_tela, entrar, monkeypatch):  # noqa: F811
     monkeypatch.setattr(MR, "coordenadas", lambda: ({}, "sem o armazém"))
-    html = _html(entrar(), "/t/campo/cliente")
-    assert "cli-mapa-dados" not in html and "Onde estão as usinas" not in html and "armazém" not in html
-    assert "Altair" in html
+    r = entrar().get("/t/campo/cliente/inicio")
+    d = r.get_json()
+    assert d["pontos"] == [] and d["fora"] == ["Altair", "Brodowski 1"] and sum(g["n"] for g in d["grupos"]) == 2
+    assert "armaz" not in r.get_data(as_text=True)
 
 
 # ── os Chamados ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -307,6 +308,8 @@ def ocorrencias(ligada, monkeypatch):  # noqa: F811
     from nexus.cos import andamento as AND
     from nexus.torres import cos as COS
     from nexus.campo import visao
+    from nexus.cos import normalizacoes as NZ
+    NZ.limpar()          # a leitura fica guardada 1 min no processo: a de outro arquivo de teste valia aqui (23/12/2026)
     monkeypatch.setattr(AND, "agora", lambda: AGORA)
     monkeypatch.setattr(visao, "_agora", lambda: AGORA)          # o mês do topo é o do mesmo relógio
     _servir(monkeypatch, _resp(OCORRENCIAS))
@@ -320,7 +323,8 @@ def ocorrencias(ligada, monkeypatch):  # noqa: F811
               "fracttal": {"rotulo": "Nova", "tom": "neutro", "det": ""}, "impacto": ""}
     alheia = dict(aberta, registro="a2", os="17011", usina="Coração", usina_codigo="COR100")
     monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([aberta, alheia], [], ["Outro Cliente: caiu"]))
-    return ligada
+    yield ligada
+    NZ.limpar()
 
 
 def test_as_ocorrencias_do_cliente_no_formato_do_cos(cliente_tela, ocorrencias, entrar):  # noqa: F811
@@ -354,7 +358,8 @@ def test_a_usina_sem_codigo_liga_pela_raiz_dela_no_fracttal():
     b.usinas, b.lig = usinas, F.Ligador(usinas, de_para, [], {})
 
     class Cat:
-        lista = ({"code": "BETA-SRZ100", "tipo": "Usina", "description": "Beta - Serra Azul - MT { BETA-SRZ100 }",
+        # no Fracttal a descrição da usina traz o endereço dela depois da sigla do estado (27/12/2026)
+        lista = ({"code": "BETA-SRZ100", "tipo": "Usina", "description": "Beta - Serra Azul - MT  Estrada Vicinal, km 9 - Zona Rural { BETA-SRZ100 }",
                   "usina": "Alfa - Serra Azul 1 - SP"},              # a usina do item-raiz pode vir trocada (mesmo final)
                  {"code": "BETA-SRZ100-INVR1", "tipo": "Inversor", "description": "Inversor 1", "usina": "x"},
                  {"code": "TESTE100-SKID1", "tipo": "Usina", "description": "SKID 1", "usina": ""})
@@ -379,6 +384,48 @@ def test_a_usina_que_o_cos_nao_liga_aparece_pelo_nome_e_nao_como_sem_ocorrencia(
     assert "Sem leitura das ocorrências: Brodowski 1." in html and "Coração" not in html
     monkeypatch.setattr(VCL, "usina_do_cos", original)
     assert "Sem leitura das ocorrências" not in _html(entrar(), "/t/cos/normalizacoes")
+
+
+def test_o_cliente_que_o_cos_nunca_registrou_fica_sem_leitura(cliente_tela, ocorrencias, entrar, banco, monkeypatch):  # noqa: F811
+    """27/12/2026: com a usina achada pelo nome no Fracttal, a tela passou a dizer "nenhuma ocorrência" ao cliente que o COS não
+    acompanha. Achar a usina não é acompanhá-la: enquanto o COS não registra nada dele, a tela segue "sem leitura"."""
+    from nexus.campo import chamados_do_cliente as CDC
+    from nexus.campo import visao
+    from nexus.cos import normalizacoes as NZ
+    from nexus.torres import cos as COS
+    from test_campo_visao import USINAS, _aba
+
+    class Cat:
+        lista = ({"code": "CLTX-ALT100", "tipo": "Usina", "description": "Cliente X - Altair - SP  Estrada Vicinal, km 9 { CLTX-ALT100 }"},
+                 {"code": "CLTX-BWK100", "tipo": "Usina", "description": "Cliente X - Brodowski 1 - SP  Rodovia, km 340 { CLTX-BWK100 }"})
+        por_codigo = {}
+    monkeypatch.setattr(CDC, "_catalogo", lambda: Cat)
+    _aba(banco, "cadastro_nexus", "de_para", [{"usina_id": n, "sistema": "Fracttal · Classificação 1", "chave_externa": f"Cliente X - {u} - SP"}
+                                              for n, u in ((1, "Altair"), (2, "Brodowski 1"))])
+    aberta = COS._andamento_cos(None, None)[0][0]
+    monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([], [], []))
+    outro = _n("r2", usina="Coração", usina_codigo="THPN-COR100", os="17002", cliente="OUTRO")
+
+    def tela(itens, com_codigo=()):
+        _aba(banco, "cadastro_nexus", "usinas", [dict(u, codigo=u["codigo"] if u["usina_id"] in com_codigo else None) if u["usina_id"] in (1, 2)
+                                                 else u for u in USINAS])
+        visao.limpar(); NZ.limpar()
+        _servir(monkeypatch, _resp(itens))
+        return _html(entrar(), "/t/cos/normalizacoes")
+    def cartao():
+        return entrar().get("/t/campo/cliente/inicio").get_json()["cartoes"]["/t/cos/normalizacoes"]
+    assert "As suas usinas ainda não têm leitura das ocorrências no COS." in tela([outro]) and cartao() == [None, "sem leitura"]
+    # uma ocorrência dele, de qualquer mês: o COS o acompanha, e as outras usinas são "nenhuma"
+    dele = _n("r9", usina="Altair", usina_codigo="CLTX-ALT100", os="17009", volta="2026-10-03T09:00:00-03:00")
+    html = tela([outro, dele])
+    assert "17009" in html and "Sem leitura das ocorrências" not in html and "ainda não têm leitura" not in html
+    assert cartao() == ["0", "em andamento"]
+    # a que tem o código no cadastro já era lida, e segue
+    assert "Sem leitura das ocorrências: Brodowski 1." in tela([outro], com_codigo=(1,)) and cartao() == ["0", "em andamento"]
+    # a primeira dele ainda em andamento, que por enquanto só a fotografia da Ronda traz: a tela a mostra, então há leitura
+    monkeypatch.setattr(COS, "_andamento_cos", lambda cfg, agora, leitura=None: ([dict(aberta, usina_codigo="CLTX-ALT100")], [], []))
+    html = tela([outro])
+    assert "17010" in html and "ainda não têm leitura" not in html and "Sem leitura das ocorrências" not in html
 
 
 def test_as_ocorrencias_do_mes_do_topo(cliente_tela, ocorrencias, entrar):  # noqa: F811

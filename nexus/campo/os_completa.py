@@ -186,11 +186,35 @@ def _conta(subs: list) -> dict:
     return {"total": total, "feitas": feitas, "pct": pct, "classe": classe}
 
 
+# os anexos que o App grava em nome de uma pessoa: a capa da ronda (traz a nota de quem fez), a APR e a PT (a assinatura)
+_PESSOAIS = ("ronda ", "apr os ", "permissao de trabalho ")
+
+
+def anexo_pessoal(descricao) -> bool:
+    """O anexo avalia ou é assinado por uma pessoa? O técnico vê o card das OS da usina, também as de colega: para ele estes
+    não saem (25/12/2026); a APR e a PT dele estão na tela APR e PT."""
+    from ..texto import sem_acento
+    return sem_acento(descricao).startswith(_PESSOAIS)
+
+
+# a nota de quem fez a ronda, como o App a escreve no texto da OS: "Ronda <dia> · <usina> · qualidade 95% · duração real..."
+_NOTA_NO_TEXTO = re.compile(r"\s*·\s*qualidade\s+[^\s%]{1,8}\s*%", re.I)
+
+
+def sem_a_nota(texto) -> str:
+    """O texto da OS sem a nota da ronda; o resto fica (conferência em produção, 25/12/2026: a capa já não saía, mas a
+    resposta da subtarefa trazia a nota do colega)."""
+    return _NOTA_NO_TEXTO.sub("", str(texto or ""))
+
+
 def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usina: list[str],
-           solicitacao: str = "") -> dict:
-    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela)."""
+           solicitacao: str = "", esconder=None) -> dict:
+    """O card a partir das três leituras cruas do REST (função pura: os testes conferem nela). `esconder(descrição)`: o
+    anexo que não sai para quem pede; os outros guardam o número que têm na OS. Com ele, os textos também saem sem a nota
+    da ronda (`sem_a_nota`)."""
     from ..dados.fato_tarefa_os import ESTADO_TAREFA as CODIGO_ESTADO
     from ..texto import sem_acento
+    texto = sem_a_nota if esconder else lambda v: str(v or "")
     ordem = sorted(tarefas, key=lambda x: D._int(x.get("id_work_orders_tasks")) or 0)
     t0 = ordem[0]
     st = D._int(t0.get("id_status_work_order"))
@@ -209,6 +233,8 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                   if _chave_foto(s.get("description"))}
     lista_anexos = []
     for i, a in enumerate(anexos):
+        if esconder and esconder(a.get("description")):
+            continue
         desc, _gps = nota_fracttal.descricao_da_foto(a.get("description"))
         valor = str(a.get("value") or "")
         tid = str(a.get("id_work_order_task") or "")
@@ -229,7 +255,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                 continue
             fotos = [a["i"] for a in lista_anexos
                      if a["da_sub"] and a["tarefa"] == tid and _chave_foto(a["nome"]) == _chave_foto(pergunta)]
-            resposta = _resposta(s)
+            resposta = texto(_resposta(s))
             subs.append({"descricao": pergunta, "tipo": TIPO_SUBTAREFA.get(D._int(s.get("id_task_form_item_type")), "Outro"),
                          "resposta": resposta, "feita": bool(resposta or fotos), "fotos": fotos})
         prog = _quando(w.get("date_maintenance"))
@@ -239,7 +265,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
                        "codigo": _nome(w.get("code")), "situacao": situacao, "sit": sit,
                        "tipo": _nome(w.get("tasks_log_task_type_main")), "programada": f"{prog:%d/%m}" if prog else "—",
                        "execucao": execucao, "tecnico": _nome(w.get("personnel_description")),
-                       "tempo": duracao(w.get("real_duration")), "nota": str(w.get("task_note") or "").strip(),
+                       "tempo": duracao(w.get("real_duration")), "nota": texto(w.get("task_note")).strip(),
                        "subtarefas": subs, "conta": c, "anexos": sum(1 for a in lista_anexos if a["tarefa"] == tid),
                        "inicio": ini, "fim": fi, "prog_dt": prog})
 
@@ -267,7 +293,7 @@ def montar(folio: int, tarefas: list, subtarefas: list, anexos: list, nomes_usin
             "criada_data": f"{criada:%d/%m/%Y}" if criada else "—",
             "criada_hora": f"às {criada:%H:%M}" if criada else "sem a data no Fracttal",
             "etiquetas": _etiquetas(ordem), "titulo": _nome(t0.get("description")) or grupos[0]["titulo"],
-            "notas": str(t0.get("note") or "").strip(),
+            "notas": texto(t0.get("note")).strip(),
             "tarefas": grupos, "varias": len(grupos) > 1, "anexos": lista_anexos,
             "n_anexos_sub": sum(1 for a in lista_anexos if a["da_sub"]),
             "n_anexos_os": sum(1 for a in lista_anexos if not a["da_sub"]),
@@ -325,14 +351,15 @@ def _guardado(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
     return cru
 
 
-def _card(folio: int, cru: dict) -> dict:
+def _card(folio: int, cru: dict, esconder=None) -> dict:
     wid = D._int(cru["tarefas"][0].get("id_work_order"))
-    return montar(folio, cru["tarefas"], cru["subtarefas"], cru["anexos"], cru["nomes"], _solicitacao(wid))
+    return montar(folio, cru["tarefas"], cru["subtarefas"], cru["anexos"], cru["nomes"], _solicitacao(wid),
+                  esconder)
 
 
-def ler(folio: int, usinas: set[int] | None, b, leitor=None) -> dict:
+def ler(folio: int, usinas: set[int] | None, b, leitor=None, esconder=None) -> dict:
     """O card da OS `folio` para quem vê `usinas` (None = a Grid, todas)."""
-    return _card(folio, _guardado(folio, usinas, b, leitor))
+    return _card(folio, _guardado(folio, usinas, b, leitor), esconder)
 
 
 def _baixar(url: str) -> bytes:
@@ -344,19 +371,29 @@ def _baixar(url: str) -> bytes:
     return r.content
 
 
-def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None) -> tuple[bytes, str, str]:
-    """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador."""
+_EXTENSAO = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/heic": ".heic",
+             "application/pdf": ".pdf", "video/mp4": ".mp4", "video/webm": ".webm", "video/3gpp": ".3gp",
+             "video/quicktime": ".mov"}
+
+
+def anexo(folio: int, i: int, usinas: set[int] | None, b, leitor=None, esconder=None) -> tuple[bytes, str, str]:
+    """(o arquivo, o tipo, o nome) do anexo `i` da OS, baixado pelo Nexus: o link assinado não vai ao navegador. O tipo e a
+    extensão saem dos primeiros bytes: o armazenamento do Fracttal diz `binary/octet-stream` para tudo, e a foto baixava
+    sem extensão em vez de abrir (OS 22051, 25/12/2026)."""
+    from ..sso.esquema import tipo_do_arquivo
     cru = _guardado(folio, usinas, b, leitor)
-    if not (0 <= i < len(cru["anexos"])):
+    if not (0 <= i < len(cru["anexos"])) or (esconder and esconder(cru["anexos"][i].get("description"))):
         raise OSDeOutro(folio)
     import requests
     r = requests.get(str(cru["anexos"][i].get("value") or ""), timeout=30)
     r.raise_for_status()
     if len(r.content) > ARQUIVO_MAX:
         raise OSDeOutro(folio)
-    tipo = r.headers.get("Content-Type", "application/octet-stream").split(";")[0].strip() or "application/octet-stream"
+    tipo = (tipo_do_arquivo(r.content[:32]) or r.headers.get("Content-Type", "").split(";")[0].strip()
+            or "application/octet-stream")
     desc, _gps = nota_fracttal.descricao_da_foto(cru["anexos"][i].get("description"))
-    return r.content, tipo, desc or "Anexo"
+    nome, ext = (desc or "Anexo")[:75], _EXTENSAO.get(tipo, "")
+    return r.content, tipo, nome if nome.lower().endswith((ext, ".jpeg") if ext == ".jpg" else ext) else nome + ext
 
 
 def modelo_pdf(card: dict, cru: dict) -> tuple[dict, list, list]:
@@ -392,14 +429,14 @@ def modelo_pdf(card: dict, cru: dict) -> tuple[dict, list, list]:
     return d, a_sub, a_os
 
 
-def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None) -> tuple[bytes, str]:
+def pdf(folio: int, usinas: set[int] | None, b, leitor=None, baixar=None, esconder=None) -> tuple[bytes, str]:
     """(o PDF, o nome do arquivo): o PDF do OS Creator, sem os Recursos (custo)."""
     import os
     from concurrent.futures import ThreadPoolExecutor
     from ..torres.oscreator import ponte
     os_pdf = ponte.modulo_do_clone("os_web.os_pdf")
     cru = _guardado(folio, usinas, b, leitor)
-    card = _card(folio, cru)
+    card = _card(folio, cru, esconder)
     d, a_sub, a_os = modelo_pdf(card, cru)
     m = os_pdf.modelo(d, anexos_sub=a_sub, anexos_os=a_os, local=("", ", ".join(card["usinas"]), ""))
     m["recursos"] = False                   # a seção sai inteira (`os_pdf._gerar`): o recurso traz custo

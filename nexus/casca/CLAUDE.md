@@ -50,7 +50,7 @@ administradores". O esboço da Segurança está feito e espera ele ver (nada no 
 | `nexus/__init__.py` | `create_app`: lê o `.env`, o cookie `nexus_sessao`, o prefixo, instala o portão e o contexto, descobre as torres |
 | `nexus/prefixo.py` | o caminho em que o Nexus é servido (`NEXUS_PREFIXO`): o middleware, `na_raiz`/`sem_raiz` e o cookie no caminho certo |
 | `nexus/templates/_raiz_js.html` | `window.NEXUS_RAIZ` e `nexusRota()` para o JavaScript, no `<head>` de base, entrar, vídeo wall e card da OS |
-| `nexus/config.py` | `OBRIGATORIAS` (sem elas o app não sobe e diz qual falta) e `OPCIONAIS` |
+| `nexus/config.py` | `OBRIGATORIAS` (sem elas o app não sobe e diz qual falta) e `OPCIONAIS`. **Chave nova do `.env` entra em `OPCIONAIS`:** a que o código lê e não está lá é ignorada calada (23/12/2026: `NEXUS_IA_NOITE=0`, a IA paga da noite, e mais dez não faziam nada). `tests/test_config.py` varre as leituras e falha com `arquivo:linha` |
 | `nexus/casca/__init__.py` | `/` (Início: para o setor Performance e os administradores, os painéis do setor na frente, seção "Início por setor"; para os demais, só as torres do setor e o cartão "Versão no ar"), `/tema` (troca sem JavaScript), `/saude` (`{"commit", "ok"}` e, com um commit esperando a vez de subir, `"espera"`) e o contexto dos templates (menu pelo setor, `setor`, `tema`) |
 | `nexus/casca/versao.py` + `templates/atualizacoes.html` | o cartão "Versão no ar" do Início (a hora do commit, o commit, desde quando está no ar e o commit que espera a vez de subir) e a aba Atualizações (`/?aba=atualizacoes`, só novidade, correção e desempenho, um mês por vez, por dia, com os cartões de commits por pessoa ao lado); seção "Versão no ar e Atualizações" abaixo |
 | `nexus/casca/sugestoes.py` + `templates/sugestoes.html` | a aba Sugestões (`/?aba=sugestoes`): o formulário de todos e a lista do administrador, o livro `nexus_sugestoes` e os anexos no disco; seção "Sugestões no Início" abaixo |
@@ -139,8 +139,8 @@ calma para que não ocorra bugs!". O escuro navy segue o padrão e **não mudou 
   "o fundo claro podemos ter o fundo claro e os cards um pouco mais escuros, indico um cinza claro"; e "um cinza um pouco
   mais escuro"): página #ffffff, cartão #e9ecf1, hover #e3e7ed, o tom mais fundo #dde2e9; o mudo, o fraco e as palavras
   do semáforo (ok, crítico, info, sem comunicação) escurecidos para seguir em 4,5:1 nesses cinzas (o test_tema cobra).
-  Comparar os dois temas: **Paleta Nexus** (`/t/base/paleta`: o Caddy só manda ao Nexus a raiz, `/t/*` e poucos outros; só administradores, no menu da conta; `paleta_tokens.py` lê os
-  dois blocos do nexus.css a cada abertura). Todo token tem valor nos dois. As
+  Comparar os dois temas: os três pontos de cada paleta na Personalização (`/t/base/paleta?p=<paleta>`, a antiga Paleta
+  Nexus; `paleta_tokens.py` lê os blocos do nexus.css e do paletas.css a cada abertura). Todo token tem valor nos dois. As
   outras folhas (`campo`, `pcm`, `cadastro`, `dados`, `engenharia`, `clima`, `clima-mapa`) não têm cor nenhuma, só
   `var(--token)`; os tokens locais delas (`--cl-*`, `--pg-*`, `--mp-*`) apontam para os globais.
 - **REGRA: cor só por token.** Cor nova = token novo nos DOIS blocos, com o valor do escuro e o do claro; nada de
@@ -211,13 +211,19 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
   cliente (`setor_telas.em_modo_cliente`, `cliente_da_sessao`), sem sino, e o alto do menu lateral mostra o cliente e o
   "Sair do modo cliente". Quem deixa de ser administrador sai do modo no próximo clique. No template da casca a variável é
   `cliente_modo` (a Visão do cliente passa o seu próprio `modo_cliente`, que venceria a do contexto).
+- **Modo técnico do administrador** (25/12/2026): o mesmo desenho para a visão do técnico de campo. No menu da conta, o card pede
+  a lista (`/t/base/modo-tecnico/...`) e grava `session["modo_tecnico"]`; daí vale o portão do técnico
+  (`setor_telas.portao_tecnico`), com todas as telas dele, marcadas ou não, e só leitura. A regra inteira, inclusive quem é
+  técnico sem ter setor: `nexus/torres/tecnico/CLAUDE.md`.
 - **O que o cliente vê** (08/11/2026, o mockup da Visão do cliente que o Levi mandou: "a ideia é ter uma visão parecida
   com essa para o cliente"): menu lateral próprio (`casca._vista_cliente`): no alto, o cliente e "Acesso de cliente · só
-  leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); a Visão do cliente vira o item **Comando**, o
-  primeiro, e é onde o Início dele abre; **cada tela é um item, sem grupo por setor** (16/12/2026, Levi: "não quero que a
+  leitura" (no Modo cliente, "Modo cliente · só leitura" e o Sair); **o primeiro item é o Início** (`/`, desde 23/12/2026:
+  o mapa na janela toda com as telas em cartões, ver "O Início do cliente" em `nexus/torres/campo/CLAUDE.md`) e a Visão do
+  cliente vira o item **Minhas usinas** ("Comando" até 23/12/2026, Levi: "Troca o nome. Comando por minhas
+  usinas"; o endereço continua `/t/campo/cliente`, e nestes `.md` "o Comando do cliente" é ela); **cada tela é um item, sem grupo por setor** (16/12/2026, Levi: "não quero que a
   gente se apegue à divisão de setores [...] mostrar tudo como se fosse uma sessão só"; até lá a torre com mais de uma
-  tela virava grupo), com o ícone da tela em `_ICONE_DO_CLIENTE`; sem o Início. Na Visão do
-  cliente, o cabeçalho "Comando · Síntese das suas usinas", "Bom dia/Boa tarde/Boa noite, <cliente>", "N usinas no
+  tela virava grupo), com o ícone da tela em `_ICONE_DO_CLIENTE`. Quem não tem o Comando não tem o Início: o `/` leva à
+  primeira tela dele (`setor_telas.tem_inicio_do_cliente`). Na Visão do cliente, o cabeçalho "Minhas usinas", "Bom dia/Boa tarde/Boa noite, <cliente>", "N usinas no
   contrato" e "Atualizado às" (a hora do tempo real).
 - **As versões do cliente** (08/11/2026, entrega 1): o **mês no topo** (`setor_telas.mes_do_cliente`, os últimos 12, na
   sessão, `POST /t/base/cliente-mes`) vale para todas as telas do cliente; cada tela recorta por
@@ -227,7 +233,7 @@ avulso"):** a 5ª aba, **Clientes** (`?aba=clientes`, `auth/clientes.py`). Decid
   `/t/campo/cliente/os/<n>` (`campo/os_do_cliente.py`), do banco (`fato_tarefa_os`), nunca do Fracttal; OS de outro
   cliente = 404. O portão do cliente abre só o endereço EXATO da tela, o cartão da OS e, com as Rondas marcadas, a barra
   lateral da ronda (`/t/campo/cliente/ronda/...`, 22/12/2026): as outras sub-rotas são da Grid. Desde 22/12/2026 o menu
-  tem **Ocorrências** logo depois do Comando e não tem mais EPI e EPC (virou coluna das Rondas); o item aberto leva só um
+  tem **Ocorrências** logo depois das Minhas usinas e não tem mais EPI e EPC (virou coluna das Rondas); o item aberto leva só um
   fundo discreto (`.cli-itens` no `nexus.css`). Ver "Os nove pedidos" em `nexus/torres/campo/CLAUDE.md`.
 - **Login:** "Sou cliente" na tela de entrar (`/entrar?cliente=1`), e-mail e senha, com as travas do Entrar
   (5 erradas por e-mail e rede, 20 por e-mail, 50 por IP). Prova: `tests/test_clientes_acesso.py`.
@@ -501,14 +507,35 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   na máquina nova (16 GB) o Raio-X das 12:05 mostrou o Nexus com 682 MB na memória e 1.917 MB no swap, e a página não
   dizia de quê. A mesma conta da plataforma, por amostra, das variáveis dos módulos do Nexus (e do clone do OS Creator)
   e das extensões do app (medidas uma a uma; o app do Flask nunca como um bloco só), a cada 10 min numa thread
-  (`nexus-memoria`, ligada no servir.py e no app.py; a 1ª 90 s depois de subir), com teto de 3 s (a medida segura as
-  outras threads: o GIL). O Raio-X só mostra a última, sem medir nada ao abrir, na seção "Dentro do Nexus" (a mesma macro
-  `dentro`). Prova: `tests/test_raio_x_dentro_do_nexus_24_10.py`.
+  (`nexus-memoria`, ligada no servir.py e no app.py; a 1ª 90 s depois de subir), com teto de 5 s de processador. O Raio-X só mostra a última, sem medir nada ao abrir, na seção "Dentro do Nexus" (a mesma macro
+  `dentro`). Prova: `tests/test_raio_x_dentro_do_nexus_24_10.py`. **A conta certa e o que falta explicar**
+  (`casca/medida_memoria.py`, 25/12/2026, o mesmo arquivo da plataforma: mudou num, leve ao outro): a conta antiga media só
+  os 10 primeiros itens de um dicionário grande (`visao._LIVROS`, 338 MB numa cópia local, saía com 1,7), o teto de
+  relógio contava a espera pelas outras threads e o que não coubesse ficava de fora para sempre. Agora os itens que
+  parecem maiores são medidos um a um, o teto é de processador (`time.thread_time`) e o que faltou abre a passada seguinte
+  (a medida antiga diz a hora dela). O Raio-X diz, em cada processo, quanto as variáveis somam, quanto falta explicar e,
+  no Linux (`mallinfo2`), quanto disso ainda está em uso e quanto o programa já soltou (`_conta`); o relatório de uma
+  plataforma mais antiga continua abrindo, sem essa linha. Prova: `tests/test_raio_x_medida_memoria_25_12.py`.
+  **De que é feito o já liberado** (25/12/2026, à tarde): o worker guardava 1.990 MB já soltos 3 h depois de subir, mesmo
+  com o `malloc_trim` de 10 em 10 min. A linha seguinte da tela separa as causas, porque a correção de cada uma é outra:
+  bibliotecas (não há o que devolver); pedaço livre pequeno, em média abaixo de 4 KB (o trim só devolve página inteira);
+  páginas grandes do Linux (ele remonta a de 2 MB por cima do que o trim devolveu); e quanto a última devolução tirou. O
+  Nexus passou a devolver ANTES de medir, como a plataforma: medindo antes, o número somava o que o trim ainda ia tirar.
+  **Quem prende a memória já solta** (27/12/2026, `raio_x._presas`, só no worker): ~1,9 GB seguiam presos com ele parado,
+  e o tamanho da variável não diz quanto ela prende. A tabela conta as páginas de 4 KB que cada uma toca
+  (`medida_memoria.paginas_presas`, que o worker roda com 1 h e com 4 h no ar) e o que está "sem dono". O relatório sem a
+  medida abre sem a tabela. **Para onde vai a memória** (`raio_x._alocador`): a 1ª versão olhava as 30 maiores variáveis e
+  deixou 1.827 de 3.432 MB sem dono. Agora vão todas, as bibliotecas e as funções, e o worker lê o próprio alocador do Linux
+  (`plataforma/medida_heap.py`): as páginas com dono, as só com dado sem dono (por tipo), as vazias e o que mora fora do
+  alocador somam o total. Se as partes passam do que o processo ocupa (28/12/2026; a 1ª leitura do servidor deu 4.808 MB
+  vazios de 2.960), a tela junta as vazias com o de fora, pela diferença, em vez de mostrar o número impossível.
+  Prova: `tests/test_raio_x_quem_prende_27_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
-  recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator e a pré-carga não contam. O
-  resto do Nexus nunca fica sem thread por causa dele. Separar o OS Creator num serviço próprio pediria a T.I. (serviço e
-  Caddy); o teto dá o mesmo efeito sem ela. O 503 nasce antes do Flask, então o uso das telas (`casca/uso_os.py`) não o vê
+  recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator, a pré-carga e o Nexus Pocket
+  (`/t/os/pocket`, que lê outras áreas) não contam; as `/os/api/pocket/*` contam. O resto do Nexus nunca fica sem thread por
+  causa dele. Separar o OS Creator num serviço próprio pediria a T.I. (serviço e Caddy); o teto dá o mesmo efeito sem ela. O
+  503 nasce antes do Flask, então o uso das telas (`casca/uso_os.py`) não o vê
   pelos ganchos do pedido: o `uso_os.ligar` pendura `uso_os.recusado` em `Teto.ao_recusar` (por isso liga DEPOIS do teto), e
   `teto_os.do_os_creator(environ)` é a régua única de "pedido do OS Creator" (do teto e do uso).
 - **No OS Creator** (README da torre, 14/10/2026): a tela inicial não espera mais o selo do Fracttal, e as contagens da
@@ -698,7 +725,8 @@ gravar=True)`); o `create_app`, o PC e os testes seguem sem ele.
   falha da medição vai ao log em debug.
 - **Toda rota do Flask marca a origem do contador do Fracttal** (`fracttal_conta.origem(rota normalizada)`), e a marca sai
   no `teardown`, mesmo se o pedido quebrar (senão a thread do waitress levaria a rota ao pedido seguinte). Já o uso só
-  mede `/os/*` e `/t/os/*` de quem entrou (`teto_os.do_os_creator`: sem os estáticos, a pré-carga e quem não tem sessão).
+  mede `/os/*` e `/t/os/*` de quem entrou (`teto_os.do_os_creator`: sem os estáticos, a pré-carga, a página do Nexus Pocket e
+  quem não tem sessão).
 - **Rota normalizada** (`normalizar_rota`): sem a query; segmento só de dígitos vira `<n>` (`/os/os/16995` → `/os/os/<n>`)
   e id opaco (uuid, hex de 8 ou mais, `s` + hex, token de `token_urlsafe` com dígito) vira `<id>`. Palavra de rota não
   muda: `tests/test_casca_uso_os.py::test_nenhuma_palavra_de_rota_vira_id` varre todo trecho fixo das rotas do Nexus e
@@ -1023,6 +1051,14 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   própria rota dizer a regra (403) a quem não é gestor; cada uma re-confere `quem_ve_o_gestor()`, então abrir os cinco não
   alarga nada. O resto do Nexus segue fechado ao gestor sem setor ("Sem setor"). O gancho tem o próprio try: se
   `gestores.gestor_do_login` falhar, a pessoa perde só a tela do gestor, nunca o acesso do setor.
+- **O setor Profissional de campo só tem a visão do técnico** (28/12/2026, `SID.PROFISSIONAL_CAMPO`): as oito telas dela, sem marcar,
+  e nenhuma outra porta do Nexus. Em Base › Acessos ele aparece com as telas fixas, sem Salvar, e o "Aplicar a todos os
+  setores" não passa por ele. As telas de um setor saem de `setor_telas.telas_do_setor`, nunca de `vigentes(...)` direto: as
+  marcas antigas dele seguem no livro.
+- **O técnico sem setor já entra liberado** (28/12/2026, Levi: "sempre que entrar alguém com status técnico, já fica
+  liberado"): quem executa em alguma usina e não tem setor vê a visão do técnico inteira, sem ninguém marcar nada. A linha
+  "Técnicos sem setor" saiu de Telas por setor; a conta deles aparece no Profissional de campo
+  (`nexus/torres/tecnico/CLAUDE.md`).
 - **A matriz** setor × tela mora no livro `nexus_setor_telas · fato_decisao_tela_setor` (catálogo: fato
   `decisao_tela_setor`): só acrescenta, e vale a última decisão de cada setor × tela; a tela é `torre/tela`, o endereço
   do menu. Setor novo nasce sem nada marcado. O Salvar relê o banco, grava só o que mudou e troca a aba inteira (o
@@ -1037,6 +1073,17 @@ que só reordenava o menu) saiu: no lugar dela o topo mostra "Setor: X". O códi
   semanal), e a mais nova ganha, como sempre; quem já via o relatório na Performance continua vendo. A tela que abre por
   dentro de outra (`Tela.dentro_de`) não é item do menu, mas é marcada na matriz como qualquer tela; quem tem ela
   liberada vê a de fora sem marcá-la (`setor_telas.com_as_de_fora`, no `acesso`): o relatório liberado traz a Central.
+- **A capa da torre (23/12/2026, o Início do OS Creator).** `Tela.capa` tira o item do menu e faz do nome da torre o link dela
+  (`montar_menu`, chave `capa`; `.torre-capa` no `nexus.css`). A permissão é a da tela na matriz: quem não a tem vê a torre
+  como as outras, e quem só tem ela vê a torre sem itens. Na barra de ícones não há link dentro do símbolo: o clique segue o
+  `data-primeira`, que é o endereço da capa (`data-capa`). O clique abre os itens dela na hora, sem esperar a página nova, e
+  mostra a barra de 0 a 100% (25/12/2026, `static/os-abertura.js`; `nexus/torres/oscreator/README.md`, "A abertura").
+- **Tela que mostra outras noutro formato (27/12/2026, o Nexus Pocket).** `Tela.acompanha`: não se marca em Base → Acessos nem
+  é item da torre; abre para quem tem uma das telas da lista ("torre/tela", ou "torre/" para qualquer uma dela). A chave dela
+  nunca entra no acesso da pessoa: `os/pocket` ali abriria o OS Creator inteiro. No lugar do `com_a_torre` e do `so_celular`.
+- **O Nexus Pocket no menu (27/12/2026).** Item próprio embaixo do Início, só até 820 px (`.item-pocket`, no HTML pelo contexto
+  `pocket`; o `!important` é pela barra de ícones, que põe `display:flex` com mais força). Com ele aberto nenhuma área se abre.
+  A busca do menu o acha por "nexus", "pocket" e "celular".
 - **Tela que o administrador tem no Início (14/12/2026, a Visão gerencial).** `Tela.no_inicio` tira o item do menu e
   da busca do menu de quem vê tudo (`montar_menu` com `liberadas` None); com a tela aberta a casca acende o Início e não
   abre a torre (`torres.tela_no_inicio` -> `inicio_aceso`, `base.html`). O setor que a tem marcada segue com o item, e
@@ -1164,7 +1211,8 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
   conferência por trás dele: API do GitHub e `git ls-remote`), o assunto do commit e os pedidos presos.
 - **O Início no menu** (`.item-inicio`, nexus.css; 11/11/2026, Levi: "Pinte o Início de verde grid"): o texto e o ícone no verde da Grid (`--verde-texto`), como a torre com tela pronta.
 - **O responsável cai no Painel na 1ª abertura (30/11/2026, Levi: "toda vez que ele abrir o Nexus, ele vai direto para o painel (...) só na primeira abertura, não precisa ser a cada atualização")**: "abrir o Nexus" é a 1ª página da aba ser o Início. Toda página marca `sessionStorage["nexus.aberto"]` (script do `base.html`, num `try`); o Início, com `painel_url`, confere a marca ANTES (`{% block primeira_abertura %}` vem antes do script da marca) e, sem ela, faz `location.replace` para `/t/campo/responsaveis`. Atualizar, voltar ao Início pelo menu e entrar por link direto (e-mail, cartão de OS) não levam. Entrar de novo na mesma aba conta como abrir o Nexus (decisão do controle na revisão final de 30/11/2026, pelo "toda vez que ele abrir o Nexus"): o `entrar.html`, que não usa o `base.html`, tira a marca (`sessionStorage.removeItem("nexus.aberto")`, num `try`, só na janela de cima: na moldura quem entra é a página de fora), e o Início depois do login leva o responsável ao Painel de novo; o login que volta para um `next` direto não leva. `_painel_do_responsavel()` devolve "" para o administrador pela senha, o cliente (`via == "cliente"`), quem não é responsável no cadastro (`_responsavel_logado_pelo_cadastro`), quem não abre a tela e qualquer falha. Prova: `tests/test_inicio_painel_do_responsavel_30_11.py`.
-- **Os Insights das usinas do supervisor no Início e o lembrete ao entrar (11/12/2026**, Levi: "bora testar uns pop-ups de lembrete para os supervisores [...] Faça uma visão na tela início"): logo abaixo das abas, o bloco "Nas suas usinas hoje" (`_insights_do_supervisor` → `torres/campo/insights_tela.do_login`, o `templates/_insights_supervisor.html`): o "Tem que fazer", o "Pode fazer" e o "Pendente com outros" do Nexus IA Insights do dia de todas as usinas do supervisor, só do diagnóstico guardado. E toda página do supervisor leva `window.NEXUS_LEMBRETE` (`_lembrete_insights`, só da sessão, no contexto `lembrete_insights` do `base.html`), que abre a janela "Para hoje nas suas usinas" na 1ª página do dia; o Início que leva ao Painel marca `window.NEXUS_VAI_AO_PAINEL` e não abre (abre no Painel). Só o supervisor: nem o administrador sem usina, nem o cliente. A regra, o check (no navegador) e a prova: `nexus/torres/campo/CLAUDE.md`, "Os Insights das usinas do supervisor".
+- **O lembrete ao entrar e o bloco dos Insights do supervisor no Início (11/12/2026) SAÍRAM em 25/12/2026** (Levi: "ainda
+  assim não é muito útil. Pode tirar"): nenhuma janela abre sozinha ao entrar.
 - **As abas do Início** (`gc-subabas`, um só `_inicio_abas.html` incluído em `inicio.html`, `atualizacoes.html` e `sugestoes.html`): Visão geral | Atualizações | Sugestões.
 - **A aba Atualizações** (`/?aba=atualizacoes`, exige login como o Início; era `/atualizacoes`, que no servidor ia à plataforma, ver "Regras que já custaram caro"): **só as novidades, as correções e as melhorias de desempenho (`feat`, `fix` e `perf`), de UM mês por vez, o atual no
   padrão** (o `perf` desde 24/10/2026: o Levi não achou ali a correção da lentidão do dia, um `perf`; 19/10/2026, Levi:
@@ -1216,8 +1264,8 @@ atualizações dos commits e o que mudou! Ao clicar em versão no ar já leva pa
 
 **O atalho no topo (17/12/2026)**, Levi: "entre a notificação ali do capacete com o nome do usuário, ficasse um botão
 escrito usinas [...] abrir uma nova aba [...] porque muitas vezes a pessoa está com a tela travada criando um OS". O
-`a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular, só o
-ícone). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
+`a.topo-usinas` do `base.html` leva a `/?aba=usinas` com `target="_blank"`, entre o capacete e a conta (no celular eles
+não aparecem desde 25/12/2026: estão no Menu). Só para quem entrou e não é cliente nem está no Modo cliente (`vista_cliente`): o cliente não chega à aba.
 À direita dele, o **Ativos** (`a.topo-ativos`, o mesmo dia: "do lado direito de usinas vai ter um botão de ativos [...]
 vai levar para os ativos do Fracttal do OS Creator"): a tela Ativos Fracttal (`/t/os/ativos`), numa aba nova, só
 quando a tela está no `menu` da pessoa (o acesso de Base › Acessos decide; quem não tem, não vê o botão).
@@ -1252,10 +1300,51 @@ formulário, sem enviar); `data-fo-fora` deixa a `<select>` na barra; `data-padr
 `data-fo-some` marca o que o padrão substitui (o "Filtrar", o "Limpar os filtros" antigo), que some pelo CSS. O corpo
 trocado depois (o Monitoramento do COS) é montado de novo sozinho. Sem o script, a tela segue com as `<select>` à vista.
 
-**Quem já usa:** o Comando > Usinas, as seis telas do COS com filtro e a Aprovação de OS da Usinas 360° (25/11/2026,
-com o Tipo de tarefa e a Etiqueta de marcar). As outras torres ainda estão no "cartão suspenso"
+**Quem já usa:** o Comando > Usinas, as seis telas do COS com filtro, a Aprovação de OS da Usinas 360° (25/11/2026,
+com o Tipo de tarefa e a Etiqueta de marcar) e as Rondas (23/12/2026). É a regra de toda tela nova (DESIGN.md, seção 5). As outras torres ainda estão no "cartão suspenso"
 de 10/11 (`campo-filtros.js`, `rd-*`, a Usinas 360°) ou nas `<select>` soltas: entram neste padrão trocando o `data-fs`
 por `data-fo`, tela a tela. Prova: `tests/test_filtros_os.py`.
+
+## Personalização e os números do menu (`casca/personaliza.py`, 23/12/2026)
+
+Levi, vendo o esboço da barra de ícones: "Eu gostei, só que eu acho que nem é todo mundo que vai entender [...] Coloca isso
+como opção [...] Embaixo do paleta Nexus pode ter assim, personalização".
+- **Onde:** menu da conta → Personalização (`/t/base/personalizacao`), de todo setor (`setor_telas.LIVRES`); o cliente e o
+  Modo cliente não têm (`personaliza.tem`) e ficam com o de sempre. Cada cartão é um botão de formulário: sem JavaScript.
+- **Onde se guarda:** nos cookies `nexus_barra` e `nexus_paleta` (1 ano, como o tema), e não no banco: é gosto, por navegador.
+  Quem não escolheu nada não recebe nenhum CSS a mais. No template, `minha_barra` e `minha_paleta` (há telas com uma macro
+  `barra` e uma variável `paleta` delas).
+- **A amostra de cada barra** sai com as áreas da própria pessoa (`personaliza.amostra`) e se chama "Visual padrão" e
+  "Visual alternativo": no desenho de tracinhos, com o nome "Ícones", o Levi não reconheceu a opção (25/12/2026). Os textos
+  daqui são os de uma plataforma profissional, sem coloquial ("de sempre", "é a de sempre"): pedido dele no mesmo dia.
+- **As cores de cada estilo** abrem pelos três pontos do cartão, para todos (25/12/2026, Levi: "a pessoa clica em três pontos
+  de cada tema e vê a paleta"): um link para `/t/base/paleta?p=...`, que o script abre por cima da página. A Paleta Nexus saiu
+  do menu da conta. O nome de cada cor para quem não programa é o `ROTULOS` do `paleta_tokens.py`.
+- **Barra de ícones** (`static/barra-icones.css`): é o MESMO menu com outra aparência, as mesmas telas e o mesmo destino no
+  clique (`t.primeira`). O servidor só reordena em grupos (`personaliza.GRUPOS`, `data-grupo` no 1º `<li>` de cada um);
+  **tela nova de torre com grupos entra num deles**, senão cai em "Outras" e o teste acusa. Nasce recolhida e guarda o `[`
+  à parte (`nexus.menu.icones`). Durante a busca e no celular ela é a lista.
+  **O nome embaixo do símbolo aparece em toda altura de tela** (25/12/2026): na tela baixa a coluna aperta e, abaixo de uns
+  620 px, rola; antes a legenda sumia no notebook a 100%.
+- **Estilos visuais** (27/12/2026; até ali, "paletas"): Grid, Fria, Quente, Dark, Cyberpunk e Indie. Eram só cores, e o Levi
+  viu: "parece que passaram um filtro. Um filtro de cor por cima da tela". Hoje cada um tem letra, forma, cartão e fundo
+  próprios, e o da Grid é o padrão de todos (também do cliente e do técnico, que não têm a Personalização). Na página se chama
+  "Estilo visual" porque "Tema" já é o claro e escuro; o cookie segue `nexus_paleta`. Onde mora cada parte:
+  - `static/paletas.css`: só as cores, no escuro e no claro. **O semáforo e as séries não mudam**, e nenhum destaque é âmbar,
+    laranja vivo ou vermelho. Token novo de fundo ou de destaque no `nexus.css` entra também aqui.
+  - `static/temas.css`: a letra, a forma e o jeito das peças de cada um. Só carrega para quem escolheu um que não é o da Grid.
+  - `personaliza.FONTES`: as letras que a página pede ao Google, só as do estilo escolhido. O negrito que não está ali não é
+    fabricado (`font-synthesis-weight:none`): o título pedido em 800 sai no mais forte que o estilo tem.
+  - fim do `nexus.css`, "O cartão e o fundo do tema": como o estilo chega ao cartão sem mexer na folha de nenhuma área.
+  Nenhum estilo muda tamanho nem lugar. `--raio-md` fica um número só (há tela que compõe o canto com ele); quatro cantos
+  diferentes vão no `--tema-cartao-raio`. A Karla (Indie) desenha "1ª" como "1a": o "ª" e o "º" vêm da letra do aparelho.
+  O OS Creator, a Zeladoria e a Plataforma de Performance (molduras com folha própria) seguem no visual da Grid.
+- **O número vermelho do menu, para todos:** na área fechada, a soma; aberta, ao lado da tela, na coluna do ícone; no
+  trilho, no canto do símbolo. É a conta do sino (`_sino` e `_sino_demandas`), para os dois nunca discordarem: a Caixa de
+  entrada soma as demandas, os pedidos ao setor e as menções; as Contestações, as sem resposta do setor. Os insights não
+  contam, como no sino. No menu do técnico, a Caixa de entrada conta as demandas que esperam por ele
+  (`demandas.esperam`, 25/12/2026). Outra tela com número: uma linha no `contas` do `personaliza.contar`, sempre de uma cópia.
+- Prova: `tests/test_personalizacao_23_12.py`.
 
 ## A busca do menu lateral (`static/menu-busca.js`, 14/11/2026)
 
@@ -1429,8 +1518,14 @@ que é uma tela dentro de uma tela!".
   e a caixa (`.conta-caixa`, navy como o topo e o sino nos dois temas) traz o Setor (só quem tem um), o Tema e o Sair. Na
   barra ficam só a marca, a ação da tela, o sino e o nome; o `.topo-espaco` vazio empurra o resto para a direita. Sem
   JavaScript abre e fecha no clique; com ele, fecha ao clicar fora, no Esc, e o sino e o menu da conta não ficam abertos
-  juntos. No celular: linha 1 a marca e o Menu, linha 2 o sino e o avatar (numa linha só, a 375 px, o "Nexus" da marca
-  entrava por baixo do Menu).
+  juntos.
+- **O topo no celular, uma linha só** (até 820 px; 25/12/2026, Levi, no OS Creator Pocket: "pode tirar o nome grid [...] Deixa o
+  símbolo e o nome nexus. Não tem necessidade do símbolos de notificação. Usinas e ativos. E o usuário fica do lado do
+  menu"; e depois: "bora estender [...] para o Nexus em si"): o símbolo (o mesmo arquivo do logo, cortado), "Nexus", o avatar e
+  o Menu. As notificações não se perdem: o menu da conta traz "Notificações" e "Avisos das OS" com o número de cada uma
+  (`.conta-aviso`, o `data-abre-sino` diz qual caixa abrir), e a caixa abre embaixo do topo, na largura da tela. O menu é
+  um painel fixo por cima da página (empurrando-a, com a tela rolada, ele abria fora da vista). Cuidado de quem mexer: a
+  caixa do sino é `position:absolute` no celular; com o `fixed` que ela tinha, o `top:100%` a punha fora da tela.
 - **As notificações do topo, dois botões** (21/11/2026, Levi: "Una o 1 e o 3. E transforme o ícone em um sino [...] quando
   a pessoa passar o mouse, vai explicar o que chega nessa notificação" e "no ícone do OS Creator aparecesse também um
   texto explicando ao passar o mouse"):
@@ -1472,7 +1567,7 @@ que é uma tela dentro de uma tela!".
   manda o formulário dele por fetch com keepalive). No alto, "Notificações" / "Avisos das OS" e o "Marcar todas como
   lidas" (só quando há o que marcar); no pé do sino, "Ver tudo na Caixa de entrada". As regras do CSS são `.nt-caixa
   .nt-*`: a `.sino-caixa li a` antiga vencia a `.nt-a` sozinha e empilhava o ícone em cima do texto.
-  No celular: o sino na coluna 2, o OS Creator na 3 e o avatar na 4.
+  No celular os dois botões saem do topo e as caixas abrem pelo menu da conta (acima).
 - **A ação da tela no topo:** o bloco `topo_acoes`, antes do sino. Vazio desde 03/12/2026: o único que o usava, o "Modo
   TV" do Painel NOC, saiu com a tela (o Painel NOC foi para a Análise das usinas).
 - **O OS Creator dentro do Nexus sem o topo dele:** a ponte (`torres/oscreator/ponte.py`, `_MARCA_NO_NEXUS`) marca com
@@ -1753,6 +1848,10 @@ conferências moram em `nexus/auth/microsoft.py`; a ida, a volta e a sessão, no
   CR, e o cabeçalho saía `//outro.site/x` (na raiz, a pessoa entrava com a senha do Fracttal e caía num site de fora;
   debaixo do /nexus o prefixo escondia). LF e CR davam 500. Prova: `tests/test_auth_next.py`, nos dois modos. O
   `_login_next` da plataforma tinha a mesma régua (o lado de lá se alinha à parte).
+- **O `#` do endereço no login (27/12/2026).** O navegador não manda ao servidor o que vem depois do `#`: o link de uma tela do Nexus Pocket
+  (`/t/os/pocket#tempo?u=12`) voltava do login no início dele. O `entrar.html` junta o `#` ao `next` de cada caminho de entrada
+  (`entrar-destino`), e o pop-up e a troca para a janela inteira também o levam. Vale para toda tela do Nexus; quem confere o destino
+  segue sendo o `next_seguro`.
 - **`[hidden]{display:none!important}`** no CSS: um `display:flex` vencia o `hidden` e o filtro "não filtrava" (01/10).
   Visível se confere pela geometria (`getBoundingClientRect`), não pelo atributo.
 - **`<html data-nexus>`** + script anti-moldura: o OS Creator embutido não pode abrir o Nexus dentro do iframe dele.

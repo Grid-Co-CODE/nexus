@@ -195,14 +195,10 @@
     var t = [txt.value.trim()].concat(respostas()).filter(Boolean).join("\n");
     if (!t || ocupado) return;
     ocupado = true; btnEnviar.disabled = true; btnLimpar.disabled = true; travar(true);
-    var t0 = Date.now();
-    // quem demora é a IA, não o catálogo (que já está na memória do Nexus): a frase diz isso (Levi achou que era o catálogo)
-    dizer('<span class="sia-pensando">a IA está escrevendo a OS<span class="sia-seg"></span><span class="sia-cursor"></span></span>');
-    // os segundos correndo: a IA grátis às vezes demora, e a pessoa vê que o pedido está vivo (Levi: "demorando que só")
-    var relogio = setInterval(function () {
-      var n = Math.round((Date.now() - t0) / 1000), s = linha.querySelector(".sia-seg");
-      if (s && n >= 3) s.textContent = " · " + n + " s";
-    }, 1000);
+    // quem demora é a IA, não o catálogo (que já está na memória do Nexus): a frase diz isso (Levi achou que era o catálogo).
+    // A barra de 0 a 100% (23/12/2026, no lugar dos segundos correndo) segue o tempo das últimas respostas da IA (carga.js)
+    dizer('<div class="carga-barra"></div>');
+    var barraIa = OsCarga.barra(linha.querySelector(".carga-barra"), "ia " + setor).texto("A IA está escrevendo a OS…");
     // o 2º pedido em diante leva o que está na tela agora: a IA muda só o que a pessoa pediu
     var corpo = {setor: setor, texto: t, anterior: preenchida ? tela.estado() : null};
     fetch("/os/api/solic/ia/preencher", {method: "POST", credentials: "same-origin",
@@ -213,7 +209,7 @@
       })
       .catch(function () { return {ok: false, j: {erro: "Sem conexão com o servidor."}}; })
       .then(function (x) {
-        clearInterval(relogio);
+        if (x.ok && !x.j.erro) barraIa.chegou(); else barraIa.parar();
         // a sessão caiu e a pessoa entrou de novo pelo pop-up (relogin.js, 24/11/2026): é um aviso, não um erro
         if (!x.ok || x.j.erro) { fim(); dizer('<span class="' + (x.j.relogou ? "sia-aviso" : "sia-erro") + '">' + esc(x.j.erro || "Não deu certo.") + "</span>"); return; }
         var f = x.j;

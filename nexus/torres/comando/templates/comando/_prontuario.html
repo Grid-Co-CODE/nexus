@@ -29,7 +29,6 @@
   {% if detalhado %}<ul class="pu-lista pu-lista--os">{% for it in itens %}<li>{{ os_botao(it.os, it.wid) }}<span>{{ it.txt }}{% if it.sub %}<small class="pu-os-sub">{{ it.sub }}</small>{% endif %}</span></li>{% endfor %}</ul>
   {% else %}<p class="pu-os-chips">{% for it in itens %}{{ os_botao(it.os, it.wid) }}{% endfor %}</p>{% endif %}
 {% endmacro %}
-{% macro pessoa(papel, nome, vazio='—') %}<li><span class="cn-avatar">{{ iniciais(nome) if nome else '—' }}</span><span><small>{{ papel }}</small><b{% if not nome %} class="mudo"{% endif %}>{{ nome or vazio }}</b></span></li>{% endmacro %}
 {# o cartão de um assunto: fechado, com o estado numa linha; o corpo vem no `caller` #}
 {% macro cartao(sec, icone, titulo, ver=none) %}{% set r = p.resumos[sec] %}
 <details class="cu-q pu-sec" id="pu-{{ sec }}">
@@ -44,59 +43,8 @@
   {% for f, e in cu.erros.items() %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ e }}: essa parte ficou de fora, o resto da página vale.</span></div>{% endfor %}
   {% if p.avisos %}<div class="cn-erro cn-aviso" role="status"><span>Não consegui ler {{ p.avisos|join(', ') }}: essas partes ficaram de fora, o resto da página vale.</span></div>{% endif %}
 
-  <header class="cu-cab">
-    <div class="cu-id">
-      <p class="gc-eyebrow">Prontuário da usina</p>
-      <h1 class="cu-nome cmu-nome">{{ x.usina }} <span class="cn-pill cn-{{ x.estado_tom }}">{{ x.estado_rot }}</span>{% if x.detalhe %}<span class="pu-motivo">{{ x.detalhe }}</span>{% endif %}</h1>
-      <p class="cu-onde">{{ x.cliente or '—' }}{% if x.cluster %} · {{ x.cluster }}{% endif %}{% if x.tipologia %} · {{ x.tipologia }}{% endif %}{% if x.mwp is not none %} · {{ ('%.1f'|format(x.mwp))|replace('.', ',') }} MWp{% endif %}{% if u.cidade %} · {{ u.cidade }}{% if u.uf %}/{{ u.uf }}{% endif %}{% endif %}{% if x.codigo %} · <span class="cmu-cod">{{ x.codigo }}</span>{% endif %}</p>
-    </div>
-    {# as ações: criar a OS pelas formas de hoje do OS Creator (a avulsa e a solicitação já com a usina); o relatório do
-       cliente em PDF; a conversa. O botão do ticket saiu em 12/11/2026 (Levi: "o ticket pode tirar o botão de ticket") #}
-    <div class="pu-acoes">
-      {% if p.pode.os %}
-      <details class="pu-menu">
-        <summary class="gc-btn gc-btn--ui gc-btn--primario" title="Criar uma OS para esta usina, pelas formas do OS Creator"><i class="ph ph-plus" aria-hidden="true"></i> Criar OS <i class="ph ph-caret-down pu-menu-seta" aria-hidden="true"></i></summary>
-        <div class="pu-menu-caixa">
-          {# o clique abre a tela de criação na janela por cima (prontuario.js); o botão do meio e o Ctrl, numa aba #}
-          {% for o in p.criar_os %}<a data-pu-criar="{{ o.url }}" href="{{ raiz }}{{ o.url }}"><b>{{ o.rot }}</b><span>{{ o.sub }}</span></a>{% endfor %}
-        </div>
-      </details>
-      {% endif %}
-      {% if p.rel_url %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-pu-rel aria-haspopup="dialog" title="Escolher o mês e os temas e baixar o relatório da usina em PDF"><i class="ph ph-file-pdf" aria-hidden="true"></i> Relatório</button>{% endif %}
-      {# o dossiê para a IA (12/11/2026): o texto do prontuário inteiro, que o Nexus IA vai mandar junto da pergunta. Só o
-         administrador vê o atalho enquanto a pergunta não existe na tela; o endereço abre para quem abre o prontuário #}
-      {# o dossiê e a conversa abrem na janela por cima (13/11/2026; prontuario.js); o href fica para o botão do meio #}
-      {# o Nexus IA saiu daqui: a caixa fica embaixo do Nexus IA Insights, sem janela (16/11/2026) #}
-      {% if p.admin %}<a class="gc-btn gc-btn--ui gc-btn--contorno" data-pu-jan="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie?parcial=1" data-pu-jan-t="Dossiê para a IA · {{ x.usina }}" href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie" title="O texto do prontuário inteiro, do jeito que a IA lê"><i class="ph ph-file-text" aria-hidden="true"></i> Dossiê para a IA</a>{% endif %}
-      {% if p.pode.conversa %}<a class="gc-btn gc-btn--ui gc-btn--contorno" data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Conversa · {{ x.usina }}" href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}" title="Conversar sobre a usina e pedir a outro setor"><i class="ph ph-chats" aria-hidden="true"></i> Conversa{% if p.conversa.n %} <b class="cu-n">{{ p.conversa.n }}</b>{% endif %}</a>{% endif %}
-    </div>
-  </header>
-  {% include "comando/_meses.html" %}
-  <ul class="cu-gente" aria-label="Quem atende a usina">
-    {{ pessoa('Responsável O&M', u.responsavel if u.responsavel != sem_responsavel else '', 'sem responsável') }}
-    {{ pessoa('Supervisor de Campo', cu.pessoas.supervisor if cu.pessoas.supervisor != 'vaga' else '', 'vaga') }}
-    {{ pessoa('Gestor do contrato', cu.pessoas.gestor) }}
-    {% for t in cu.pessoas.tecnicos %}{{ pessoa('Técnico na usina', t) }}{% else %}{{ pessoa('Técnico na usina', '', 'nenhum no PCM') }}{% endfor %}
-  </ul>
-
-  {# o parecer geral numa linha e, no lugar da frase, o diagnóstico do dia da IA (14/11/2026, Levi: "No lugar que tem esse
-     parecer agora, vai ter o diagnóstico da IA [...] o que é que está pendente, o que é que dá para fazer [...] direcione
-     o supervisor"). O selo continua o do parecer (a conta das regras); a frase vira a situação da IA e embaixo vêm o que
-     ele tem que fazer, o que pode fazer e o que está pendente com outros, recolhível. Sem a IA, fica o parecer (prontuario.js) #}
-  <section class="pu-parecer pu-parecer--{{ p.parecer.nivel }} pu-diag" aria-labelledby="pu-par-t" data-pu-diag="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/ia/diagnostico" data-pu-diag-usina="{{ x.usina_id }}" data-pu-diag-nome="{{ x.usina }}">
-    <div class="pu-diag-linha">
-      <span class="pu-par-selo"><i class="pu-ponto pu-ponto--{{ p.parecer.nivel }}" aria-hidden="true"></i><span data-pu-diag-selo>{{ p.parecer.titulo }}</span></span>
-      <h2 class="pu-par-t" id="pu-par-t" data-pu-diag-frase>{{ p.parecer.frase }}</h2>
-      <button type="button" class="pu-diag-alterna" data-pu-diag-alterna aria-expanded="true" hidden><i class="ph ph-caret-up" aria-hidden="true"></i><span>Recolher</span></button>
-    </div>
-    <div class="pu-diag-corpo" data-pu-diag-corpo hidden></div>
-    <p class="pu-diag-fonte" data-pu-diag-fonte hidden></p>
-  </section>
-
-  {# a Nexus IA na tela, para todos (16/11/2026, Levi: "libera para todos"; o retorno do time: "Tem que ser a caixa de texto
-     para a IA sem abrir uma janela"): a caixa de pergunta embaixo do Insights, aberta para digitar; vem por trás
-     (prontuario.js pede o pedaço de comando/_ia.html), e a página não espera por ela #}
-  <div class="pu-ia" data-pu-ia="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/ia?parcial=1"></div>
+  {# o alto: a usina ao lado e o Nexus IA Insights, o mesmo pedaço do Painel da Visão do responsável #}
+  {% include "comando/_topo.html" %}
 
   {# o painel, o visual na frente (Levi, 12/11/2026: "os KPIs principais de performance, meta, OS, pendências [...] de
      uma forma mais visual [...] o que está mais importante na frente, e ali aprofundando abaixo"): a Performance do mês
@@ -380,8 +328,8 @@
       <h3 class="pu-sub">Conversa da usina</h3>
       {% if p.conversa.ultima %}{% set m = p.conversa.ultima %}
       <p class="pu-conv"><b>{{ m.por or 'Alguém' }}</b> <span class="mudo">{{ m.quando_txt }}</span><span class="pu-conv-t">{{ m.texto|truncate(180) }}</span></p>
-      <p class="pu-nota"><a class="cn-link" data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Conversa · {{ x.usina }}" href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}">{{ p.conversa.n }} {{ 'mensagem' if p.conversa.n == 1 else 'mensagens' }}: abrir a conversa</a></p>
-      {% else %}<p class="pu-nota">Ninguém escreveu sobre esta usina ainda. <a class="cn-link" data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Conversa · {{ x.usina }}" href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}">Começar a conversa</a></p>{% endif %}
+      <p class="pu-nota"><a class="cn-link" data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Comentários · {{ x.usina }}" href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}">{{ p.conversa.n }} {{ 'comentário' if p.conversa.n == 1 else 'comentários' }}: abrir</a></p>
+      {% else %}<p class="pu-nota">Ninguém comentou sobre esta usina ainda. <a class="cn-link" data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Comentários · {{ x.usina }}" href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}">Escrever o primeiro comentário</a></p>{% endif %}
       {% endif %}
     {% endcall %}
   </div></div>
@@ -478,4 +426,5 @@
 {# o desenho do Nexus IA Insights, o mesmo do Painel da Visão do responsável (29/11/2026) #}
 <script src="{{ url_for('static', filename='comando/diag-ia.js') }}" defer></script>
 <script src="{{ url_for('static', filename='comando/prontuario.js') }}" defer></script>
-<script src="{{ url_for('static', filename='comando/ia.js') }}" defer></script>
+{# o robô da Nexus IA no canto, o mesmo do Painel da Visão do responsável #}
+{% with robo_usina=x.usina_id, robo_nome=x.usina %}{% include "comando/_robo.html" %}{% endwith %}

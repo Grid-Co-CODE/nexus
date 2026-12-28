@@ -24,12 +24,15 @@ import logging
 # O 1º é o do ADMINISTRADOR (12/12/2026, Levi: "para quem não tem setor nenhum, admin sem setor, que seria a parte de
 # comando, visão gerencial teste. Aí a gente vai colocar ali no início"): não é de setor nenhum (None) e só o
 # administrador o vê. Vem na frente porque é o que abre para o administrador cujo setor não tem Início.
+# O da Zeladoria nasceu em 26/12/2026 só para o administrador (Levi, com o esboço na tela: "Pode implementar"): vai ao
+# time quando ele olhar no ar e mandar liberar.
 INICIOS = (
     ("comando", None, "nexus.inicio.comando", False),
     ("performance", "PERFORMANCE", "nexus.performance.inicio", True),
     ("seguranca", "SEGURANCA", "nexus.inicio.seguranca", True),
     ("chamados", "CHAMADOS", "nexus.inicio.chamados", True),
     ("pcm", "PCM", "nexus.inicio.pcm", True),
+    ("zeladoria", "ZELADORIA", "nexus.inicio.zeladoria", False),
 )
 _log = logging.getLogger(__name__)
 

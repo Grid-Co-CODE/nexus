@@ -463,7 +463,10 @@ def test_tela_gerar_mostra_o_que_falta(app, logado, config):
     app.config.update({k: v for k, v in config.items() if k != "TESTING"})
     html = logado.get("/t/pcm/gerar").get_data(as_text=True)
     assert "Gerar a semana" in html and "2026-W" in html
-    assert "Credencial do Fracttal" in html and "Em construção" not in html
+    assert "Em construção" not in html
+    app.config["NEXUS_PCM_FRACTTAL_TESTE"] = {}               # desde 25/12/2026 o insumo só aparece quando falta
+    assert "Credencial do Fracttal" not in html
+    assert "Credencial do Fracttal" in logado.get("/t/pcm/gerar").get_data(as_text=True)
 
 
 def test_tela_gerar_roda_e_mostra_o_resultado(app, logado, config, origem):

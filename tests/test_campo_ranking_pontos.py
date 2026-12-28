@@ -131,9 +131,9 @@ def test_o_ranking_de_pontos_e_uma_tela_do_campo_e_o_endereco_nao_cai_mais_na_ce
     menu = logado.get("/t/campo/rondas").get_data(as_text=True)
     assert 'href="/t/campo/ranking"' in menu and "Ranking de pontos" in menu
     assert logado.get("/t/campo/ranking").status_code == 200
-    for saiu in ("os", "imagens"):                                                 # essas continuam levando à Central
+    for saiu in ("os", "imagens"):                                                 # essas continuam levando a outra tela
         r = logado.get(f"/t/campo/{saiu}")
-        assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/atencao")
+        assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/responsaveis")
 
 
 def test_o_livro_do_ranking_esta_no_catalogo_de_dados():

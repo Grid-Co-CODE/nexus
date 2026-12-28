@@ -33,8 +33,9 @@ o login do Fracttal de quem clica, como no OS Creator Web; ver "Aprovação de O
 ## As telas
 
 **A ordem do menu (22/12/2026, a lista do Levi):** Usinas (a que abre ao clicar na torre), Visão do responsável, Visão do
-gestor, Central de atenção, Aprovação de OS, Verificação de OS, Almoxarifado, Mapa de equipe, Rondas, Ranking de
-pontos, Clima e risco e Guia do App. O 11º da lista dele repetia o Mapa de equipe e o Clima e risco não aparecia: ficou
+gestor, Aprovação de OS, Almoxarifado, Mapa de equipe, Rondas, Ranking de pontos, Clima e risco e Guia do App. A Central
+de atenção e a Verificação de OS estavam na lista e saíram no mesmo dia, com o "pode construir" dele: a 1ª entrou na Visão
+do responsável, a 2ª na Aprovação. O 11º da lista dele repetia o Mapa de equipe e o Clima e risco não aparecia: ficou
 nesse lugar. As telas só do cliente seguem entre si na ordem de antes (Visão do cliente, Chamados, Rondas). Tela nova
 entra onde o Levi disser, e a ordem está cravada em `tests/test_campo_ordem_menu_22_12.py`.
 
@@ -45,20 +46,20 @@ entra onde o Levi disser, e a ordem está cravada em `tests/test_campo_ordem_men
 | **Chamados** (16/12/2026) — só do cliente (`so_do_cliente`; a Grid vai à tela dona, Chamados › Garantias) | a cópia do quadro de Garantias que o OS Creator guarda (a TODOS) + as observações da equipe no banco | `campo/chamados_do_cliente.py` (o conteúdo do `relatorio_chamados.dados`; ver "O Modo cliente sem setores" abaixo) |
 | **Mapa de equipe** (08/11/2026) | os pontos de posição que o celular do técnico (Nexus Field) manda às três rotas públicas `/t/campo/equipe/...` + o cadastro (técnicos de campo ativos, coordenada das usinas) + a malha do IBGE (só para a cidade) | `campo/equipe/` (as réguas, os pontos, a situação, os deslocamentos; ver "Mapa de equipe" abaixo) |
 | ~~Ocorrências~~ (18/10/2026, **SAIU em 15/11/2026**) | — (os endereços levam à Caixa de entrada do Comando) | o livro `nexus_ocorrencias` e `campo/ocorrencias.py` ficam (ver "Ocorrências com plano de ação" abaixo) |
-| Central de atenção | `fato_ronda` e `fato_pt` (passo 4, ver "De onde vem o dado") + cadastro do Nexus | `visao.atencao` (conta nossa) |
+| ~~Central de atenção~~ (05/10/2026, **SAIU em 22/12/2026**) | — (o endereço leva à Visão do responsável, com o filtro) | a conta `visao.atencao` fica: serve à Visão, ao Início, à Minha equipe, à R11 e aos e-mails |
 | Aprovação de OS (quadro por fatos desde 05/11/2026) | fila de verificação do Fracttal INTEIRA (só GET) + nota e fechamento do livro do App + os anexos das OS (1 GET por OS, lido por trás, e as fotos pelo S3) + as respostas e o GPS de cada foto (a leitura rápida: 2 GET por OS, sem baixar foto) + o tempo de execução da tarefa (`real_duration`, na própria fila) + o Responsável O&M da usina (cadastro); aprovar é o Concluir do OS Creator, no cartão ou em lote | `campo/prefiltro.py` (as colunas) sobre a conta pronta das regras copiadas do App; `campo/prefiltro_fundo.py` (as fotos e a leitura rápida) |
-| **Verificação de OS** (11/12/2026, logo depois da Aprovação) | a MESMA fila de revisão da Aprovação (status 2, `regras_app._FILA_CACHE`, sem pedido novo) + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o cadastro (usina, cluster, cliente, Responsável UFV, gestor de contrato) + o livro `nexus_verificacao_os` (decisões e pendências) | **as regras da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, no navegador); `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "Verificação de OS" abaixo |
-| **Almoxarifado** (21/12/2026, logo depois da Verificação) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta e soma por cliente e por supervisor. Ver a seção "Almoxarifado" abaixo |
+| ~~Verificação de OS~~ (11/12/2026, **entrou na Aprovação em 22/12/2026**) | a mesma fila + 3 GET por OS lidos por trás (anexos, subtarefas, recursos) + o livro `nexus_verificacao_os` | `campo/verificacao_os_nota.py` (a nota no servidor), `campo/verificacao_os.py` (a leitura), `campo/verificacao_os_registro.py` (o livro), `campo/verificacao_os_ia.py` (a IA). Ver "A Verificação dentro da Aprovação" |
+| **Almoxarifado** (21/12/2026) | o andamento do inventário do PCM (`pcm/inventario/andamento.py`) + o saldo do Almoxarifado do PCM (`pcm/almoxarifado.montar`) + o cadastro (de quem é cada usina e o técnico) | nenhuma conta nova: `torres/campo/almox_supervisor.py` só recorta e soma por cliente e por supervisor. Ver a seção "Almoxarifado" abaixo |
 | Permissões de trabalho → **em Segurança · HSEQ > APR e PT desde 09/10/2026** (`/t/hseq/apr-pt`; `/t/campo/pt` leva para lá). O código continua aqui (`pagina_pt`, a aprovação `/t/campo/pt/<número>`, os PDFs da PT e da APR); a regra de lá está em `nexus/torres/hseq/CLAUDE.md` | `fato_pt` (+ `pt_app_campo` para o texto) | `visao.pts` (conta nossa) |
 | Rondas | `fato_ronda` (App, checklist da carga única, avulsa) + usinas mobilizadas do cadastro + `fato_fechamento` (última OS da usina) + a validação por foto (só sujidade e vegetação) | `visao.rondas` (conta nossa) |
 | Ronda avulsa (`/t/campo/rondas/avulsa`) | lançada à mão no Nexus, com o login do Fracttal | `campo/ronda_avulsa.py` |
 | **Ranking de pontos** (13/10/2026) | `ranking_app_campo` (o placar do ciclo, que o App publica) | **o App** (`_ciclo_v2`); o Nexus só mostra (ver "Ranking de pontos" abaixo) |
-| ~~Rotas do dia~~ | saiu do menu em 12/11/2026 (era o lugar reservado, com um aviso para programador); volta quando existir (programação do PCM + localização das usinas). O endereço leva à Central | — |
+| ~~Rotas do dia~~ | saiu do menu em 12/11/2026 (era o lugar reservado, com um aviso para programador); volta quando existir (programação do PCM + localização das usinas). O endereço leva à Visão do responsável | — |
 
 **Saíram em 08/10/2026: Ordens de serviço, Imagens da ronda e Ranking** (Levi: "ordens de serviço e imagens da ronda e
 ranking são redundantes"): a nota do fechamento está na Aprovação e na Triagem, a comparação por região, equipe e
 supervisor no Painel das Rondas, as fotos no histórico da usina. Saíram do menu, com rota, template, `campo/ordens.py`,
-`visao.ranking` e os testes delas; `/t/campo/os` e `/imagens` levam à Central (`TELAS_QUE_SAIRAM`, para quem guardou o
+`visao.ranking` e os testes delas; `/t/campo/os` e `/imagens` levam à Visão do responsável (`TELAS_QUE_SAIRAM`, para quem guardou o
 endereço). O `/ranking` voltou em 13/10/2026 com OUTRA tela, o Ranking de pontos (abaixo); a comparação por região e
 equipe não voltou. O `_gestao_os` (a conta da antiga Ordens) saiu da cópia das regras do App na recópia de 09/10
 (ver "As contas copiadas do App").
@@ -72,10 +73,17 @@ Os serviços de terceiros do App (`visao.zeladoria`) ficaram sem tela junto com 
 
 **O Responsável UFV que entrou abre filtrado no nome dele** (Levi, 09/11/2026: "Se o usuário do nexus for algum
 responsável por usina sempre que ele for acessar essas telas serão filtradas no nome dele"): a Visão do responsável, a
-Aprovação e as Ocorrências já faziam; a Central de atenção (rondas pendentes e PT) e as Rondas passaram a fazer. É a
+Aprovação e as Ocorrências já faziam; as Rondas passaram a fazer. É a
 ficha das usinas (`usinas.responsavel_om_id`, `_responsavel_logado_pelo_cadastro`); o filtro continua trocável, o
 "Todos" vai como "*" (os links da tela o levam adiante: sem ele, o próximo clique voltaria ao padrão) e quem não é
 responsável de usina (o administrador, o coordenador) abre em todas. Prova: `tests/test_campo_filtro_responsavel_0911.py`.
+
+**As Rondas no Nexus Pocket (27/12/2026; `rondas_pocket_tela.py`, conta em `nexus/pocket/rondas.py`).** Quatro rotas só de leitura
+debaixo de `/t/campo/rondas/pocket`, para o portão conferir a marca das Rondas: a lista (as últimas e as usinas sem ronda), as de
+uma usina, uma ronda e as fotos dela. A chave é o `ronda_id` do fato, e não a OS: a ronda sem OS e a avulsa não têm número. Sem
+filtro, quem é responsável, supervisor de campo ou gestor recebe as dele, como na tela. As fotos custam um pedido ao Fracttal: só
+com a ronda aberta. O `visao.resposta_da_ronda` deixa de achar o checklist de parte das rondas; o Pocket contorna no
+`pocket.rondas.checklist`, e as telas do computador seguem com a falta. Prova: `tests/test_pocket_rondas_27_12.py`.
 
 Fora daqui: a "APR e PT" da torre HSEQ responde outra pergunta (OS de risco sem APR ou PT assinada).
 
@@ -260,9 +268,9 @@ gaveta) em `__init__.py`.
 ## As explicações das telas (05/11/2026)
 
 Em todas as telas da torre (Usinas 360°), "De onde vem", "Como ler", "Entenda esta tela" e afins moram no "!" amarelo ao lado do
-título (`explica` de `nexus/templates/_explica.html`, o padrão do Nexus): Aprovação de OS, Central de atenção, PT, a
+título (`explica` de `nexus/templates/_explica.html`, o padrão do Nexus): Aprovação de OS, PT, a
 decisão da PT, Ranking, Triagem, Zeladoria, Responsáveis e Rondas. Fica fora dele o que muda com o dado (a nota do
-Ranking com as linhas sem nome, os avisos de dado faltando, as usinas sem mobilização da Central de atenção). A
+Ranking com as linhas sem nome, os avisos de dado faltando, as usinas sem data de mobilização da Visão do responsável). A
 legenda do semáforo dos cartões (`cr-rk-leg`) e a das cores da Zeladoria (`zl-legenda`) ficam junto do que colorem.
 
 ## De onde vem o dado
@@ -346,6 +354,35 @@ decisões, 766 rondas, zeladoria vazia.
 
 As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
 
+### Mural de rondas (28/12/2026; `campo/mural_rondas.py`, `campo/_rondas_mural.html`, `?aba=mural`)
+
+Levi: "usinas sem rondas a mais de 7 dias e usinas sem rondas técnico e supervisor de campo responsável e supervisor de
+contrato"; "plotar uma visão de Kanban por supervisor de campo e por supervisor de contrato. E aí conseguir cobrar cada um
+ali individualmente [...] algo que não fuja do padrão do Nexus". É a 3ª opção do seletor das Rondas, no mesmo miolo.
+- **Quem entra:** a usina de ronda COBRADA (a E1 fora) sem ronda há `DIAS_SEM_RONDA_ALERTA` dias ou mais (7, a régua do
+  resto do Nexus), ou que nunca teve. As faixas são nunca, 30 ou mais, 14 a 29 e 7 a 13 (`FAIXAS`), e a cor é a da tabela
+  "Usinas sem ronda": vermelho de 14 dias em diante, amarelo antes. Nenhuma conta nova: sai de `visao.rondas()["cobertura"]`.
+- **De quem é:** supervisor de campo = o Responsável O&M da ficha (`responsavel_om_id`); supervisor de contrato = o Gestor
+  de contrato (`gestor_contrato_id`), como no Almoxarifado. O Supervisor de Campo da REGIÃO não serve: em 28/12 estava vago
+  nas 92 usinas pendentes. Técnico = o da ficha (`tecnico_om_id`); sem ele, ou se ele já saiu (2 usinas em 28/12), os da
+  equipe, escritos como "Equipe: ...", e nunca quem fez a última ronda, que pode nem ser da usina.
+- **Quadro** (`por=campo|contrato`): uma coluna por pessoa, quem deve mais primeiro, "Sem supervisor" por último. Agrupa
+  pessoas, não estados: não se arrasta. No celular a pessoa vem fechada e abre no toque. **Lista** (`ver=lista`): as mesmas
+  usinas em páginas. Os cinco números (`faixa=`) e os Filtros valem nas duas, e o Baixar planilha leva a lista à vista.
+- **Copiar cobrança:** a mensagem pronta com as usinas à vista na coluna. Só copia: o Nexus não envia nada nem grava que
+  cobrou. Sem telefone nem e-mail. A mensagem nunca mostra um pedaço como se fosse tudo: com filtro, ganha a linha
+  "Recorte: ..."; com a busca, o `campo-rondas.js` tira as linhas escondidas e escreve "2 de 18 (só as da busca ...)". O
+  corte conta com uma linha "- " por usina na ordem dos cartões: mudou o texto em `cobranca`, confira o script.
+- **O filtro do login** (`_papeis_das_rondas`): quem tem um papel só vê as usinas dele nos dois agrupamentos (o supervisor
+  de contrato, por campo, vê quem ele cobra), e quem é só gestor abre por contrato. Quem é responsável de umas usinas e
+  gestor de outras abriria vazio com os dois juntos: vale o do agrupamento de agora. O formulário manda todas as listas,
+  com o nome que o login marcou; o parâmetro que só repete o login não conta como escolha e sai dos links das abas e dos
+  agrupamentos. Sem isso, um Aplicar e a troca de aba abriam o mural vazio ou com as usinas de outro gestor.
+- **O voltar da página da usina** leva ao mural como ele estava, pelo Referer (`_volta_ao_mural`).
+- **Medido em 28/12/2026** (banco real): 90 a 92 de 135 usinas (a ronda feita na manhã tira a usina), 9 que nunca tiveram;
+  9 supervisores de campo e 4 de contrato; 59 das 92 com técnico na ficha.
+- Prova: `tests/test_campo_mural_rondas_28_12.py` e as fotos (1440x900, 1536x695 e 375 px, escuro e claro).
+
 ### Ronda não cobrada: a E1 (11/12/2026)
 
 Levi: "Gostaria que o app parasse de cobrar ronda de usinas da E1, tanto nos indicadores quanto no app de campo." O App
@@ -398,37 +435,41 @@ de Campo muda no repositório dele; aqui, o Nexus.
   None)` é a 1ª aba do livro. A mesma listagem enche o `_ciclo` das abas de cada livro (`_abas_dos_fatos`). Conferido
   no banco real: 20 abas, 48 mil linhas, iguais linha a linha à leitura de sempre. Prova:
   `tests/test_campo_pre_leitura_19_10.py`.
-- **Rondas** (05/10, no estilo do painel de rondas que o Levi mostrou; refeita em 08/10; **enxuta em 03/11/2026**: Levi,
-  "tem filtro em cima e filtro na tabela, tá uma bagunça", "Menos é mais!"): sete indicadores dos últimos 30 dias, juntos
-  numa faixa (`cn-numeros`, "no padrão de tudo junto"), e duas abas, **Registros** e **Trackers**. **O período é fixo em
-  30 dias** (`DIAS_RONDAS`; "Tire os filtros de dias, até pq carrega só de 300 em 300"; o `dias=` de link antigo não muda
-  nada) e a tabela vem **de 300 em 300** (`pag=`, `LIMITE_LINHAS`). Saíram o Painel, a Sujidade e vegetação e o Quem
-  ronda; o endereço de cada aba que saiu cai nos Registros (`aba=sem` e `aba=cobertura` caem no filtro Sem ronda). As
-  contas deles seguem no `visao` (`comparativos`, `sujidade_vegetacao`, `_por_cluster`), que outras telas usam.
-  - **A barra de uma linha, no modelo do Histórico do OS Creator Web** ("deixe escondido no padrão OS Creator Web >
-    Histórico"): o **Buscar por usina** (a lista `rd-usinas` com TODAS as usinas da tela, sem os filtros, no estilo do
-    Nexus e não a do navegador, que veio "mal formatada": o nome e, embaixo, o cliente e a UF; abre no foco, filtra
-    enquanto se digita sem acento nem caixa, setas e Enter escolhem, Esc fecha; escolher leva à página da usina; sem o
-    script, `/rondas/buscar-usina?nome=` acha pelo nome igual, sem acento nem caixa, ou pelo único que contém, senão
-    volta com `q=`), a busca da tabela (`q`), o botão **Filtros** com a contagem e, na ponta, Exportar
-    CSV e + Ronda avulsa. O painel dos Filtros (Mostrar, Região do Brasil, Cliente, Usina, Responsável O&M, Equipe,
-    Região de campo, Gestor de contrato; `FILTROS_DO_PAINEL`) só vale no Aplicar; fechar (×, Esc, clique fora) descarta;
-    Limpar volta cada lista ao "todos"; o endereço leva só o escolhido; no celular o painel sobe de baixo. Cada filtro
-    aplicado vira uma **etiqueta com o ×** (`rd-etiqueta`), que tira só aquele, na hora; a região de campo e o gestor que
-    vêm do login saem com o `*`. A duração, a pendência, o indicador e a busca também viram etiqueta.
-  - **O "como ler" e de onde vem o dado** moram na exclamação amarela ao lado do título (o `aviso` de
-    `hseq/_legenda.html`, o mesmo dos Extintores; a página carrega o `hseq.css`).
-  - **Os testes de página olham a tabela** (`<section class="cn-painel">`): a lista do Buscar por usina leva o nome de
-    todas as usinas, e "a usina X não aparece" na página inteira sempre falharia.
-  - **Registros** (a tabela "Rondas diárias"; 08/10: "tira as colunas região, início e fim", "bote a coluna duração ao
-    lado de data"): Data, Duração, Técnico, Usina, Equipe, Tipo, Qualidade, Veredito, Pendências, Trackers, OS, Fotos.
-    O mouse (ou o foco do teclado) na duração mostra "Iniciou às 07:00 · terminou às 08:00 (Brasília)" numa dica fixa
-    na tela (a rolagem da tabela cortaria uma dica presa à célula). O CSV continua com início, fim, estado e região.
-    De 300 em 300; Exportar CSV com BOM para o Excel. **A linha abre a barra lateral da ronda** (03/11/2026: "Tira esse
+- **Rondas** (05/10; **no padrão de tela do Nexus desde 23/12/2026**, DESIGN.md, seção 5). Levi, sobre a de antes: "esses
+  KPIs [...] ocupam muito espaço"; "você tem que dar um scroll gigante para ir para a próxima página. E tem escrito assim,
+  próximas 1, 2, 3. Não dá para entender"; "Aqui o sistema ele não é para itens, não. São para as pessoas de campo que
+  querem facilidade". Vendo o esboço: "achei muito melhor essa versão". A 1440x900 a página tinha 20.517 px, com 6 rondas
+  à vista; agora cabe na tela, com 13. De cima para baixo:
+  - **Cinco números que filtram a lista** (`_kpis.html`): Rondas feitas (`dia=hoje`), Cobertura (`cob=sem`), Qualidade média
+    (`nota=baixa`), Duração média (`dur=longa`) e Rápidas demais (`dur=curta`, a única em cor). O clique de novo tira. O
+    `ind=` e o `aba=sem` de link antigo viram o filtro que eram. O pendente não é número daqui (12/11/2026: "Rondas fica só
+    com o que foi feito"): quantas nunca tiveram ronda está no "!", com o link da Visão do responsável.
+  - **Uma busca só** (`q`: usina, técnico, equipe, OS, cliente ou cidade; cada palavra, sem acento), que filtra enquanto se
+    digita. Sem ronda com o nome, ela oferece a página da usina (o "Buscar por usina" de 03/11 virou isto; o
+    `/rondas/buscar-usina?nome=` segue valendo para link antigo).
+  - **O botão Filtros do Histórico de OS** (`filtros-os.js`): Mostrar (as rondas ou as usinas sem ronda), Dia, Usina,
+    Cliente, Equipe, Responsável O&M, Duração, Qualidade, Pendência, Região do Brasil, Região de campo e Gestor. Os três que
+    vêm do login têm o "sem filtro" em `*`.
+  - **Rondas | Trackers | Mural** (o Mural, desde 28/12/2026: seção "Mural de rondas", acima). Os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com quantos ele
+    respondeu. Levi: "são separados mesmo [...] Eu achei bom".
+  - **A lista em páginas do tamanho da tela** (`paginas-lista.js`), uma linha por ronda (38 px), sem avatar nem barra, cor
+    só no que pede ação, ordem no cabeçalho. As linhas vêm TODAS no HTML (423 em 23/12: 528 KB, 0,2 s com a conta quente);
+    passando de ~1.500, a página tem de vir do servidor. No celular cada ronda é um cartão (as células `c1` a `c5`).
+  - **A troca é no lugar** (`campo-rondas.js`): o que se clica é um endereço de verdade; o script o busca e troca só o
+    `[data-rd-vivo]`; se a busca falhar, o navegador vai ao endereço. A conta é sempre a do servidor.
+  - **Baixar planilha** = a lista que está na tela, com os filtros e a busca; com as usinas sem ronda à vista, são elas.
+    As colunas das rondas não mudaram (início, fim, estado e região inclusive).
+  - **O período é fixo em 30 dias** (`DIAS_RONDAS`, 03/11/2026: "Tire os filtros de dias"). O Painel, a Sujidade e vegetação
+    e o Quem ronda saíram em 03/11; o endereço de cada um cai nas Rondas, e as contas seguem no `visao` (`comparativos`,
+    `sujidade_vegetacao`, `_por_cluster`), que outras telas usam. O aviso das usinas sem data de mobilização saiu em
+    23/12 (Levi, na Visão: "é um problema de outro setor"); a regra não mudou: sem a data, fora da cobertura.
+  - O mouse na duração mostra "Iniciou às 07:00 · terminou às 08:00 (Brasília)" numa dica fixa na tela.
+  - **A linha abre a barra lateral da ronda** (03/11/2026: "Tira esse
     botão 'Fotos' ao clicar na linha já abre uma barra lateral mostrando tudo da ronda, a barra pode representar 1/3 do
     tamanho da tela. Ficará do lado direito! Não irá mais abrir abaixo da linha"): `_ronda_gaveta.html`, 1/3 da tela à
-    direita (a tela inteira abaixo de 900 px), sem véu (a tabela segue clicável; a linha aberta fica marcada), Esc ou ×
-    fecha. Ela busca o pedaço `_ronda_detalhe.html` (rota `rondas_detalhe`, `/rondas/usina/<id>/ronda?os=&data=&ini=`: a
+    direita (a tela inteira abaixo de 900 px), sem véu (a tabela segue clicável; a linha aberta fica marcada). Fecha no Esc, no × e, desde 23/12/2026, no clique fora
+    dela (Levi: "se eu clicar fora ela não some, seria interessante se eu clicasse fora ela sumisse"): outra ronda troca o
+    que está nela, e a foto ampliada, a OS por cima e um texto selecionado de dentro para fora não a fecham. Ela busca o pedaço `_ronda_detalhe.html` (rota `rondas_detalhe`, `/rondas/usina/<id>/ronda?os=&data=&ini=`: a
     ronda pela OS e, sem OS, pelo dia e pela hora do início, no `historico_usina`): quem fez, quando (início e fim em
     Brasília, duração), nota, veredito, OS, trackers, o checklist, as pendências e as fotos, que vêm depois pela rota das
     fotos da OS (o 429 do Fracttal tenta sozinho em 1 minuto). **Enxuta no mesmo dia** ("Checklist pode ficar mais
@@ -446,39 +487,34 @@ de Campo muda no repositório dele; aqui, o Nexus.
     ronda que não rodou no servidor do App (OS 18407, 03/11/2026: a OS nasceu da fila e a leitura seguinte foi adiada
     pela reserva da cota da v317; as fotos ficaram no servidor do App). A
     coluna Fotos e a linha que abria embaixo saíram dos Registros e do histórico da usina; a caixa que amplia a foto
-    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores. **A duração e a pendência se escolhem no cabeçalho** (03/11/2026:
-    "ao clicar em 'Duração' no cabeçalho, aí vai ter essas opções ou 'ordenar'"): o menu da Duração ordena (mais longa
-    ou mais curta primeiro, pelo `th._ordenar` do `_ordenar.html`, o `<th data-ordem-menu>`) e filtra (toda, abaixo de
-    10 min, acima de 2 h); o da Pendências filtra (toda ronda, sem OS no Fracttal, evidência incompleta, com a conta). A
-    caixa do menu fica presa à tela (a rolagem da tabela a cortaria).
-  - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; a seta compara
-    com o período anterior de mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
+    (`_ronda_fotos_caixa.html`) segue, com o botão, na Zeladoria, no EPI e nos Extintores. **A foto tem zoom desde
+    23/12/2026** (`static/foto-zoom.js`, em todas essas telas; Levi: "que nem eu dou quando eu abro o anexo lá do OS
+    Creator Web"): clique aproxima no ponto e volta, arrastar anda, roda do mouse, pinça, − 100% + e as teclas. A conta é
+    cópia da do visor de lá (`os_acoes.js`) e o `test_ronda_foto_zoom_2312.py` compara as duas: mudou uma, muda a outra. A
+    foto fica acima da barra lateral (até ali a barra cobria o lado direito dela).
+  - Prova: `test_campo_rondas_padrao_2312.py`, `test_paginas_lista_js.py` e as fotos (1440x900, 1366x640, 1920x1000, 800 e
+    390 px, escuro e claro), com os números iguais aos da tela de antes no mesmo minuto (423, 86%, 96%, 63 min, 17).
+  - Cobertura = usinas de ronda cobrada (a E1 fora, 11/12/2026) com ronda no período ÷ essas usinas; o mouse no número
+    diz de quantas e compara com o período anterior de mesmo tamanho. Duração = fim − início carimbados pelo aparelho (0 a 8 h; fora disso, sem duração; o livro não
     traz a pausa). **Veredito = o `_veredito_ronda` do App, na mesma ordem, com os limites dele** (`LIMIARES_PADRAO`:
     60/85/95 e 10 min); o GPS só aparece como a falha "sem GPS". "Ronda longa pendente" é pendência para o App
     (vira Atenção). Medido em 08/10, 30 dias: 527 rondas, cobertura 83% (106 de 128), qualidade 96%, duração média
     47 min; 7 dias: 149 rondas, 66% (84 de 128).
-  - **Os cinco indicadores filtram a tabela** (Levi, 05/10): Rondas finalizadas = as de hoje (`ind=hoje`); Cobertura =
-    o filtro Sem ronda (`cob=sem`); Qualidade = abaixo do limite (`ind=qualidade`); Duração = da mais longa para a mais
-    curta (`ind=duracao`); Abaixo de 10 min = `dur=curta`. O cartão ativo fica marcado; clicar de novo, ou no × do
-    filtro, tira. **Eram sete até 12/11/2026** (a revisão de desenho; Levi: "ok" para "Rondas fica só com o que foi
-    feito"): o "Nunca tiveram ronda" e a "Usina mais atrasada" são pendência, e a pendência mora na Central de atenção;
-    aqui ficou uma linha com o total das que nunca tiveram ronda, que leva até lá (`rd-pend`). As listas `cob=nunca` e
-    `cob=atrasadas` seguem no "Mostrar" dos Filtros.
   - **Nunca tiveram ronda** (08/10: "em KPIs coloque mais um, quantas usinas nunca tiveram ronda";
     `visao._registro_da_cobertura`): usina mobilizada sem nenhuma ronda em TODO o registro do Nexus, não só no período:
-    o livro de rondas do App, as avulsas e a carga `nexus_rondas_checklist`. O `title` do número (na linha `rd-pend`, desde 12/11/2026) diz desde quando vai o
+    o livro de rondas do App, as avulsas e a carga `nexus_rondas_checklist`. O "!" diz quantas são e desde quando vai o
     registro (a data mais antiga das três). Medido em 08/10: registro desde 11/08/2026; 19 de 128 mobilizadas nunca
     tiveram ronda (igual à conta antiga "999 dias": a carga só tem rondas que o livro também tem).
   - **Sem ronda** (08/10: "troque por uma tabela chamada 'Sem ronda' que mostrará usina, equipe, técnicos, supervisor e
-    última OS feita na usina (para conseguir rastrear a última vez que o técnico foi lá)"; **desde 03/11/2026 um filtro
-    dos Registros**, o "Mostrar" do painel, `cob=`: "Sem ronda some e vira um filtro de registros"): as mobilizadas sem ronda no
+    última OS feita na usina (para conseguir rastrear a última vez que o técnico foi lá)"; **desde 03/11/2026 um filtro**,
+    o "Mostrar", `cob=`: "Sem ronda some e vira um filtro de registros"): as mobilizadas sem ronda no
     período (padrão), há 7 dias ou mais (`cob=atrasadas`) ou nunca (`cob=nunca`), a mais esquecida primeiro (mais dias
-    sem ronda; no empate, a última OS mais antiga). Colunas: Usina (link ao histórico), Equipe, Técnicos (colaboradores
+    sem ronda; no empate, a última OS mais antiga). Colunas: Usina (link ao histórico), Cidade, Equipe, Técnicos (colaboradores
     de campo não desligados da equipe, nome curto decifrado; sem a chave do cadastro, só quantos são), Região de campo
-    (com o Supervisor de Campo embaixo, ou a vaga), Gestor de contrato, **Última OS na usina** e Última ronda (há quantos dias, o dia e quem fez). A última OS é a última de QUALQUER tipo
+    (o Supervisor de Campo no mouse), Gestor de contrato, **Última OS na usina** e Última ronda (há quantos dias, o dia e quem fez). A última OS é a última de QUALQUER tipo
     fechada pelo App na usina, do livro `fechamentos_app_campo` ligado pelo `Ligador` (`visao._ultima_os_por_usina`):
     número, dia, tipo e quem fez. **Limite:** só o que passou pelo App, e o livro guarda 90 dias; OS fechada direto no
-    Fracttal não aparece ("nenhuma pelo App"). Medido em 08/10: 113 de 128 mobilizadas têm a última OS; sem ronda em
+    Fracttal não aparece ("sem OS pelo App"). Medido em 08/10: 113 de 128 mobilizadas têm a última OS; sem ronda em
     30 dias, 22 (18 com a última OS); em 7 dias, 44 (36); das 19 que nunca tiveram ronda, há usina com OS do App de 2
     dias antes (o técnico foi lá e não fez ronda). 6 usinas em equipe sem técnico no cadastro. Ler o livro de
     fechamentos deixou a conta fria da tela ~3,6 s mais longa (2.907 linhas, medido do PC); ela é feita em segundo
@@ -755,43 +791,14 @@ de Campo muda no repositório dele; aqui, o Nexus.
   login de quem olha; a legenda diz "(App)". Só sem esse PDF (a APR de antes da v251) vale o formulário, com o login.
   Guardada 1 h em memória, nunca em disco nem no banco. Medido em 26/10 nas OS 16982 e 16866: o PDF tem 3 páginas e
   duas imagens (a foto, 900 × 1200 JPEG, e a assinatura, ~660 × 240 PNG RGBA).
-- **Central de atenção, só o que está pendente** (as rondas feitas foram para a tela Rondas em 05/10; o texto abaixo descreve a origem) (Levi, 05/10: "separar Rondas feitas (histórico de rondas) e rondas
-  pendentes, dando bastante atenção nas pendentes"; "separe o que é ronda e o que é Permissão de Trabalho"):
-  - **Rondas pendentes** (abre nela, com números grandes que filtram): uma linha por usina mobilizada que pede ronda:
-    nunca teve, sem ronda há 7 dias ou mais, ou ronda longa pendente pela última ronda (o App repete o aviso em toda
-    ronda curta). Colunas: Há, Status, Usina, Equipe, Estado, Região, Observação. Medido em 05/10: 86 (21 nunca, 45 há 7 d ou
-    mais, 20 longa pendente).
-  - **Rondas feitas:** o histórico do período, com "Feito por" (só aqui aparece quem fez), Status (Sem OS no
-    Fracttal, Evidência incompleta, Sem pendência), Observação, OS e nota. Medido: 232 em 14 dias (178, 39 e 15).
-  - **Permissões de trabalho:** as PT esperando, Técnico e a OS em verde, que abre a aprovação. Medido: 22 (21 paradas).
-  - **Só Por responsável e a tabela, nas duas abas** (Levi, 19/10/2026: "tire essa visão por região, e gestor de
-    contrato. Uma visão só por responsável serve! tanto em Rondas pendentes quanto permissão de trabalho ... A tabela
-    mantém"). Saíram os cartões por equipe, por região de campo e por gestor de contrato (seguem em HSEQ › APR e PT, que
-    usa o mesmo `_pt_esperando.html` com os modos dela); os endereços de antes (`modo=equipes`, `regioes`, `gestores`,
-    `supervisores`) abrem Por responsável (`_modo_central`). O responsável é o **Responsável UFV**, o Responsável O&M da
-    ficha da usina (`usinas.responsavel_om_id`; confirmado pelo Levi em 12/10: "é o Responsável O&M mesmo"), não o
-    gestor de contrato. **Uma linha por responsável, em tabela, desde 16/11/2026** (Levi: "Central de atenção em
-    formato de tabela por linhas!"; eram cartões; `table.cn-resp-tab`, nas duas abas e na APR e PT, que inclui o mesmo
-    pedaço): o nome é o link e a linha inteira leva aonde o cartão levava. **A cor só no ponto** (Levi, 03/11/2026:
-    "quero mais minimalista... dói é os olhos!"): o ponto colorido ao lado do rótulo da coluna e do número da parada /
-    aguardando; nenhum número ou fundo colorido, e a barra do Em dia neutra. Provas:
-    `tests/test_campo_central_tabela_16_11.py` e `tests/test_campo_central_cartoes_limpos_0311.py`. **Rondas
-    pendentes:** colunas Responsável UFV (com as equipes embaixo) | Usinas | Pendentes | Nunca teve ronda | Sem ronda |
-    Ronda longa pendente | Em dia (o %, a barra e "x de y"); `visao.por_responsavel`: as usinas dele, pendentes por
-    status, feitas = as não pendentes. O responsável escolhido (na linha ou no filtro) abre o **kanban** (`visao.kanban`,
-    `COLUNAS_KANBAN`): Nunca teve ronda | Ronda pendente (com o motivo e quem fez a última) | Ronda feita (a usina em
-    dia). Cada usina do kanban diz a **equipe** com o rótulo ("pode ser uma ou mais": a do cadastro e as dos técnicos
-    que a tela Técnicos por usina do PCM põe nela, `visao.equipes_das_usinas`, na conta guardada da Central; medido em
-    19/10: as 131 usinas com equipe no cadastro, 125 com técnico, nenhuma com duas). O cartão da usina leva ao histórico
-    de rondas dela. **Permissões de trabalho:** colunas Responsável UFV | PT esperando | Paradas há mais de 2 h |
-    Aguardando | Usinas | Equipes (`visao.pt_por_responsavel`; a soma bate com as 24 PT de 19/10); a linha leva à
-    tabela das PT dele. "Sem responsável O&M" tem linha própria, por último.
-  - **Os filtros** (Levi, 19/10/2026: "tire o filtro de região do brasil, região de campo, gestor de contrato e
-    responsável O&M. Deixe responsável UFV, cliente, UFV, equipe e o canto para escrever", nas duas abas): Responsável
-    UFV, Cliente, UFV e Equipe (`FILTROS_CENTRAL`) e a busca, em cascata como em Extintores (cada lista com o que existe
-    com os outros filtros, `_opcoes_central`), sem padrão pelo login (o Supervisor de Campo abria na região dele); `*`
-    no responsável vale como todos. O cliente entrou nas linhas de ronda da Central (`visao.atencao`). Prova:
-    `tests/test_campo_central_responsavel.py`.
+- **A Central de atenção SAIU em 22/12/2026** (Levi: "creio que coisas como [...] central de atenção são coisas que já temos
+  em visão do responsável"; comparadas as duas no banco real: as 74 rondas pendentes estavam todas na Visão, mas 10 das 32
+  PT esperando e o aviso das 49 usinas sem data de mobilização só existiam lá). Os dois foram ANTES para a Visão do
+  responsável (ver "O que veio da Central de atenção"); só depois a tela saiu. `/t/campo/atencao` leva à Visão com
+  `responsavel`, `cliente`, `equipe` e `q`. Saíram com ela o kanban, os cartões por equipe, região, gestor e responsável
+  (`visao.por_*`, `visao.kanban`) e o CSS; a tabela das PT (`_pt_esperando.html`) é só da APR e PT.
+  - **O que é "pendente" não mudou** (`visao.atencao`, Levi, 05/10): usina mobilizada que nunca teve ronda, sem ronda há 7
+    dias ou mais, ou com a ronda longa pendente pela última ronda (o App repete o aviso em toda ronda curta).
   - Todas as colunas e cabeçalhos das tabelas do campo **centralizados** (Levi, 05/10).
   - **No cartão, do cadastro de pessoas** (`visao._Base._time`): o ícone de homem de capacete com o número de
     técnicos (colaborador de campo da equipe que não está Desligado: os 28 sem status estão todos em equipes sem
@@ -833,16 +840,28 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   no título e na pergunta.
 - **Rotas do dia saiu do menu** (`TELAS_QUE_SAIRAM`): era o lugar reservado e mostrava "Para construir esta tela, crie a
   view em nexus/torres/campo/".
-- **Visão do responsável > Por responsável é um QUADRO comparativo** (`cr-quadro`, no lugar dos 8 cartões com 20 números
-  cada): uma linha por pessoa, na ordem de sempre; o **Focar primeiro** (`pior`) ao lado do nome; as três frentes em
-  coluna, cada uma com a barra da triagem (quantas usinas em cada nível, o número dentro do pedaço) e UM número (a meta
-  do mês na cor da régua, as rondas pendentes, as tarefas atrasadas), dito uma vez no cabeçalho; embaixo, em vermelho, só
-  o que a régua de sempre já pintava de crítico (a disponibilidade crítica, a PT parada com parada de hoje, o extintor
-  vencido). **Saíram da frente** e ficam nas usinas da pessoa, que a linha inteira abre: abaixo da meta, a
-  disponibilidade que não é crítica, chamados, tarefas pausadas e semana passada. A PT parada sem nenhuma de hoje também
-  não aparece (a régua de sempre não a pintava). No celular (até 900 px) cada linha vira um bloco com o rótulo de cada
-  frente. Medido com os dados de 12/11: a tela caiu de 1.660 px para ~1.270 px de altura e a legenda das cores, de 24
-  vezes para 1.
+- **Visão do responsável > todos é uma TABELA EM BLOCOS** (`_responsaveis_todos.html`, `.rs-*` no `campo.css`,
+  `static/responsaveis-todos.js`; 23/12/2026, no lugar do quadro com as barras da triagem de 12/11, que o Levi achou
+  feio: "o amarelo ele tá meio opaco [...] um cinza do nada, dá pra entender [...] nada, um monte de número"). O esboço
+  que ele aprovou, com o que mudou nas duas voltas:
+  - **Uma linha por Responsável O&M, da pior meta do mês para a melhor** (`por_responsavel`; "Sem responsável O&M" sempre
+    no fim, em qualquer ordem). Cada área é um bloco separado, com a faixa e o fundo da cor dela ("bota um destaque maior
+    entre as áreas [...] se eu não tivesse lido com bastante atenção, eu não perceberia"): Performance (meta em barra, com
+    o traço nos 100%; abaixo da meta; paradas agora), Acompanhamento (rondas pendentes, PT paradas, extintores vencidos)
+    e Manutenção (tarefas atrasadas). As cores das áreas não são as do semáforo. **Sem ícone nas áreas e com a ponta
+    quase reta** (`--rs-ponta`, 6 px): "tira esses ícones e deixa um pouquinho mais quadrado, sem ser 100% quadrado".
+  - **Pendências, a última coluna** (`soma()["pendencias"]`): paradas agora + rondas pendentes + PT paradas + extintores
+    vencidos + tarefas atrasadas, a soma do que está à vista. Abaixo da meta fica de fora (é resultado). A OS de parada
+    com a tarefa atrasada conta nas duas colunas, e por isso duas vezes no total (4 das 21 em 23/12/2026).
+  - **Os cliques:** o número leva às usinas dele na Visão geral (`filtro`); a linha, ao Painel da pessoa; Paradas agora
+    (no alto ou na linha) abre a lista na janela, com há quantos dias; os outros números do alto põem o pior em cima.
+  - **A conta é só a do servidor:** a busca (enquanto digita) e o Cliente pedem a página e trocam os pedaços
+    `data-rs-parte`, sem recarregar e sem perder a ordem. Escolher um Responsável no filtro abre o Painel dele.
+  - A faixa vermelha "Parada agora" não aparece aqui (é o 1º número); segue no Painel e na Visão geral. Chamados, tarefas
+    pausadas por pessoa, disponibilidade e semana passada ficam nas usinas da pessoa.
+  - **Prova:** `tests/test_campo_responsaveis_todos_2312.py` (cada número é o da `soma`; o total é a soma da linha; a
+    ordenação com dois andares de cabeçalho). Com o banco de verdade, só leitura, em 23/12/2026: os totais iguais aos do
+    esboço (21, 89,1%, 70, 30, 684), sem rolar a 1440x900 e sem nome cortado a 1366.
 - **A Parada agora numa linha** (ver "O bloco Manutenção, a Limpeza e a faixa Parada agora").
 - **Prova:** `tests/test_campo_design_360_1211.py`; na bancada com o banco de verdade só para leitura, nos dois temas e
   a 500 px.
@@ -860,23 +879,10 @@ vez, 3,2 MB); (5) Ranking e Ocorrências. Uma tela por vez. **Feito até aqui (1
   com a borda dentro (o `zoom:.8` arredonda a borda de 1 px e a faixa ficava meio pixel mais alta); aberta, ela cresce
   para baixo com a lista. Prova: `tests/test_campo_painel_parada_simetria_29_11.py` e a medida no Edge (46,39 px os três
   depois do zoom).
-- **Visão geral:** o número do bloco sem caixa (eram 12 caixas dentro de 3 cartões; fica um fio à esquerda, e só o
-  número escolhido como filtro ganha o fundo); na lista, **o valor em dia fica sem fundo** (`.cr-gr-lista .cr-v--ok`; a
-  cor é do crítico e da atenção: eram 13 células coloridas por linha); a procedência da Manutenção ("A semana vem do
-  arquivo do PCM...") saiu do cartão e mora no "!" do título. O "Focar atrasada há mais de N dias" continua no cartão: é
-  a régua de quem olha (Levi, 18/10/2026).
-
-**3ª entrega (12/11/2026, a Central de atenção e as Rondas; a regra 3, cada número com a sua tela dona):** a proposta
-ao Levi foi "Central fica com o que está pendente (quem está sem ronda); Rondas fica só com o que foi feito (cobertura,
-duração e qualidade)", e a resposta, "ok".
-
-- **Central de atenção:** a procedência saiu do canto do título (o `cn-frescor` com "rondas e PT do App + cadastro do
-  Nexus / lido às" e o aviso do fato em letra de código) e mora no "!"; o cartão do responsável perdeu a lista de equipes
-  (fica a conta, "12 equipes"; vale para as rondas e para as PT); os quatro números do mesmo peso viraram **o total com
-  a composição** (`cn-comp`): o total grande e a barra dos três motivos (nunca teve ronda, sem ronda há 7 dias ou mais,
-  longa pendente) com a legenda; o total e cada motivo seguem filtrando a tabela.
+- **Visão em tabela:** o número do grupo sem caixa (desde 25/12/2026, no alto da coluna dele), e na lista só o crítico e a
+  atenção têm cor: toda célula colorida escondia o problema.
 - **Rondas:** a faixa ficou com os cinco números do que foi FEITO; o "Nunca tiveram ronda" (pedido dele de 08/10/2026) e
-  a "Usina mais atrasada" saíram da faixa, e uma linha leva à Central (`rd-pend`). A Qualidade e o Veredito seguem em
+  a "Usina mais atrasada" saíram da faixa, e uma linha leva à Visão do responsável (`rd-pend`; à Central até 22/12/2026). A Qualidade e o Veredito seguem em
   duas colunas: a auditoria dizia que repetiam, mas não repetem (a mesma qualidade de 95% dá "Atenção" numa ronda e
   "Muito bom" em outra, porque o veredito olha também a duração e as pendências).
 - **Prova:** `tests/test_campo_design_360_central_rondas_1211.py`; na bancada com o banco de verdade, nos dois temas.
@@ -903,7 +909,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   `_livro` entra na `pre_leitura`** (o `test_a_pre_leitura_cobre_as_fontes` cobra; o livro das OS pausadas entrou na
   conta em 10/12/2026 sem entrar nela, o teste ficou vermelho e só a suíte inteira de 14/12 mostrou: fonte nova na
   Visão = rodar o `tests/test_campo_pre_leitura_19_10.py` antes de subir). O resto da espera fria é o banco
-  (as 62 páginas, 8 a 12 s com ele lento) e a Manutenção (a programação do fim para trás e os motivos do PCM, ~5 s).
+  (as 62 páginas, 8 a 12 s com ele lento) e a Manutenção (a programação do PCM e os motivos, ~5 s).
   **O filtro também não espera o banco** (Levi, 19/10/2026: "quando eu já filtrei o responsável e vou filtrar o cliente
   carrega de novo ... e acaba demorando"): cada filtro é um pedido novo e a conta vem da memória, mas o pedido relia as
   duas cópias curtas quando venciam (quem olhava a tela mais de um minuto antes de filtrar): as ocorrências abertas
@@ -941,8 +947,9 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   dias ou mais, mais dias primeiro; longa pendente; em dia, a mais antiga primeiro; sem dado). As réguas de cada alerta
   ficam no "!" amarelo ao lado do título (o `explica` de `_explica.html`, desde 05/11/2026; de 18/10 a 05/11 ficavam
   atrás de um "!" abaixo da tabela), fechado ao abrir a tela, com a hora da leitura (a caixa "Gerencial, Confiabilidade
-  (...) lido às" do canto do cabeçalho saiu no mesmo dia; Levi: "pode ficar nos disclaimers"); o que muda com o dado
-  (usinas sem de-para, livro que não chegou) segue numa nota no pé.
+  (...) lido às" do canto do cabeçalho saiu no mesmo dia; Levi: "pode ficar nos disclaimers"); até que
+  dia vai a disponibilidade e o que ficou fora do de-para foram para lá em 23/12/2026 (Levi: "esse disclaimer aí pode
+  tirar, disclaimer de baixo, não faz sentido"). No pé só aparece o livro que não chegou, e só quando não chega.
 - **Nenhum indicador refeito com régua nova.** Cada número vem da tela dona, pela MESMA fonte que o Nexus já usa, e cada
   alerta usa a régua de lá (`REGUAS`, mostradas na nota da tela, por bloco).
   - Meta do mês: `nexus_performance · fato_meta_usina_mes`, o `_gerencial_payload` da plataforma publicado pelo worker
@@ -977,7 +984,7 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
 - **O responsável que entra pelo Fracttal vai direto para o Painel dele** (Levi, 12/10/2026: "caso a pessoa que logue
   seja algum desses responsáveis não vai aparecer por responsável, já vai direto para Onde Focar!"; Onde focar virou a
   Visão geral em 18/10/2026, e o Painel passou a ser a tela inicial em 28/10/2026): `_responsavel_do_login`
-  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, os cartões comparativos (`modo=cartoes`, o "Por responsável") não abrem e o `modo=cartoes` do
+  (guardado em `session["responsavel_padrao"]`) marca o filtro nele, a tabela de todos (`modo=cartoes`, o "Por responsável") não abre e o `modo=cartoes` do
   endereço não vale para ele (o Ranking das equipes, desde 18/10/2026, ele vê, com as equipes dele); o filtro continua (para olhar as usinas de quem ele estiver cobrindo; "Todos" mostra as
   de todos, ainda na Visão geral). Quem não é responsável (admin, coordenador) segue com os cartões; o clique no cartão
   de um responsável abre o Painel dele.
@@ -1071,6 +1078,22 @@ Campo. Conta em `nexus/campo/responsaveis.py`.
   `session_transaction` (`logado` e `admin`), a trava da cópia de prova (`subir_copia_de_prova.instalar_trava`: nada
   que não seja GET sai) e o HTML salvo com o `static` ao lado, servido por `python -m http.server` (18/10/2026).
 
+### O que veio da Central de atenção (22/12/2026)
+
+- **A PT esperando em usina que a Visão não lista** (`responsaveis.pts_fora`: sem data de mobilização, fora de operação ou
+  sem ligação com o cadastro). A Visão monta uma linha por usina MOBILIZADA, e a PT das outras sumia: em 22/12/2026, 10 de
+  32, a mais velha há 27 dias. **PT esperando sempre aparece**, porque esconder deixa o técnico parado no campo. Entra na
+  conta das PT do responsável da ficha (e só nela: triagem e números das usinas não mudam), na lista do Painel com o porquê
+  e, na Visão geral, no botão "N PT fora da lista", que abre todas. A sem usina no cadastro é do "Sem responsável
+  O&M", que ganha cartão mesmo sem usina nenhuma.
+- **O aviso das usinas em operação sem data de mobilização veio e SAIU em 23/12/2026** (Levi: "Isso daqui é um problema de
+  outro setor"): quem conserta é quem cuida do cadastro, e o jeito de avisar esse setor ainda vai ser combinado. Não pôr de
+  volta aqui. A conta (`visao._Base.sem_mobilizacao`) fica, e o pé das Rondas ainda a mostra.
+- **De onde sai o responsável** (Levi perguntou em 23/12/2026 se era o setor de Base → Acessos): **só da ficha da usina**
+  (`usinas.responsavel_om_id`). O setor decide que telas a pessoa abre, nunca de quem é a usina: em 23/12/2026 havia
+  responsável em quatro setores diferentes, e gente da Supervisão de Campo sem usina nenhuma.
+- **Prova:** `tests/test_campo_visao_sem_central_22_12.py`.
+
 ### O Painel do responsável (28/10/2026)
 
 Levi: "com base no que já temos no acompanhamento do responsável quero uma tela feita mesmo para o responsável que não
@@ -1095,16 +1118,25 @@ tem que clicar"). Só no Painel de UM
 responsável (`insights_ia` na rota); no de todos, a linha não aparece e o clique segue abrindo o dia a dia da meta.
 **Com o Insights vêm a conversa com a IA e o dossiê** (29/11/2026, Levi: "senti falta do chat, de eu conseguir perguntar
 para IA coisas específicas ali da usina. E também conseguir baixar o dossiê [...] ao lado esquerdo de exportar
-relatório"): embaixo do Insights, a mesma caixa do Nexus IA do prontuário (o pedaço `/t/campo/usinas/<id>/ia?parcial=1` e
-o `comando/ia.js`, por delegação); e o "Baixar dossiê" à esquerda do "Exportar relatório", apagado até o clique numa
-usina, que passa a baixar o `dossie.md` dela. **É o mesmo diagnóstico e o mesmo desenho do prontuário**: a rota `/t/campo/usinas/<id>/ia/diagnostico` e o
+relatório"). A conversa é o **robô do canto, o mesmo do prontuário** (`comando/_robo.html` e `robo-ia.js`; 25/12/2026,
+Levi: "até o pergunte para IA também tem que estar do mesmo jeito"; até então, uma caixa embaixo do Insights): nasce
+escondido, o clique na usina diz de qual ele fala (`NexusRobo.usina`), e trocar de usina começa outra conversa. Ele fica
+fora do `.pn-pagina` para não encolher com os 80% da tela. O "Baixar dossiê" fica à esquerda do "Exportar relatório",
+apagado até o clique numa usina, que passa a baixar o `dossie.md` dela.
+**É o mesmo alto do prontuário** (25/12/2026, Levi: "Essa visão aí do prontuário de insights ofensores tem que aparecer
+também ali na visão do responsável [...] no mesmo estilo também"): o pedaço `comando/_topo.html` com `no_painel`, a usina
+ao lado e o Insights com a frase, os ofensores e as três colunas. Mexeu nele, muda nas duas telas; aqui o único botão da
+coluna é o Dia a dia da meta. No clique ele entra só com o nome, as três colunas chegam na hora
+(`/t/campo/usinas/<id>/ia/diagnostico`, o guardado do dia) e a coluna da usina, a frase e os ofensores logo depois
+(`/ia/insights`, `NexusDiag.completar`): com as fontes frias, a conta leva de 4 a 24 s. O desenho é do
 `static/comando/diag-ia.js` (o `comando.css` entra na página só com o Insights). O que se faz abre o prontuário da usina
-noutra aba, já no lugar: o cartão (`#pu-<cartão>`) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
+noutra aba, já no lugar: o cartão (`#pu-<cartão>`, também o do ofensor) e a janela do Fazer/Solicitar e dos extintores (`?jan=`, só a da
 própria usina); o card da OS abre ali mesmo (o `card_os_abrir.html` da página). A rota tem também o **só ler**
 (`?ler=1`: o de hoje ou o último, sem nunca mandar a IA fazer), para tela que mostre muitas usinas de uma vez. Prova:
 `test_o_nexus_ia_insights_de_cada_usina_no_painel`, `test_a_usina_escolhida_carrega_o_insights_de_hoje`,
-`test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel` e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
-O clique na usina também **monta o dossiê dela por trás** (`dossie.md?aquecer=1`, 204 sem o texto), para a pergunta à IA
+`test_o_insights_e_um_codigo_so_no_prontuario_e_no_painel`, `test_a_frase_e_os_ofensores_da_usina_clicada_sao_os_do_prontuario`
+e `test_o_so_ler_do_painel_nunca_manda_a_ia_fazer`.
+O clique na usina também **monta o dossiê dela por trás** (é o que o `/ia/insights` faz antes da conta), para a pergunta à IA
 achar as fontes prontas (29/11/2026, "já era para ele vir montado"; a regra em `nexus/comando/CLAUDE.md`, "O dossiê pronto
 quando a pessoa pergunta").
 
@@ -1141,7 +1173,8 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
   diretos: "N chamados em aberto", "N equipes", "N extintores vencidos e M a vencer"; saíram a barra das Rondas e o
   aviso do Ranking ("os supervisores não são crianças!"). A **página do Painel é 20% menor** ("reduza a fonte de toda a página em 20%": o
   `zoom:.8` nos filhos de `.pn-pagina`, o cabeçalho, as abas, os filtros, a faixa e os quadros na mesma proporção;
-  as janelas por cima ficam no tamanho de sempre).
+  as janelas por cima ficam no tamanho de sempre). Até 820 px volta a `zoom:1` (25/12/2026): no celular a letra ficava miúda, e
+  os números do alto vêm um por linha, na largura da tela.
 - **Cada quadro com o total e a lista inteira:**
   - Usinas abaixo da performance: todas as usinas, da pior meta para a melhor, sem meta no fim; em colunas, a meta do
     mês (a barra e o número), o PR contra o previsto e a disponibilidade, com a cor que a Visão já dá na linha da usina
@@ -1297,8 +1330,9 @@ das usinas dele. Levi, 18/10/2026: o objetivo é os responsáveis largarem os pa
 - **De onde vem:** as tarefas das OS do Fracttal no banco (`nexus_os · fato_tarefa_os`, lidas pelo próprio Nexus de
   hora em hora: `nexus/campo/tarefas_os.py` e `nexus/dados/CLAUDE.md`), os motivos do Fora da programação do PCM
   (`motivos.vigentes`, decifrados na conta: a marca guarda a usina e a tarefa cifradas), as OS de chamado
-  (`nexus_chamados`), a programação (`nexus_programacao`, lida do FIM para trás: a carga põe as 4 semanas do arquivo do
-  PCM no fim, `_programacao_recente`), as OS de parada abertas (`falhas_performance · disponibilidade_os`) e a limpeza
+  (`nexus_chamados`), a programação (`nexus_programacao`, a aba INTEIRA desde 25/12/2026, `programacao_semanas.py`: as
+  semanas se misturam no banco, e lida do fim a Visão do cliente mostrava a próxima visita de 27 das 36 usinas; na memória
+  ficam só as linhas da semana passada em diante), as OS de parada abertas (`falhas_performance · disponibilidade_os`) e a limpeza
   das Rondas (`visao.sujidade_vegetacao`, a última leitura em 90 dias, sem pedir releitura ao Fracttal). A única fonte
   externa é a programação (cópia do `banco_dados.json` do PCM), e o bloco diz isso.
 - **O que conta (`nexus/campo/manutencao.py`, puro):** OS abertas = OS não finalizadas, em processo e em verificação;
@@ -1370,7 +1404,7 @@ das usinas dele. Levi, 18/10/2026: o objetivo é os responsáveis largarem os pa
 - **Prova:** `tests/test_campo_manutencao.py` (as regras num dia fixo) e os testes do bloco em
   `tests/test_campo_responsaveis.py` (a tela, o limite e o cookie, o cookie com lixo, a faixa com o filtro, o aviso sem
   o fato, a leitura que falhou, o card da OS, o motivo que tira das atrasadas, os cartões com os três blocos, a
-  programação lida do fim). Na tela, com o dado real (18/10/2026, só GET): 8.737 tarefas, 334 OS abertas, 1.023 tarefas
+  programação lida do fim, como era até 25/12/2026). Na tela, com o dado real (18/10/2026, só GET): 8.737 tarefas, 334 OS abertas, 1.023 tarefas
   atrasadas, 19 paradas, a semana passada (W41) em 52%, 31 OS de parada abertas; 60 usinas em Focar, 35 em Acompanhar e
   36 em dia com o limite de 30; a 1920, 1536, 1440, 1366, 1024 e 375 px, escuro e claro, sem rolagem lateral.
 
@@ -1423,61 +1457,56 @@ COLUNAS DAQUELE BLOCO E ORDENE DE ACORDO COM AQUELE BLOCO" e "deixe mais adaptá
   "Escolha um responsável para abrir a Minha equipe" (só enquanto não há responsável). Onde focar saiu: escolhido o
   responsável (ou o responsável logado), o padrão é o Painel; o endereço antigo `modo=foco` abre a Visão geral. A regra do
   modo (o logado nunca vê os cartões) não mudou. Prova: `tests/test_campo_painel_botoes_30_11.py`.
-- **Em cima, os três blocos** na ordem Performance, Manutenção e Acompanhamento (`BLOCOS_GERAL`), com os MESMOS números
-  do resumo (`soma`) e a triagem de cada um; o campo do limite das atrasadas e a nota de onde vem a semana e as OS ficam
-  no bloco Manutenção.
+- **O desenho de 25/12/2026** (Levi: "divide certinho performance, manutenção, acompanhamento, que nem está no painel
+  [...] Dividido bonitinho"; "tem um campo gigante ocupando a tela, dizendo qual supervisor que está filtrado ali. E tem
+  outro dizendo quantos está parado [...] poderia ficar ali em paralelo com o título"; "esses KPIs [...] precisam ser tão
+  grandes assim?"): o título é o nome do responsável (ou "Todos os responsáveis"), e as paradas ficam ao lado dele, numa
+  linha que abre a lista por cima da página (o macro `paradas_agora`, o mesmo do Painel). Saíram a faixa do nome, os três
+  cartões de KPI, a frase de instrução, o mapa e o checklist. A 1ª usina subiu de 816 para 394 px do topo (1631 px de
+  largura, com um filtro). O que recorta a lista (o número clicado, a ordem, a equipe) são etiquetas com ×, na linha das
+  do `campo-filtros.js`.
+- **O limite das atrasadas** ("Focar tarefa atrasada há mais de N dias") mora no painel Filtros: o número com
+  `data-fs-campo` e o padrão em `data-padrao` (o `campo-filtros.js` aceita número desde 25/12/2026).
 - **O filtro de Cliente** lista só os clientes das usinas do responsável escolhido (Levi, 18/10/2026: "O filtro de
   cliente deve filtrar de acordo com o responsável"); o cliente que não é dele deixa de valer, e a tela não esvazia.
-- **Embaixo, uma lista só** com as usinas do filtro da tela (responsável, cliente, busca, equipe), com as colunas na
-  ordem do Levi: Meta, PR / prev. e Disp.; OS abertas, Atrasadas, Pausadas e Semana passada; Ronda, Limpeza, PT, Chamados
-  e Extintores. As células são os `valores` de cada bloco, com a mesma cor; o valor da Performance abre o dia a dia; a
-  etiqueta de cada bloco (parada, ativos) vai no nome; ao abrir, o detalhe dos três blocos (o macro `det_bloco`).
-  "Pausadas" (o nome do Levi) é a tarefa fora da programação; "parada" fica para a usina parada.
-- **O clique:** o bloco (o cartão inteiro, não só o nome: "deve ser possível clicar no bloco (...) inteiro, e não só no
-  título"; o link do nome cobre o cartão pelo `::after`, sem sublinhar o nome nem o ícone ao passar o mouse: "Tire esse underline dos blocos"; o sinal é a borda do cartão) ORDENA a lista pela régua do bloco (`bloco=perf`: a pior meta;
+- **A lista em quatro blocos separados** (Usina, Performance, Manutenção e Acompanhamento), as cores e a ponta da tabela
+  de todos (`--rs-*`): em cima, o nome da área, o "focar" e o "acompanhar"; embaixo dele, um número por coluna, o MESMO do
+  resumo (`soma`), e as usinas do filtro da tela com as colunas na ordem do Levi: Meta, PR / prev. e Disp.; OS abertas,
+  Atrasadas, Pausadas e Semana (a passada); Ronda, Limpeza (sem número do grupo), PT, Chamados e Extintores. As células são
+  os `valores` de cada bloco; o valor da Performance abre o dia a dia; a etiqueta de cada bloco (parada, ativos) vai no
+  nome; ao abrir, o detalhe (o macro `det_bloco`) segue embaixo da área dele. "Pausadas" (o nome do Levi) é a tarefa fora
+  da programação; "parada" fica para a usina parada.
+- **O clique:** o nome da área (a faixa inteira dele: "deve ser possível clicar no bloco (...) inteiro, e não só no
+  título"; o link cobre a faixa pelo `::after`, sem sublinhar: "Tire esse underline dos blocos"; o sinal é o fundo dela) ORDENA a lista pela régua do bloco (`bloco=perf`: a pior meta;
   `manut`: `ordem_da_manutencao`; `acomp`: a pior ronda) e destaca as colunas dele (`lista_geral`, `bloco_geral`);
-  clicar de novo volta à ordem geral (a do foco). O "pedem atenção", "focar", "acompanhar" e cada número, por cima do
-  link do bloco, FILTRAM ("funcionará como filtro os KPIs do bloco"; `filtro=`; `FILTROS_GERAL` guarda a condição de
-  cada um, a MESMA que conta o número no `soma`, nenhuma régua nova: o "Abaixo da meta: 80" mostra as 80 usinas) e
-  destacam o bloco deles, MAS a lista segue na ordem do foco (revisão de 18/10/2026: "PT esperando" ordenado pela ronda
+  clicar de novo volta à ordem geral (a do foco). O "focar", o "acompanhar" e cada número FILTRAM ("funcionará como filtro os KPIs do bloco"; `filtro=`; `FILTROS_GERAL` guarda a condição de
+  cada um, a MESMA que conta o número no `soma`, nenhuma régua nova: o "Abaixo da meta: 80" mostra as 80 usinas) e se
+  marcam com um fio verde, MAS a lista segue na ordem do foco (revisão de 18/10/2026: "PT esperando" ordenado pela ronda
   jogava a PT parada hoje para o fim, contra a regra da tela). Chave que não existe é ignorada; número zero não é link;
-  o OS abertas filtra as usinas com OS em processo ou em verificação (`manut.os`); o × limpa. O filtro e o bloco seguem quando se troca o responsável, o cliente ou a busca; o "Todos os
-  responsáveis ×" fica na Visão geral, e o cartão de um responsável abre sem filtro. A bolinha da linha é o nível do
+  o OS abertas filtra as usinas com OS em processo ou em verificação (`manut.os`); o × limpa. O filtro e o bloco seguem quando se troca o responsável, o cliente ou a busca; tirar o
+  responsável pela etiqueta fica na Visão em tabela, e o cartão de um responsável abre sem filtro. A bolinha da linha é o nível do
   bloco destacado (sem bloco, o da usina); a zeladoria vencida (fora das colunas) vai como etiqueta no nome.
-- **A largura:** as colunas dividem a largura em frações (a Usina com 160 px no mínimo e duas partes), e o valor quebra
-  a linha se precisar. De 1181 a 1366 px (o notebook comum) ficam as colunas principais: Meta, Disp., Atrasadas,
-  Pausadas, Semana passada, Ronda e PT (o resto no detalhe). Até 1180 px a lista vira cartões, com as etiquetas P, M e A
-  na cor do nível de cada bloco e o alerta principal (a do bloco destacado, com contorno).
+- **A largura:** quem decide é a largura da LISTA, e não a da janela (`container: visao-tabela`; o menu recolhido dá uns
+  160 px a mais): acima de 900 px, os quatro blocos com todas as colunas (até 1100 px, a letra um ponto menor); até 900
+  px, os números do grupo no alto, um bloco por área, e cada usina num cartão, com as etiquetas P, M e A na cor do nível de
+  cada bloco e o alerta principal (a do bloco que ordena, com contorno).
 - **O destaque do bloco** (Levi, 18/10/2026: "esse destaque em azul tá feio (...) Mude para um verde grid com uma
   transparência de 70% pegando cabeçalho e célula pegando a área do bloco toda!"; visto na tela, "o verde está muito
   forte, deixe 1/3 do que está" e "tem que ser uma cor só destacando a área inteira (...) discreto mas que mostre!"): uma
-  área `--faixa-verde` (o verde Grid a 10% já misturado na superfície, opaco) do nome do grupo à última usina, nas
-  colunas do bloco e no espaço entre elas. É o `::before` de cada linha da grade, posto nas colunas do bloco pelo
-  `data-bloco` da lista e por cima da linha que separa as usinas (por isso opaco: translúcido, as linhas apareciam como
-  listras). A 1366 px, nas colunas que sobram; nos cartões, sai. Com o verde fraco, o "em dia" verde segue legível (o
-  porquê do cinza que havia antes, quando o realce era o verde-suave).
-- **O centro das colunas:** o cabeçalho e as células `cr-col-*` ficam no centro (`.cr-g > [class*="cr-col-"]`); a Usina,
-  à esquerda.
+  área `--faixa-verde` (o verde Grid a 10% já misturado na superfície, opaco), que desde 25/12/2026 é o fundo do bloco que
+  ORDENA a lista, do número do grupo à última usina (`data-bloco`). O número que filtra não pinta o bloco: se marca sozinho.
+- **O centro das colunas:** tudo no centro, menos a Usina, à esquerda.
 - **Prova (18/10/2026, o banco real só lido):** 131 usinas; o clique em Manutenção pôs as críticas da Manutenção em cima,
   com as colunas realçadas; a 1920, 1440, 1300 e 375 px, nos dois temas, sem rolagem de lado. Na mesma noite, o bloco
   inteiro: o clique no vazio do cartão ordena e cada um dos 12 números leva ao filtro dele (OS abertas: 2.697 OS em 127
   usinas, a lista com as 127); a faixa verde a 1440 e 1300 px nos dois temas, fora a 375 px.
 
-### O mapa das usinas na Visão geral (18/10/2026)
+### O mapa das usinas: SAIU da Visão em tabela em 25/12/2026
 
-Levi: "Para o mapa podemos usar o IBGE como a performance faz". Desenho e decisões dele (Lista | Mapa na Visão geral, a cor
-pelo bloco clicado, o resumo ao lado, só as usinas): `docs/superpowers/specs/2026-10-18-visao-responsavel-mapa-design.md`.
-- **`?ver=mapa`** troca a lista pelo mapa, com as MESMAS usinas (os filtros e o clique dos blocos valem); o filtro do
-  topo leva o `ver` junto. O ponto é um link (`usina=<id>`) que abre ao lado o resumo da usina (os alertas dos três
-  blocos, ou o que está bem) e o "Ver na lista" (`#u-<id>`, a linha da lista tem esse `id`).
-- **O desenho** é o do Mapa de risco (`performance/clima/mapa.py`: o contorno do IBGE, a projeção, `ufs_da_vista`),
-  feito no servidor (`nexus/campo/mapa_responsaveis.py`). O recorte são os estados com usina na lista, no mínimo 3
-  graus; o ponto crítico é desenhado por último (fica por cima). A cor: o nível do bloco destacado, ou o da usina.
-- **A coordenada nunca vira texto:** abre só no servidor (`performance/clima/usinas.do_app`, cópia de 5 min por app) e o
-  navegador recebe o x e o y do desenho. Sem endereço nem "como chegar". Usina sem coordenada vai para a lista "Sem
-  coordenada no cadastro"; sem o cadastro na máquina (teste, PC sem o armazém), o mapa diz por quê.
-- **Prova (18/10/2026, o cadastro e o banco reais, só lidos):** 127 usinas no mapa e 4 sem coordenada; o resumo da usina
-  clicada; o mapa recolorido pela Manutenção; a 1440 e a 375 px, nos dois temas, sem rolagem de lado.
+Levi: "E mapa, eu não entendi por que tem essa visão de mapa". O `?ver=mapa` guardado abre a lista. O DESENHO segue
+(`nexus/campo/mapa_responsaveis.py`: o contorno do IBGE e a projeção de `performance/clima/mapa.py`, no servidor), porque a
+Minha equipe, o mapa de equipe e o Início do cliente o usam. A regra dele vale para todos: **a coordenada nunca vira
+texto** (o navegador recebe o x e o y do desenho), e a usina sem coordenada vai para uma lista, com o motivo.
 
 ### A aba da usina da Visão do responsável: SAIU em 16/11/2026 (a Central de 04/11, o prontuário de 12/11)
 
@@ -1525,8 +1554,7 @@ usinas mobilizadas, para quem abre a Visão (sem o filtro de responsável, de cl
   só as linhas da usina), os chamados finalizados no mês (`responsaveis.chamados_finalizados`, o fato do quadro
   Acompanhamento de chamados pelo dia do fim) e as PT esperando o De acordo na lista do Painel
   (`painel_responsavel.pts([u])`).
-- **A busca** é a das Rondas, num pedaço só (`_busca_usina.html`, a lista do Nexus com nome e cliente · UF; a rota e o
-  endereço de cada usina vêm de quem inclui). Sem o script, o `nome` acha a usina pela regra das Rondas (`CU.achar`: o
+- **A busca** saiu com a Central da usina (o `_busca_usina.html` foi apagado em 23/12/2026, sem tela que o usasse). No endereço antigo, o `nome` acha a usina pela regra das Rondas (`CU.achar`: o
   nome igual sem acento nem caixa, ou o único que contém).
 - **A fonte que não abre fica de fora com o aviso** ("Não consegui ler ..."); o resto da página vale. Os links para
   Ocorrências, Mesa da Segurança e Rondas só aparecem para quem abre essas telas (`setor_telas.liberadas_do_menu`).
@@ -2307,82 +2335,21 @@ ficou lá, não sumiu essa notificação. Bora tomar cuidado para não deixar mu
   volta ao recarregar; o `?erro=` segue com 38 px passados 5 s, e o × (à direita) o fecha e tira o `erro` da URL; nenhum
   erro de JavaScript.
 
-### Os Insights das usinas do supervisor (11/12/2026)
+### O checklist dos Insights do supervisor: SAIU em 25/12/2026
 
-Levi: "bora testar uns pop-ups de lembrete para os supervisores. Assim que eles entram, já aparece na tela coisas que eles
-poderiam fazer. E outra, poderia ter um check para os supervisores [...] no início, todas as usinas deles tem tem que
-fazer, pode fazer, pendente em outros. Esses mais urgentes, a gente poderia botar para aparecer para eles [...] Faça uma
-visão na tela início e na parte de visão geral".
-
-- **O dado é só o diagnóstico do dia JÁ GUARDADO** do Nexus IA Insights de cada usina (`comando/diagnostico.py`; o lote da
-  madrugada faz o de todas): o de hoje, ou o último que deu certo de até 7 dias, com a data ("de dd/mm"); sem nenhum, a
-  linha "Sem diagnóstico hoje". Lido como o prontuário mostra (`para_tela`: sem a conferência da Performance). Nada no
-  pedido chama a IA, pega a trava ou monta dossiê (`insights_supervisor.guardados`).
-- **A conta pura** é `nexus/campo/insights_supervisor.py` (`juntar`, `urgentes`). A ordem: todos os "Tem que fazer" na
-  ordem da IA, o 1º de cada usina primeiro (depois o 2º...), depois "Pendente com outros", depois "Pode fazer"; entre
-  usinas, a ordem da tela (o nome no Início; a da lista na Visão geral). O id do item é `sha256(usina|texto|dia do
-  diagnóstico)[:12]`: o mesmo item tem o mesmo id em toda tela; outro dia, outro item.
-- **Quem é o supervisor:** o Responsável O&M do login (`_responsavel_logado_pelo_cadastro`, o do Painel e da Minha
-  equipe); as usinas dele são as mobilizadas com ele na ficha (`insights_tela.usinas_do_responsavel`, cópia de 2 min).
-  O administrador sem usina não vê; o cliente e o Modo cliente nunca (o lembrete nem vai à página; as rotas dão 403).
-- **O check mora NO NAVEGADOR** (localStorage), por pessoa e por dia: `nexus.isv.<pessoa>.<dia>` com os ids marcados; a
-  pessoa é o HMAC do e-mail com a chave do Nexus (`pessoa_do_lembrete`), nunca o e-mail; o de outro dia sai ao gravar.
-  Por quê: é um teste ("bora testar"), e assim nada novo vai ao banco (sem livro, sem catálogo). A tela diz "o check fica
-  neste navegador, só hoje" (no celular e no PC são checks diferentes). O marcado some do lembrete (vai no `?vistos=`) e
-  fica riscado no bloco, com "· N vistos" ao lado do número da coluna (pelos ids da coluna inteira, `data-isv-ids`). Se
-  o teste pegar, o passo seguinte é o livro do check no banco, pelo `nexus/dados/CLAUDE.md`.
-- **O lembrete ao entrar** (`static/insights-supervisor.js`): toda página do supervisor leva `window.NEXUS_LEMBRETE` (a
-  rota, a pessoa e o dia; `casca._lembrete_insights`, só da sessão: nenhuma página lê o cadastro por causa dele). A 1ª
-  página do dia (`nexus.isv.lembrete.<pessoa>` guarda o dia em que a janela abriu; o `nexus.aberto` do sessionStorage é
-  por aba e reabriria a cada aba e a cada login) pede `/t/campo/responsaveis/insights?vistos=<ids>` e abre a janela "Para
-  hoje nas suas usinas" (`dialog` modal, o desenho do `cr-modal`): os "Tem que fazer" não marcados, até 8
-  (`TETO_LEMBRETE`), com a usina, o texto, os botões do Insights e o check; no rodapé, "Ver tudo" (o bloco do Início,
-  `/#isv`) e "Fechar". Fechar não marca item, e no mesmo dia ela não reabre. Sem item, não abre (com o de hoje de todas
-  as usinas, marca o dia; senão a próxima página confere de novo). O Início que leva ao Painel marca
-  `NEXUS_VAI_AO_PAINEL` e não abre: a janela abre no Painel, a 1ª página que ele vê.
-- **O bloco** (`templates/_insights_supervisor.html`): "Nas suas usinas hoje" no Início, logo abaixo das abas
-  (`casca._insights_do_supervisor`), e "Nexus IA Insights de hoje nestas usinas" na Visão geral, depois dos KPIs, sobre a
-  `lista_geral` (o responsável, o cliente, a equipe, a busca e o filtro do KPI recortam). Três colunas, "Tem que fazer"
-  (o ponto vermelho, a única cor), "Pode fazer" e "Pendente com outros", cada uma com o número e os 8 mais urgentes
-  (`insights_tela.VISIVEIS`); o "Ver mais N" traz o resto pela rota `/t/campo/responsaveis/insights/mais` (a mesma macro
-  `isv_item`). Cada item: a usina (o link do Insights no prontuário, `#pu-par-t`), o texto, os botões e o check. Na Visão
-  geral com "Todos", o bloco sai até 30 usinas (`TETO_USINAS_TODOS`); acima, a linha "Escolha um responsável...".
-  Até 900 px as três colunas viram uma, e até 480 a janela do lembrete aperta a margem (14/12/2026: eram 980 e 520, fora
-  das seis larguras do `DESIGN.md`, seção 4; a 901 px, na Visão geral com o menu aberto, a coluna tem ~178 px com a barra de
-  rolagem (medido em produção com dado real: nada passa da coluna) e ~182 sem ela (por foto, com o "Solicitar à
-  Performance" inteiro). Para medir de novo sem mexer na janela: a página numa moldura da largura pedida, com `sandbox`
-  (sem ele o `base.html` toma a janela de cima).
-- **Os botões são os do prontuário:** `NexusDiag.botoesDoItem` (`static/comando/diag-ia.js`) monta o "Ver OS", o
-  "Visualizar" e o "Fazer"/"Solicitar" do Painel (abrem o prontuário noutra aba, já no lugar). O CSS do bloco e da
-  janela é o `static/insights-supervisor.css` (só tokens; a cópia curta dos botões, para o Início não carregar o
-  `comando.css`). A janela fora do Início carrega o `diag-ia.js` só quando vai abrir.
-- **O Início leve (medido em 11/12/2026, no PC, em processo com o `.env` e a trava da cópia de prova, o responsável de 34
-  usinas, o PC carregado por outras sessões, antes e depois alternados):** a 1ª versão punha todos os itens na página, e
-  com o diagnóstico cheio de todas (os guardados reais trazem ~10 itens por usina, ~370 no total) o Início ia de 44 KB a
-  408 KB e de ~12 a ~60 ms quente. Daí os 8 por coluna com o "Ver mais" e a cópia de 60 s dos itens
-  (`insights_tela._juntados`: ler os 34 sem o de hoje custava 8,2 ms; juntar ~370 itens, 16,7 ms, 10,5 ms dele no
-  `para_tela`). Agora, no mesmo pior caso: 69 KB, quente com a mediana de 15 a 32 ms contra 12 a 43 ms antes (o mínimo
-  de 9 a 15 ms contra 7 a 11 ms). A 1ª abertura do processo paga uma vez ~350 ms (53 ms do cadastro, 177 ms para ler e
-  juntar os 34 e 113 ms para compilar o template); depois, a cada minuto, ~25 ms.
-- **Provar:** `tests/test_campo_insights_supervisor_11_12.py` (a ordem do mais urgente, a conferência da Performance
-  fora, o teto, a usina sem diagnóstico, o de antes e o só em texto, a leitura do de hoje e do anterior, o bloco no
-  Início e na Visão geral com o recorte e o "Todos" acima do teto, o "Ver mais", a cópia curta, o lembrete só do
-  supervisor e nunca do cliente, o check no `vistos`, e a IA, a geração e a trava dubladas para explodir). **Prova
-  headless de 11/12/2026** (Edge `--headless=new`, perfil próprio, sem janela; o app dos testes com o banco falso e
-  diagnósticos inventados em 127.0.0.1): o supervisor entra, o Início leva ao Painel e a janela abre lá com os 6 "Tem que
-  fazer" na ordem (Altair 1º, Brodowski 1 1º "de 10/12", Altair 2º...), com "Ver OS", "Visualizar" e "Fazer"; o check
-  tira o item (6 para 5) e grava 1 id na chave do dia; Fechar, recarregar o Painel e abrir a Visão geral não reabrem; o
-  Início mostra o bloco com "Tem que fazer 6 · 1 visto", o item riscado e 11 botões; a 375 px sem rolagem lateral; com a
-  marca de outro dia, a janela abre de novo sem o item marcado; com 3 por coluna, o "Ver mais" traz os 3 seguintes na
-  ordem, com os botões, e o marcado antes de vir chega riscado; nenhum erro de JavaScript. O teste do servidor precisou
-  dublar a conferência da sessão do Fracttal (a pessoa de teste não tem token).
+Era o teste de 11/12/2026 (a janela "Para hoje nas suas usinas" ao entrar, o bloco "Nas suas usinas hoje" no Início e o
+"Nexus IA Insights de hoje nestas usinas" na Visão em tabela, com um check por item). Levi, depois de usar: "ainda assim
+não é muito útil. Pode tirar". O que fazer em cada usina segue no "Nexus IA Insights" do Painel e do prontuário. Não
+voltar com lista de check nem com janela que abre sozinha sem ele pedir. Prova:
+`tests/test_campo_mapa_responsaveis.py::test_o_mapa_e_o_checklist_sairam_da_visao_em_tabela`.
 
 ## Visão do cliente (05/11/2026)
 
 **Só do cliente desde 09/11/2026** (Levi, pelo Scrum master: "O 'visão do cliente' pode tirar pois já temos no modo cliente
 do nosso menu"): `Tela.so_do_cliente` tira a tela do menu da Grid (`montar_menu(cliente=...)`) e da lista dos setores da
 Grid em Base → Acessos; a rota leva quem é da Grid fora do Modo cliente à Visão do responsável. Para o cliente e para o
-administrador no Modo cliente nada mudou: é o Comando deles (`casca._vista_cliente`, `setor_telas.primeira_do_cliente`).
+administrador no Modo cliente é o Comando deles (`casca._vista_cliente`); desde 23/12/2026 a porta de entrada é o Início do
+cliente, com o mapa (seção "O Início do cliente").
 A escolha do cliente (a fase 1, abaixo) não abre mais para a Grid; a conta (`campo/visao_cliente.py`) é a mesma.
 
 **O próprio cliente na tela (07/11/2026, o acesso dos clientes; regras em `nexus/casca/CLAUDE.md`, seção Acessos):** a
@@ -2405,9 +2372,13 @@ hora prevista de chegada, pelo App) estão FORA.
 - **Nenhuma conta nova; cada número é o da tela dona**:
   - Status: o tempo real da plataforma (`/api/entrada/tempo-real`) pela ponte SÓ DE LEITURA (`ler_tempo_real`, guardado
     2 min): a plataforma serve o que já montou e não fala com a API PV (a SunOp é paga). A resposta sem o
-    `X-Nexus-Leitura-Ok: 1` não vale. Usina que o tempo real não traz é "Sem leitura", nunca parada. À noite a plataforma
-    manda status ok com a causa "Sem sol (fora da janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às
-    18:15, as 10 usinas da Athon). A última leitura de outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
+    `X-Nexus-Leitura-Ok: 1` não vale. A leitura é uma só para a Visão do cliente, o App e o Nexus Pocket: por isso espera 20 s,
+    e não 150 (a plataforma presa prendia os três), e devolve também o `fonte_id` e o `strings_ts` (a hora da cor; 27/12/2026). Usina que o
+    tempo real não traz é "Sem leitura", nunca parada; a da SunOp pausada (`fonte_pausada`; 27/12/2026) também, e não "Sem
+    comunicação", que o cliente leria como defeito dele. À noite a plataforma manda status ok com a causa "Sem sol (fora da
+    janela solar)": aqui fica "Sem sol", nunca "Gerando" (na bancada às 18:15, as 10 usinas da Athon). A última leitura de
+    outro dia leva a data ("04/11 22:43"; sem ela, parecia de hoje).
+    A RenoGrid (SolarEdge) manda a hora em UTC, com "Z" no fim: o `ler_tempo_real` a põe em Brasília para todas as telas.
   - Performance do mês: o Gerencial, a mesma linha da Visão do responsável (`meta.prod_kwh` e `meta_kwh`). O do cliente é
     a **soma** da geração sobre a soma da meta, não a média dos % (a usina grande pesa mais).
   - Chamados de equipamento (desde 16/12/2026; até lá eram os chamados na distribuidora, do Andamento da Ronda COS):
@@ -2543,7 +2514,9 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
   evento e do fim, atribuídos, quem criou, a duração ("2h 30m", do evento ao fim), a criação, as etiquetas (a cor só quando
   é hexadecimal: vai para o style), título, notas, as tarefas (a situação pela execução: Finalizada, Iniciada, Pausada,
   Não iniciada; tipo, programada, execução, tempo e técnico) com as subtarefas e a resposta, os anexos e o registro (tipo,
-  classificação, criticidade). A OS pai não vem no REST e não aparece.
+  classificação, criticidade). A OS pai não vem no REST e não aparece. **Os dois quadros de anexos abrem a galeria** (25/12/2026,
+  OS 22051: "Eu não consigo abrir nenhum dos dois"), e o tipo do anexo sai dos primeiros bytes (`os_completa.anexo`): o
+  armazenamento do Fracttal diz `binary/octet-stream` para tudo, e a foto baixava sem extensão.
   - **Abre numa janela** por cima da tela do cliente (`static/cliente-os.js`, carregado pela casca só com `vista_cliente`):
     o clique no link da OS pede a rota com `?parcial=1` (só o card) e o X, o fundo, o Esc e o Fechar voltam. Com Ctrl, o
     botão do meio ou sem JS, o link abre a página, onde o Fechar volta ao `?volta=`. A janela que não recebe o card (o
@@ -2625,10 +2598,12 @@ Levi, com a foto do menu da Apolo. O esboço aprovado é local (`docs/mockups/mo
   - **A ligação** é `versao_cliente.usina_do_cos`: o código do cadastro e, sem ele, o item-raiz da usina no catálogo do
     Fracttal. **O caso que criou a regra:** as 4 usinas da Apolo não têm código no cadastro (21 das mobilizadas não têm), e a
     tela dizia "nenhuma ocorrência" com 41 no banco. Usa a DESCRIÇÃO do item-raiz: a `usina` dele sai do fim do código, que
-    dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`).
-  - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência.
+    dois clientes repetem (`E1EN-PCN100` e `THPN-PCN100`). A descrição traz o endereço da usina atrás do nome, e o corte é o
+    do catálogo (`ativos_foto._nome_no_caminho`); sem ele nenhuma ligava por aqui (27/12/2026: 140 das 210 usinas; com ele, 206).
+  - A usina que não liga por nenhum dos dois sai pelo nome em "Sem leitura das ocorrências", nunca como sem ocorrência. O mesmo vale
+    para o cliente de quem o COS nunca registrou nada (27/12/2026): ligar pelo Fracttal não quer dizer que o COS acompanha. O cartão do Início dele diz o mesmo, e não "0 em andamento".
 - **Comando:** todas as usinas numa tabela só, quem precisa de atenção primeiro; e o **mapa** (`static/cliente-mapa.js`,
-  `cliente_tela._mapa`), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
+  `inicio_cliente.mapa`; desde 23/12/2026 mora no Início do cliente), com a posição já no plano do desenho, nunca a latitude e a longitude. A usina sem coordenada, ou com
   a de outro estado (a Goytacazes 1, do RJ, tem no cadastro uma do Ceará: 1 de 175), fica fora do desenho e é dita embaixo.
   A leitura que falhou não diz mais "não há usina ligada ao seu acesso".
 - **Chamados:** o clique na linha abre os comentários, do mais antigo ao mais novo; o número da OS abre o card.
@@ -2676,6 +2651,8 @@ Prova: `tests/test_clientes_disponibilidade_22_12.py`.
 
 ### O Comando com o mapa de bolinhas, os chamados pelo banco e o celular (22/12/2026)
 
+(Desde 23/12/2026 o mapa está no Início do cliente, abaixo, e não no Comando.)
+
 Levi, na mesma tarde, com a foto do Comando da Thopen: "as bolinhas, coloca ali que nem tá no mapa do COS"; "esses KPIs
 também dá para reduzir [...] essa parte de concluída. Eu não vejo necessidade de aparecer"; "Chamados é muito importante";
 "tem que ser responsivo e quero um botão de 'visualizar como celular' para administradores".
@@ -2704,6 +2681,40 @@ também dá para reduzir [...] essa parte de concluída. Eu não vejo necessidad
 
 Prova: `tests/test_clientes_celular_mapa_22_12.py`; medido a 390, 768, 1440 e 1690 px nos dois temas: nenhuma tela do
 cliente passa da largura.
+
+### O Início do cliente (23/12/2026)
+
+Levi: "eu quero que abra com a visão do mapa que tem comando [...] quando estiver carregando, aparece o logo da grid. E aí vai
+carregar esse mapa. E sabe esses botões laterais? [...] Ele vai aparecer como cartões suspensos [...] assim que a pessoa clica
+[...] a barra lateral, ela se forma"; "o mapa da usina e as informações ali do cliente"; vendo o esboço: "tudo assim que tá
+contando ali tem que aparecer no mapa [...] só tem que aparecer as que estão em operação, claro. De acordo com o registro
+mestre"; "seria interessante ficar fixo ali, do lado esquerdo"; "gostei do jeito que ficou". O esboço é local
+(`docs/mockups/cliente-inicio-23-12/` do Projeto API PV; tem dado de verdade, nunca commitar).
+
+- **Onde mora:** o `/` do cliente (`casca.inicio` → `cliente_tela.pagina_do_inicio`, `campo/inicio_cliente.html`,
+  `static/cliente-inicio.css` e `.js`). A página abre na hora, sem número; os números vêm de `/t/campo/cliente/inicio`
+  (`campo/inicio_cliente.py`), guardados 1 min por cliente, mês e telas, e a volta ao Início já nasce com a cópia. Vale
+  enquanto o cliente tem o Comando (`setor_telas.tem_inicio_do_cliente`). **O mapa saiu do Comando**, que no
+  mesmo dia passou a se chamar **Minhas usinas** (Levi: "Troca o nome. Comando por minhas usinas"): o nome está em
+  `casca._vista_cliente` (o menu e o cartão do Início) e no alto de `campo/cliente.html`.
+- **Nenhuma conta nova:** o número do cartão sai da função que a tela dele usa (`ocorrencias_do_cliente`, `rondas_do_cliente`,
+  `quadro_do_cliente`, `almoxarifado.do_cliente`, `extintores_do_cliente`): o cartão e a tela nunca discordam. Tela nova do
+  cliente ganha a conta em `inicio_cliente.CARTOES`; sem ela o cartão aparece sem número.
+- **Toda usina contada está no mapa**, com um desenho por situação (parada, com perda, sem comunicação, gerando, sem leitura),
+  e o clique na situação mostra quais. A que não tem posição no cadastro é dita pelo nome. **O caso:** a Ibipeba, mobilizada
+  em 01/12/2026 e ainda sem monitoramento, fica "sem leitura", nunca parada; o Levi viu e deixou assim.
+- **O movimento é todo `element.animate`**: o Windows dele está sem animação, e o `nexus.css` zera `transition` e `animation`
+  nesse modo. A abertura inteira (símbolo, logo, mapa) só na 1ª vez de cada acesso (`sessionStorage`); tecla ou clique pula.
+- **O cartão vira o item do menu:** os cartões voam até os lugares medidos do menu de verdade, a página é pedida no meio do
+  voo e o "Carregando" (`cliente-casca.js`, no `base.html`) segura a tela até a próxima pintar. O caminho de volta desfaz.
+  - **Sem `speculationrules`:** o navegador espera só 1 s pela página adiantada e depois a pede outra vez (medido); a tela
+    lenta era montada duas vezes no servidor.
+- **O painel nunca encosta nos cartões** (`caber`): em tela baixa os nomes embaixo de cada situação abrem no clique e, se
+  ainda não couber, o painel aperta. O caso: a Athon, 10 usinas, a 1366 por 650.
+- **Tema claro:** o topo continua navy (regra da casa) e por isso fica opaco; no escuro ele é transparente sobre o mapa.
+
+Prova: `tests/test_clientes_inicio_23_12.py`; no navegador, com o Windows sem animação, a Apolo, a Athon e a Thopen de 390 a
+1905 px, nos dois temas: abertura, situações, ida, volta, o Voltar, leitura lenta, leitura que falha e menu recolhido.
 
 ## Mapa de equipe (08/11/2026)
 
@@ -3441,7 +3452,7 @@ Levi: "Quero que o visual dos filtros de todas as seções do usinas 360° tenha
 referência os filtros de histórico de OS, um filtro suspenso e simples". É o modelo A do Histórico do OS Creator Web
 (a barra com a visão, a busca e o botão **Filtros** com quantos estão aplicados; as listas num **painel suspenso que só
 vale no Aplicar**, fechar sem aplicar descarta; **uma etiqueta por filtro aplicado**, e o × tira só aquele), que as
-Rondas já tinham no próprio template desde 03/11 (as classes `rd-*`). **As outras telas ganham o mesmo pelo
+Rondas tinham no próprio template de 03/11 a 23/12/2026 (as classes `rd-*`; hoje elas usam o `filtros-os.js`). **As outras telas ganham o mesmo pelo
 `static/campo-filtros.js`**: o formulário leva `data-fs` (Central de atenção, Ocorrências, Mapa de equipe, Visão do
 responsável, Aprovação de OS e Ranking de pontos) e o script, posto logo depois dele, monta o botão, o painel e as
 etiquetas com as `<select>` que já estão no formulário (o rótulo é o da tela; o `onchange` de cada uma sai). O HTML do
@@ -3741,7 +3752,7 @@ eram "supervisor" (o `supervisor_id` dos técnicos) são, na prática, os gestor
 - **Quem aprova** (`_Base._aprovador`, a mesma para a tela e o portão): Supervisor de Campo da região; vaga aberta =
   Coordenador de Campo da região; sem os dois, ou usina sem região, ou estrutura não publicada = só administrador.
   Administrador aprova sempre. O texto do botão apagado e o do 403 dizem quem aprova aquela OS.
-- **Prova:** `test_campo_central_supervisor.py`, `test_campo_aprovacao_supervisor.py`, `test_campo_visao.py` (o
+- **Prova:** `test_campo_regiao_e_gestor.py`, `test_campo_aprovacao_supervisor.py`, `test_campo_visao.py` (o
   papel no login) e `test_campo_rondas_pedido_0810.py` (Painel e Sem ronda); mutações (coordenador aprovando com
   supervisor no cargo, gestor aprovando, vaga que não passa ao coordenador, supervisor que não entra filtrado) acusadas.
 - **Falta:** a ficha do Supervisor de Campo e do Coordenador com o e-mail do Fracttal (é como o login acha a pessoa); o
@@ -4036,7 +4047,8 @@ Aprovação e Triagem usam a lógica do App copiada, não refeita, para o númer
   feita e removida em 04/10. Chave do Storage no ambiente não liga nada.
 - **O coletor do Fracttal está APOSENTADO** (05/10) e **saiu do código em 08/11/2026**: gastava a cota de 200/min da
   empresa inteira para chegar a uma nota que batia com a do painel do App em só 14% das tarefas (11,8 pontos de
-  diferença média). Ficam a LEITURA do livro `campo_nexus` (`banco_campo.ler_tudo`, a reserva da fonte sem a chave HMAC)
+  diferença média). Ficam a LEITURA do livro `campo_nexus` (`banco_campo.ler_tudo`, a reserva da fonte sem a chave HMAC; com o livro
+  retirado do banco, pedido de 27/12/2026, ela vem vazia e a tela volta ao App)
   e o `contexto_do_tecnico` em `coletor.py` (o `fonte_pg` decifra o nome com ele); a escrita, o laço, a ferramenta
   `coletar_campo.py` e o `NEXUS_CAMPO_COLETOR` saíram. Religar seria código novo: nunca no horário de campo, uma máquina
   só, e nunca o nome do técnico nem o endereço da usina em claro (o `items_log_description` do Fracttal traz o endereço).
@@ -4377,7 +4389,7 @@ contas nossas, a Central em três visões e a aprovação da PT com o login do O
 `test_campo_aprovacao_supervisor.py` (08/10: fila inteira, cartões por região e por gestor, a tabela, o portão do
 Aprovar: supervisor de campo, coordenador com a vaga aberta, só admin sem os dois ou sem a estrutura publicada, gestor
 não aprova, sessão antiga, script válido),
-`test_campo_central_supervisor.py` (08/10: Central e PT por região de campo e por gestor de contrato, "Sem região de
+`test_campo_regiao_e_gestor.py` (08/10: Rondas e PT por região de campo e por gestor de contrato, "Sem região de
 campo" e "Sem gestor de contrato", estrutura não publicada, filtros e CSV das Rondas, detalhe da PT e histórico),
 `test_campo_telas_pg.py`, `test_campo_livros_app.py`, `test_campo_fonte_pg.py`, `test_campo_nota_fracttal.py`,
 `test_campo_coletor.py` (só a ligação do código do App ao cadastro; `tests/pg_falso.py`), `test_campo_fatos_nas_telas.py` (08/10: o técnico pelo nome e pelo
@@ -4596,16 +4608,29 @@ gestor padrão seguindo pelo número; os filtros digitáveis; a cópia guardada,
 hora, o disparo que falha e o `visao.esquecer`; o `_cancelada` igual ao de antes; a coluna mínima; o índice igual à
 varredura inteira) e `python -m pytest -q tests/ -k "gestor or responsav or prefixo or larguras"`.
 
-## Verificação de OS (11/12/2026; `torres/campo/verificacao_os_tela.py`, `campo/verificacao_os*.py`)
+## A Verificação dentro da Aprovação (22/12/2026; `torres/campo/aprovacao_verificacao.py`, `campo/verificacao_os*.py`)
 
-**Para que serve**: a revisão de conteúdo das OS que o técnico fechou e estão em revisão no Fracttal (status 2): uma nota
-de 0 a 100 e a classe A/B/C por OS, o que falta em cada critério com o texto sugerido, as pendências com o cliente ou com
-um setor da Grid, e as mensagens prontas (técnico, cliente, setores). A Aprovação de OS continua sendo onde se aprova no
-Fracttal (o botão "Aprovar no Fracttal" do card leva para lá, na usina): **esta tela não escreve nada no Fracttal**.
-Pedido do PCM (11/12/2026, o brief e a página de verificação que ele já usava fora do Nexus); Levi decidiu: tela nova no
-Usinas 360°, logo depois da Aprovação; filtrada por Responsável UFV e por Gestor de contrato (abre no nome de quem
-entrou); decidem o PCM, a Supervisão de Campo, o Responsável UFV e o administrador; ler TODAS as subtarefas; o card no
-desenho do card de OS do Histórico do OS Creator.
+A Verificação de OS nasceu tela em 11/12/2026 (pedido do PCM) e entrou na Aprovação em 22/12/2026 (Levi: "faz um esboço
+dessa verificação com aprovação", depois "pode construir"): as duas liam a mesma fila e a OS se olhava em dois lugares.
+`/t/campo/verificacao-os` leva à Aprovação com os filtros. O que ela é: a revisão do conteúdo da OS que o técnico fechou,
+com nota de 0 a 100, a classe (A de 85 para cima, B de 65 a 84, C abaixo) e o que falta em cada critério.
+
+- **Quatro abas** (`?aba=`): Para decidir (as três colunas de sempre), Esperando resposta, Painel (onde as OS perdem nota,
+  por critério e por usina) e Critérios. Trocar de aba não recarrega.
+- **A regra da nota C** (`prefiltro.nota_c`, aprovada no esboço): a OS sem fato contra mas com nota C vai de Pronta para Em
+  dúvida, dizendo os critérios. A nota nunca melhora uma coluna, nunca tira de Não OK, e a OS ainda não lida ("—") não muda
+  de coluna. Medido em 22/12/2026: das 250 que seriam Prontas, 17 eram C.
+- **A nota é calculada no servidor** (`verificacao_os_nota.py`), porque agora decide a coluna. **São as MESMAS regras do
+  JS** (`static/campo-verificacao-os-regras.js`, que segue nas sugestões e nas mensagens da barra): mudou uma regra, muda
+  nos dois; `tests/test_campo_nota_no_servidor_22_12.py` roda os dois lados e quebra se divergirem. Prova real: 1.623 OS, 0
+  diferença, 1,01 s. A nota fica guardada por OS e só é refeita quando a tarefa, a leitura ou a pendência muda.
+- **Decidir, no pé da barra lateral:** Aprovar (o Concluir de sempre), **Devolver ao técnico** (a mensagem pronta, que se
+  copia) e **Aguardar cliente ou setor** (de quem depende, previsão e o que falta). As duas últimas gravam no livro, tiram a
+  OS das colunas e a põem em Esperando resposta; **nada vai ao Fracttal nem ao técnico sozinho**. "Voltar para decidir"
+  desfaz e resolve a pendência. A devolvida cuja OS mudou no Fracttal (o `retrato` das tarefas) volta sozinha ao quadro,
+  dizendo quando foi devolvida. A OS em Esperando não entra no Aprovar em lote.
+- **Ficou de fora** a lista solta de Pendências com o e-mail pronto: 0 registradas de 11 a 22/12/2026.
+- **Prova:** `tests/test_campo_aprovacao_com_verificacao_22_12.py`.
 
 **As regras são as da página de verificação, copiadas como estão** (`static/campo-verificacao-os-regras.js`, um
 módulo que roda no navegador e no node): critérios, pesos, fotos mínimas por tipo, a sugestão de falha pelo histórico,
@@ -4626,9 +4651,8 @@ conhece. O que o Nexus põe é só o de-para do REST do Fracttal para o formato 
   `NEXUS_CAMPO_AQUECER=0` não). Guardado em `dados/campo/verificacao_os.json.gz`, carregado no boot.
 - subtarefas: só as das tarefas em revisão; a foto validada vira só o resultado da validação (a imagem não vem); o
   número de fotos de cada pergunta sai das descrições dos anexos (o App grava "pergunta · GPS lat,lon · data").
-- OS ainda não lida aparece "Em leitura" e sem nota; abrir o card dela lê na hora (`POST /verificacao-os/ler/<folio>`, os mesmos
-  3 GET). A tela se atualiza sozinha a cada 2 min enquanto a leitura não termina.
-- os dados vão comprimidos (gzip: a fila inteira dá ~23 MB de JSON, ~2 MB comprimida) e já recortados pelo filtro.
+- OS ainda não lida aparece com "—" no lugar da nota; abrir a barra dela lê na hora (os mesmos
+  3 GET). Só os dados da OS aberta vão ao navegador (a tela antiga mandava a fila inteira, ~2 MB comprimida).
 
 **O livro `nexus_verificacao_os`** (no catálogo antes da 1ª gravação, só cresce): `fato_evento_verificacao` (cada
 decisão: aprovada, devolvida, cliente, ou "desfez") e `fato_evento_pendencia` (criou, editou, status, excluiu). O texto
@@ -4637,20 +4661,19 @@ livre (comentário, descrição, contato, quem) vai **cifrado** (`NEXUS_CHAVE_CA
 fila em memória e em disco, um gravador por trás, novas tentativas, `retomar` no boot. Sem `GRIDCO_SQL_TOKEN` a tela
 recusa gravar (não finge). Excluir pendência é um evento: nada sai do livro.
 
-**Quem vê e quem decide**: a tela é dos setores PCM, Supervisão de Campo e Responsável UFV (`do_setor`); decidir,
-registrar pendência e analisar com IA exigem um desses setores ou o administrador (`pode_decidir`, 403 com a mensagem);
+**Quem vê e quem decide**: quem vê é quem vê a Aprovação; devolver, aguardar,
+voltar e analisar com IA exigem um desses setores ou o administrador (`pode_decidir`, 403 com a mensagem);
 o cliente nunca (nem a tela). POST de outro site é recusado.
 
-**A IA** (o botão "Analisar com IA" do card): o prompt é o da página de origem, sem mudar; vai pela chave e pelo teto do
+**A IA** (o botão "Analisar com IA" da barra): o prompt é o da página de origem, sem mudar; vai pela chave e pelo teto do
 mês da Nexus IA (`comando/ia.py`, o gasto entra no mesmo registro). **Nenhum nome de pessoa nem e-mail vai ao modelo**
 (`sem_nomes`: técnico e quem abriu viram papéis, as marcas "[data] Nome:" do histórico saem, os e-mails viram
 `<e-mail>`). O modelo é `NEXUS_VERIFICACAO_OS_MODELO` ou o `MODELO_PADRAO`; **o padrão definitivo sai da comparação
 Fable → Opus → Sonnet → Haiku nas 20 OS reais que o Levi pediu (ainda não rodada: falta a credencial da Anthropic no PC)**.
 
 **Como provar**: `python -m pytest -q tests/test_campo_verificacao_os_11_12.py` (o de-para; os 3 GET e nenhum outro
-verbo; só o que mudou é relido, a pausa e a parada na recusa; o recorte; as regras no node; a tela, as 9 colunas e os
-filtros digitáveis; os dados comprimidos; decidir e pendência cifrados no livro; quem decide; o cliente e o POST de
-fora; a IA sem nomes; o catálogo). A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
+verbo; só o que mudou é relido, a pausa e a parada na recusa; as regras no node; a IA sem nomes; o catálogo) e os dois
+testes de 22/12 acima. A fidelidade das regras foi provada com as 20 OS reais de 11/12/2026: a página
 original e a cópia deram a mesma nota, classe, alertas e mensagens nas 20 (`fidelidade.js` da bancada, fora do repo).
 
 ## Performance no App de Campo: "Minhas usinas" (11/12/2026; `campo/perf_campo.py`, `torres/campo/perf_tela.py`)
@@ -4661,14 +4684,25 @@ Nexus Field faz as duas pontas. Dentro da Ronda do App, ao lado da ronda de hoje
 as que pedem atenção primeiro, abre uma usina (os chamados de garantia dela) e confere a geração antes de ir embora. O
 Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem leve"; o celular só desenha.
 
-- **O número** é a parte das strings gerando agora (`strings_ativas / str_esp`), a régua da Sala de controle, do tempo
-  real que a Visão do cliente já lê pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as
-  usinas, sem pedido às fontes). Não existe "geração esperada agora" (medido em 11/12/2026); a decisão foi medir pelo que
-  o técnico conserta, e a nuvem, que derruba todas juntas, não vira "abaixo". A comparação de potência entre inversores
-  da mesma usina entra com a aba Inversores (Entrega 2, junto com a rota da plataforma que entrega o detalhe por
-  inversor de todas as usinas de uma vez). **Abaixo** é menos de 85% (Levi, 08/12); parada ou desligada é Abaixo com 0%.
+- **A cor é a da Sala de controle** (27/12/2026, Levi: "Pode trocar"): o `status` que a plataforma já decidiu, do tempo real que
+  a Visão do cliente lê pela ponte só de leitura (`visao_cliente.ler_tempo_real`, uma leitura para todas as usinas, sem
+  pedido às fontes). **Vermelho:** usina parada, inversor parado ou 5 ou mais strings abaixo do esperado; **laranja:** de 1
+  a 4 strings; o inversor que rendeu abaixo do padrão dele também conta. No lugar da porcentagem, "N strings abaixo do
+  esperado" (o `strings_faltando` da plataforma, a soma por inversor). **Nunca refaça a conta aqui.** A de antes (menos de 85%
+  das strings gerando) deixava verde a usina com um inversor parado de dez (100%: a plataforma tira das esperadas as strings
+  dele), com 30 de 220 strings sem gerar (86%) e com a falta de um inversor paga pela sobra de outro.
+- **De noite e com pouca luz nada se acusa.** A plataforma manda `inv_off` igual ao total de inversores: os parados são os que
+  a `causa` diz, nunca o `inv_off`. O que ela não julga sai "–", nunca 0. A usina sem leitura por string (`str_esp` 0) mostra
+  só os inversores e diz "Sem leitura por string".
+- **O contrato com o App:** `sit` só tem os quatro valores que a página conhece (abaixo, sem_leitura, normal, sem_sol); a cor
+  vai no `grau` (parada, critico, atencao). O `pct` saiu do pacote. O App pinta pelo `grau` desde a v433 (27/12/2026):
+  "Abaixo" em vermelho, "Atenção" em laranja. `parados` e `faltam` nulos juntos = a plataforma não julga agora: o Conferir do
+  App depende disso.
 - **Sem dado não vira número:** sem a linha do tempo real, sem comunicação ou com a última leitura há mais de 60 min,
-  "Sem leitura" e fora da conta; à noite, "Sem sol". A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
+  "Sem leitura" e fora da conta; à noite, "Sem sol". Com a SunOp pausada (`fonte_pausada`: domingo, teto do dia; 27/12/2026) a
+  frase é "Leitura pausada hoje. Última leitura: 26/12 23:38.", e não a de que o supervisório parou: quem parou foi a leitura da
+  Performance. A parada vale com a leitura velha: ela para de mandar porque parou. Com o `via_cos` (a fonte calou e o logger do
+  COS lê a usina), a hora é a do COS. A plataforma refaz o tempo real de 30 em 30 min: 15 ou 30 min
   deixariam usina boa como sem leitura.
 - **Os chamados** são os de garantia em aberto (`nexus_chamados_abertos`, regravado aqui de 10 em 10 min), com as duas
   OS e a coluna do quadro; é a fila da analista de garantia (o "no nome dela" do Levi; o nome não vai ao código). A linha
@@ -4680,7 +4714,7 @@ Levi: "o back-end tem que ser muito bem feito", todo o cálculo no Nexus, "bem l
   real no máximo uma vez por minuto para todos). ETag: nada mudou = 304. CORS só para a origem do App. Nunca 500.
 - **Leve:** o estado é montado de 5 em 5 min e servido da memória; nada vai ao banco. Medido em 11/12 no PC: a lista de
   um técnico tem até 1,2 KB (6 usinas), a do administrador 24 KB (146), e montar a lista leva menos de 1 ms.
-- **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_perf_minhas_usinas.py` na pasta
+- **Prova:** `tests/test_campo_perf_app.py` (o cálculo e as rotas). O lado do App: `test_v419_minhas_usinas.py` na pasta
   do App de Campo.
 
 ## Almoxarifado (21/12/2026; o nome é só este desde 22/12, Levi: "Deixe apenas como almoxarifado"; `torres/campo/almox_supervisor.py`, `campo/almox_supervisor.html`)

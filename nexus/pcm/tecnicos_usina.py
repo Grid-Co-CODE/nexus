@@ -22,7 +22,7 @@ import json
 import time
 from datetime import date, datetime, timedelta
 
-from ..campo import visao
+from ..campo import programacao_semanas, visao
 from ..cadastro.ligacao_campo import SISTEMA_FRACTTAL, _norm, codigo_da_pessoa, mapas_de
 from ..dados import fatos as D
 from ..dados import livros
@@ -267,33 +267,6 @@ def pedidos_da_reemissao_geral(base, pessoas: dict, est: dict, hoje: int, fr: di
 
 
 # ── a evidência de campo ──────────────────────────────────────────────────────────────────────────────────────
-def _programacao_do_fim(base, sessao, meta, segunda: int) -> list[dict]:
-    """As linhas da semana `segunda` no `fato_programacao`, lidas do FIM para trás. A carga põe as semanas do arquivo do
-    robô (as 4 mais novas) depois das antigas (`programacao.mesclar_semanas`), então a semana em curso está no fim: lê
-    página a página até passar dela (medido em 17/10/2026: 5 de 17 páginas, 4,4 s → ~1,4 s). Sem a contagem de linhas
-    na listagem, lê a aba inteira."""
-    if not meta or not meta[0]:
-        return []
-    sid, n = meta
-    if not n:
-        return [x for x in livros._linhas(base, sessao, sid) if D._id(x.get("data_id_semana")) == segunda]
-    out, viu, off = [], False, ((n - 1) // 1000) * 1000
-    while off >= 0:
-        r = sessao.get(f"{base}/api/sheets/{sid}/rows", params={"limit": 1000, "offset": off}, timeout=60)
-        r.raise_for_status()
-        rows = r.json()
-        rows = rows.get("rows", rows) if isinstance(rows, dict) else rows
-        da_semana = [x for x in (dict(zip(y.get("headers") or [], y.get("values") or [])) for y in rows)
-                     if D._id(x.get("data_id_semana")) == segunda]
-        out += da_semana
-        if da_semana:
-            viu = True
-        elif viu:
-            break                # já passou da semana em curso
-        off -= 1000
-    return out
-
-
 def _evidencia(hoje: int, meta: dict | None = None) -> tuple[dict, str]:
     """({usina_id: {pessoa_id: {"rondas", "fechamentos", "na_programacao"}}}, erro), guardada por EVIDENCIA_S. Livro
     fora do ar = sem evidência, com o erro para a tela dizer. `meta`: a listagem que a tela já fez (senão, faz uma)."""
@@ -316,13 +289,11 @@ def _evidencia(hoje: int, meta: dict | None = None) -> tuple[dict, str]:
         def fato(aba):
             sid = (meta.get(("nexus_fatos", aba)) or (None,))[0]
             return livros._linhas(base, sessao, sid) if sid else []
-        # as três leituras são independentes: juntas (a espera é a rede)
-        with ThreadPoolExecutor(max_workers=3) as exe:
+        # as três leituras são independentes: juntas (a espera é a rede). A programação sai desta thread, que tem o app
+        with ThreadPoolExecutor(max_workers=2) as exe:
             f_ronda, f_fech = exe.submit(fato, "fato_ronda"), exe.submit(fato, "fato_fechamento")
-            f_prog = exe.submit(_programacao_do_fim, base, sessao,
-                                meta.get(("nexus_programacao", "fato_programacao")), segunda)
+            programacao = programacao_semanas.das_semanas({segunda}, meta)
             lidas = {"rondas": f_ronda.result(), "fechamentos": f_fech.result()}
-            programacao = f_prog.result()
         for campo, linhas in lidas.items():
             for x in linhas:
                 uid, pid, dia = D._id(x.get("usina_id")), D._id(x.get("pessoa_id")), D._id(x.get("data_id"))
@@ -588,12 +559,13 @@ def montar(cfg, args, hoje: int | None = None) -> dict:
              "rondas": sum(e.get(pid, {}).get("rondas", 0) for e in ev.values()),
              "fechamentos": sum(e.get(pid, {}).get("fechamentos", 0) for e in ev.values())}
         t["clientes"] = sorted({cliente_de.get(u["usina_id"]) or SEM_CLIENTE for u in us}, key=norm)
-        t["_busca"] = norm(p["nome"])
+        # a busca da barra diz "Usina ou técnico": aqui também acha pela usina que a pessoa vê (23/12/2026)
+        t["_busca"] = norm(" ".join([p["nome"], *(u["nome"] for u in us)]))
         todos_v.append(t)
         # na visão por técnico, o cliente filtra quem tem usina dele
         if not ((pedido["equipe"] and eq != pedido["equipe"])
                 or (pedido["cliente"] and not any(cliente_de.get(u["usina_id"]) == pedido["cliente"] for u in us))
-                or (pedido["q"] and norm(pedido["q"]) not in norm(p["nome"]))):
+                or (pedido["q"] and norm(pedido["q"]) not in t["_busca"])):
             tecnicos_v.append(t)
     tecnicos_v.sort(key=lambda t: norm(t["nome"]))
 

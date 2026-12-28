@@ -373,13 +373,17 @@ def usina_do_cos(b, catalogo) -> tuple:
     escreve o código dele ("BETA-SRZ100"), e a descrição é o nome inteiro ("Beta - Serra Azul - MT"), que o de-para do
     cadastro já liga. Medido em 22/12/2026: 21 usinas mobilizadas estão sem código no cadastro (as 4 da Apolo e 12 da E1
     entre elas), e com isto 17 ligam; só pelo código, a tela da Apolo diria "nenhuma ocorrência" com 41 no banco. É a
-    DESCRIÇÃO do item, e não a `usina` dele, que o catálogo tira do fim do código (o mesmo em dois clientes)."""
+    DESCRIÇÃO do item, e não a `usina` dele, que o catálogo tira do fim do código (o mesmo em dois clientes). Ela traz o
+    ENDEREÇO da usina depois da sigla do estado, e o corte é o do catálogo: sem ele nenhuma ligava por aqui (27/12/2026: o
+    COS alcançava 140 das 210 usinas da lista do Pocket; com ele, 206, e nenhum código mudou de usina)."""
     from ..dados import equipamento as EQ
+    from ..torres.oscreator import ponte
+    nome_de = ponte.modulo_do_clone("ativos_foto")._nome_no_caminho
     idx = EQ.IndiceUsinas(b.usinas)
     raiz = {}
     for a in getattr(catalogo, "lista", None) or ():
         if a.get("tipo") == "Usina" and a.get("code"):
-            uid = b.lig.usina_do_fracttal(str(a.get("description") or "").split("{")[0].strip())
+            uid = b.lig.usina_do_fracttal(nome_de(a.get("description"), usina=True))
             if uid:
                 raiz.setdefault(EQ.canon(a["code"]), set()).add(uid)
     raiz = {c: next(iter(ids)) for c, ids in raiz.items() if len(ids) == 1}

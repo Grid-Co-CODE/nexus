@@ -906,7 +906,7 @@ def test_a_visao_so_e_refeita_quando_a_versao_muda(fr, monkeypatch):
     depois = time.time() + 180
     OC.receber([], OC.NOVAS, lido_em=depois)                     # a leitura que não trouxe nada: a mesma versão
     h = _hist(a, "modo=cos")
-    assert montadas == [("cos", "")]
+    assert montadas == [("cos",)]
     assert "Lista das %s" % datetime.fromtimestamp(depois, api._BR_TZ).strftime("%H:%M") in h
 
 

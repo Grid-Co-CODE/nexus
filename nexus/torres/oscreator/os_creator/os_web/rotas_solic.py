@@ -113,6 +113,13 @@ def _lista(forcar: bool = False) -> list:
                  lambda: [sw.linha(s) for s in (api.list_minhas_solicitacoes("TODOS", LIMITE) or [])], forcar)
 
 
+def minhas(limite: int, forcar: bool = False) -> list:
+    """Só as solicitações de quem está logado (o OS Creator Pocket, 25/12/2026): quem separa é o Fracttal, pela conta, e as
+    da pessoa não somem atrás das 400 mais novas de todo mundo. Quem grava esquece esta junto com a `_lista`."""
+    return _memo((_LISTA, "minhas", sessao.email_atual() or ""), LISTA_TTL,
+                 lambda: [sw.linha(s) for s in (api.list_minhas_solicitacoes(None, limite) or [])], forcar)
+
+
 def _esquecer_lista() -> None:
     """Alguém gravou: a lista de TODO MUNDO fica velha (a solicitação mudou para todos)."""
     with _MEMO_LOCK:

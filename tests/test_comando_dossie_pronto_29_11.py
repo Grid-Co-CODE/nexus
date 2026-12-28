@@ -107,9 +107,11 @@ def test_a_caixa_da_carteira_nao_aquece_dossie_de_usina(tela, logado):
     assert "data-ia-url=" in h and "data-ia-dossie-url" not in h
 
 
-def test_o_clique_na_usina_do_painel_aquece_pelo_mesmo_endereco():
+def test_o_clique_na_usina_do_painel_ja_monta_o_dossie():
+    """Desde 25/12/2026 quem monta é o pedido da frase e dos ofensores da usina clicada (`/ia/insights`), que precisa do
+    mesmo dossiê: um pedido só, em vez de dois."""
     tpl = (RAIZ / "nexus" / "torres" / "campo" / "templates" / "campo" / "responsaveis.html").read_text(encoding="utf-8")
-    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/dossie.md') + '?aquecer=1', {credentials: 'same-origin'})" in tpl
+    assert "fetch(nexusRota('/t/campo/usinas/' + id + '/ia/insights')," in tpl and "aquecer=1" not in tpl
 
 
 def test_a_pre_carga_depois_do_deploy_monta_o_dossie_da_primeira_usina():

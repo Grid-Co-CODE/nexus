@@ -441,8 +441,10 @@ def ler(cfg, *, com_teste: bool = False, app_agora: bool = False) -> dict:
     # vão ao -AV AQUI, uma vez (`avariados.resolver`, que devolve cópias): o lote, a curadoria, a gravação e as contas da lista
     # veem as mesmas linhas resolvidas
     catalogo = app["itens"] if app.get("itens_lido", True) else None        # None: não se leu agora (não é vazio)
-    cs = [dict(c, linhas=avariados.resolver(c["linhas"], catalogo)) for c in app["contagens"]
+    pronto = avariados.indice(catalogo)              # uma vez para todas as contagens, como as decisões por contagem abaixo
+    cs = [dict(c, linhas=avariados.resolver(c["linhas"], catalogo, pronto)) for c in app["contagens"]
           if c["id_almox"] not in teste]
+    decisoes = _por_contagem(curadoria)
     for c in cs:
         c["estado"] = estado_dos_eventos(eventos.get(c["contagem_id"], []))
         c["aviso_do_app"] = bool(_avisos_do_app(c))
@@ -457,7 +459,7 @@ def ler(cfg, *, com_teste: bool = False, app_agora: bool = False) -> dict:
         if c["contagem_id"] in velhas:
             c["estado"] = "substituida"
         c["aviso"] = _aviso(c)                  # com o estado final: o do catálogo só na que ainda se revisa
-        cur = curadoria_da(cfg, c["contagem_id"], curadoria)
+        cur = curadoria_da(cfg, c["contagem_id"], decisoes.get(c["contagem_id"], []))
         c["n_contadas"], c["n_em_branco"], c["n_curadoria"] = _conta_as_linhas(c["linhas"], cur)
         c["motivo_nao_aprovavel"] = _motivo_nao_aprovavel(c, agora)
         c["aprovavel"] = not c["motivo_nao_aprovavel"]

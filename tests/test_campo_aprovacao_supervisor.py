@@ -125,7 +125,8 @@ def test_csv_tem_as_colunas_do_quadro(fila, logado):
     texto = r.get_data(as_text=True)
     assert r.mimetype == "text/csv" and "aprovacao-os.csv" in r.headers["Content-Disposition"]
     assert texto.splitlines()[0].lstrip("\ufeff") == (
-        "OS;Dias esperando;Criação da OS;Data fim;Responsável O&M;Usina;Cliente;Técnicos;Tarefas;Nota do App;Coluna;Motivos")
+        "OS;Dias esperando;Criação da OS;Data fim;Responsável O&M;Usina;Cliente;Técnicos;Tarefas;Nota da verificação;Classe;"
+        "Nota do App;Coluna;Motivos")
     # a criação em Brasília: 01:30 UTC de 01/09 é 31/08
     assert "15088;8;31/08/26;" in texto and "\n16001;" in texto
 

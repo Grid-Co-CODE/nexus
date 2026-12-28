@@ -1,0 +1,46 @@
+{% extends "tecnico/_base.html" %}
+{% import "tecnico/_pecas.html" as p %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "_explica.html" import explica %}
+{% block cabeca %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">{% endblock %}
+{% macro url(v) %}{{ url_for('torre_tecnico.rondas', ver=v or none) }}{% endmacro %}
+{% block cab %}
+<div class="gc-titulo-explica"><h1 class="titulo-pagina">Rondas</h1>
+{% call explica('Como funciona') %}
+<p>A ronda se faz na usina, pelo Nexus Field: ela pede a presença e as fotos da câmera. Aqui você revê as rondas feitas, com as fotos.</p>
+{{ p.t('Período', 'os últimos 90 dias, nas usinas em que você executa') }}
+{{ p.t('Pede ronda', 'a usina sem ronda há 7 dias ou mais, a que nunca teve e a que espera a ronda longa') }}
+{{ p.t('Qualidade', 'aparece só nas rondas que você fez') }}
+{% endcall %}</div>
+{% endblock %}
+{% block corpo %}
+{{ p.falta(faltou) }}
+{% if r %}
+{% set minhas = r.feitas|selectattr('minha')|list %}
+{% call faixa('As rondas das suas usinas', 3) %}
+{{ kpi('Rondas feitas', r.feitas|length, 'em 90 dias', href=url(''), ativo=ver == 'todas') }}{{ kpi('Feitas por você', minhas|length, href=url('' if ver == 'minhas' else 'minhas'), ativo=ver == 'minhas') }}{{ kpi('Usinas que pedem ronda', r.pendentes|length, 'de ' ~ r.cobradas, href=url('' if ver == 'faltam' else 'faltam'), ativo=ver == 'faltam', tom='alerta') }}
+{% endcall %}
+<section class="vt-card" data-paginas-caixa>
+  {% if ver == 'faltam' %}
+  <table class="vt-tab" data-paginas><thead><tr><th>Usina</th><th>Situação</th><th>Última ronda</th></tr></thead><tbody>
+  {% for x in r.pendentes %}<tr><td><b>{{ x.usina }}</b></td><td data-rot="Situação">{{ p.status(x.status, x.cor if x.cor in ('critico', 'alerta', 'info', 'ok') else 'neutro') }}</td><td data-rot="Última ronda">{% if x.ultima %}{{ p.dia(x.ultima) }}<small>há {{ x.dias }} {{ 'dia' if x.dias == 1 else 'dias' }}</small>{% else %}Nunca{% endif %}</td></tr>{% endfor %}
+  </tbody></table>
+  {% if not r.pendentes %}{{ p.vazio('Todas as suas usinas estão com a ronda em dia.' if r.cobradas else 'Nenhuma das suas usinas pede ronda.') }}{% endif %}
+  {% else %}{% set lista = minhas if ver == 'minhas' else r.feitas %}
+  <form class="vt-filtros" data-vt-filtro onsubmit="return false"><span class="vt-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" placeholder="Usina, técnico ou OS" aria-label="Buscar usina, técnico ou OS" autocomplete="off"></span></form>
+  <table class="vt-tab" data-paginas data-vt-lista><thead><tr><th>Usina</th><th>Data</th><th>Ronda</th><th>Técnico</th><th>Duração</th><th>Qualidade</th><th>OS</th></tr></thead><tbody>
+  {% for x in lista %}<tr class="rd-linha" tabindex="0" title="Ver a ronda" data-detalhe="{{ url_for('torre_tecnico.ronda', usina_id=x.usina_id, chave=x.chave) }}" data-busca="{{ x.usina }} {{ x.tecnico }} {{ x.os or '' }}"><td><b>{{ x.usina }}</b></td><td data-rot="Data"><span>{{ p.dia(x.data) }}{% if x.ini %} <span class="mudo">{{ x.ini }}</span>{% endif %}</span></td><td data-rot="Ronda">{{ x.tipo|capitalize or '–' }}</td><td data-rot="Técnico">{{ 'Você' if x.minha else (x.tecnico or '–') }}</td><td data-rot="Duração">{{ (x.dur ~ ' min') if x.dur is not none else '–' }}</td><td data-rot="Qualidade">{{ (x.nota ~ '%') if x.nota is not none else '–' }}</td><td data-rot="OS">{{ p.os(x.os, os_abre) }}</td></tr>
+  {% endfor %}</tbody></table>
+  <p class="vt-vazio" data-vt-vazio{% if lista %} hidden{% endif %}>{{ 'Nenhuma ronda com esta busca.' if lista else 'Nenhuma ronda registrada nos últimos 90 dias.' }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+{% block fim %}
+<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+<script src="{{ url_for('static', filename='tecnico.js') }}"></script>
+{# a barra lateral e a foto ampliada das Rondas da Grid; `do_cliente` tira o card do OS Creator (aqui a OS é a do técnico) #}
+{% set do_cliente = true %}
+{% include 'campo/_ronda_fotos_caixa.html' %}
+{% include 'campo/_ronda_gaveta.html' %}
+{% endblock %}

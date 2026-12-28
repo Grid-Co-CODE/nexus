@@ -175,6 +175,9 @@ O desfecho e a repetição são daqui (`nexus/cos/religamentos.py`).
   "pedem ação" saem como "—". O Andamento de antes da rota responde 404, e a tela diz por cliente.
 - Testes: `tests/test_cos_acionamentos.py` (controle positivo: sem o telefone pessoal como reserva, vermelho).
 
+No celular (25/12/2026) cada linha das três tabelas é um cartão (`cn-tab--cartao`, `campo.css`): só a usina aparecia, e
+quem se aciona ficava fora da tela.
+
 ## Passagem de turno: a R12 no banco do Nexus (26/10/2026)
 
 *"O que o próximo turno precisa saber e quem assumiu?"* — R12: a passagem é registrada no sistema; sem registro, ela não
@@ -363,7 +366,7 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
   cliente escolhido), criado por (o operador), técnico, status no Fracttal (em processo, em verificação, fechada) e um
   texto livre (OS, usina, falha, equipamento, operador, técnico, informe). O "Como se conta" é a exclamação amarela ao
   lado do título, a macro `aviso` de `hseq/_legenda.html` (a mesma dos Extintores). As letras são 20% menores
-  (`zoom:.8` no `.cos-norm`, "diminua o tamanho de todas as fontes em 20%"). **Exportar CSV** = `?formato=csv` com os
+  (`zoom:.8` no `.cos-norm`, "diminua o tamanho de todas as fontes em 20%"; até 820 px, `zoom:1`, desde 25/12/2026). **Exportar CSV** = `?formato=csv` com os
   filtros da tela (`;`, com BOM para o Excel; o texto que começa com `=`, `+`, `-` ou `@` vai com apóstrofo, para o
   Excel não o executar).
 - **Operador e Técnico vêm da API** (desde 28/10/2026, `os_aberta_por` e `tecnico`; Levi: "boa, inclui lá"). Operador =
@@ -398,9 +401,18 @@ PerformancePainel). Medido em 30/11: 5 das 79 abertas da Thopen (Aparecida 3 e G
   da falha e a desfeita fora: mutados, vermelhos; os filtros, as colunas, a Indisp., o operador e o técnico e o CSV).
 
 **A versão do cliente (22/12/2026).** O cliente (e o administrador no Modo cliente) abre o mesmo endereço na versão dele
-(`_ocorrencias_do_cliente`, `cos/ocorrencias_cliente.html`): as usinas dele no mês do topo, sem pessoas, texto do turno,
-conferência nem CSV, com a disponibilidade por dia, filtros próprios e Excel. Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
+(`_ocorrencias_do_cliente`, `cos/ocorrencias_cliente.html`; a leitura é `ocorrencias_do_cliente()`, a mesma do cartão do Início dele): as usinas dele no mês do topo, sem pessoas, texto do turno,
+conferência nem CSV, com a disponibilidade por dia, filtros próprios e Excel. Cliente de quem o COS nunca registrou ocorrência é "sem leitura",
+e não "nenhuma": achar a usina no Fracttal não quer dizer que o COS a acompanha (27/12/2026). Mudou o item do `normalizacoes.painel`? `campo/versao_cliente.ocorrencias` muda
 junto. A ligação da usina sem código no cadastro está em "Os nove pedidos" de `nexus/torres/campo/CLAUDE.md`.
+
+**No Nexus Pocket (27/12/2026).** `/t/cos/normalizacoes/pocket` (`?usina=`, `?mes=`, `?pagina=`) e `/pocket/<registro>`, só JSON e só
+leitura, sobre as mesmas leituras e a mesma conta do painel (`nexus/pocket/ocorrencias.py`). A lista não leva nome de pessoa nem o
+texto do turno: só a ficha, uma por vez. `lida: false` quer dizer sem leitura, e a tela mostra um traço em vez de zero (a usina da
+operação assistida nunca vem na fotografia: conta como lida quando as normalizações chegaram e trazem alguma dela; e o mês sem nenhuma
+só é "nenhuma" na usina que o COS já registrou ou que está numa fotografia). `parcial: true`,
+que faltou a fotografia de algum cliente. `?usina=`
+que não é número responde 400. Mudou o item do `normalizacoes.painel`? Confira o `ocorrencias.py` junto. Prova: `tests/test_cos_pocket.py`.
 
 ## Mesa do operador e Desempenho da equipe: as mesas da R04 (05/11/2026)
 
@@ -779,6 +791,13 @@ dela (na 1ª vez em cada navegador; o login pelo passe do Nexus é o passo segui
   (`AND.aquecer`, pelo `before_request` da torre). Medido com a Ronda COS a 0,8 s por leitura (14 leituras, como a Mesa):
   fria 11,2 s → 3,2 s; cópia vencida 11,2 s → 0 s; 5 pessoas na mesma leitura fria, 5 pedidos → 1. Nos testes tudo segue
   síncrono. Testes: `tests/test_cos_andamento_copia.py`.
+- **O COS mudo não prende o Nexus** (27/12/2026, `_pedir`, `MUDO_FALHAS` e `MUDO_S`): com o servidor de lá sem responder, cada leitura
+  espera o prazo inteiro e a tela faz várias em fila. Medido: 190 s por celular que abria o Nexus Pocket, e 20 aberturas por minuto
+  ocupavam as 32 linhas do Nexus. Depois de duas falhas seguidas sem resposta, as leituras dos 20 s seguintes falham na hora, com a
+  cópia de antes na tela; a primeira resposta solta tudo. Seguida é a do pedido que saiu depois da falha anterior: num pico, duas
+  leituras lentas que vencem juntas não calam as outras. O 502 e o 503 não contam, porque já voltam rápido. E a falha da leitura ao
+  vivo vale 5 s, nunca o prazo dela: "Ontem" aberto com o COS fora ficava uma hora sem a curva. Testes:
+  `tests/test_cos_andamento_leitura_presa.py`.
 - **A OS nova não é "Fechada"** (`nexus/cos/ocorrencias.py`, `OS_NOVA_MIN`): fora do Panorama e aberta há menos de 40 min
   (a varredura do Fracttal é de 30 em 30 min) é "Nova" e conta como em processo.
 - **A troca de tela sem piscar** (`cos/_fluido.html`, incluído no fim de cada tela do COS com a casca;

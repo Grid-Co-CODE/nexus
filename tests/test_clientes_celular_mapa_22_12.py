@@ -181,11 +181,15 @@ def test_com_poucas_usinas_todos_os_nomes_aparecem_e_com_muitas_os_das_que_geram
 
 
 def test_a_legenda_usa_as_mesmas_bolinhas_do_mapa(cliente_tela, entrar, monkeypatch):  # noqa: F811
+    """Desde 23/12/2026 o mapa mora no Início do cliente, e a legenda é a lista das situações."""
     monkeypatch.setattr(MR, "coordenadas", lambda: ({"1": (-20.4321, -49.8765, "SP")}, ""))
-    html = _html(entrar(), "/t/campo/cliente")
-    assert '<i class="cli-pt cli-pt--critico" aria-hidden="true"></i>Parada' in html
+    d = entrar().get("/t/campo/cliente/inicio").get_json()
+    assert {p["tom"] for p in d["pontos"]} <= {g["tom"] for g in d["grupos"]} and d["grupos"][0]["tom"] == "critico"
+    js, css = (ESTATICO / "cliente-inicio.js").read_text(encoding="utf-8"), (ESTATICO / "cliente-inicio.css").read_text(encoding="utf-8")
+    assert '"cli-pt cli-pt--" + g.tom' in js
+    assert all(f".cli-pt--{t}{{" in css for t in ("critico", "alerta", "semcom", "ok"))
     # os módulos do desenho anterior ("está meio estranho") saíram de todo lado, com os tokens deles
-    for rel in ("cliente-mapa.js", "campo.css", "nexus.css"):
+    for rel in ("cliente-mapa.js", "campo.css", "nexus.css", "cliente-inicio.css"):
         t = (ESTATICO / rel).read_text(encoding="utf-8")
         assert "cli-mod" not in t and "cli-mesa" not in t and "cli-modulo" not in t, rel
 

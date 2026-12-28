@@ -1,0 +1,101 @@
+/* Os temas da Personalização (27/12/2026, casca/personaliza.py): a letra, a forma e o jeito das peças de cada um. As cores
+   estão no paletas.css, e o que é igual para todos (como o tema chega ao cartão, ao fundo e ao título), no fim do nexus.css.
+   Levi, no Indie: "parece que passaram um filtro. Um filtro de cor por cima da tela, sabe?"; vendo os seis como tema inteiro:
+   "Gostei [...] faz todos". Só carrega para quem escolheu um. Regras: nenhum tema muda o tamanho nem o lugar das coisas (as
+   letras são todas mais estreitas que a Poppins, para nada estourar), cor só por token, e o semáforo é o mesmo em todos.
+   A letra pesada demais para o tema não é carregada (casca/personaliza.FONTES): com `font-synthesis-weight:none`, o título que
+   uma tela pede em 800 sai no peso mais forte que o tema tem, em vez de um negrito fabricado. */
+
+/* a letra e a forma de cada um, iguais no escuro e no claro. A Grid: só para o cartão dela, com a página noutro tema */
+[data-paleta="grid"]{
+  --font-sans:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif; --font-display:"Raleway","Poppins",system-ui,sans-serif;
+  --raio-tag:6px; --raio-controle:8px; --raio-md:10px; --tema-titulo-fonte:800 30px/36px var(--font-display); --tema-titulo-esp:-.01em;
+  --tema-num:var(--font-sans); --tema-num-peso:700; --tema-secao:var(--font-sans); --tema-cartao-raio:4px 4px 10px 10px; --tema-quina:round; --tema-fundo-pos:absolute;
+}
+/* Fria: gelo. Vidro com luz na quina de cima, letra leve, botão redondo */
+[data-paleta="fria"]{
+  --font-sans:"Red Hat Text",system-ui,"Segoe UI",sans-serif; --font-display:"Red Hat Display",system-ui,sans-serif;
+  --raio-tag:999px; --raio-controle:20px; --raio-md:18px; --tema-titulo-fonte:400 32px/36px var(--font-display); --tema-titulo-esp:-.01em;
+  --tema-num:var(--font-display); --tema-num-peso:500; --tema-secao:var(--font-display); --tema-cartao-raio:18px; --tema-quina:round; --tema-fundo-pos:fixed;
+}
+/* Quente: fim de tarde na usina. O clarão do poente no alto, cartão cheio sem fio, tudo macio */
+[data-paleta="quente"]{
+  --font-sans:"Figtree",system-ui,"Segoe UI",sans-serif; --font-display:"Bricolage Grotesque",system-ui,sans-serif;
+  --raio-tag:8px; --raio-controle:12px; --raio-md:16px; --tema-titulo-fonte:700 33px/36px var(--font-display); --tema-titulo-esp:-.02em;
+  --tema-num:var(--font-display); --tema-num-peso:700; --tema-secao:var(--font-display); --tema-cartao-raio:20px; --tema-quina:round; --tema-fundo-pos:fixed;
+}
+/* Dark: preto de verdade. Só linha fina e destaque branco: a única cor da tela é a do que pede ação */
+[data-paleta="dark"]{
+  --font-sans:"Geist",system-ui,"Segoe UI",sans-serif; --font-display:"Geist",system-ui,sans-serif;
+  --raio-tag:3px; --raio-controle:5px; --raio-md:6px; --tema-titulo-fonte:600 31px/36px var(--font-display); --tema-titulo-esp:-.045em;
+  --tema-num:var(--font-sans); --tema-num-peso:500; --tema-secao:var(--font-sans); --tema-cartao-raio:6px; --tema-quina:round; --tema-fundo-pos:absolute;
+}
+/* Cyberpunk: painel de máquina. Quina chanfrada, malha no fundo, ciano que acende e magenta de contraponto */
+[data-paleta="cyberpunk"]{
+  --font-sans:"Chakra Petch",system-ui,"Segoe UI",sans-serif; --font-display:"Chakra Petch",system-ui,sans-serif;
+  --raio-tag:2px; --raio-controle:3px; --raio-md:4px; --tema-titulo-fonte:700 33px/36px var(--font-display); --tema-titulo-esp:0;
+  --tema-num:var(--font-sans); --tema-num-peso:600; --tema-secao:var(--font-sans); --tema-cartao-raio:16px 0 16px 0; --tema-quina:bevel; --tema-fundo-pos:fixed;
+}
+/* a Karla desenha o "ª" e o "º" do tamanho da letra ("1ª sem" saía "1a sem"): os dois vêm da letra do aparelho */
+@font-face{font-family:"Ordinais";src:local("Segoe UI"),local("Roboto"),local("Helvetica Neue"),local("Arial");unicode-range:U+AA,U+BA;font-weight:400}
+@font-face{font-family:"Ordinais";src:local("Segoe UI Bold"),local("Roboto Bold"),local("Helvetica Neue Bold"),local("Arial Bold");unicode-range:U+AA,U+BA;font-weight:700}
+/* Indie: cartaz impresso à mão. Papel com grão, cartão de outra cor, a segunda tinta fora de registro */
+[data-paleta="indie"]{
+  --font-sans:"Ordinais","Karla",system-ui,"Segoe UI",sans-serif; --font-display:"Young Serif",Georgia,serif;
+  --raio-tag:5px; --raio-controle:11px; --raio-md:14px; --tema-titulo-fonte:400 32px/38px var(--font-display); --tema-titulo-esp:0;
+  --tema-num:var(--font-display); --tema-num-peso:400; --tema-secao:var(--font-display); --tema-cartao-raio:12px 18px 11px 20px; --tema-quina:round; --tema-fundo-pos:fixed;
+}
+
+/* ─── o que os cinco têm em comum ─── */
+html[data-paleta]{font-synthesis-weight:none}
+html[data-paleta] .conteudo :is(.kb-kpi-v,.gc-numeros .v,.cn-numeros .v){font-family:var(--tema-num);font-weight:var(--tema-num-peso);text-shadow:var(--tema-num-sombra)}
+html[data-paleta] .bloco :is(h2,h3){font-family:var(--tema-secao)}
+html[data-paleta] :is(.fo-campo,.fo-btn){border-radius:var(--raio-controle)}
+html[data-paleta] .gc-btn--primario{box-shadow:var(--tema-botao-sombra)}
+/* o menu: a palavra fica neutra e só o ícone leva a cor do tema. O menu inteiro na cor de destaque era metade do "filtro"
+   (na Grid o verde do menu é a regra: já tem conteúdo) */
+html[data-paleta] :is(.torre.com-conteudo summary,.item-inicio,.menu-voo-t.com-conteudo){color:var(--tinta-2)}
+html[data-paleta] :is(.torre li a.com-conteudo,.menu-voo li a.com-conteudo):not([aria-current="page"]){color:var(--mudo)}
+html[data-paleta] :is(.torre li a.com-conteudo,.menu-voo li a.com-conteudo,.torre.com-conteudo summary,.item-inicio):not([aria-current="page"]):hover{color:var(--tinta)}
+
+/* ─── cada um ─── */
+html[data-paleta="fria"] .gc-subabas{border-bottom:0;gap:6px}
+html[data-paleta="fria"] .gc-subabas a{border:1px solid transparent;border-radius:999px}
+html[data-paleta="fria"] .gc-subabas a[aria-current="page"]{border-color:var(--linha-forte);background:var(--tema-cartao)}
+html[data-paleta="fria"] :is(.torre li a,.item-inicio)[aria-current="page"]{color:var(--tinta);background:var(--tema-cartao);box-shadow:inset 0 0 0 1px var(--linha-forte)}
+
+html[data-paleta="quente"] .menu{border-right-color:transparent}
+html[data-paleta="quente"] :is(.torre li a,.item-inicio)[aria-current="page"]{background:var(--tema-2);color:var(--tema-sobre-2);font-weight:600}
+html[data-paleta="quente"] .item-inicio[aria-current="page"] i{color:inherit}
+
+html[data-paleta="dark"] .kb-kpis{border-width:1px 0;border-radius:0;padding-left:0;padding-right:0}
+html[data-paleta="dark"] .conteudo :is(.kb-kpi-v,.gc-numeros .v,.cn-numeros .v){letter-spacing:-.04em}
+html[data-paleta="dark"] :is(.torre.com-conteudo summary i,.item-inicio i){color:var(--mudo)}
+html[data-paleta="dark"] .torre[open]>summary{color:var(--tinta)}
+html[data-paleta="dark"] :is(.torre li a,.item-inicio)[aria-current="page"]{color:var(--sobre-verde);background:var(--verde);font-weight:500}
+html[data-paleta="dark"] .item-inicio[aria-current="page"] i{color:inherit}
+
+html[data-paleta="cyberpunk"] :is(.gc-btn,.fo-btn,.fo-campo){border-radius:9px 0 9px 0;corner-shape:bevel}
+html[data-paleta="cyberpunk"] .gc-status{border-radius:0 7px 0 7px;corner-shape:bevel}
+html[data-paleta="cyberpunk"] .gc-chip{border-radius:7px;corner-shape:bevel}
+html[data-paleta="cyberpunk"] :is(.torre li a,.item-inicio)[aria-current="page"]{color:var(--tinta);border-radius:0 9px 0 0;corner-shape:bevel;
+  background:linear-gradient(90deg,var(--tema-2-suave),transparent);box-shadow:inset 2px 0 0 var(--tema-2)}
+html[data-paleta="cyberpunk"] .gc-subabas a[aria-current="page"]{border-bottom-color:var(--tema-2)}
+html[data-paleta="cyberpunk"] .kb-kpi--ir[aria-current]::after{background:var(--tema-2)}
+html[data-paleta="cyberpunk"] .kb-kpi-v:not(.kb-kpi-v--critico,.kb-kpi-v--alerta,.kb-kpi-v--ok){color:var(--verde-texto)}
+html[data-paleta="cyberpunk"] .topo{border-bottom-color:var(--linha-forte);box-shadow:0 0 22px -6px var(--verde-a60)}
+
+html[data-paleta="indie"] .menu{border-right:1px dashed var(--linha-forte)}
+html[data-paleta="indie"] .gc-eyebrow{letter-spacing:.02em;text-transform:none;font-size:14px;color:var(--tema-2)}
+html[data-paleta="indie"] .gc-subabas{border-bottom-style:dashed}
+html[data-paleta="indie"] .gc-subabas a[aria-current="page"]{border-bottom-color:transparent;
+  background:linear-gradient(transparent 58%,var(--tema-2-suave) 58% 88%,transparent 88%) 50%/calc(100% - 18px) 100% no-repeat}
+html[data-paleta="indie"] :is(.torre li a,.item-inicio)[aria-current="page"]{background:var(--verde);color:var(--sobre-verde);font-weight:700;border-radius:8px 12px 7px 13px}
+html[data-paleta="indie"] .item-inicio[aria-current="page"] i{color:inherit}
+html[data-paleta="indie"] .conteudo :is(.kb-kpi-v,.gc-numeros .v,.cn-numeros .v){font-variant-numeric:lining-nums tabular-nums}
+html[data-paleta="indie"] .gc-status{border:1px solid currentColor;background:none}
+@media (max-width:820px){
+  /* no celular o menu cobre a tela: a borda dele não existe ali */
+  html[data-paleta="indie"] .menu{border:0}
+  html[data-paleta] .titulo-pagina{font-size:26px;line-height:32px}
+}

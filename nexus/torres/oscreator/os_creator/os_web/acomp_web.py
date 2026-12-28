@@ -22,6 +22,7 @@ import os
 import re
 import unicodedata
 
+import ativos_central
 import chamado_insp_spec as ci
 import chamado_modelos_store as modelos
 
@@ -588,7 +589,8 @@ def montar_quadro(linhas, tickets: dict, ultimas: dict, hoje: dt.datetime, fins:
 
 def outros(c: dict, todos) -> dict:
     """Os outros chamados do MESMO ativo e os da MESMA OS de campo (a 13761 abriu dois: Inversor 1.4 e 1.1)."""
-    ativo = [x for x in todos if x["folio"] != c["folio"] and c.get("code") and x.get("code") == c["code"]]
+    atual = ativos_central.codigo_atual                  # o chamado antigo e o novo do mesmo ativo podem ter códigos diferentes
+    ativo = [x for x in todos if x["folio"] != c["folio"] and c.get("code") and atual(x.get("code")) == atual(c["code"])]
     campo = [x for x in todos if x["folio"] != c["folio"] and c.get("os_campo") and x.get("os_campo") == c["os_campo"]
              and x not in ativo]
     return {"ativo": ativo, "campo": campo}

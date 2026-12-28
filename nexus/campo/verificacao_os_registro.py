@@ -52,14 +52,15 @@ EVENTOS_P = ("criou", "editou", "status", "excluiu")
 TIPOS = ("Material", "Autorização", "Acesso", "Chamado", "Segurança (HSEQ)", "Documentação", "Outro")
 STATUS = ("Aberta", "Solicitada", "Em andamento", "Resolvida", "Cancelada")
 PRIORIDADES = ("Alta", "Média", "Baixa")
-DESTINOS = ("Cliente", "Chamados", "HSEQ", "Suprimentos", "Almoxarifado", "Frota", "Engenharia", "PCM", "COS",
+DESTINOS = ("Cliente", "Chamados", "HSEQ", "Suprimentos", "Almoxarifado", "Frota", "Engenharia", "Performance", "PCM", "COS",
             "TI / Telecom", "RH", "Financeiro")       # o SETORES_GRID da lógica original, com o Cliente na frente
-TEXTO_MAX = {"descricao": 600, "item": 200, "qtd": 40, "contato": 200, "obs": 1000, "solicitado": 40, "comentario": 1000}
+TEXTO_MAX = {"descricao": 600, "item": 200, "qtd": 40, "contato": 200, "obs": 1000, "solicitado": 40, "comentario": 2000}
 TTL_S = 60
 ESPERAS_S = (10, 30, 120, 600)
 _BRT = timezone(timedelta(hours=-3))
 _TRAVA = threading.Lock()
 _TRAVA_FILA = threading.Lock()
+_RELENDO = threading.Lock()
 _CACHE: dict = {}
 _FILA: dict = {"carregada": False, "pendentes": [], "rodando": False}
 _esperar = time.sleep
@@ -113,20 +114,43 @@ def _ler_banco() -> dict:
     return livros.ler_conferido(base, sessao, LIVRO, (ABA_V, ABA_P))
 
 
-def _do_livro(cfg) -> dict:
-    """{aba: linhas}: nos testes, na hora; no ar, a cópia de `TTL_S` (vencida, relê na hora: a tela da verificação é
-    aberta poucas vezes e a decisão precisa estar certa). Quem grava troca a cópia pela lista gravada."""
+def _reler_por_tras() -> None:
+    """A cópia vencida, relida sem prender a visita. Com a trava de quem grava: a leitura começada antes de uma gravação
+    não pode terminar depois e devolver a lista velha por cima da nova."""
+    app = _app()
+    if app is None or not _RELENDO.acquire(blocking=False):
+        return
+
+    def rodar():
+        try:
+            with app.app_context(), _TRAVA:
+                _CACHE["g"] = {"abas": _ler_banco(), "lido_em": time.time()}
+        except Exception as e:  # noqa: BLE001 — o banco fora: a cópia de antes segue valendo
+            log.warning("Verificação de OS: o livro não foi relido (%s)", type(e).__name__)
+        finally:
+            _RELENDO.release()
+    threading.Thread(target=rodar, daemon=True, name="nexus-verificacao-os-livro").start()
+
+
+def _do_livro(cfg, esperar: bool = True) -> dict:
+    """{aba: linhas}: nos testes, na hora; no ar, a cópia de `TTL_S`. Vencida, relê na hora ou, com `esperar=False` (a
+    visita à Aprovação de OS, que nunca espera o banco), entrega a cópia e relê por trás. A decisão tomada neste Nexus não
+    depende disso: ela já está na fila (`pendentes`) ou na cópia que quem grava troca pela lista gravada."""
     if cfg.get("TESTING"):
         return _ler_banco()
     g = _CACHE.get("g")
+    if g is not None and not esperar:
+        if time.time() - g["lido_em"] >= TTL_S:
+            _reler_por_tras()
+        return g["abas"]
     if g is None or time.time() - g["lido_em"] >= TTL_S:
         g = _CACHE["g"] = {"abas": _ler_banco(), "lido_em": time.time()}
     return g["abas"]
 
 
-def linhas(cfg) -> dict:
+def linhas(cfg, esperar: bool = True) -> dict:
     """O livro e, depois dele, as pendentes da fila (com `_pendente`)."""
-    abas = _do_livro(cfg)
+    abas = _do_livro(cfg, esperar)
     ids = {D._txt(l.get("id")) for a in abas.values() for l in a}
     out = {a: list(abas.get(a) or []) for a in (ABA_V, ABA_P)}
     for p in pendentes(cfg):
@@ -143,10 +167,11 @@ def _dia(data_id) -> str:
         return ""
 
 
-def estado(cfg) -> dict:
-    """{"decisoes": {folio: a última}, "pendencias": [o estado de cada uma, sem as excluídas]} para a tela."""
+def estado(cfg, esperar: bool = True) -> dict:
+    """{"decisoes": {folio: a última}, "pendencias": [o estado de cada uma, sem as excluídas]} para a tela. Com
+    `esperar=False`, da cópia da memória (ver `_do_livro`)."""
     cofre = _cofre_ou_nada(cfg)
-    abas = linhas(cfg)
+    abas = linhas(cfg, esperar)
     dec = {}
     for l in abas[ABA_V]:
         f = D._txt(l.get("os_folio"))
@@ -158,7 +183,7 @@ def estado(cfg) -> dict:
         c = _corpo(cofre, ABA_V, l)
         dec[f] = {"status": D._txt(l.get("situacao")), "nota": D._id(l.get("nota")), "classe": D._txt(l.get("classe")),
                   "comentario": c.get("comentario") or "", "quem": c.get("quem") or "", "em": D._txt(l.get("evento_em")),
-                  "gravando": bool(l.get("_pendente"))}
+                  "retrato": c.get("retrato"), "gravando": bool(l.get("_pendente"))}
     pend, criado = {}, {}
     for l in abas[ABA_P]:
         pid = D._txt(l.get("pendencia_id"))
@@ -196,7 +221,9 @@ def _comum(eid: str, agora: datetime, pessoa_id, pessoa_hmac: str, usina_id) -> 
 
 
 def linha_decisao(cfg, *, folio, situacao, nota, classe, comentario, usina_id, agora, pessoa_id, pessoa_hmac,
-                  quem) -> dict:
+                  quem, retrato=None) -> dict:
+    """`retrato` (22/12/2026, `verificacao_os_nota.retrato`): o que a OS tinha na hora, para ela voltar sozinha ao quadro
+    quando o técnico mexer nela. Vai cifrado com o comentário."""
     folio = D._txt(folio)
     if not folio.isdigit():
         raise Recusada("OS sem número.")
@@ -205,6 +232,8 @@ def linha_decisao(cfg, *, folio, situacao, nota, classe, comentario, usina_id, a
         raise Recusada("Situação desconhecida.")
     eid = uuid.uuid4().hex[:12]
     corpo = {"comentario": _txt(comentario, TEXTO_MAX["comentario"]), "quem": quem}
+    if retrato:
+        corpo["retrato"] = retrato
     try:
         nota_i = max(0, min(100, int(nota)))
     except (TypeError, ValueError):

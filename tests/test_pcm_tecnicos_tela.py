@@ -4,6 +4,7 @@ O que estes testes seguram: quem vê (setores PCM e Responsáveis UFV) e quem ed
 inicial só o administrador), pôr e tirar com a tela voltando filtrada, a carga inicial só com o livro vazio, o reenviar
 ao App, a página sem e-mail de ninguém e o histórico da usina. O banco é o falso do `test_pcm_tecnicos_usina`."""
 import json
+import re
 
 from nexus.pcm import atribuicoes as A
 from test_pcm_publicar import _no_setor, _pessoa
@@ -131,7 +132,7 @@ def test_tirar_leva_o_nome_e_o_codigo_que_o_app_tem(app, banco, logado):
 
 
 def test_abas_no_estilo_da_pt_e_a_comparacao_com_o_app(app, banco, logado):
-    """As abas Por usina, Por técnico, Histórico e, com a foto do App, Comparação com o App; os chips das situações. Os
+    """As abas Por usina, Por técnico, com a foto do App a Comparação com o App, e os Logs no fim (23/12/2026). Os
     números grandes do topo saíram em 24/11/2026 (Levi: "os KPIs podem sumir"), e a Comparação vem por grupo."""
     html = logado.get(ROTA).get_data(as_text=True)
     assert 'class="campo-nativa"' in html and 'class="cn-numeros"' not in html and "Sem técnico" in html
@@ -143,17 +144,37 @@ def test_abas_no_estilo_da_pt_e_a_comparacao_com_o_app(app, banco, logado):
     visao.limpar()
     html = logado.get(ROTA + "?ver=app").get_data(as_text=True)
     assert "Comparação com o App" in html and "Só no App" in html and "Técnico Onze" in html
+    abas = html.split('<nav class="cn-abas"', 1)[1].split("</nav>", 1)[0]
+    ordem = [abas.index(x) for x in (">Por usina", ">Por técnico", ">Comparação com o App", ">Logs")]
+    assert ordem == sorted(ordem) and "Histórico<" not in abas
+
+
+def test_os_filtros_numa_barra_so(app, banco, logado):
+    """Levi, 23/12/2026: "Aí tem mais filtro ali embaixo. Você bota tudo na mesma linha". Usinas em operação, cliente,
+    equipe, responsável, situação e busca no mesmo formulário, cada um com o rótulo; a situação do endereço vem marcada e
+    as linhas que não passam chegam escondidas."""
+    logado.post(ROTA + "/decidir", data={"usina_id": "1", "pessoa_id": "10", "acao": "por"})
+    html = logado.get(ROTA + "?situacao=sem_tecnico").get_data(as_text=True)
+    barra = html.split('id="tu-f"', 1)[1].split("</form>", 1)[0]
+    assert barra.count('class="gc-rotulo"') == 6 and "data-fl-seg" in barra and "cn-chips" not in html
+    assert re.search(r'<option value="sem_tecnico"[^>]* selected>', barra)
+    linhas = re.findall(r'<tr class="cn-linha"[^>]*>', html)
+    vistas = [x for x in linhas if not x.rstrip(">").endswith(" hidden")]
+    assert vistas and all('data-f-situacao="sem_tecnico' in x for x in vistas)
 
 
 def test_tabela_com_cliente_sem_regiao_e_sem_o_botao_tecnico_na_linha(app, banco, logado):
     """Levi, 17/10: sem a Região de campo; sem o botão "Técnico" na célula (o "Pôr técnico" fica no detalhe da linha); os
-    técnicos um em cima do outro, sem a borda verde. Desde 24/11/2026 (Levi: "Faça um rebrand aí dessa tabela") o cliente
-    e a equipe vão embaixo do nome da usina, e não em colunas."""
+    técnicos um em cima do outro, sem a borda verde. Desde 23/12/2026 (Levi: "ter um cliente embaixo aí
+    engrossa a linha") o cliente e a equipe são colunas, e o aviso vai ao lado da situação."""
     logado.post(ROTA + "/decidir", data={"usina_id": "1", "pessoa_id": "10", "acao": "por"})
     html = logado.get(ROTA).get_data(as_text=True)
     cab = html.split("<thead>", 1)[1].split("</thead>", 1)[0]
-    assert cab.index("Usina") < cab.index("Técnicos") and "Região" not in cab and "Cliente" not in cab
-    assert '<span class="tu-sub">Cliente A · SP Norte 01</span>' in html
+    assert cab.index("Usina") < cab.index("Técnicos") and "Região" not in cab
+    assert re.findall(r"<th>([^<]+)</th>", cab) == ["Usina", "Cliente", "Equipe", "Responsável", "Técnicos", "Situação"]
+    assert '<td data-r="Cliente">Cliente A</td>' in html and '<td data-r="Equipe">SP Norte 01</td>' in html
+    linha = html.split('<tr class="cn-linha"', 1)[1].split("</tr>", 1)[0]
+    assert "tu-sub" not in linha and 'class="det"' not in linha      # nada embaixo de nada: a linha fica baixa
     assert 'class="tu-mais"' not in html and "Pôr técnico" in html
     assert 'id="f-cliente"' in html and 'id="f-regiao"' not in html
 
@@ -172,6 +193,15 @@ def test_o_filtro_e_na_pagina(app, banco, logado):
     assert all('data-f-equipe="' in l and 'data-f-situacao="' in l and 'data-f-busca="' in l for l in linhas)
     assert sum('data-fl-fora="1"' in l for l in linhas) == 1
     assert 'data-aba-secao="usina"' in html and 'data-aba-secao="tecnico"' in html
+
+
+def test_a_busca_do_por_tecnico_acha_pela_usina(app, banco, logado):
+    """A barra diz "Usina ou técnico": no Por técnico, buscar a usina mostra quem a vê (23/12/2026)."""
+    logado.post(ROTA + "/decidir", data={"usina_id": "1", "pessoa_id": "10", "acao": "por"})
+    html = logado.get(ROTA + "?ver=tecnico&q=usina+um").get_data(as_text=True)
+    linhas = re.findall(r'<tr data-fl-linha[^>]*data-nome="([^"]+)"[^>]*>', html)
+    vistas = [n for n, t in zip(linhas, re.findall(r'<tr data-fl-linha[^>]*>', html)) if " hidden" not in t]
+    assert vistas == ["Técnico Dez"]
 
 
 def _nomes_antigos(app):

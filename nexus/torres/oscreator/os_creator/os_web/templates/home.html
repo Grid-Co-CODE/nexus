@@ -3,7 +3,7 @@
 {% block body_class %}os-form hub-pg{% endblock %}
 {% block head %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/os/static/inicio.css">{% endblock %}
+<link rel="stylesheet" href="{{ estatico('inicio.css') }}">{% endblock %}
 {% block conteudo %}
 {# A tela inicial (Levi, 27/09/2026): consultar → os setores → as solicitações, cada degrau com um peso. Os dados moram
    no lancador.py; aqui só o desenho. Cartão com pílulas-link dentro: o link do cartão é o título, esticado por cima
@@ -48,7 +48,7 @@
       {% endfor %}
     </div>
     <a class="trad" href="{{ tradicional.href }}" data-chave="{{ tradicional.chave }}">{{ icone(tradicional.icone, '#b8e84a', 20) }}
-      <div><b>{{ tradicional.titulo }}</b> <span>&nbsp;· {{ tradicional.rotulo }} — {{ tradicional.sub }}</span></div>
+      <div><b>{{ tradicional.titulo }}</b> <span>&nbsp;· {{ tradicional.sub }}</span></div>
       <span class="seta">{{ icone('arrow', '#b8e84a', 20) }}</span></a>
   </section>
 

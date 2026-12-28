@@ -132,7 +132,9 @@ def test_o_registro_de_verdade_libera_os_quatro_setores_ao_time():
     os três: "Boa, pode montar e subir todos"; perguntado se liberava para os times: "Liberar para os times")."""
     assert [(p, s, lib) for p, s, _m, lib in INI.INICIOS] == [("comando", None, False),          # o do administrador, sem setor
                                                               ("performance", "PERFORMANCE", True), ("seguranca", "SEGURANCA", True),
-                                                              ("chamados", "CHAMADOS", True), ("pcm", "PCM", True)]
+                                                              ("chamados", "CHAMADOS", True), ("pcm", "PCM", True),
+                                                              # o da Zeladoria nasceu em 26/12/2026 só para o administrador
+                                                              ("zeladoria", "ZELADORIA", False)]
     for _p, nome_sid, _m, _l in INI.INICIOS:
         assert nome_sid is None or isinstance(getattr(SID, nome_sid), int)
 

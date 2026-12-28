@@ -202,7 +202,16 @@
 
 /* anexos e registro */
 .osx .det-anexo{display:flex;align-items:center;gap:14px;padding:16px 18px}
-.osx .det-anexo.v{border-color:var(--verde-70)}
+.osx .det-anexo.v,.osx .det-anexo-q.v{border-color:var(--verde-70)}
+/* os dois quadros lado a lado; o aberto ocupa a linha inteira, com a galeria dentro */
+.osx .det-anexos{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.osx .det-anexos>*{flex:1 1 300px;min-width:0}
+.osx .det-anexos>[open]{flex-basis:100%}
+.osx .det-anexo-q>summary{cursor:pointer}
+.osx .det-anexo-q[open] .det-anexo-t small{display:none}
+.osx .det-anexo-corpo{padding:0 18px 18px}
+.osx .det-anexo-corpo .det-galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.osx .det-anexo-corpo .det-foto,.osx .det-anexo-corpo .det-foto img{width:100%}
 .osx .det-ico-sq{flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;border:1px solid var(--f-border)}
 .osx .det-ico-sq.v{background:var(--verde-14);color:var(--f-green)}
 .osx .det-ico-sq.a{background:var(--azul-14);color:var(--azul)}

@@ -160,7 +160,18 @@ OPCIONAIS = ("NEXUS_CHAVE_CADASTRO", "NEXUS_ARMAZEM_LOCAL",
              # modelos (JSON, troca sem deploy) e o teto do mês em dólar. Sem chave, o modelo aparece "sem chave" na tela
              "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "XAI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY",
              "NEXUS_IA_MODELOS", "NEXUS_IA_TETO_USD", "NEXUS_IA_DIAGNOSTICO_MODELO",
-             "NEXUS_IA_PADRAO", "NVIDIA_API_KEY")
+             "NEXUS_IA_PADRAO", "NVIDIA_API_KEY",
+             # os interruptores de laço (23/12/2026): "0" desliga nesta máquina, sem ela o laço liga. O código já as lia,
+             # mas faltavam aqui, e o =0 do .env não desligava nada: a IA da noite (paga, comando/diagnostico_noite.py),
+             # os responsáveis da PT (pcm/responsaveis.py), a foto diária dos extintores (hseq/extintores_historico.py)
+             # e as solicitações do Fracttal (comando/solicitacoes_fracttal.py)
+             "NEXUS_IA_NOITE", "NEXUS_RESPONSAVEIS", "NEXUS_HSEQ_EXT_FOTO_AUTO", "NEXUS_SOLICITACOES_FRACTTAL",
+             # e as escolhas que caíam no padrão pelo mesmo motivo: o modelo da verificação de OS e o do resumo de ETM, o
+             # Open-Meteo (chave e endereço) e o INPE do Satélite, o .exe do Nexus PCM e os nomes da equipe da Engenharia.
+             # Quem impede a volta é o tests/test_config.py (toda chave lida do app.config está aqui ou na lista de lá)
+             "NEXUS_VERIFICACAO_OS_MODELO", "NEXUS_IA_RESUMO_ETM_MODELO", "NEXUS_SATELITE_OPENMETEO_CHAVE",
+             "NEXUS_SATELITE_OPENMETEO_URL", "NEXUS_SATELITE_INPE_URL", "NEXUS_PCM_APP_URL",
+             "NEXUS_ENGENHARIA_RESPONSAVEIS")
 
 
 class ConfigErro(RuntimeError):

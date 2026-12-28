@@ -7,10 +7,10 @@ from nexus.torres import descobrir_torres
 # responsável entrou em 12/10/2026, a 1ª do Campo
 # o Ranking de pontos (13/10/2026) também é nosso: lê o livro ranking_app_campo que o App publica; o Mapa de equipe
 # (08/11/2026) lê as posições do Nexus Field
-NOSSAS = ("gestor", "responsaveis", "usinas", "cliente", "chamados", "equipe", "atencao", "aprovacao", "rondas", "zeladoria", "triagem",
-          "ranking", "guia-app", "clima", "verificacao-os", "almoxarifado")     # a "usinas" veio do Comando em 16/11/2026; o
+NOSSAS = ("gestor", "responsaveis", "usinas", "cliente", "chamados", "equipe", "aprovacao", "rondas", "zeladoria", "triagem",
+          "ranking", "guia-app", "clima", "almoxarifado")     # a "usinas" veio do Comando em 16/11/2026; o
 #                                       Guia do App de Campo, 21/11/2026; o Clima e risco, da Performance em 24/11/2026; a
-#                                       Verificação de OS, 11/12/2026; o Almoxarifado dos supervisores, 21/12/2026
+#                                       Almoxarifado dos supervisores, 21/12/2026. A Central de atenção e a Verificação de OS saíram em 22/12/2026
 
 
 def _campo():
@@ -61,9 +61,9 @@ def test_sem_banco_a_tela_avisa_e_nao_some(logado):
 
 def test_rotas_saiu_do_menu_ate_existir(logado):
     """Até 12/11/2026 a Rotas do dia ficava no menu como lugar reservado ("Em construção", com um aviso para
-    programador). Saiu do menu na revisão de desenho; o endereço guardado leva à Central."""
+    programador). Saiu do menu na revisão de desenho; o endereço guardado leva à Visão do responsável."""
     r = logado.get("/t/campo/rotas")
-    assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/atencao")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/responsaveis")
 
 
 def test_a_torre_se_chama_usinas_360_e_o_endereco_fica(logado):

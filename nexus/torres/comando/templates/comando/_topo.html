@@ -1,0 +1,57 @@
+{# O alto da usina: ela numa coluna ao lado e o Nexus IA Insights ocupando o resto (25/12/2026). Levi, sobre o alto de
+   antes: "Vem o título, aí vem os botões, aí tem o Nexus e Insight. Eu acho que essa visão que está me incomodando"; dos
+   cinco esboços, "gostei dessa versão usina ao lado. Achei que dividiu bem". Na coluna: o nome, o estado, quem atende (sem o
+   Supervisor de Campo e na ordem dele: o responsável, o gestor, os técnicos) e os botões.
+   Usam este pedaço o prontuário (comando/_prontuario.html) e, com `no_painel`, o Painel da Visão do responsável, onde o
+   molde vem sem a usina: o script põe o nome no clique, e o resto da coluna entra com `/t/campo/usinas/<id>/ia/insights`.
+   Pede `x`, `cu`, `p` e `sem_responsavel` (`prontuario_dados.contexto`). #}
+<div class="pt-topo">
+  <header class="pt-cab">
+    <div class="pt-id">
+      {% if no_painel %}<h3 class="pt-nome"><a class="pn-ia-nome"{% if x %} href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}"{% endif %} target="_blank" rel="noopener" title="Abrir o prontuário da usina">{{ x.usina if x }}</a></h3>
+      {% else %}<h1 class="pt-nome">{{ x.usina }}</h1>{% endif %}
+      {% if x %}
+      {% set resp = cu.u.responsavel if cu.u.responsavel != sem_responsavel else '' %}
+      <p class="pt-estado" title="{{ x.estado_rot }}, pelo COS"><i class="pu-ponto pu-ponto--{{ x.estado_tom }}" aria-hidden="true"></i>{{ x.detalhe or x.estado_rot }}</p>
+      <dl class="pt-gente">
+        <div><dt>Cliente</dt><dd>{{ x.cliente or '—' }}{% if x.mwp is not none %}, {{ ('%.1f'|format(x.mwp))|replace('.', ',') }} MWp{% endif %}</dd></div>
+        <div><dt>Responsável O&amp;M</dt><dd{% if not resp %} class="mudo"{% endif %}>{{ resp or 'sem responsável' }}</dd></div>
+        <div><dt>Gestor do contrato</dt><dd{% if not cu.pessoas.gestor %} class="mudo"{% endif %}>{{ cu.pessoas.gestor or '—' }}</dd></div>
+        <div><dt>{{ 'Técnico' if cu.pessoas.tecnicos|length == 1 else 'Técnicos' }}</dt><dd{% if not cu.pessoas.tecnicos %} class="mudo"{% endif %}>{{ cu.pessoas.tecnicos|join(', ') or 'nenhum no PCM' }}</dd></div>
+      </dl>
+      {% endif %}
+    </div>
+    <div class="pt-acoes">
+      {% if no_painel %}
+      {# o dia a dia da meta da usina (29/11/2026, Levi: "A parte do dia a dia não deve ficar aparecendo nas usinas ordenadas
+         pela performance [...] para ver o dia a dia a pessoa tem que clicar"): aqui, no Insights dela #}
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-pn-ia-meta>Dia a dia da meta</button>
+      {% else %}
+      {% if p.pode.os %}
+      <details class="pu-menu pt-criar">
+        <summary class="gc-btn gc-btn--ui gc-btn--primario" title="Criar uma OS para esta usina, pelas formas do OS Creator"><i class="ph ph-plus" aria-hidden="true"></i> Criar OS <i class="ph ph-caret-down pu-menu-seta" aria-hidden="true"></i></summary>
+        <div class="pu-menu-caixa">
+          {# o clique abre a tela de criação na janela por cima (prontuario.js); o botão do meio e o Ctrl, numa aba #}
+          {% for o in p.criar_os %}<a data-pu-criar="{{ o.url }}" href="{{ raiz }}{{ o.url }}"><b>{{ o.rot }}</b><span>{{ o.sub }}</span></a>{% endfor %}
+        </div>
+      </details>
+      {% endif %}
+      {% include "comando/_meses.html" %}
+      {# o Mais, depois do Criar OS: os comentários (a conversa da usina e o Pedir a um setor), o relatório e, só para o
+         administrador, o dossiê que a IA lê. Os comentários e o dossiê abrem na janela por cima (prontuario.js); o href
+         fica para o botão do meio #}
+      {% if p.pode.conversa or p.rel_url or p.admin %}
+      <details class="pu-menu pt-mais" data-pu-mais-menu>
+        <summary class="gc-btn gc-btn--ui gc-btn--contorno">Mais{% if p.pode.conversa and p.conversa.n %} <b class="cu-n" title="{{ p.conversa.n }} {{ 'comentário' if p.conversa.n == 1 else 'comentários' }}">{{ p.conversa.n }}</b>{% endif %} <i class="ph ph-caret-down pu-menu-seta" aria-hidden="true"></i></summary>
+        <div class="pu-menu-caixa">
+          {% if p.pode.conversa %}<a data-pu-jan="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}/janela" data-pu-jan-t="Comentários · {{ x.usina }}" data-pu-jan-antes href="{{ raiz }}/t/comando/conversa/usina/{{ x.usina_id }}"><b>Comentários{% if p.conversa.n %} ({{ p.conversa.n }}){% endif %}</b><span>falar sobre a usina ou pedir a um setor</span></a>{% endif %}
+          {% if p.rel_url %}<button type="button" data-pu-rel aria-haspopup="dialog"><b>Relatório em PDF</b><span>escolher o mês e os temas</span></button>{% endif %}
+          {% if p.admin %}<a data-pu-jan="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie?parcial=1" data-pu-jan-t="Dossiê para a IA · {{ x.usina }}" href="{{ raiz }}/t/campo/usinas/{{ x.usina_id }}/dossie"><b>Dossiê para a IA</b><span>o texto que a IA lê, só para o administrador</span></a>{% endif %}
+        </div>
+      </details>
+      {% endif %}
+      {% endif %}
+    </div>
+  </header>
+  {% include "comando/_insights.html" %}
+</div>

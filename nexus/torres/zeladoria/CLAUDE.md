@@ -184,7 +184,7 @@ máquina grava; dois Nexus com estados diferentes apagariam um ao outro. Levi es
 O Radar tinha duas funções no Supabase que não são do app: a `fracttal-sync` (lê as rondas no Fracttal a cada 2 h) e a
 `cronograma-api` (o link do cronograma para o app central). As duas passam para o Nexus.
 - **As rondas** (`nexus/zeladoria/rondas_fracttal.py`): a mesma regra da `fracttal-sync`. A cada 2 h relê as OS criadas
-  desde o último corte menos 1 dia até amanhã (`work_orders`, 100 por página, até 12 páginas), fica com as que são ronda
+  desde o último corte menos 1 dia até amanhã (`work_orders`, 100 por página), fica com as que são ronda
   (`eh_ronda`: "ronda" na descrição, ou "inspeção" com a tarefa de zeladoria), grava só as rondas que mudaram e refaz a
   última de cada usina (a view `rf_fracttal_ultimas`: a última não cancelada, a nota da última com nível e o total). A
   linha `fracttal_sync` guarda o corte, a última volta e o último erro. Grava pelo gravador (`interno`, quem é o
@@ -192,8 +192,14 @@ O Radar tinha duas funções no Supabase que não são do app: a `fracttal-sync`
   - **Só com a gravação ligada.** O laço sobe com o gravador (olha a cada 10 min, `fundo:nexus-zeladoria-rondas` no
     porteiro do Fracttal, porque a cota de 200 pedidos por minuto é da empresa). Até a troca, as rondas são as da cópia
     do Radar, e o botão do app diz isso no aviso dele.
-  - **Limite do Fracttal** ("excesso de pedidos"): a volta para, o erro fica na linha `fracttal_sync`, e o corte não
-    anda (nada se perde; a próxima volta relê). Outro erro: "O Fracttal não respondeu agora".
+  - **Em trechos, do mais antigo ao mais novo** (`ler_desde`, 23/12/2026): o corte anda a cada trecho lido inteiro (o 1º
+    vai até 1 dia depois do corte, os outros são de 1 dia), e depois de 12 páginas a volta para no fim do trecho e a
+    próxima, 10 min depois, continua dali. Antes ela lia o período todo com teto de 12 páginas e, sem acabar, não guardava
+    nada: em 21/12 entraram 1.461 linhas num dia (uma por tarefa), o corte parou às 14h, e a releitura rodou a cada 10 min
+    até 23/12, sem erro na tela. Nenhuma ronda se perdeu (69 de 69 conferidas com o Fracttal). Trecho com mais de 200
+    páginas para com erro.
+  - **Limite do Fracttal** ("excesso de pedidos"): a volta para, o erro fica na linha `fracttal_sync`, e o corte fica no
+    fim do último trecho lido inteiro (nada se perde; a próxima volta relê). Outro erro: "O Fracttal não respondeu agora".
   - **Prova com o dado real (06/11/2026):** a regra da última de cada usina deu as 120 linhas da view do Radar, coluna a
     coluna; a chave da usina, 1.416 de 1.416; uma leitura de verdade no Fracttal trouxe 41 rondas, e as 28 que a cópia
     também tinha saíram iguais.
@@ -774,23 +780,6 @@ Levi: autonomia, sem pedir a cada mudança): `AUTONOMIA.md`, nesta pasta. Antes 
    `financeiro_parcelas`, o pagamento parcial e o prazo renegociado, que não entram na Situação (ela segue pela
    `data_previsto_pagamento`). Prova: `test_as_colunas_novas_das_parcelas_gravam_e_voltam`.
 
-## Usinas × cadastro central: Supervisor de contrato, Supervisor de Campo e Técnico (08/12/2026)
-
-O HEAD da zeladoria: quer, na aba Usinas, Supervisor de contrato, Supervisor de Campo e Técnico sempre em dia, sem
-copiar a planilha à mão de novo a cada troca de pessoa (a ideia veio de uma intranet com essa informação; a fonte de
-verdade já existe mais perto, no próprio cadastro central do Nexus). Em `pessoas_cadastro.py`, só LEITURA, somada à
-resposta de `GET /api/cadastro/pessoas`: nada grava na Zeladoria nem no cadastro, e os três campos que já existem
-aqui (Responsável O&M, Técnico O&M, o telefone deles) continuam exatamente como estavam, editáveis à mão — a pedido
-dele, "garanta que nada se perca ou se quebre".
-- **O casamento é a "etapa 6 do desenho" de baixo, só que ainda sem gravar o ID**: a usina da Zeladoria é achada no
-  cadastro pelo mesmo motor que liga o BD_Thopen sem código (`nexus/cadastro/casamento.py`: nome, cidade, UF e
-  potência, dentro do mesmo cliente) — a cada pedido, não guardado. Sem certeza, a usina fica sem par (as três
-  colunas saem com "—"), nunca um palpite.
-- **A pessoa (nome e telefone) vem do cadastro central** (`gestor_contrato_id`, `responsavel_om_id`, `tecnico_om_id`
-  da usina lá), decifrada na hora pela `NEXUS_CHAVE_CADASTRO`; sem ela, a usina casa mas a pessoa não vem.
-- Prova: `tests/test_zeladoria_pessoas_cadastro.py` (a usina casada traz as três pessoas; a que não bate com nada, ou
-  é de outro cliente, fica sem par; a excluída some da resposta; sem a chave do cadastro não quebra).
-
 ## O cliente pelo Registro mestre (14/12/2026; `nexus/zeladoria/clientes_mestre.py`)
 
 **O caso.** A base que veio do Radar tinha a nomenclatura dela: as usinas com o cliente como o Registro mestre escreve,
@@ -826,6 +815,88 @@ contratual, 25 nos documentos, 15 no financeiro), 62 linhas de "Vários" ficam; 
 Contratos passam a ligar (de 0 para 6, 1, 7, 2 e 1 linhas) e a 2ª volta não troca nada. **No ar**, depois de subir: a
 aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o registro da Zeladoria mostra as trocas.
 
+## A usina pelo Registro mestre (24/12/2026; `nexus/zeladoria/usinas_mestre.py`)
+
+**O caso.** O Radar tem código próprio para cada usina (`USN-131`), que não é o `usina_id` do Registro mestre: quem cruzava a
+zeladoria com o resto do Nexus pela usina não achava nenhuma. A volta de hora em hora (`gravacao.uma_volta_das_usinas`,
+depois da do cliente, só onde a gravação está ligada) grava o ID do Registro mestre na coluna nova **`usina_mestre_id`** das
+usinas e das tabelas que citam UMA usina (`usinas_mestre.LIGACOES`). O código antigo não muda e o app segue lendo por ele.
+- **Para cruzar com outro setor, use `usina_mestre_id`**, nunca o `usina_id` daqui.
+- **Como casa:** o mesmo código; o nome escrito igual no mesmo cliente; o motor do cadastro. Código e nome que discordam =
+  sem par. O nome igual em outro cliente só casa com o código junto, inteiro ou sem a sigla do cliente ("CGU100" e
+  "THPN-CGU100"). Quem ficou sem par se liga acertando o código no Registro mestre.
+- **O cliente da usina também é o do Registro mestre** (25/12/2026; o Levi, sobre as 9 usinas que em dezembro foram para a
+  CGC: "Vale CGC"). A volta troca o `cliente` da usina ligada, guarda o de antes em `cliente_anterior` e deixa uma linha no
+  `log`. A cotação, o período e o Fracttal seguem escrevendo com o cliente antigo ("Cliente - Usina - UF"): por isso a usina se
+  acha pelos DOIS nomes, aqui (`_Textos`) e no app (`usinaEDoCliente`, `usinaCompativelCliente`); comparar só com `u.cliente`
+  solta a cotação e a ronda da usina que mudou. A troca é no Registro mestre.
+- **A aba Usinas saiu** (25/12/2026; o Levi: "é uma informação repetida no final das contas"). A cópia estava velha: status
+  diferente em 46 de 258 (24 em operação que o Farol não contava), o supervisor da estrutura anterior a outubro em 224. A
+  TABELA `usinas` fica (cotação, OS, rota e financeiro leem dela) e quem a preenche é a mesma volta, com
+  `nexus/zeladoria/usinas_ficha.py`: dados, contatos, receita, mapa e pessoas. **Usina nova, nome, status, supervisor e técnico
+  se acertam em Base › Registro mestre** e chegam aqui em até uma hora.
+  - O campo vazio no Registro mestre não apaga o daqui, menos pessoa e contato (vazio = não há técnico hoje).
+  - O nome que mudou guarda o de antes em `nome_anterior`, e o app acha a usina pelos dois (`usinaPeloNomeAnterior`).
+  - A usina que só o Registro mestre tem nasce aqui com a próxima `USN-000`; se há uma daqui sem par e de mesmo nome, não se
+    cria a cópia (sai no log como sem par). A que sai de lá não é apagada aqui.
+  - "Responsabilidade do cliente" continua só daqui, marcada no Farol Contratual, onde também se vê a ficha de cada usina. O
+    endereço antigo `/t/zeladoria/usinas` leva ao Farol, e as usinas excluídas não aparecem mais na Lixeira.
+- **A meta do Farol Contratual vem da regra do cliente** (`regras_cliente_zeladoria`, `zeladoria_contratual`): a usina que muda
+  de dono segue com a regra do cliente de antes (`cliente_anterior`) enquanto o novo não tiver linha própria, que vence (Levi,
+  25/12/2026: a meta do cliente novo é a mesma do antigo). A usina que já nasce num cliente sem linha fica sem meta.
+- **As tabelas só com texto** ("USINA - CLIENTE") ligam quando ele diz uma usina e uma só: a parcela de várias usinas
+  ("A + B") fica vazia de propósito, e o `cronograma_alteracoes` (histórico) não é reescrito, liga pela usina.
+- A linha que trocou de usina ganha o ID certo na volta seguinte (até uma hora).
+- A conferência diária das ligações (`nexus/dados/conferencia.py`) confere essa coluna, e só ela, nas tabelas daqui.
+
+**Como provar.** `tests/test_zeladoria_usinas_mestre.py`. O ensaio com o dado real, sem gravar (24/12/2026, `usinas_mestre.ligar`
+sobre o banco; refeito em 25/12 com a ficha): 258 usinas ativas e as 6 que só o Registro mestre tinha, as 264 ligadas, nenhum
+ID repetido, e a 2ª volta não troca nada. Todas as OS, contratos, serviços e rotas ligam; cotações 166 de 177, parcelas 266 de
+418 (as outras não têm usina ou têm várias), criticidade 77 de 144 (o resto está escrito como no Fracttal, com o "1" que a
+usina daqui não leva). **No ar**: o log diz "as usinas pelo Registro mestre: N linhas", e o registro da Zeladoria (`log`) tem as
+trocas de cliente e de nome, as usinas novas e a conta do que mudou.
+
+## As contas do Radar no servidor (26/12/2026; `nexus/zeladoria/contas_radar`)
+
+O Início do setor Zeladoria (`nexus/inicio/zeladoria.py`; a seção dele está em `nexus/inicio/CLAUDE.md`) mostra números
+das telas do clone, e as regras do clone rodam no navegador. Para o servidor dizer o mesmo número, o pacote
+`nexus/zeladoria/contas_radar` é a CÓPIA em Python das funções do clone que o Início usa: mesmo nome de função, mesmos
+campos (os do `state` do clone, em camelCase), mesmo resultado. **O clone é o dono; o pacote é a cópia.**
+
+- `estado.py`: `montar(rf)` faz o que o `carregarEstado` do clone faz com as linhas das views `rf_*` (só as 20 tabelas
+  que as contas usam, `VIEWS`), copiando a fundo (as contas escrevem dentro de `etapas`, como no clone, e a linha que
+  chega é a do estado vivo do gravador).
+- `js.py`: o que o JavaScript faz diferente do Python e muda resultado (`Number`, `new Date`, `Math.round`, o NaN, a
+  data que não é data, que QUEBRA como no clone).
+- `_cadastro.py`, `_usinas.py`, `_servicos.py`, `_farol.py`: as funções, juntas na classe `Radar(state, hoje, apelidos)`.
+  O `hoje` é o do clone, a data em UTC (`agora_do_clone`).
+- Os apelidos de cliente (a ficha `ZLTRECHO01`) entram por parâmetro: vêm do banco pelos textos reservados, nunca de um
+  arquivo versionado.
+- Não foi copiado: o motor do mês do Financeiro (`finMesInfo`), a Lixeira, a cobertura de usinas e o "vence em breve"
+  dos documentos.
+
+**Mexeu numa função do clone que o pacote copia? Leve a mesma mudança à função de mesmo nome no pacote, no mesmo
+trabalho.** Duas guardas seguram isso:
+
+1. **As marcas** (`contas_radar/espelho.py`, `MARCAS`): a impressão digital do texto de cada função e de cada tabela
+   copiada (176 em 26/12/2026). `tests/test_zeladoria_contas_radar_26_12.py` falha dizendo QUAL mudou no clone. Depois
+   de levar a mudança e de o teste cruzado passar, refaça as marcas: `python -m nexus.zeladoria.contas_radar.espelho`
+   (imprime o `MARCAS` novo para colar). Refazer a marca sem levar a mudança é o que a guarda existe para impedir.
+2. **O teste cruzado**: o clone INTEIRO roda no node (`tests/zeladoria_radar_node.js`) e o pacote, sobre as mesmas
+   tabelas de mentira (`tests/zeladoria_radar_extrato.rf_de_mentira`, por semente), e tudo se compara valor a valor
+   (`diferencas`). Sem node na máquina o teste pula. No dia em que nasceu ele achou a lista padrão de tipos de
+   documento copiada com 16 dos 26 tipos (o colaborador saía "Aguardando Conferência" onde a tela diz "Não Liberado");
+   com os dados reais o erro não aparecia, porque a tabela de tipos do banco é a que vale.
+
+Com os dados reais de 26/12/2026 (no rascunho, fora do repositório: o dado é reservado) a comparação deu 0 diferença em
+16,5 mil valores, em 5 datas. Um limite do clone que os dados de mentira mostraram: a usina em operação com meta de
+contrato e a data de mobilização que não é data ("N/A") quebra o Farol Contratual (`analiseAddMeses`); o pacote quebra
+igual, e o Início diz "sem leitura agora" nessa parte.
+
+`os_campo.em_andamento_sem_link(abas, hoje)` é a lista dos serviços do App de Serviços › Em andamento sem os dois links
+da tela; `em_andamento` (a da rota `/t/zeladoria/api/servicos-app`) é ela com os links. O Início usa a primeira, fora
+de um pedido.
+
 ## O que falta
 
 - **O fornecedor da OS fora do cadastro** (16/12/2026): a OS antiga casa com a conta da empresa pelo nome sem acento,
@@ -835,9 +906,9 @@ aba Pontos dos Contratos deixa de listar cliente do Radar sem contrato, e o regi
   33 das 131 OS em campo (o "SOLAR" a menos, a razão antiga entre parênteses, o MEI só com o primeiro nome). Ficam
   21, das equipes próprias escritas de vários jeitos e do "TERCEIRO": as equipes próprias não usam o link. Falta:
   90 das 131 sem telefone (só tira o botão do WhatsApp; o link se copia) e nenhuma empresa com conta ainda.
-- **Usinas ligadas ao cadastro por ID** (a etapa 6 do desenho, de verdade): hoje o casamento com o cadastro central
-  (acima) é por nome/cidade/UF a cada pedido, só para mostrar Supervisor/Técnico; ligar pelo ID de vez (gravado)
-  é o que falta, e destravaria outras contas que anos pedem casar a mesma usina duas vezes.
+- **A usina do SSO pelo Registro mestre:** na integração, na APR, na vistoria e no diário o terceiro digita a usina, e ela vai
+  cifrada: escolher de uma lista do Registro mestre e gravar o ID. As rondas (`fracttal_rondas`) já têm a usina por ID no
+  `nexus_fatos · fato_ronda`.
 - **O endereço antigo:** `zeladoria.gridco.com.br` ainda serve o Radar, que não entra mais. Quem cuida da hospedagem dele
   (o HEAD da zeladoria) troca a página por um redirecionamento para `app.gridco.com.br/t/zeladoria/visao-geral`.
 - **Pessoa nova do time:** o administrador põe o setor Zeladoria em Base → Acessos, e ela entra direto, sem a aprovação

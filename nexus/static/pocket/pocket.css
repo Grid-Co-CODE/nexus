@@ -1,0 +1,312 @@
+/* O Nexus Pocket (27/12/2026): a abertura, os cartões suspensos, a usina em foco (escolher ou falar) e as telas de leitura.
+   As linhas de ponta a ponta, a ficha, a folha e os botões são os do OS Creator de celular (oscreator-pocket.css), que vem
+   antes desta folha. Cor só por token: os --np-* moram no nexus.css, nos dois temas. O movimento não está aqui: sai do
+   JavaScript (base.js), porque o Windows com as animações desligadas zera as do CSS. */
+:root{--np-tinta:var(--tinta);--np-risco:var(--linha-forte)}         /* o texto da página: no tema claro o .topo troca os tokens dele para os do escuro */
+.np-sufixo{font-weight:700;opacity:.62}
+.np-campo{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+html:not(.np-casa):not(.np-voando) .np-campo{visibility:hidden}
+html:not(.np-casa):not(.np-voando) .np-inicio{display:none}
+.np-casa .np-palco{display:none}
+.topo .marca{min-height:44px;flex:none;white-space:nowrap}
+
+/* ── o início: a pergunta no céu, os cartões por cima do campo, a usina no polegar ── */
+.np-inicio{container:np-inicio / inline-size;position:relative;z-index:1;display:flex;flex-direction:column;box-sizing:border-box;max-width:560px;margin:0 auto}
+.np-voando .np-inicio{z-index:7;overflow:visible;pointer-events:none}
+.np-voando .np-palco{pointer-events:none}                               /* o segundo toque não cai na tela que nasce por baixo */
+.np-fechou :is(.topo,.np-palco,.np-inicio){pointer-events:none}               /* nem no que a folha que acabou de fechar cobria (casa.js) */
+main.conteudo{overflow-x:clip}                                          /* a tela que entra pela direita alargava a página, e o celular tirava a barra de baixo do lugar */
+.np-abrindo .np-inicio,.np-montando .np-inicio{overflow:hidden}
+.np-pergunta{margin:0;padding:clamp(10px,2.4vh,26px) 16px 0;font:800 clamp(28px,8.4vw,36px)/1.16 var(--font-display);font-variant-numeric:lining-nums;letter-spacing:-.012em;color:var(--tinta)}
+.np-pergunta span{display:inline-block}
+.np-cartoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:20px 16px 0;margin-top:auto;perspective:900px}
+.np-it{position:relative;isolation:isolate;display:grid;grid-template-columns:auto 1fr;align-items:center;align-content:start;gap:0 9px;min-height:112px;box-sizing:border-box;padding:14px;
+  color:var(--tinta);font-family:var(--font-sans);text-align:left;text-decoration:none;-webkit-tap-highlight-color:transparent;transform-style:preserve-3d}
+.np-it:focus-visible{outline:2px solid var(--foco);outline-offset:3px;border-radius:14px}
+.np-f{position:absolute;inset:0;z-index:-1;border:1px solid var(--linha-forte);border-radius:14px;background:var(--np-cartao);box-shadow:0 22px 30px -14px var(--np-sombra);transform-origin:0 0;overflow:hidden}
+.np-brilho{position:absolute;inset:-20% -60%;background:linear-gradient(105deg,transparent 44%,var(--cartao-brilho-alto) 50%,transparent 56%);transform:translateX(-60%)}
+.np-it>i{font-size:21px;line-height:1;color:var(--verde-texto);transform-origin:0 0}
+.np-n{justify-self:start;font:600 14.5px/20px var(--font-sans);transform-origin:0 0;white-space:nowrap}
+.np-v{grid-column:1/-1;margin-top:10px;min-height:32px;font:600 27px/32px var(--font-sans);letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.np-v--texto{font-size:17px;line-height:22px;letter-spacing:0;margin-top:12px;min-height:22px}
+.np-v--espera::before{content:"";display:block;width:44px;height:4px;margin-top:14px;background:var(--np-trilho)}      /* o número ainda vem */
+.np-d{grid-column:1/-1;min-height:18px;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.np-it--larga{grid-column:1/-1;min-height:0;grid-template-columns:auto auto 1fr;padding:17px 14px}
+.np-it--larga .np-v{margin:0;min-height:0;grid-column:auto;justify-self:end;font-size:17px;line-height:20px}
+.np-it--larga .np-v:empty:not(.np-v--espera){display:none}
+.np-it--larga .np-v--espera{min-height:20px}
+.np-it--larga .np-v--espera::before{margin-top:8px}
+.np-it--larga .np-v--espera+.np-d{grid-column:1/-1}
+.np-it--larga .np-d{grid-column:auto;justify-self:end;text-align:right}
+.np-it--larga .np-v:not(:empty)+.np-d{grid-column:1/-1}
+.np-inicio .np-lugar-usina{padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.np-inicio .np-usina{border:1px solid var(--linha-forte);border-radius:14px;background:var(--np-cartao);box-shadow:0 22px 30px -14px var(--np-sombra);overflow:hidden}
+.np-inicio .np-falar{background:var(--verde);color:var(--sobre-verde);border-left:0}
+
+/* ── a usina em foco: escolher na lista ou falar ── */
+.np-usina{display:flex;align-items:stretch;min-height:58px}
+.np-qual{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px 6px 8px 16px;border:0;background:none;color:var(--tinta);font:600 17px/22px var(--font-sans);text-align:left;cursor:pointer}
+.np-qual>i{flex:none;font-size:20px;color:var(--mudo)}
+.np-qual span{min-width:0;overflow-wrap:anywhere}
+.np-tirar{flex:none;width:46px;color:var(--mudo);font-size:18px;display:grid;place-items:center;text-decoration:none}
+.np-tirar[hidden]{display:none}
+.np-falar{flex:none;display:flex;align-items:center;gap:9px;padding:0 clamp(12px,4.3vw,16px);border:0;border-left:1px solid var(--linha-forte);background:none;color:var(--tinta);font:600 16px/22px var(--font-sans);cursor:pointer}
+.np-falar .pk-onda{height:22px}
+.np-qual:focus-visible,.np-tirar:focus-visible,.np-falar:focus-visible{outline-offset:-4px}
+.np-inicio .np-falar:focus-visible{outline-color:var(--sobre-verde)}
+.np-tela .np-lugar-usina{margin:-4px calc(-1*var(--lado,16px)) 0;position:sticky;top:0;z-index:4;background:var(--fundo)}
+.np-tela .np-usina{border:solid var(--linha-forte);border-width:1px 0}
+.np-voando .np-tela .np-lugar-usina{background:none}
+.np-tela .np-lugar-usina:empty{display:none}
+
+/* ── as áreas ── */
+.np-palco{position:relative;display:flex;flex-direction:column;max-width:560px;margin:0 auto;min-height:calc(100dvh - var(--topo) - 32px)}
+.np-palco[hidden]{display:none}
+.np-palco>.pk{flex:1;width:100%;margin:0;min-height:0}
+.np-palco>.pk[hidden]{display:none}
+.np-tela{gap:12px}
+.np-tela .pk-corpo{gap:0}
+.np-tela .titulo-pagina{font-variant-numeric:lining-nums}
+.np-voltar{margin:-7px 0 -7px -10px}
+.np-barra{display:flex}
+.np-barra[hidden]{display:none}
+.np-barra a{display:flex;align-items:center;justify-content:center;color:var(--mudo);text-decoration:none;font-family:var(--font-sans)}
+.np-barra a[aria-current="page"]{color:var(--tinta)}
+.np-abas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin:0 calc(-1*var(--lado,16px));border-bottom:1px solid var(--linha-forte)}
+.np-abas>*{position:relative;box-sizing:border-box;min-height:46px;padding:12px 6px 13px;border:0;background:none;color:var(--mudo);font:600 15px/20px var(--font-sans);text-align:center;text-decoration:none;cursor:pointer}
+.np-abas>:has(small){padding:7px 6px 9px}
+.np-abas small{display:block;font:500 13px/17px var(--font-sans);color:var(--mudo)}
+.np-abas [aria-selected="true"]{color:var(--tinta)}
+.np-abas [aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--verde)}
+.np-abas [aria-disabled="true"]{color:var(--fraco);cursor:default}
+.np-abas>:focus-visible{outline-offset:-4px}
+.t-critico{color:var(--critico)!important}.t-alerta{color:var(--alerta)!important}.t-severo{color:var(--severo)!important}.t-ok{color:var(--ok)!important}.t-info{color:var(--info)!important}.t-semcom{color:var(--semcom)!important}
+.np-sec{display:flex;align-items:baseline;gap:8px;margin:0;padding:20px 0 8px;font:600 15px/20px var(--font-sans);color:var(--tinta)}
+.np-sec::before{content:"";align-self:center;width:9px;height:9px;background:var(--cor,var(--mudo))}
+.np-sec--liso::before{display:none}
+.np-sec .gc-num{font-weight:500;color:var(--mudo)}
+.np-sec small{margin-left:auto;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.np-sec--critico{--cor:var(--critico-cheio)}.np-sec--alerta{--cor:var(--alerta-cheio)}.np-sec--severo{--cor:var(--severo-cheio)}.np-sec--semcom{--cor:var(--semcom-cheio)}.np-sec--ok{--cor:var(--ok-cheio)}
+.np-tela .pk-linha{min-height:60px;text-decoration:none}
+.np-tela .pk-linha b{font-weight:600;font-size:17px;line-height:23px}
+.np-tela .pk-linha small{font-size:14px;line-height:20px;color:var(--tinta-2)}
+/* o corte em duas linhas é da lista, que abre a ficha; na ficha o texto não tem para onde abrir, e sai inteiro */
+.np-tela .pk-ficha .pk-linha b{display:block;overflow:visible;-webkit-line-clamp:none}
+.np-tela .pk-linha>span.np-dir,.pk-folha .pk-linha>span.np-dir{flex:none}
+.np-dir{text-align:right;font:500 15px/20px var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums}
+.np-parada{cursor:default}
+.np-mais{min-height:52px;margin:0 calc(-1*var(--lado,16px));width:calc(100% + 2*var(--lado,16px));border:0;border-bottom:1px solid var(--linha);background:none;color:var(--tinta-2);font:500 15px/20px var(--font-sans);cursor:pointer}
+.np-mais:focus-visible{outline-offset:-3px}
+.np-mais--ir{display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;padding:0 var(--lado,16px);color:var(--tinta);font-weight:600;text-decoration:none}
+.np-mais--ir .ph{color:var(--mudo)}
+.np-lido{margin:10px 0 0;min-height:44px;display:flex;align-items:center;gap:8px;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.np-lido button{margin-left:auto;min-height:44px;padding:0 0 0 12px;border:0;background:none;color:var(--tinta);font:600 14px/20px var(--font-sans);cursor:pointer}
+.np-vazio{padding:28px 0}
+.np-sub{margin:-6px 0 0;font:400 15px/22px var(--font-sans);color:var(--tinta-2)}
+.np-falhou{display:flex;flex-direction:column;gap:12px;margin:16px 0}
+
+/* a leitura que demora: a barra de 0 a 100 */
+.np-carga{margin:28px 0;display:grid;grid-template-columns:1fr auto;gap:10px 12px;font:500 15px/20px var(--font-sans);color:var(--tinta-2)}
+.np-carga i{grid-column:1/-1;height:4px;background:var(--np-trilho);position:relative;overflow:hidden}
+.np-carga i::after{content:"";position:absolute;inset:0;background:var(--verde);transform-origin:0 0;transform:scaleX(var(--p,0))}
+
+/* o inversor: o nome, a potência e uma barra por string, na altura da corrente */
+.np-inv{display:block;box-sizing:border-box;padding:12px var(--lado,16px) 13px;color:var(--tinta);text-decoration:none;font-family:var(--font-sans)}
+.np-inv:focus-visible{outline-offset:-3px}
+.np-inv-1{display:flex;align-items:baseline;gap:10px}
+.np-inv-1>i{align-self:center;font-size:16px;color:var(--mudo)}
+.np-inv-1 b{font:600 17px/23px var(--font-sans)}
+.np-inv-1 span{margin-left:auto;font:500 15px/20px var(--font-sans);font-variant-numeric:tabular-nums}
+.np-inv-2{display:block;font:400 14px/20px var(--font-sans)}
+.np-barras{display:flex;gap:3px;height:30px;margin-top:8px}
+.np-barras i{flex:1;min-width:1px;position:relative;background:var(--np-trilho)}
+.np-barras i::after{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--a);background:var(--np-neutra)}
+.np-barras .baixa::after{background:var(--severo-cheio)}
+.np-barras .zero{background:var(--critico-cheio)}
+.np-barras .zero::after{display:none}
+.np-barras .livre{background:none;box-shadow:inset 0 0 0 1px var(--np-trilho)}
+.np-barras .livre::after{display:none}
+
+/* o tracker: a mesa no ângulo em que está, sobre o ângulo em que devia estar */
+.np-mesa{flex:none;width:52px;height:34px;overflow:visible}
+.np-mesa .alvo{stroke:var(--mudo);stroke-width:1.5;stroke-dasharray:3 3}
+.np-mesa .at{stroke:var(--np-neutra);stroke-width:4.5}
+.np-mesa .pe{stroke:var(--np-neutra);stroke-width:1.5}
+.np-mesa--critico .at{stroke:var(--critico-cheio)}.np-mesa--alerta .at,.np-mesa--severo .at{stroke:var(--severo-cheio)}.np-mesa--semcom .at{stroke:var(--semcom-cheio)}
+
+/* a curva */
+.np-dia{display:flex;align-items:center;justify-content:center;gap:4px;margin:2px -10px 0}
+.np-dia b{min-width:150px;text-align:center;font:600 16px/22px var(--font-sans)}
+.np-dia a.pk-ico{text-decoration:none}
+.np-dia .pk-ico[aria-disabled]{color:var(--fraco);opacity:.45;cursor:default}
+.np-le{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 18px;min-height:44px;margin:4px 0 2px;font:400 14px/20px var(--font-sans);color:var(--tinta-2)}
+.np-le time{flex:0 0 100%;color:var(--mudo);font-size:13px;line-height:18px}
+.np-le b{font:600 17px/24px var(--font-sans);color:var(--tinta);margin-right:5px;font-variant-numeric:tabular-nums}
+.np-le span::before{content:"";display:inline-block;width:16px;height:0;border-top:3px var(--tr,solid) var(--c);vertical-align:middle;margin-right:7px}
+.np-graf{margin:0 calc(-1*var(--lado,16px));min-height:190px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.np-graf svg{display:block;width:100%;overflow:visible}
+.np-graf svg:focus-visible{outline:2px solid var(--foco);outline-offset:-3px}
+.np-graf .g{stroke:var(--linha);stroke-width:1}
+.np-graf .e{stroke:var(--linha-forte);stroke-width:1}
+.np-graf text{fill:var(--mudo);font:400 12px var(--font-sans);font-variant-numeric:tabular-nums}
+.np-graf text.r{fill:var(--tinta);font-weight:600}
+.np-graf path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.np-graf .mira{stroke:var(--tinta-2);stroke-width:1}
+.np-graf circle{stroke:var(--fundo);stroke-width:2}
+.np-graf rect.b{fill:var(--serie-vegetacao)}
+.np-graf rect.b.sel{fill:var(--tinta)}
+.np-graf .ref{stroke:var(--tinta-2);stroke-width:1.75;stroke-dasharray:6 4;stroke-linecap:butt}
+
+/* as strings do inversor, para acender uma no gráfico: três por linha, ou duas quando o texto é comprido ("41.10 13,68 kW" alargava a
+   página no celular pequeno). A linha entre elas é a da esquerda, e a da primeira coluna fica fora do corte */
+.np-strings{--col:104px;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(var(--col),100%/3),1fr));margin:0 calc(-1*var(--lado,16px));border-top:1px solid var(--linha);overflow:hidden}
+.np-strings--largas{--col:132px}
+.np-strings button{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-height:46px;padding:12px var(--lado,16px) 11px;border:0;border-bottom:1px solid var(--linha);border-left:1px solid var(--linha);margin-left:-1px;background:none;color:var(--mudo);
+  font:400 14px/22px var(--font-sans);cursor:pointer}
+.np-strings b{font:600 15px/22px var(--font-sans);color:var(--tinta);font-variant-numeric:tabular-nums;white-space:nowrap}
+.np-strings [aria-pressed="true"]{background:var(--tinta);color:var(--fundo)}
+.np-strings [aria-pressed="true"] b{color:var(--fundo)!important}
+.np-strings button:focus-visible{outline-offset:-3px}
+
+/* análise: o nome e as três medidas em coluna */
+.np-tab{display:grid;grid-template-columns:minmax(0,1fr) clamp(56px,16.6vw,62px) clamp(51px,15vw,56px) clamp(51px,16.6vw,62px);align-items:center;gap:0 6px}
+.np-tab-c{padding:12px 0 6px;font:500 13px/18px var(--font-sans);color:var(--mudo)}
+.np-tab-c span:not(:first-child){text-align:right}
+a.np-tab{min-height:58px;box-sizing:border-box;padding:8px var(--lado,16px);color:var(--tinta);text-decoration:none;font:600 16px/21px var(--font-sans)}
+a.np-tab>span{min-width:0;overflow-wrap:anywhere}
+a.np-tab b{font:500 15px/20px var(--font-sans);text-align:right;font-variant-numeric:tabular-nums}
+a.np-tab:focus-visible{outline-offset:-3px}
+.np-tab small{display:block;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.np-tab-t{padding:9px 0 11px;font:600 15px/20px var(--font-sans);color:var(--tinta)}
+.np-tab-t b{font:600 15px/20px var(--font-sans);text-align:right;font-variant-numeric:tabular-nums}
+.np-tab-3 .np-tab{grid-template-columns:minmax(0,1fr) 62px 56px}
+.np-med{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin:0 calc(-1*var(--lado,16px));padding:14px var(--lado,16px) 15px;border-bottom:1px solid var(--linha)}
+.np-med span{font:500 15px/24px var(--font-sans);color:var(--tinta-2)}
+.np-med b{font:600 20px/24px var(--font-sans);font-variant-numeric:tabular-nums;text-align:right}
+.np-med small{grid-column:1/-1;font:400 13px/18px var(--font-sans);color:var(--mudo)}
+.np-med i{grid-column:1/-1;height:8px;margin-top:6px;background:var(--np-trilho);position:relative}
+.np-med i::before{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--v);background:var(--cor)}
+.np-med i::after{content:"";position:absolute;left:var(--m);top:-3px;bottom:-3px;width:2px;background:var(--tinta)}
+.np-med--sem i::after{display:none}
+.np-fotos{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin:0 calc(-1*var(--lado,16px))}
+.np-fotos button{display:block;width:100%;aspect-ratio:1;padding:0;border:0;background:var(--superficie-2);cursor:pointer}
+.np-fotos button:focus-visible{outline-offset:-3px}
+.np-fotos img{width:100%;height:100%;object-fit:cover;display:block}
+.np-foto{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--foto-veu);color:var(--foto-legenda)}
+.np-foto[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.np-foto::backdrop{background:var(--foto-veu)}      /* dois véus: a tela de trás não aparece sob a legenda */
+.np-foto button{flex:none;width:52px;height:52px;border:0;background:none;color:var(--foto-tinta);font-size:22px;display:grid;place-items:center;cursor:pointer}
+.np-foto button:focus-visible{outline:2px solid var(--foto-borda-hover);outline-offset:-4px}
+.np-foto-alto,.np-foto-pe{display:flex;align-items:center;justify-content:space-between;min-height:52px;font:500 15px/20px var(--font-sans)}
+.np-foto-alto{padding-left:16px}
+.np-foto-pe{padding-bottom:env(safe-area-inset-bottom)}
+.np-foto--uma .np-foto-pe button{visibility:hidden}
+.np-foto-legenda{flex:1;margin:10px 0;text-align:center;overflow-wrap:anywhere}
+.np-foto-palco{display:flex;align-items:center;justify-content:center;min-height:0;overflow:hidden;touch-action:none}
+.np-foto-palco img{display:block;max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-select:none}
+.np-foto-palco img:not([src]){display:none}
+.np-nota{margin:0;padding:4px 0 20px;font:400 15px/22px var(--font-sans);color:var(--tinta-2)}
+.np-notas{list-style:none;margin:0;padding:0}
+.np-notas li{padding:10px 0;font:400 15px/22px var(--font-sans);color:var(--tinta-2);border-top:1px solid var(--linha);white-space:pre-line;overflow-wrap:anywhere}
+.np-notas time{display:block;font:500 13px/18px var(--font-sans);color:var(--mudo)}
+
+/* ── a abertura ── */
+.np-abre{position:fixed;inset:0;z-index:30;display:none;pointer-events:none}
+.np-abrindo .np-abre,.np-desenha .np-abre{display:block}
+.np-abrindo :is(.np-inicio,.topo)>*{opacity:0}
+.np-abrindo:not(.np-desenha) .np-abre>*{visibility:hidden}               /* a letra ainda vem: nada aparece pela metade */
+.np-abre svg{position:absolute;left:50%;top:44%;width:136px;height:136px;margin:-92px 0 0 -68px;fill:var(--cli-marca);overflow:visible;transform-origin:0 0}
+.np-traco{fill:none;stroke:var(--foto-tinta);stroke-width:112;stroke-dasharray:2400;stroke-dashoffset:2400}      /* a máscara: o branco mostra, nos dois temas */
+.np-abre-nome{position:absolute;left:50%;top:44%;margin-top:66px;font:800 46px/56px var(--font-display);letter-spacing:-.01em;color:var(--tinta);transform:translateX(-50%);transform-origin:0 0;white-space:nowrap}
+.np-abre-nome span{display:inline-block}
+
+/* ── falar ── */
+.np-ouve{width:100%;max-width:560px;margin:auto auto 0;padding:0;border:0;border-top:1px solid var(--linha-forte);background:var(--superficie);color:var(--tinta)}
+.np-ouve::backdrop{background:var(--veu)}
+.np-ouve-folha{padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+.np-ouve-l{display:flex;justify-content:space-between;min-height:20px;margin:0;font:500 15px/20px var(--font-sans);color:var(--tinta-2)}
+.np-ouve-onda{display:flex;align-items:center;justify-content:space-between;height:64px;margin:14px 0 10px;color:var(--verde-texto)}
+.np-ouve-onda[hidden]{display:none}
+.np-ouve-onda i{width:4px;height:100%;background:currentColor;transform:scaleY(.08)}
+.np-ouve-dito{min-height:72px;margin:0 0 14px;font:800 27px/36px var(--font-display);font-feature-settings:"lnum";color:var(--tinta);text-wrap:balance;overflow-wrap:anywhere}
+.np-ouve-dito.dica{font:400 17px/25px var(--font-sans);color:var(--tinta-2)}
+.np-ouve-pe{display:flex;flex-direction:column;gap:6px}
+.np-ouve .gc-btn{min-height:54px;justify-content:center;font-size:16px;gap:10px;border-radius:var(--raio-controle)}
+.np-ouve .gc-btn--fantasma{color:var(--tinta)}
+
+@media (max-width:820px){
+  .np-casa body{overflow:hidden}
+  /* no início o topo fica por cima do céu; com o menu aberto, volta a ser a barra de sempre */
+  .np-casa body:not(:has(.abre-menu:checked)) .topo{position:fixed;left:0;right:0;top:0;background:none;border-color:transparent}
+  .np-voando body:not(:has(.abre-menu:checked)) .topo{background:none;border-color:transparent}
+  :root:is(.np-casa,.np-voando) body:not(:has(.abre-menu:checked)) .topo :is(.marca-nexus,.botao-menu,.conta-seta){color:var(--np-tinta)}
+  :root:is(.np-casa,.np-voando) body:not(:has(.abre-menu:checked)) .topo .botao-menu{border-color:var(--np-risco)}
+  .np-casa .corpo{padding-top:var(--topo)}
+  /* sem largura para "Nexus Pocket" inteiro (320 px), a segunda palavra desce para a linha que não aparece */
+  .topo .marca{flex:0 1 auto;min-width:0;gap:8px}
+  .topo .topo-espaco{flex:1 1 0;margin-left:-8px}                         /* a 360 px o nome inteiro cabe por estes 8 px; o que sobra encosta o Menu na margem */
+  .topo .marca img{flex:none}
+  .topo .marca-nexus{display:flex;flex-wrap:wrap;gap:0 .26em;min-width:0;height:24px;line-height:24px;overflow:hidden}
+  .np-inicio{position:fixed;inset:var(--topo) 0 0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .np-palco{min-height:calc(100dvh - 76px)}                               /* os 56 px do topo e os 20 px do conteúdo */
+  .np-palco:has(.pk--teclado){min-height:0}
+  .np-palco>.pk--teclado{flex:none;min-height:calc(var(--alto,100dvh) - 20px)}
+  .pk--teclado~.np-barra,.pk--teclado .np-abas{display:none}
+  .np-barra{position:sticky;bottom:0;z-index:6;margin:0 -16px;padding-bottom:env(safe-area-inset-bottom);background:var(--fundo);border-top:1px solid var(--linha)}
+  .np-barra a{flex:1 1 auto;min-width:44px;min-height:60px;box-sizing:border-box;flex-direction:column;gap:2px;padding:0 2px;font-size:12px;line-height:18px;font-weight:500;letter-spacing:-.005em}
+  .np-barra i{font-size:24px}
+  .np-barra [aria-current="page"] i{color:var(--verde-texto)}
+  .np-barra [aria-current="page"] span{-webkit-text-stroke:.35px currentColor}            /* mais forte sem mudar a largura: os itens não andam */
+  .np-barra a:focus-visible{outline-offset:-4px}
+  /* os avisos do tempo real cobriam 40% da tela, com a barra de baixo e o botão verde; eles seguem nas Notificações, no menu da conta */
+  .tr-pilha{display:none}
+}
+/* no computador o menu do Nexus fica ao lado e o Pocket é a coluna do meio */
+@media (min-width:821px){
+  .np-casa .conteudo{position:relative;min-height:calc(100vh - var(--topo));box-sizing:border-box}
+  .np-campo{position:absolute}
+  .np-voando .np-campo{position:fixed}
+  .np-inicio{min-height:calc(100vh - var(--topo) - 64px)}
+  .np-voando .np-inicio{position:fixed}
+  .np-cartoes{margin-top:clamp(24px,16vh,180px)}
+  .np-barra{order:-1;gap:26px;margin-bottom:18px}
+  .np-barra a{min-height:44px;gap:8px;font-size:15px;font-weight:500}
+  .np-barra i{font-size:20px}
+  .np-barra [aria-current="page"]{font-weight:700}
+  .np-tela .np-lugar-usina{top:var(--topo)}
+}
+/* com o celular deitado, a caixa do "!" sai do alto da página inteira: partindo do botão, metade dela caía fora da tela */
+@media (min-width:641px){
+  .pk-alto{position:relative}
+  .pk-alto .gc-explica{position:static}
+  .pk-alto .gc-explica-caixa{width:100%;max-width:620px;top:calc(100% + 8px)}
+}
+/* os cartões se medem pela largura do início, não pela da janela (as quebras de @media do Nexus são seis: DESIGN.md, seção 4) */
+@container np-inicio (max-width:389px){
+  .np-it{gap:0 7px;padding:13px 12px}
+  .np-it>i{font-size:19px}
+  .np-n{font-size:13.5px}
+  .np-inicio .np-qual{font-size:16px;padding-left:13px;gap:8px}
+  .np-inicio .np-falar{padding:0 13px}
+  .np-inicio .np-tirar{width:44px}
+}
+/* o pop-up de login é o da casca, medido para o ponteiro: aqui quem toca é o dedo */
+.nx-reentrar .gc-btn{min-height:46px}
+.nx-reentrar .gc-campo{height:46px;font-size:16px}
+.nx-reentrar-link,.nx-reentrar-pe a{display:inline-block;padding:14px 0}
+/* 320 px: o ícone sobe e o nome fica inteiro embaixo dele */
+@container np-inicio (max-width:345px){
+  .np-cartoes{gap:10px;padding-top:12px}
+  .np-it{grid-template-columns:1fr;padding:11px 12px;min-height:0}
+  .np-it>i{font-size:19px;margin-bottom:3px}
+  .np-v{margin-top:0;font-size:24px;line-height:29px;min-height:29px}
+  .np-v--texto{font-size:16px;line-height:22px;margin-top:2px;min-height:22px}
+  .np-d{font-size:12.5px}                                                /* "usinas com alerta" numa linha: em duas, os cartões de baixo desciam com o número já na tela */
+  .np-it--larga{grid-template-columns:auto 1fr;padding:14px 12px}
+  .np-it--larga>i{margin:0}
+  .np-it--larga .np-v:empty:not(.np-v--espera)+.np-d{display:none}      /* o OS Creator não tem número; o de quem tem três opções tem, e sem isto ele ficava solto */
+  .np-it--larga .np-v--espera{grid-column:1/-1;justify-self:start;margin-top:3px;min-height:29px}
+  .np-it--larga .np-v:not(:empty){grid-column:1/-1;justify-self:start;margin-top:3px;font-size:24px;line-height:29px}
+  .np-it--larga .np-v:not(:empty)+.np-d{justify-self:start;text-align:left}
+  .np-inicio .np-lugar-usina{padding-top:12px}
+}

@@ -505,7 +505,9 @@ def test_o_card_da_os_debaixo_do_prefixo(sem_rede):
     r = cli.get("/nexus/os/_nexus/ir", query_string={"url": "/nexus/os/clonar?folio=15000"})
     assert r.headers["Location"] == "/nexus/t/os/clonagem?abrir=%2Fos%2Fclonar%3Ffolio%3D15000"
     h = cli.get(r.headers["Location"]).get_data(as_text=True)
-    assert 'src="/nexus/os/clonar?folio=15000"' in h
+    # a moldura abre a casca com a tela pedida (25/12/2026), e a casca só aceita o endereço com o mesmo prefixo
+    assert 'src="/nexus/os/?aba=%2Fnexus%2Fos%2Fclonar%3Ffolio%3D15000"' in h
+    assert "v.indexOf('/nexus/os/') !== 0" in cli.get("/nexus/os/static/abas.js").get_data(as_text=True)
     # o menu da torre (abre a tela como aba na casca já aberta): chave e endereço com o prefixo
     assert '"/nexus/t/os/clonagem": {' in h and '"url": "/nexus/os/clonar"' in h
 

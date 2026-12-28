@@ -1,0 +1,24 @@
+{# A janela da Nexus IA da usina, a do robô no canto do prontuário (25/12/2026, Levi: "um robozinho que fica ali suspenso ao
+   lado inferior direito, que nem é na parte de comando contratos"): o cabeçalho com a usina e o menu "⋯" (Pensar mais, Nova
+   conversa, o uso do mês para o administrador), a saudação e a caixa de sempre no modo chat (comando/_ia.html). Quem põe
+   na tela é o static/comando/robo-ia.js; as regras da resposta, nexus/comando/ia.py. #}
+{% set atual = modelos|selectattr('id', 'equalto', padrao)|first %}
+{% set com_claude = modelos|selectattr('provedor', 'equalto', 'anthropic')|selectattr('tem_chave')|list %}
+<header class="cia-cab">
+  <span class="cia-av" aria-hidden="true"><i class="ph ph-robot"></i></span>
+  <div class="cia-cab-t"><h2>Nexus IA</h2><span class="cia-cab-s">{{ x.usina }}</span></div>
+  <div class="cia-menu-w">
+    <button type="button" class="cia-icone" data-cia-menu aria-haspopup="menu" aria-expanded="false" aria-label="Mais opções"><i class="ph ph-dots-three" aria-hidden="true"></i></button>
+    <div class="cia-menu" data-cia-menu-lista role="menu" hidden>
+      {% if com_claude %}<label role="menuitemcheckbox" class="cia-menu-ck" title="A IA raciocina antes de responder: demora mais, para a pergunta que cruza vários dados"><input type="checkbox" data-cia-pensar> <i class="ph ph-brain" aria-hidden="true"></i> Pensar mais</label>{% endif %}
+      <button type="button" role="menuitem" data-cia-nova><i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i> Nova conversa</button>
+      {% if session.get('admin') %}<a role="menuitem" href="{{ raiz }}/t/campo/usinas/ia/uso" target="_blank" rel="noopener"><i class="ph ph-chart-bar" aria-hidden="true"></i> Ver o uso do mês</a>{% endif %}
+      <p class="cia-menu-pe">{% if atual %}Responde o {{ atual.rotulo }}, só pelo dossiê da usina de agora.{% else %}Nenhuma IA com chave neste servidor.{% endif %}</p>
+    </div>
+  </div>
+  <button type="button" class="cia-icone" data-cia-fechar aria-label="Minimizar"><i class="ph ph-minus" aria-hidden="true"></i></button>
+</header>
+<div class="cia-rolo" data-ia-rolo>
+  <div class="cia-ola">Oi! Pergunte sobre a {{ x.usina }}: a performance, as paradas, as OS, os chamados.</div>
+  {% include "comando/_ia.html" %}
+</div>

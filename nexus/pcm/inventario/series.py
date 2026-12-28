@@ -1,7 +1,7 @@
 """O Nº de série do almoxarifado (21/12/2026, PCM → Almoxarifado → Estoque → Nº de série, `/t/pcm/pecas/serie`).
 
-Por quê: desde o App v428 (17/12/2026) o técnico conta inversor, NCU, RSU e TCU por UNIDADE, cada uma com o número de série e a
-foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
+Por quê: desde o App v428 (17/12/2026) o técnico conta inversor, NCU, RSU e TCU por UNIDADE (e, desde o v432, 25/12/2026, toda
+peça Rank A do Fracttal; desde o v436, 28/12/2026, a Rank B dos tipos com plaqueta), cada uma com o número de série e a foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
 Até aqui a série chegava e ficava escondida dentro de cada contagem: esta tela junta todas, uma linha por unidade.
 
 De onde vem: só das contagens do App (`leitura.ler`, as linhas com as avariadas já levadas ao -AV, sem o almoxarifado de teste).
@@ -13,6 +13,8 @@ A conta (`unidades`, pura):
   dela faria a série "mudar de peça" sem ter mudado.
 - A mesma série vista em várias contagens é UMA unidade: vale a contagem mais nova (o almoxarifado e a usina de agora), com
   quantas contagens a viram, a primeira e a última data. O reenvio da fila do App não conta duas vezes (`contas._unicas`).
+- **Sem número legível** (`sem_numero`, App v432): a unidade cuja plaqueta não se lê vem com "n/a" e a foto. Sem a série não se
+  sabe se é a mesma de outra contagem: vale só a última contagem que contou a peça em cada almoxarifado, sem alerta nenhum.
 - **Não contam**: a contagem cancelada pelo PCM; a série vazia e o "n/a" do técnico (`curadoria._dado`: "não tem").
 - A peça fora do catálogo e o genérico a identificar com série entram "na curadoria" até o PCM decidir: a peça é o que o técnico
   escreveu (ou o genérico). Decidida (`curadoria._decisoes_do_livro`, a mesma decisão da tela da Curadoria), vale a peça da
@@ -30,6 +32,7 @@ Os alertas (só eles ganham selo):
 """
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import timedelta, timezone
 
@@ -38,12 +41,36 @@ from . import avariados, contas
 from . import curadoria as CU
 from . import estoque as E
 from .leitura import _quando
+from .tipo_equipamento import SEM_TIPO, tipo_da_peca
 
 CHAVE = ("pcm_inventario_series",)
 _BRT = timezone(timedelta(hours=-3))
 # a frase da leitura recusada: a cópia de 5 min (`visao._ler`) troca o erro por "Não consegui ler o banco (Recusada)", e a tela
 # diz a frase de verdade (qual livro não se leu), nunca uma lista vazia no lugar do que não leu
 _RECUSA: dict = {}
+
+# A peça que a Curadoria cadastrou e cujo código o PCM trocou depois no Fracttal: o item antigo saiu do catálogo, e a unidade
+# aparecia como "Código fora do catálogo" (17 em 28/12/2026). ID do item antigo → ID do novo, conferidos um a um pelo PCM; pelo
+# ID, porque um código antigo pode voltar em outra peça: no mesmo dia o SP-CTR-103.06 passou a ser outra peça, e a de antes virou
+# SP-CTR-103.09. Faltam duas TCU que são do 103.06 novo (54312858, SP-CTR-003, e 54637529, SP-CTR-008), porque o ID dele só
+# chega na varredura do App. Troca nova é uma linha aqui, só com a confirmação do PCM.
+TROCADAS = {
+    "54351775": "54812000",      # SP-COM-003 → SP-SEN-205.01
+    "54351798": "54812001",      # SP-COM-005 → SP-COM-204.04
+    "53960730": "54670280",      # SP-CTR-002 → SP-CTR-103.04
+    "54565020": "54811991",      # SP-CTR-006 → SP-CTR-102.01
+    "53785015": "45562151",      # SP-EAX-002 → SP-EAX-101.00
+    "54322166": "54812003",      # SP-EAX-009 → SP-EAX-101.21
+    "53960733": "54812005",      # SP-HSE-001 → SP-HSE-101.05
+    "53913439": "54811981",      # SP-INS-004 → SP-INS-601.05
+    "53960735": "54811993",      # SP-INS-007 → SP-SEN-104.04
+    "54159000": "54811985",      # SP-INS-010 → SP-INS-606.01-AV: o inversor está avariado
+    "54637566": "54811986",      # SP-INS-021 → SP-INS-606.03
+    "53786620": "54811996",      # SP-PEL-003 → SP-EAX-401.05
+    "54386003": "54811994",      # SP-SEN-006 → SP-SEN-301.02
+    "54386007": "54811999",      # SP-SEN-007 → SP-SEN-105.04
+    "54636008": "54811997",      # SP-SEN-009 → SP-SEN-201.03
+}
 
 SELO = {"dois_lugares": "critico", "pecas_diferentes": "critico", "mudou": "alerta"}
 ROTULO = {"dois_lugares": "Em dois lugares", "pecas_diferentes": "Em peças diferentes", "mudou": "Mudou de almoxarifado"}
@@ -75,9 +102,11 @@ def _tipo(l: dict) -> str:
 
 
 def _decidida(dec: dict, itens: dict) -> tuple[str, str, str] | None:
-    """(chave, situação, rótulo) da peça que o PCM decidiu (cadastrar, é a peça, confirmar): o código do catálogo ou, se ele
-    ainda não chegou com a varredura do App, o que o cadastro criou. O -AV conta pela peça boa, avariada."""
-    cod = (itens.get(A.id_ou_vazio(dec.get("id_item"))) or {}).get("codigo") or CU._txt(dec.get("codigo_criado"))
+    """(chave, situação, rótulo) da peça que o PCM decidiu (cadastrar, é a peça, confirmar): o código do catálogo, o da peça
+    que ficou no lugar dela (`TROCADAS`) ou, se ele ainda não chegou com a varredura do App, o que o cadastro criou. O -AV
+    conta pela peça boa, avariada."""
+    id_item = A.id_ou_vazio(dec.get("id_item"))
+    cod = (itens.get(id_item) or itens.get(TROCADAS.get(id_item)) or {}).get("codigo") or CU._txt(dec.get("codigo_criado"))
     av = cod.upper().endswith(avariados.SUFIXO)
     cod = cod[: -len(avariados.SUFIXO)] if av else cod
     return (cod.upper(), "avariada" if av else "boa", cod) if cod else None
@@ -113,8 +142,21 @@ def _peca(l: dict, itens: dict, dec: dict | None = None) -> tuple[str, str, str]
     return None
 
 
-def _nome(cod: str, itens_por_codigo: dict) -> str:
-    return (itens_por_codigo.get(cod.upper()) or {}).get("nome", "")
+def _identidade(l: dict, situacao: str, rotulo: str, por_codigo: dict) -> dict:
+    """`codigo`, `nome`, `tipo` (o de equipamento, "" sem) e `fora` (o código não está no catálogo de hoje) da unidade.
+
+    25/12/2026, o caso da série que aparecia só com um código: a peça foi cadastrada pela Curadoria e depois saiu do catálogo
+    (18 das 69 unidades estavam assim), e a tela perdia o nome sem dizer nada. Sem o nome do catálogo vale o da avariada do
+    mesmo código (o "-AV" sem a boa) e, sem ela, o que o técnico escreveu, com `fora` para a tela dizer por quê. O genérico a
+    identificar traz o código dele: a tela mostra o nome, e não o código no lugar do nome."""
+    meta = por_codigo.get(rotulo.upper())
+    if situacao == "curadoria":
+        codigo, nome = (rotulo, meta.get("nome") or "") if meta else ("", rotulo)
+        return {"codigo": codigo, "nome": nome, "fora": False, "tipo": tipo_da_peca(nome, l.get("Descrição"))}
+    da_av = (por_codigo.get(rotulo.upper() + avariados.SUFIXO) or {}).get("nome") or ""
+    nome = (meta or {}).get("nome") or re.sub(r"^\[AVARIAD[OA]\]\s*", "", da_av, flags=re.I)
+    fora = bool(por_codigo) and not meta and not da_av
+    return {"codigo": rotulo, "nome": nome or CU.escrito(l), "fora": fora, "tipo": tipo_da_peca(nome, l.get("Descrição"))}
 
 
 def _juntar_na_peca(vistas: dict, cobre: list[set]) -> None:
@@ -137,7 +179,7 @@ def _juntar_na_peca(vistas: dict, cobre: list[set]) -> None:
 
 def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = None) -> list[dict]:
     """Uma por unidade com série (ver o cabeçalho), da vista por último para a vista primeiro. Cada uma: `serie`, `codigo`,
-    `nome`, `situacao` (boa, avariada ou curadoria), `id_almox`, `almox`, `usina`, `contagem_id` (a mais nova), `ultima` e
+    `nome`, `tipo` e `fora` (`_identidade`), `situacao` (boa, avariada ou curadoria), `id_almox`, `almox`, `usina`, `contagem_id` (a mais nova), `ultima` e
     `primeira` (as datas), `n_contagens`, `alertas` (`[{"tipo", "rotulo", "selo", "det"}]`), `busca` (o texto da busca, sem
     acento) e `_linha` (a linha do App da contagem mais nova, para as fotos). Pura: as contagens são as da `leitura.ler`, e
     `decisoes`, as do livro da curadoria (`curadoria._decisoes_do_livro`: `{(contagem_id, ID da linha): decisão}`)."""
@@ -186,8 +228,7 @@ def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = 
         veio = [n for a, n in almoxes.items() if a not in agora and a != c.get("id_almox")]
         if veio:
             alertas.append({"tipo": "mudou", "det": "veio de " + ", ".join(veio)})
-        out.append({"serie": chave[0], "chave_peca": chave[1], "codigo": "" if situacao == "curadoria" else rotulo,
-                    "nome": rotulo if situacao == "curadoria" else _nome(rotulo, por_codigo), "situacao": situacao,
+        out.append({"serie": chave[0], "chave_peca": chave[1], **_identidade(l, situacao, rotulo, por_codigo), "situacao": situacao,
                     "id_almox": c.get("id_almox") or "", "almox": c.get("almox") or "", "usina": c.get("usina") or "",
                     "contagem_id": c.get("contagem_id") or "", "ultima": _data(c.get("contada_em")),
                     "primeira": _data(vs[0][1].get("contada_em")), "n_contagens": len(vs), "alertas": alertas, "_linha": l,
@@ -205,8 +246,37 @@ def unidades(contagens: list[dict], itens: dict | None, decisoes: dict | None = 
         u["alertas"].sort(key=lambda a: list(ROTULO).index(a["tipo"]))
         for a in u["alertas"]:
             a.update(rotulo=ROTULO[a["tipo"]], selo=SELO[a["tipo"]])
-        u["busca"] = _sem_acento(" ".join((u["serie"], u["codigo"], u["nome"], u["almox"], u["usina"])))
+        u["busca"] = _sem_acento(" ".join(filter(None, (u["serie"], u["codigo"], u["nome"], u["tipo"], u["almox"], u["usina"]))))
     out.sort(key=lambda u: (-u["_ordem"], u["serie"]))
+    return out
+
+
+def sem_numero(contagens: list[dict], itens: dict | None) -> list[dict]:
+    """As unidades de plaqueta ilegível ou sem número (ver o cabeçalho), da contagem mais nova para a mais velha, com as chaves de
+    `unidades` e a `serie` vazia. Só a peça contada por unidade (`curadoria.e_unidade`): na fora do catálogo, o "n/a" quer
+    dizer que a peça não tem número. Pura."""
+    itens = {A._id(k): v for k, v in (itens or {}).items() if isinstance(v, dict)}
+    por_codigo = {str(v.get("codigo") or "").upper(): v for v in itens.values() if v.get("codigo")}
+    out, ja = [], set()                      # ja: (almoxarifado, peça) que uma contagem mais nova já contou
+    for c in sorted((c for c in contagens or [] if c.get("estado") != "cancelada"), reverse=True, key=lambda c: (
+            _quando(c.get("contada_em")), _quando(c.get("enviada_em")), str(c.get("contagem_id") or ""))):
+        contou = set()
+        for l in contas._unicas(c.get("linhas")):
+            p = _peca(l, itens)
+            if p is None or A.contado(l.get("Contado")) is None:
+                continue
+            chave = (c.get("id_almox"), p[0])
+            contou.add(chave)
+            if chave in ja or not CU.e_unidade(l) or normalizar(l.get("Número de série")):
+                continue
+            quem, dia = _identidade(l, p[1], p[2], por_codigo), _data(c.get("contada_em"))
+            out.append({"serie": "", "chave_peca": p[0], **quem, "situacao": p[1],
+                        "id_almox": c.get("id_almox") or "", "almox": c.get("almox") or "", "usina": c.get("usina") or "",
+                        "contagem_id": c.get("contagem_id") or "", "ultima": dia, "primeira": dia, "n_contagens": 1,
+                        "alertas": [], "_linha": l,
+                        "busca": _sem_acento(" ".join(filter(None, (CU.SEM_NUMERO, p[2], quem["nome"], quem["tipo"], c.get("almox"),
+                                                                         c.get("usina")))))})
+        ja |= contou
     return out
 
 
@@ -241,10 +311,17 @@ def calcular(cfg) -> dict:
         raise
     _RECUSA.pop("texto", None)
     us = unidades(lidas["contagens"], lidas["itens"], decisoes)
-    return {"unidades": us, "kpis": kpis(us), "app_com_fotos": bool(lidas.get("app_com_fotos"))}
+    sem = sem_numero(lidas["contagens"], lidas["itens"])
+    return {"unidades": us + sem, "kpis": {**kpis(us), "sem_numero": len(sem)}, "app_com_fotos": bool(lidas.get("app_com_fotos"))}
 
 
-FILTROS = ("avariada", "curadoria", "atencao")
+# o filtro Situação, na ordem do painel; os quatro números do alto são atalhos das mesmas escolhas
+FILTROS = {"atencao": "Pede atenção", "sem_numero": "Sem número", "curadoria": "Na curadoria", "avariada": "Avariada", "boa": "Boa"}
+
+
+def linha_do_app(u: dict) -> str:
+    """O "ID da linha" do App da unidade: o "Abrir" leva a ele, e a contagem abre na peça."""
+    return CU._txt((u.get("_linha") or {}).get("ID da linha"))
 
 
 def registrar(bp) -> None:
@@ -270,12 +347,17 @@ def registrar(bp) -> None:
         filtro = filtro if filtro in FILTROS else ""
         linhas = []
         for u in d.get("unidades") or []:
-            marcas = ([u["situacao"]] if u["situacao"] in ("avariada", "curadoria") else []) + (["atencao"] if u["alertas"] else [])
+            marcas = [u["situacao"]] + (["atencao"] if u["alertas"] else []) \
+                + ([] if u["serie"] else ["sem_numero"])
             linhas.append({**{k: v for k, v in u.items() if not k.startswith("_")}, "filtros": "|".join(marcas),
+                           "tipo": u["tipo"] or SEM_TIPO, "linha": linha_do_app(u),
                            "fotos": fotos(cfg, u["_linha"]) if pode else [], "oculta": bool(filtro) and filtro not in marcas})
+        # os tipos das unidades que existem, com o "Sem tipo" no fim; o do endereço entra mesmo sem nenhuma, como a usina
+        tipo = str(request.args.get("tipo") or "").strip()[:FL.MAX]
+        tipos = sorted(({u["tipo"] for u in linhas} | {tipo}) - {""}, key=lambda t: (t == SEM_TIPO, _sem_acento(t)))
         FL.marcar(cfg, linhas)
         f_barra = FL.barra(request.args, linhas)
         for u in linhas:
-            u["oculta"] = u["oculta"] or not FL.passa(u, f_barra)
-        return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or kpis([]),
-                               pode=pode, filtro=filtro, f_barra=f_barra, app_com_fotos=d.get("app_com_fotos", True))
+            u["oculta"] = u["oculta"] or not FL.passa(u, f_barra) or bool(tipo and u["tipo"] != tipo)
+        return render_template("pcm/inventario_series.html", erro=erro, linhas=linhas, k=d.get("kpis") or {**kpis([]), "sem_numero": 0},
+                               pode=pode, filtro=filtro, filtros=FILTROS, f_barra=f_barra, tipo=tipo, tipos=tipos, app_com_fotos=d.get("app_com_fotos", True))

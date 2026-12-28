@@ -8,9 +8,12 @@
    No quiz: todos os supervisores veem; "uma a uma pelo card, tem que ter um botão de aprovar logo após todo o score e
    avisos, deve ser possível também aprovar mais que uma de uma vez!"; três colunas. A coluna de cada OS sai dos fatos
    (nexus/campo/prefiltro.py); o quadro é montado na visita e não muda sozinho na frente da pessoa: a marcação vive na
-   página, e a OS aprovada sai do quadro quando o Fracttal confirma (a conferência). #}
+   página, e a OS aprovada sai do quadro quando o Fracttal confirma (a conferência).
+   22/12/2026 (o esboço que o Levi aprovou: "pode construir"): a Verificação de OS entrou aqui. Quatro abas (Para decidir,
+   Esperando resposta, Painel e Critérios), a nota A/B/C no cartão e, na barra lateral, de onde ela vem e o Devolver, o
+   Aguardar e a IA (`static/campo-aprovacao.js`; o servidor em `aprovacao_verificacao.py`). #}
 {% import "campo/_aprovacao_cartao.html" as apq with context %}
-<div class="campo-nativa">
+<div class="campo-nativa" data-vq-tela>
   <div class="cn-cab">
     <div><p class="gc-eyebrow">{{ torre.nome }}</p><div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
       {% call explica('Entenda esta tela') %}<p><b>A leitura.</b> Fila de verificação do Fracttal, inteira{% if coleta %},
@@ -29,20 +32,26 @@
       duas ou mais respostas obrigatórias vazias ("N/A", "ok", "sim", "positivo", o nome da tarefa). <b>Em dúvida</b>: a
       mesma foto duas vezes na OS, comparada sem o carimbo do App; uma resposta vazia; foto com o GPS fora do Brasil ou a
       mais de 5 km das outras fotos da OS; campo que pede "mínimo N fotos" com menos; tarefa fechada fora do App.
-      <b>Pronta</b>: nenhum desses fatos. A OS fica na pior coluna. A nota do App, a devolução anterior e a foto marcada
-      pelo App aparecem como aviso, sem mudar a coluna. O GPS é comparado com as outras fotos da OS, não com o ponto da
+      <b>Pronta</b>: nenhum desses fatos, e nota A ou B na verificação; com nota C, a OS vai para Em dúvida. A OS fica na
+      pior coluna. A devolução anterior e a foto marcada pelo App aparecem como aviso, sem mudar a coluna. O GPS é comparado com as outras fotos da OS, não com o ponto da
       usina no cadastro: na medição, o ponto do cadastro estava errado em várias usinas.</p>
+      <p><b>A nota.</b> É a da verificação: seis critérios sobre as respostas, os anexos, o relato, a classificação da falha
+      e os tempos da OS no Fracttal (a aba Critérios diz o peso de cada um). O traço no lugar da nota quer dizer que o Nexus
+      ainda não leu a OS; ao abrir, ele lê na hora. A nota do App fica em cada tarefa, na barra lateral.</p>
       <p><b>Ainda conferindo.</b> OS cujas fotos, respostas ou GPS o Nexus ainda não leu: aprova pelo cartão, mas não
       entra no lote.
       <b>Fora do pré-filtro.</b> Religamento (remoto ou no local), OS com as etiquetas PERFORMANCE ou CHAMADOS e OS
       criadas pelo COS: ficam sem as regras e não entram na conta. A ENGENHARIA entra no pré-filtro.</p>
       <p><b>Aprovar.</b> É o Concluir do OS Creator, com a sua conta do Fracttal: não tem volta, a OS sai da verificação.
       Para aprovar várias, marque os cartões (ou Selecionar as mostradas) e use Aprovar as marcadas: o Nexus aprova uma
-      depois da outra e para no primeiro pedido de login. O número da OS abre o card dela. Devolver segue no App.</p>
+      depois da outra e para no primeiro pedido de login.</p>
+      <p><b>Devolver e Aguardar.</b> Na barra lateral da OS. O Devolver guarda a devolução no Nexus e copia a mensagem para
+      você mandar ao técnico; o Aguardar guarda de quem depende, o que falta e a previsão. As duas tiram a OS das colunas e
+      a põem em Esperando resposta. Nada muda no Fracttal: a OS segue em verificação lá. Ela volta sozinha quando muda no
+      Fracttal, e volta no Voltar para decidir. Quem decide: PCM, Supervisão de Campo, Responsável UFV e administrador.</p>
       <p><b>30 de cada vez.</b> Cada coluna mostra as 30 OS que esperam há mais tempo; o Ver mais traz as próximas 30. O
       número da coluna é o total. A busca e os filtros valem para a fila inteira, não só para as OS mostradas.</p>{% endcall %}</div>
-      <p class="cn-pergunta">Toda OS fechada no Fracttal espera aprovação. O que dá para aprovar já, o que pede o seu olho e
-        o que tem prova de problema?</p></div>
+      <p class="cn-pergunta">Quais OS posso aprovar agora e o que falta nas outras</p></div>
   </div>
 
   {# a tela nunca espera o Fracttal: a fila é relida em segundo plano (nexus/campo/aprovacao.py) #}
@@ -62,9 +71,16 @@
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% if mapa_erro %}<div class="cn-erro cn-aviso" role="status"><b>Não consegui ler o cadastro agora ({{ mapa_erro }}).</b> As usinas saem com o nome do Fracttal, sem o responsável.</div>{% endif %}
 
+  <nav class="cn-abas" aria-label="Partes da Aprovação de OS" data-vq-abas>
+    {% for k, nome in abas %}<a href="{{ url(aba=k) }}" data-aba="{{ k }}"{% if k == aba %} aria-current="page"{% endif %}>{{ nome }}{% if k == 'decidir' %} <i data-apq-total>{{ n_os }}</i>{% elif k == 'esperando' %} <i data-vq-esperando>{{ esperando|length }}</i>{% endif %}</a>{% endfor %}
+  </nav>
+
+  <div data-vq-filtros{% if aba == 'criterios' %} hidden{% endif %}>
   {# o responsável vai ao servidor (Levi, 18/10/2026: "quero apenas por responsável da UFV"); cliente e busca filtram na
      página, sem recarregar #}
   <form class="cn-barra-filtros apq-filtros" method="get" data-apq-filtros data-fo>
+    {# a aba de agora acompanha o Aplicar #}
+    <input type="hidden" name="aba" value="{{ aba }}" data-vq-aba{% if aba == 'decidir' %} disabled{% endif %}>
     {# cada rótulo junto do seu campo: quando a linha quebra, o par desce junto #}
     <span class="apq-filtro"><label class="gc-rotulo" for="apq-responsavel">Responsável O&amp;M</label>
     <select class="gc-campo" id="apq-responsavel" name="responsavel" onchange="this.form.submit()">
@@ -102,6 +118,15 @@
     <select class="gc-campo" id="apq-criado" name="criado" multiple>
       {% for c in opcoes_criado %}<option value="{{ c }}"{% if sem_acento(c) in criados_marcados %} selected{% endif %}>{{ c }}</option>{% endfor %}
     </select></span>
+    {# a nota da verificação e o Gestor de contrato vieram da Verificação de OS (22/12/2026) #}
+    <span class="apq-filtro"><label class="gc-rotulo" for="apq-nota">Nota</label>
+    <select class="gc-campo" id="apq-nota" name="nota">
+      <option value="">Todas</option>{% for c in ('A', 'B', 'C') %}<option value="{{ c }}"{% if c == nota %} selected{% endif %}>{{ c }}</option>{% endfor %}
+    </select></span>
+    <span class="apq-filtro"><label class="gc-rotulo" for="apq-gestor">Gestor de contrato</label>
+    <select class="gc-campo" id="apq-gestor" name="gestor">
+      <option value="">Todos</option>{% for g in gestores %}<option value="{{ g }}"{% if g == gestor %} selected{% endif %}>{{ g }}</option>{% endfor %}
+    </select></span>
     <span class="apq-filtro"><label class="gc-rotulo" for="apq-busca">Buscar</label>
     <input class="gc-campo apq-busca" id="apq-busca" type="search" name="q" value="{{ busca }}" data-apq-busca placeholder="OS, UFV, técnico ou tarefa" autocomplete="off"></span>
     <a class="cn-link cn-barra-fonte" href="{{ url(csv='1') }}" data-apq-csv>Exportar CSV</a>
@@ -110,7 +135,9 @@
      estilo e funcionalidade"; era o cartão suspenso de 10/11, o campo-filtros.js): o static/filtros-os.js monta a barra
      com a busca, o painel com as listas digitáveis, o Aplicar e as etiquetas com as <select> deste formulário #}
   <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  </div>
 
+  <div data-vq-parte="decidir"{% if aba != 'decidir' %} hidden{% endif %}>
   <div class="apq-lote" role="region" aria-label="Aprovar várias OS de uma vez">
     <p class="apq-lote-total"><b class="gc-num">{{ n_os }}</b> OS esperando aprovação{% if usina_id %} na {{ usina_nome }}{% elif responsavel %} nas usinas de {{ responsavel }}{% endif %}{% if tecnico %} executadas por {{ tecnico }}{% endif %}{% if not (usina_id or responsavel or tecnico) %}, a fila inteira{% endif %}</p>
     <button type="button" class="gc-btn gc-btn--primario" data-apq-lote disabled><span>Aprovar as marcadas (<span data-apq-lote-n>0</span>)</span></button>
@@ -145,6 +172,20 @@
     <p class="mudo">Religamento, as etiquetas PERFORMANCE e CHAMADOS e as criadas pelo COS ficam sem as regras e não entram na conta das OS esperando; aprovam pelo cartão.</p>
     {{ cartoes('fora') }}
   </details>
+  </div>
+
+  <div data-vq-parte="esperando"{% if aba != 'esperando' %} hidden{% endif %}>{% include "campo/_aprovacao_esperando.html" %}</div>
+  <div data-vq-parte="painel"{% if aba != 'painel' %} hidden{% endif %}>{% include "campo/_aprovacao_painel.html" %}</div>
+  <div class="vq-regras" data-vq-parte="criterios"{% if aba != 'criterios' %} hidden{% endif %}>
+    <h2>Em que coluna a OS cai</h2>
+    <p><b>Não OK:</b> um fato grave, como tarefa executada em segundos ou resposta obrigatória vazia. A nota não muda isso.</p>
+    <p><b>Em dúvida:</b> um fato que pede o seu olho, como foto repetida, ou a nota C.</p>
+    <p><b>Pronta:</b> nenhum fato contra e nota A ou B.</p>
+    <h2>A nota</h2>
+    <p>A de {{ a_de }} para cima, B de {{ b_de }} a {{ a_de - 1 }}, C abaixo de {{ b_de }}. O critério que não se aplica sai da conta.</p>
+    <div class="cn-tab vq-tab"><table><thead><tr><th>Critério</th><th class="n">Peso</th></tr></thead>
+      <tbody>{% for _k, nome, peso in criterios %}<tr><td>{{ nome }}</td><td class="n">{{ peso }}</td></tr>{% endfor %}</tbody></table></div>
+  </div>
 </div>
 {# a barra lateral da OS (a das Rondas: 1/3 da tela, à direita); o detalhe vem da rota no clique #}
 {# a foto inteira por cima da tela (17/11/2026, conferido em produção: o S3 do Fracttal manda a foto como
@@ -156,7 +197,10 @@
 <aside class="rd-gaveta apq-gaveta" id="apq-gaveta" role="dialog" aria-modal="false" aria-labelledby="apq-g-titulo" hidden>
   <button type="button" class="rd-fechar rd-gaveta-fechar" data-apq-g-fechar aria-label="Fechar o detalhe da OS" title="Fechar (Esc)">&times;</button>
   <div class="rd-gaveta-corpo"></div>
+  <div data-vq-pe-lugar></div>
 </aside>
+<p class="vq-recado" role="status" data-vq-recado hidden></p>
+<script type="application/json" id="vq-destinos">{{ destinos|list|tojson }}</script>
 {% include "oscreator/card_os_abrir.html" %}
 <script>
   // O Aprovar é o Concluir do OS Creator (o mesmo do Painel do responsável), com a conta do Fracttal de quem clica; depois,
@@ -186,7 +230,7 @@
     var STATUS_NEXUS_FORA = {0: 1, 502: 1, 503: 1, 504: 1, 520: 1, 521: 1, 522: 1, 523: 1, 524: 1};
     var lote = document.querySelector('[data-apq-lote]'), loteN = document.querySelector('[data-apq-lote-n]');
     var loteMsg = document.querySelector('[data-apq-lote-msg]');
-    var busca = document.querySelector('[data-apq-busca]'), nOs = document.querySelector('.apq-lote-total .gc-num');
+    var busca = document.querySelector('[data-apq-busca]'), nOs = document.querySelectorAll('.apq-lote-total .gc-num, [data-apq-total]');
     var quadroEl = document.querySelector('[data-apq-rota]'), ROTA = quadroEl.getAttribute('data-apq-rota');
     var POR_VEZ = parseInt(quadroEl.getAttribute('data-apq-por-vez'), 10) || 30;
     // a espera do lote antes de conferir a OS e retomar; 60 s, o tempo de o Nexus voltar (a bancada encurta por aqui)
@@ -226,6 +270,7 @@
     // tom: 'ok', 'alerta' ou 'critico'
     function msg(c, txt, tom, html) {
       var m = c.querySelector('[data-apq-msg]');
+      if (!m) { return; }
       m.hidden = !txt;
       m.className = 'apq-msg cn-t-' + (tom || 'ok');
       if (html) { m.innerHTML = txt; } else { m.textContent = txt; }      // o texto do servidor nunca vira HTML
@@ -246,11 +291,13 @@
     // também perdeu essa OS)
     function menosUm(el) { if (el) { el.textContent = Math.max(0, (parseInt(el.textContent, 10) || 0) - 1); } }
     function tirar(c) {
+      // a linha da aba Esperando resposta (22/12/2026) não está em coluna nenhuma: desce só o número da aba dela
+      if (c.hasAttribute('data-vq-espera')) { c.remove(); menosUm(document.querySelector('[data-vq-esperando]')); return; }
       var sec = c.closest('[data-apq-secao]'), k = sec ? sec.getAttribute('data-apq-secao') : '';
       var caixa = c.closest('.apq-coluna, .apq-extra');
       c.remove();
       menosUm(caixa && caixa.querySelector('[data-apq-n]'));
-      if (k && k !== 'fora') { menosUm(nOs); }
+      if (k && k !== 'fora') { nOs.forEach(menosUm); }
       var b = k && document.querySelector('[data-apq-mais][data-secao="' + k + '"]');
       if (b) { b.setAttribute('data-de', Math.max(0, (parseInt(b.getAttribute('data-de'), 10) || 0) - 1)); }
       contar();
@@ -295,12 +342,19 @@
       });
     }
     // a busca responde enquanto se digita (como antes), agora pela rota: as cinco seções voltam do servidor
+    // o que vem junto dos cartões desde 22/12/2026: os números e as abas Esperando resposta e Painel, no mesmo recorte
+    function porAbas(j) {
+      nOs.forEach(function (n) { n.textContent = j.n_os; });
+      document.querySelector('[data-vq-esperando]').textContent = j.n_esperando;
+      document.querySelector('[data-vq-parte="esperando"]').innerHTML = j.esperando;
+      document.querySelector('[data-vq-parte="painel"]').innerHTML = j.painel;
+    }
     var buscaPedido = 0;
     function rebuscar() {
       var p = parametros(), meu = ++buscaPedido;
       try { history.replaceState(null, '', '?' + p.toString()); } catch (e) { /* o endereço fica como estava */ }
       if (csvLink) { var pc = new URLSearchParams(p); pc.set('csv', '1'); csvLink.href = '?' + pc.toString(); }
-      pedirCartoes(p).then(function (j) {
+      return pedirCartoes(p).then(function (j) {
         if (meu !== buscaPedido) { return; }               // chegou a resposta de uma busca já trocada
         Object.keys(j.secoes).forEach(function (k) {
           var s = j.secoes[k], sec = document.querySelector('[data-apq-secao="' + k + '"]');
@@ -314,7 +368,7 @@
           var b = document.querySelector('[data-apq-mais][data-secao="' + k + '"]');
           if (b) { verMais(b, s.proximo, s.resta); }
         });
-        if (nOs) { nOs.textContent = j.n_os; }
+        porAbas(j);
         loteMsg.textContent = '';
         contar();
       }).catch(function (e) {
@@ -326,7 +380,7 @@
     // 'nexus_fora' (502/503/504 sem JSON ou 503 "ocupado": o Nexus não respondeu; o lote confere a OS e retoma)
     function aprovar(c) {
       var wo = c.getAttribute('data-wo'), folio = c.getAttribute('data-folio');
-      var b = c.querySelector('[data-apq-aprovar]');
+      var b = c.querySelector('[data-apq-aprovar]') || {};      // a linha da Esperando resposta não tem o botão
       if (!wo) { msg(c, 'Sem o número interno da OS ' + folio + ': abra o card e conclua por lá.', 'critico'); return Promise.resolve('erro'); }
       b.disabled = true; b.textContent = 'Aprovando…';
       return pedir(nexusRota('/os/api/os/') + wo + '/concluir', {folio: folio}).then(function (r) {
@@ -367,9 +421,17 @@
     // a barra lateral (05/11/2026: "clica no número da OS ou no próprio card da OS e abre uma barra lateral detalhando
     // qual é a pendência, em que tarefa é"): o detalhe vem da rota, só memória; o cartão aberto fica marcado
     var gaveta = document.getElementById('apq-gaveta'), gCorpo = gaveta.querySelector('.rd-gaveta-corpo');
+    var gPe = gaveta.querySelector('[data-vq-pe-lugar]');
     var gAtivo = null, gPedido = 0;
+    // o texto mudado no Devolver ou no Aguardar (22/12/2026) não some no clique de outro cartão sem perguntar
+    function podeTrocar() {
+      var f = gPe.querySelector('form:not([hidden])');
+      var mexeu = f && Array.prototype.some.call(f.elements, function (e) { return e.name && e.value !== e.defaultValue; });
+      return !mexeu || window.confirm('Descartar o que você escreveu nesta OS?');
+    }
     function abrirGaveta(c) {
-      if (!c.getAttribute('data-apq-detalhe')) { return; }
+      if (!c.getAttribute('data-apq-detalhe') || !podeTrocar()) { return; }
+      gPe.innerHTML = '';
       if (gAtivo) { gAtivo.classList.remove('apq-cartao--ativo'); }
       gAtivo = c; c.classList.add('apq-cartao--ativo');
       gaveta.hidden = false;
@@ -381,6 +443,9 @@
       }).then(function (html) {
         if (meu !== gPedido) { return; }                 // outro cartão foi clicado no meio
         gCorpo.innerHTML = html; gCorpo.scrollTop = 0;
+        var pe = gCorpo.querySelector('[data-vq-pe]');       // o pé fixo fica fora da rolagem
+        if (pe) { gPe.appendChild(pe); }
+        gaveta.dispatchEvent(new CustomEvent('apq:aberta', {detail: {cartao: c, folio: c.getAttribute('data-folio')}}));
         if (window.NexusOsCard && NexusOsCard.prepararAoParar) {
           gCorpo.querySelectorAll('[data-apq-card]').forEach(function (b) { NexusOsCard.prepararAoParar(b, b.getAttribute('data-apq-card')); });
         }
@@ -393,8 +458,9 @@
         gCorpo.appendChild(p);
       });
     }
-    function fecharGaveta() {
-      gaveta.hidden = true;
+    function fecharGaveta(semPerguntar) {
+      if (semPerguntar !== true && !podeTrocar()) { return; }
+      gaveta.hidden = true; gPe.innerHTML = ''; gPedido++;
       if (gAtivo) { gAtivo.classList.remove('apq-cartao--ativo'); gAtivo.focus(); gAtivo = null; }
     }
     document.addEventListener('click', function (ev) {
@@ -439,19 +505,20 @@
       // o Aprovar da barra é o do cartão: a mesma confirmação, o mesmo pedido e a mesma conferência
       var de = ev.target.closest('[data-apq-aprovar-de]');
       if (de) {
-        var alvo = document.querySelector('.apq-cartao[data-wo="' + de.getAttribute('data-apq-aprovar-de') + '"]');
+        var alvo = document.querySelector('.apq-cartao[data-wo="' + de.getAttribute('data-apq-aprovar-de') + '"]') ||
+          document.querySelector('[data-vq-espera][data-wo="' + de.getAttribute('data-apq-aprovar-de') + '"]');
         if (!alvo || andando || de.disabled) { return; }
         if (!window.confirm('Aprovar a OS ' + alvo.getAttribute('data-folio') + ' no Fracttal? Não tem volta: ela sai da verificação.')) { return; }
         de.disabled = true;
         aprovar(alvo).then(function () {
-          var m = alvo.querySelector('[data-apq-msg]'), g = gCorpo.querySelector('[data-apq-g-msg]');
+          var m = alvo.querySelector('[data-apq-msg]'), g = gPe.querySelector('[data-vq-msg]');
           if (g && m) { g.hidden = m.hidden; g.className = m.className; g.innerHTML = m.innerHTML; }
           de.disabled = alvo.getAttribute('data-estado') === 'aprovada';
         });
         return;
       }
       var b = ev.target.closest('[data-apq-aprovar]');
-      var c = ev.target.closest('.apq-cartao');
+      var c = ev.target.closest('.apq-cartao, [data-vq-espera]');
       if (!c) { return; }
       if (b) {
         if (andando || b.disabled) { return; }
@@ -463,9 +530,10 @@
       if (ev.target.closest('[data-apq-ver]') || !ev.target.closest('input, label, button, a')) { abrirGaveta(c); }
     });
     document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && ev.defaultPrevented) { return; }   // fechou a lista de setores do Aguardar, não a barra
       if (ev.key === 'Escape' && fotoGrande.open) { return; }       // o Esc fecha a foto (o <dialog>), não a barra
       if (ev.key === 'Escape' && !gaveta.hidden) { fecharGaveta(); return; }
-      if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('.apq-cartao')) { ev.preventDefault(); abrirGaveta(ev.target); }
+      if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('.apq-cartao, [data-vq-espera]')) { ev.preventDefault(); abrirGaveta(ev.target); }
     });
     document.addEventListener('change', function (ev) {
       var t = ev.target;
@@ -562,6 +630,10 @@
       }
       proxima();
     });
+    // o que o campo-aprovacao.js usa daqui: a barra lateral, o quadro e o jeito de pedir
+    window.ApqTela = {gaveta: gaveta, corpo: gCorpo, pe: gPe, abrir: abrirGaveta, fechar: fecharGaveta, tirar: tirar,
+                      pedir: pedir, rebuscar: rebuscar, sessao: SESSAO, porAbas: porAbas,
+                      abas: function () { var p = parametros(); p.set('secao', 'abas'); return pedirCartoes(p).then(porAbas); }};
     var espera = null;
     if (busca) { busca.addEventListener('input', function () { clearTimeout(espera); espera = setTimeout(rebuscar, 300); }); }
     // o Enter na busca não recarrega a página (a busca responde sozinha; o Aplicar dos Filtros leva a busca junto)
@@ -570,4 +642,7 @@
     });
   })();
 </script>
+<script src="{{ url_for('static', filename='lista-sugestoes.js') }}"></script>
+<script src="{{ url_for('static', filename='campo-verificacao-os-regras.js') }}"></script>
+<script src="{{ url_for('static', filename='campo-aprovacao.js') }}"></script>
 {% endblock %}
