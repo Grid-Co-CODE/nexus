@@ -58,7 +58,7 @@ def test_a_regua_e_a_do_nexus():
 def test_o_contrato_com_a_tela():
     m = MU.montar([_c(1, 8), _c(2, 2)], "campo", hoje=date(2026, 12, 28))
     assert set(m) == {"por", "ver", "faixa", "papel", "recorte", "cobradas", "total", "faixas", "colunas", "lista",
-                      "clientes", "prioridade", "matriz", "sem_30", "sujidade", "vegetacao"}
+                      "em_dia", "atrasadas", "clientes", "prioridade", "matriz", "sem_30", "sujidade", "vegetacao"}
     assert (m["por"], m["ver"], m["faixa"], m["papel"], m["cobradas"], m["total"]) == (
         "campo", "painel", "", "Supervisor de campo", 2, 1)
     assert m["faixas"] == {"nunca": 0, "30": 0, "14": 0, "7": 1}

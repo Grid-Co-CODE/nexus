@@ -10,26 +10,32 @@
    da rota, e o `lista` (o filtro do painel) e o `dmy` (a data por extenso) são os de lá. Estilo: .rm-* no campo.css.
    Script: campo-rondas.js. #}
 {% from 'hseq/_legenda.html' import termo %}
-{% from '_kpis.html' import faixa, kpi %}
-{% set ordem = ('nunca', '30', '14', '7') %}
+{% from '_kpis.html' import kpi %}
+{# a ordem em toda a tela é a crescente (Levi, 28/12/2026: "bota nessa ordem crescente, porque fica melhor para o ser humano") #}
+{% set ordem = ('7', '14', '30', 'nunca') %}
+{% set faixas = (('dia', 'Em dia'), ('nunca', 'Nunca tiveram ronda'), ('atr', 'Atrasadas'), ('7', '7 a 13 dias'), ('14', '14 a 29 dias'), ('30', '30 dias ou mais')) %}
 {# A cor de cada faixa: a MESMA da tabela "Usinas sem ronda" desta tela (vermelho de 14 dias em diante, amarelo de 7 a 13),
    para a mesma usina não ter duas cores na mesma tela. Mudou a régua, mude aqui, nos números, em .rm-f-* e lá #}
 {% set cor = {'nunca': 'rd-r', '30': 'rd-r', '14': 'rd-r', '7': 'rd-a'} %}
 {% set tom = {'nunca': 'critico', '30': 'critico', '14': 'critico', '7': 'alerta'} %}
+{% set tem_barra = mural.faixa in ('', 'atr') %}
 {% set curta = {'nunca': 'Nunca', '30': '30 dias ou mais', '14': '14 a 29', '7': '7 a 13'} %}
-{% set frase = {'nunca': 'nunca tiveram ronda', '30': 'há 30 dias ou mais', '14': 'de 14 a 29 dias', '7': 'de 7 a 13 dias'} %}
+{% set frase = {'nunca': 'nunca tiveram ronda', '30': 'há 30 dias ou mais', '14': 'de 14 a 29 dias', '7': 'de 7 a 13 dias',
+                'atr': 'com a ronda atrasada, de 7 dias ou mais', 'dia': 'em dia, com menos de 7 dias'} %}
 
 {# o técnico é o da ficha da usina; sem ele, os da equipe, ditos como tais (Levi: "técnico responsável") #}
 {% macro tecnico_de(l) %}{{ 'Equipe: ' if l.tecnico_da_equipe }}{{ l.tecnico or 'Sem técnico' }}{% endmacro %}
 {# onde a busca procura: os mesmos campos da planilha (mural_rondas.CAMPOS_DA_BUSCA); mudou um, mude o outro #}
 {% macro alvo_de(l) %}{{ [l.usina, l.cliente, l.cidade, l.uf, l.equipe, l.tecnico, l.campo, l.contrato]|select|join(' ') }}{% endmacro %}
-{% macro dias_de(l) %}{{ 'nunca' if l.faixa == 'nunca' else ('sem data' if l.dias >= 999 else l.dias ~ ' dias') }}{% endmacro %}
+{% macro dias_de(l) %}{{ 'nunca' if l.faixa == 'nunca' else ('sem data' if l.dias >= 999 else 'hoje' if l.dias == 0 else l.dias ~ (' dia' if l.dias == 1 else ' dias')) }}{% endmacro %}
 {% macro ultima_ronda(l) %}{{ 'Última ronda em ' ~ dmy(l.ultima) if l.ultima else ('Nenhuma ronda em todo o registro' if l.faixa == 'nunca' else 'Há ronda no registro, sem a data') }}{% endmacro %}
 {% macro ultima_os(o) %}{% if o %}Última OS na usina: OS {{ o.os or '—' }}, {{ dmy(o.data) }}{% if o.tipo %}, {{ o.tipo }}{% endif %}{% if o.tecnico %}, {{ o.tecnico }}{% endif %}{% else %}Nenhuma OS fechada pelo App nos últimos 90 dias{% endif %}{% endmacro %}
 
 {% macro termos() %}
         {{ termo('O Mural') }}<dd>As usinas com ronda cobrada que estão sem ronda há 7 dias ou mais. Os clientes ao lado dos Filtros
           mostram quantas estão pendentes em cada um; clicar filtra, e clicar de novo tira.</dd>
+        {{ termo('KPIs') }}<dd>Em dia, nunca tiveram ronda e atrasadas somam todas as usinas do filtro. Em dia é a ronda feita há menos
+          de 7 dias. As atrasadas se abrem em 7 a 13, 14 a 29 e 30 dias ou mais. Clicar num número mostra só as usinas dele.</dd>
         {{ termo('Supervisor de campo') }}<dd>O Responsável O&amp;M da ficha da usina, no Registro mestre.</dd>
         {{ termo('Supervisor de contrato') }}<dd>O Gestor de contrato da ficha da usina, no Registro mestre.</dd>
         {% if mural.ver == 'painel' %}
@@ -45,8 +51,8 @@
         {% else %}
         {{ termo('18 de 22') }}<dd>18 usinas sem ronda, das 22 com ronda cobrada na carteira da pessoa. Com um filtro, só as que passam
           nele. Com uma busca, as encontradas sobre as sem ronda da coluna.</dd>
-        {{ termo('A barra da coluna') }}<dd>Quanto das usinas sem ronda está em cada faixa: em vermelho, as que nunca tiveram, as de 30 dias
-          ou mais e as de 14 a 29; em amarelo, as de 7 a 13.</dd>
+        {{ termo('A barra da coluna') }}<dd>Quanto das usinas sem ronda está em cada faixa: em amarelo, as de 7 a 13 dias; em vermelho, as de
+          14 a 29, as de 30 ou mais e as que nunca tiveram.</dd>
         {{ termo('Técnico') }}<dd>O técnico da ficha da usina. Sem ele, os técnicos da equipe, com "Equipe:" na frente.</dd>
         {{ termo('OS 22/12') }}<dd>O dia da última OS, de qualquer tipo, fechada pelo App na usina nos últimos 90 dias.</dd>
         {{ termo('Copiar cobrança') }}<dd>Copia uma mensagem com as usinas à vista na coluna, para colar onde quiser. Com um filtro ou uma
@@ -56,23 +62,30 @@
           do Mural.</dd>
 {% endmacro %}
 
-{# cada número filtra a faixa, e o clique de novo tira. Sem dado por falha de leitura, "–": zero ali seria boa notícia falsa #}
+{# Em dia, nunca tiveram e atrasadas somam as usinas do filtro, e as três faixas somam as atrasadas (Levi, 28/12/2026: "Contador do que
+   está com rondas em dia [...] quantos nunca tiveram ronda e atrasados [...] os números têm que bater"). Cada número filtra, e o
+   clique de novo tira. Sem dado por falha de leitura, "–": zero ali seria boa notícia falsa #}
 {% macro numeros() %}
   {% set sem_dado = leitura.erro and not mural.cobradas %}
-  {% macro parte(n) %}{% if mural.total and not sem_dado %}{{ (100 * n / mural.total)|round|int }}% do total{% endif %}{% endmacro %}
-  {% call faixa('Usinas sem ronda, por tempo') %}
-    {{ kpi('Sem ronda', none if sem_dado else mural.total, '' if sem_dado else 'de ' ~ mural.cobradas ~ (' usina' if mural.cobradas == 1 else ' usinas'), href=url(faixa=None), ativo=not mural.faixa, dica='Sem ronda há 7 dias ou mais. Ver todas') }}
-    {% for f, rotulo, dica in (('nunca', 'Nunca tiveram', 'Nenhuma ronda em todo o registro. Ver só estas'), ('30', '30 dias ou mais', 'Ver só as sem ronda há 30 dias ou mais'), ('14', '14 a 29 dias', 'Ver só as sem ronda de 14 a 29 dias'), ('7', '7 a 13 dias', 'Ver só as sem ronda de 7 a 13 dias')) %}
-    {{ kpi(rotulo, none if sem_dado else mural.faixas[f], parte(mural.faixas[f]), tom=tom[f], href=url(faixa=None if mural.faixa == f else f), ativo=mural.faixa == f, dica=dica) }}
-    {% endfor %}
-  {% endcall %}
+  {% set pior = 'critico' if mural.faixas['14'] or mural.faixas['30'] else 'alerta' %}
+  {% macro numero(f, n, rotulo, dica, nota='') %}{{ kpi(rotulo, none if sem_dado else n, '' if sem_dado else nota, tom=pior if f == 'atr' else tom.get(f, ''), href=url(faixa=None if mural.faixa == f else f), ativo=mural.faixa == f, dica=dica) }}{% endmacro %}
+  <nav class="kb-kpis rm-kpis" aria-label="Situação das rondas">
+    {{ numero('dia', mural.em_dia, 'Em dia', 'Com ronda há menos de 7 dias. Ver só estas', 'de ' ~ mural.cobradas ~ (' usina' if mural.cobradas == 1 else ' usinas')) }}
+    {{ numero('nunca', mural.faixas['nunca'], 'Nunca tiveram ronda', 'Nenhuma ronda em todo o registro. Ver só estas') }}
+    {{ numero('atr', mural.atrasadas, 'Atrasadas', 'Última ronda há 7 dias ou mais: a soma das três faixas ao lado. Ver todas elas') }}
+    <div class="rm-kpis-faixas" role="group" aria-label="As atrasadas, por tempo">
+    {{ numero('7', mural.faixas['7'], '7 a 13 dias', 'Ver só as atrasadas de 7 a 13 dias') }}
+    {{ numero('14', mural.faixas['14'], '14 a 29 dias', 'Ver só as atrasadas de 14 a 29 dias') }}
+    {{ numero('30', mural.faixas['30'], '30 dias ou mais', 'Ver só as atrasadas há 30 dias ou mais') }}
+    </div>
+  </nav>
 {% endmacro %}
 
 {# os filtros do Mural: saem os que são só da ronda feita, e os dois supervisores usam aqui o nome que o quadro usa. A faixa
    vai no painel, e não escondida, para ganhar a etiqueta com × (DESIGN.md: "uma etiqueta por filtro aplicado") #}
 {% macro filtros(lista) %}
       <input type="hidden" name="por" value="{{ mural.por }}"><input type="hidden" name="ver" value="{{ mural.ver }}">
-      {{ lista('faixa', 'Sem ronda há', 'Todas as faixas', [('nunca', 'Nunca tiveram ronda'), ('30', '30 dias ou mais'), ('14', '14 a 29 dias'), ('7', '7 a 13 dias')], mural.faixa) }}
+      {{ lista('faixa', 'Situação da ronda', 'Todas', faixas, mural.faixa) }}
       {{ lista('usina', 'Usina', 'Todas', opcoes_usina, usina) }}
       {# o cliente escolhido já está aceso ao lado dos Filtros: a etiqueta embaixo só o repetiria #}
       {{ lista('cliente', 'Cliente', 'Todos', pares(clientes), cliente, etiqueta=False) }}
@@ -112,7 +125,7 @@
             {% elif c.cobranca %}<button type="button" class="rm-copiar" data-rm-copiar="{{ c.cobranca }}" data-nome="{{ nome }}" aria-label="Copiar cobrança de {{ nome }}" title="Copia a mensagem com as usinas à vista nesta coluna, para colar onde quiser. Nada é enviado."><i class="ph ph-copy" aria-hidden="true"></i><span>Copiar cobrança</span></button>{% endif %}
           </div>
           {# com uma faixa escolhida a barra seria de uma cor só #}
-          {% if not mural.faixa %}{% set partes = [] %}{% for f in ordem if c.faixas[f] %}{% set _ = partes.append(c.faixas[f] ~ ' ' ~ frase[f]) %}{% endfor %}<div class="rm-faixas" role="img" aria-label="{{ partes|join(', ') }}" title="{{ partes|join(' · ') }}">{% for f in ordem if c.faixas[f] %}<i class="rm-f-{{ f }}" style="--q:{{ c.faixas[f] }}"></i>{% endfor %}</div>
+          {% if tem_barra %}{% set partes = [] %}{% for f in ordem if c.faixas[f] %}{% set _ = partes.append(c.faixas[f] ~ ' ' ~ frase[f]) %}{% endfor %}<div class="rm-faixas" role="img" aria-label="{{ partes|join(', ') }}" title="{{ partes|join(' · ') }}">{% for f in ordem if c.faixas[f] %}<i class="rm-f-{{ f }}" style="--q:{{ c.faixas[f] }}"></i>{% endfor %}</div>
           {# no toque não há dica: a conta das faixas vai escrita (só no celular, .rm-partes) #}
           <p class="rm-partes" aria-hidden="true">{% for f in ordem if c.faixas[f] %}<span>{{ curta[f] }} <b>{{ c.faixas[f] }}</b></span>{% endfor %}</p>{% endif %}
         </header>
@@ -120,7 +133,7 @@
         {% for l in c.usinas %}{% set outro = l.contrato if por_campo else l.campo %}{% if (l.sem_contrato if por_campo else l.sem_campo) %}{% set outro = 'Sem supervisor' %}{% endif %}{% set quem = tecnico_de(l) %}
           <li data-busca="{{ alvo_de(l) }}"><a class="rm-cartao" href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}">
             <span class="rm-usina" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}">{{ l.usina }}</span>
-            <span class="rm-dias {{ cor[l.faixa] }}" title="{{ ultima_ronda(l) }}"><span class="sr-only">sem ronda: </span>{{ dias_de(l) }}</span>
+            <span class="rm-dias {{ cor.get(l.faixa, '') }}" title="{{ ultima_ronda(l) }}"><span class="sr-only">sem ronda: </span>{{ dias_de(l) }}</span>
             <span class="rm-corta">{{ l.cliente or 'Sem cliente' }}{% if l.uf %} · {{ l.uf }}{% endif %}</span>
             <span class="rm-os" title="{{ ultima_os(l.ultima_os) }}">{{ 'OS ' ~ dia_curto(l.ultima_os.data) if l.ultima_os else 'sem OS' }}</span>
             <span class="rm-quem"><span>Técnico</span><b class="rm-corta" title="{{ quem }}">{{ quem }}</b><span>{{ 'Contrato' if por_campo else 'Campo' }}</span><b class="rm-corta" title="{{ outro }}">{{ outro }}</b></span></a></li>
@@ -131,7 +144,7 @@
 
 {% macro quadro() %}
   <div class="rm-caixa">
-    <h2 class="sr-only">Usinas sem ronda por {{ mural.papel|lower }}</h2>
+    <h2 class="sr-only">{{ 'Usinas em dia' if mural.faixa == 'dia' else 'Usinas sem ronda' }} por {{ mural.papel|lower }}</h2>
     <div class="rm-quadro" style="--n:{{ mural.colunas|length }}">
     {% for c in mural.colunas %}{{ coluna(c, 'rm-c' ~ loop.index) }}{% endfor %}
     </div>
@@ -160,7 +173,7 @@
           <tr data-busca="{{ alvo_de(l) }}"><td class="rd-us c1"><a href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}. Técnico: {{ tecnico_de(l) }}">{{ l.usina }}</a></td>
             <td class="rd-s c3" title="{{ l.cliente }}">{{ l.cliente or '—' }}</td>
             <td data-rot="Supervisor de campo" title="{{ campo }}">{{ campo or '—' }}</td>
-            <td class="c2" data-ordem="{{ l.dias }}" title="{{ ultima_ronda(l) }}"><span class="rm-atraso {{ cor.get(l.faixa, '') }}"><i style="--q:{{ [l.dias, 30]|min }}"></i><span>{{ dias_de(l) if l.faixa else ('hoje' if l.dias == 0 else l.dias ~ (' dia' if l.dias == 1 else ' dias')) }}</span></span></td>
+            <td class="c2" data-ordem="{{ l.dias }}" title="{{ ultima_ronda(l) }}"><span class="rm-atraso {{ cor.get(l.faixa, '') }}"><i style="--q:{{ [l.dias, 30]|min }}"></i><span>{{ dias_de(l) }}</span></span></td>
             <td data-rot="Sujidade" data-ordem="{{ l.sujidade or '' }}">{{ nivel(l.sujidade, l) }}</td>
             <td data-rot="Vegetação" data-ordem="{{ l.vegetacao or '' }}">{{ nivel(l.vegetacao, l) }}</td>
             <td class="rm-indice c4" data-ordem="{{ l.indice }}">{{ l.indice }}</td></tr>
@@ -207,8 +220,8 @@
 {% macro miolo() %}
   {% if mural.ver == 'painel' and mural.prioridade %}{{ painel() }}
   {% elif mural.lista %}{{ quadro() }}
-  {% elif mural.total %}
-  <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina nesta faixa</b><a class="cn-link" href="{{ url(faixa=None) }}" data-troca>Ver todas as faixas</a></p></div>
+  {% elif mural.faixa and mural.cobradas %}
+  <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina nesta situação</b><a class="cn-link" href="{{ url(faixa=None) }}" data-troca>Ver todas</a></p></div>
   {% elif leitura.erro %}
   {% elif mural.cobradas %}{% set filtrado = usina or cliente or equipe or responsavel or gestor or regiao or regiao_campo or mural.sujidade or mural.vegetacao %}
   <div class="rd-lista"><p class="rd-vazio rm-bom"><i class="ph ph-check-circle" aria-hidden="true"></i><b>Nenhuma usina sem ronda há 7 dias ou mais</b><span>{% if mural.cobradas == 1 %}A usina {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} está em dia.{% else %}As {{ mural.cobradas }} usinas {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} estão em dia.{% endif %}</span></p></div>

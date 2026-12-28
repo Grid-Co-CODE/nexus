@@ -21,6 +21,10 @@ from . import visao
 
 # a faixa e o piso dela em dias, da pior para a melhor (999 = nunca teve ronda); abaixo da última, a usina está em dia
 FAIXAS = (("nunca", 999), ("30", 30), ("14", 14), ("7", visao.DIAS_SEM_RONDA_ALERTA))
+# o que o filtro `faixa` aceita: cada número dos KPIs. As atrasadas ("atr") são as três faixas de quem já teve ronda; com as em
+# dia ("dia") e as que nunca tiveram, somam todas as cobradas (Levi, 28/12/2026: "os números têm que bater")
+ATRASADAS = ("7", "14", "30")
+RECORTES = ("dia", "nunca", "atr", *ATRASADAS)
 # o agrupamento: (o rótulo, a chave da pessoa na linha da cobertura, como a cobertura escreve a usina sem ela)
 PAPEIS = {"campo": ("Supervisor de campo", "responsavel", visao.SEM_RESPONSAVEL),
           "contrato": ("Supervisor de contrato", "gestor", visao.SEM_GESTOR)}
@@ -34,6 +38,7 @@ NIVEIS = (1, 2, 3, 4, 5)
 CAMPOS_DA_BUSCA = ("usina", "cliente", "cidade", "uf", "equipe", "tecnico", "campo", "contrato")
 # o título da lista na mensagem de cobrança, com as palavras dos números da tela
 _O_QUE = {"": f"sem ronda há {visao.DIAS_SEM_RONDA_ALERTA} dias ou mais", "nunca": "que nunca tiveram ronda",
+          "atr": f"com a ronda atrasada, de {visao.DIAS_SEM_RONDA_ALERTA} dias ou mais",
           "30": "sem ronda há 30 dias ou mais", "14": "sem ronda de 14 a 29 dias", "7": "sem ronda de 7 a 13 dias"}
 
 
@@ -91,8 +96,9 @@ def cobranca(coluna, por="campo", faixa="", hoje: date | None = None, recorte=()
     """A mensagem pronta para colar na conversa com a pessoa da coluna, com as usinas que a coluna mostra. Só texto: o Nexus
     não envia nada, e telefone e e-mail não entram. A coluna sem dono não tem a quem cobrar: vazio. Com filtro, a mensagem
     diz qual (`recorte`): "2 (de 2 com ronda cobrada)" de um cliente só, sem isso, leria como tudo o que a pessoa deve.
+    Das em dia não há o que cobrar: vazio também.
     Uma linha "- ..." por usina, na ordem dos cartões: é por ela que o campo-rondas.js corta quando há busca."""
-    if coluna["sem_dono"]:
+    if coluna["sem_dono"] or faixa == "dia":
         return ""
 
     def quem(x):
@@ -133,10 +139,10 @@ def montar(cobertura, por="campo", faixa="", ver="", hoje: date | None = None, r
            sujidade=0, vegetacao=0) -> dict:
     """O mural das usinas de ronda cobrada recebidas (já filtradas, menos por cliente e por nível, que são daqui). Valor
     fora da lista cai no padrão. `leituras`: {usina_id: a última leitura de sujidade e vegetação} (`responsaveis.limpeza`).
-    - `cobradas`, `total` e `faixas` não olham a faixa escolhida (são os números do alto, que a escolhem); do mesmo jeito,
+    - `cobradas`, `em_dia`, `atrasadas`, `total` (as pendentes: nunca e atrasadas) e `faixas` não olham a faixa escolhida (são os números do alto, que a escolhem); do mesmo jeito,
       `clientes` não olha o cliente escolhido e a `matriz` não olha os níveis: escolher um não esconde os outros;
-    - `colunas` (uma por supervisor, quem deve mais primeiro, a sem dono por último) e `lista` são as pendentes; a
-      `carteira` da coluna são todas as usinas cobradas da pessoa, com e sem ronda em dia;
+    - `colunas` (uma por supervisor, quem deve mais primeiro, a sem dono por último) e `lista` são as pendentes (ou as
+      em dia, quando se escolhe esse número); a `carteira` da coluna são todas as usinas cobradas da pessoa, com e sem ronda em dia;
     - `prioridade`: todas as cobradas, em dia inclusive, pelo índice (a em dia com mato alto passa na frente da atrasada);
     - `sem_30`: as sem ronda há 30 dias ou mais, sempre por supervisor de contrato (Levi: "a gente pode separar por
       supervisor de contrato");
@@ -144,29 +150,35 @@ def montar(cobertura, por="campo", faixa="", ver="", hoje: date | None = None, r
       a tela e a cobrança dizem isso."""
     por = por if por in PAPEIS else "campo"
     ver = ver if ver in VISOES else VISOES[0]
-    faixa = faixa if faixa in dict(FAIXAS) else ""
+    faixa = faixa if faixa in RECORTES else ""
     leituras = leituras or {}
 
     def do_nivel(x):
         return (not sujidade or x["sujidade"] == sujidade) and (not vegetacao or x["vegetacao"] == vegetacao)
 
     def da_faixa(x):
-        return not faixa or x["faixa"] == faixa
+        return not faixa or (x["faixa"] in ATRASADAS if faixa == "atr" else x["faixa"] == ("" if faixa == "dia" else faixa))
+
+    def na_lista(x):
+        """As pendentes; as em dia só entram quando a pessoa escolhe o número delas."""
+        return da_faixa(x) and bool(x["faixa"] or faixa == "dia")
     de_todos = [_linha(c, leituras.get(c["usina_id"])) for c in cobertura]
     do_cliente = [x for x in de_todos if not cliente or x["cliente"] == _limpo(cliente)]
     linhas = [x for x in do_cliente if do_nivel(x)]
     # a pior primeiro (nunca = 999, na frente); no empate, o nome sem acento, para "Água" não cair depois do Z
-    todas = sorted((x for x in linhas if x["faixa"]), key=lambda x: (-x["dias"], visao._norm_nome(x["usina"])))
-    lista = [x for x in todas if da_faixa(x)]
+    por_atraso = sorted(linhas, key=lambda x: (-x["dias"], visao._norm_nome(x["usina"])))
+    todas, lista = [x for x in por_atraso if x["faixa"]], [x for x in por_atraso if na_lista(x)]
+    faixas = _por_faixa(todas)
     colunas = _por_dono(lista, por, Counter(x[por] for x in linhas))
     for c in colunas:
         c["faixas"], c["cobranca"] = _por_faixa(c["usinas"]), cobranca(c, por, faixa, hoje, recorte)
     por_cliente = [x for x in de_todos if do_nivel(x) and x["cliente"]]
-    deve = Counter(x["cliente"] for x in por_cliente if x["faixa"] and da_faixa(x))
+    deve = Counter(x["cliente"] for x in por_cliente if na_lista(x))
     carteira = Counter(x["cliente"] for x in por_cliente)
     nomes = set(deve) | ({_limpo(cliente)} if cliente else set())
     return {"por": por, "ver": ver, "faixa": faixa, "papel": PAPEIS[por][0], "recorte": list(recorte), "cobradas": len(linhas),
-            "total": len(todas), "faixas": _por_faixa(todas), "colunas": colunas, "lista": lista,
+            "em_dia": len(linhas) - len(todas), "atrasadas": sum(faixas[f] for f in ATRASADAS),
+            "total": len(todas), "faixas": faixas, "colunas": colunas, "lista": lista,
             "clientes": [{"nome": n, "n": deve[n], "carteira": carteira[n], "escolhido": n == _limpo(cliente)}
                          for n in sorted(nomes, key=lambda n: (-deve[n], visao._norm_nome(n)))],
             "prioridade": sorted((x for x in linhas if da_faixa(x)),

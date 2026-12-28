@@ -1838,6 +1838,11 @@ a.rm-casa:hover{border-color:var(--tinta-2)}
 .rm-copiar[data-feito="nao"]{color:var(--critico);border-color:currentColor}
 /* a barra das faixas, nas cores dos números do alto: vermelho de 14 dias em diante, amarelo de 7 a 13. As cores de texto, e não
    as cheias: em tons claros do vermelho ela caía a 1,5:1 no tema claro (28/12/2026) */
+/* os KPIs do Mural: em dia, nunca tiveram e atrasadas; as três faixas das atrasadas vêm juntas ao lado delas, menores */
+.rd-tela .rm-kpis{grid-template-columns:1.1fr 1.1fr .75fr 2.6fr}
+.rm-kpis-faixas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:-4px 0;padding:4px 0;border-radius:8px;background:var(--superficie-2)}
+.rm-kpis-faixas .kb-kpi{padding:0 16px}.rm-kpis-faixas .kb-kpi:first-child{border-left:0}.rd-tela .rm-kpis-faixas .kb-kpi-v{font-size:20px}
+@media (max-width:900px){.rd-tela .rm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.rm-kpis-faixas{grid-column:1/-1;margin:0;padding:8px 0}.rm-kpis .kb-kpi{padding:0 10px}.rd-tela .rm-kpis-faixas .kb-kpi:last-child{grid-column:auto}}
 .rm-faixas{display:flex;gap:2px;height:6px;margin-top:8px}
 .rm-faixas i{flex:var(--q) 1 0;min-width:4px;border-radius:2px;background:var(--cor)}
 .rm-f-nunca,.rm-f-30,.rm-f-14{--cor:var(--critico)}.rm-f-7{--cor:var(--alerta)}

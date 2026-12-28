@@ -91,6 +91,65 @@ def test_a_tela_abre_no_mural_na_visao_dashboard(limpeza, abrir):  # noqa: F811
     assert "Onde atacar primeiro" in html and "Sem ronda nos últimos 30 dias" in html
 
 
+# ── os KPIs: em dia, nunca tiveram e atrasadas (Levi, 28/12/2026) ─────────────────────────────────────────────────────
+def _numeros(html):
+    """{rótulo: número} da faixa dos KPIs, na ordem da tela."""
+    faixa = re.search(r'id="rd-kpis".*?</nav>', html, re.S).group(0)
+    return {r: int(n) for r, n in re.findall(r'kb-kpi-rot">([^<]*)</span>\s*<span class="kb-kpi-linha"><b[^>]*>(\d+)', faixa)}
+
+
+def test_em_dia_nunca_e_atrasadas_somam_as_usinas_do_filtro():
+    """Levi: "filtrei aqui as 16 [...] nos KPIs aparece 7 sem ronda, 4 de 14 a 29 dias e 3 de 7 a 13. Qual é o sentido
+    disso?". As 9 em dia não apareciam em número nenhum."""
+    cob = [_c(i, 2) for i in range(1, 10)] + [_c(i, 8) for i in (10, 11, 12)] + [_c(i, 20) for i in (13, 14, 15, 16)]
+    leituras = {i: _leitura(1, 1) for i in range(1, 17)}
+    fora = [_c(17, 40), _c(18, 999), _c(19, 0)]
+    m = MU.montar(cob + fora, hoje=DIA, leituras=leituras, sujidade=1, vegetacao=1)
+    assert (m["cobradas"], m["em_dia"], m["faixas"]["nunca"], m["atrasadas"]) == (16, 9, 0, 7)
+    assert m["faixas"] == {"7": 3, "14": 4, "30": 0, "nunca": 0} and m["atrasadas"] == 3 + 4 + 0
+    m = MU.montar(cob + fora, hoje=DIA, leituras=leituras)
+    assert (m["cobradas"], m["em_dia"], m["faixas"]["nunca"], m["atrasadas"]) == (19, 10, 1, 8)
+    assert m["em_dia"] + m["faixas"]["nunca"] + m["atrasadas"] == m["cobradas"]
+
+
+@pytest.mark.parametrize("faixa, ids", [("dia", [2, 1]), ("nunca", [6]), ("atr", [5, 4, 3]), ("7", [3]), ("14", [4]),
+                                        ("30", [5])])
+def test_cada_numero_abre_as_usinas_que_ele_conta(faixa, ids):
+    cob = [_c(1, 0), _c(2, 6), _c(3, 7), _c(4, 14), _c(5, 30), _c(6, 999)]
+    m = MU.montar(cob, hoje=DIA, faixa=faixa)
+    n = {"dia": m["em_dia"], "atr": m["atrasadas"], **m["faixas"]}[faixa]
+    assert m["faixa"] == faixa and n == len(ids)
+    assert [x["usina_id"] for x in m["lista"]] == ids and sorted(x["usina_id"] for x in m["prioridade"]) == sorted(ids)
+    assert m["clientes"][0]["n"] == n and sum(c["n"] for c in m["colunas"]) == n
+    assert (m["em_dia"], m["atrasadas"], m["total"]) == (2, 3, 4)                          # os números não mudam com o clique
+    assert bool(m["colunas"][0]["cobranca"]) == (faixa != "dia")                          # em dia não se cobra
+
+
+def test_a_cobranca_das_atrasadas_diz_que_e_das_atrasadas():
+    t = MU.montar([_c(1, 8), _c(2, 999)], hoje=DIA, faixa="atr")["colunas"][0]["cobranca"]
+    assert "Usinas com a ronda atrasada, de 7 dias ou mais: 1 (de 2 com ronda cobrada)" in t and "Usina 02" not in t
+
+
+def test_os_kpis_do_mural_na_ordem_crescente_e_batendo_com_o_filtro(limpeza, abrir):  # noqa: F811
+    n = _numeros(abrir(""))
+    assert list(n) == ["Em dia", "Nunca tiveram ronda", "Atrasadas", "7 a 13 dias", "14 a 29 dias", "30 dias ou mais"]
+    assert list(n.values()) == [1, 1, 3, 1, 1, 1] and "de 5 usinas" in abrir("")
+    n = _numeros(abrir("?cliente=Outro+Cliente"))
+    assert list(n.values()) == [0, 1, 0, 0, 0, 0]
+    html = abrir("?faixa=atr")
+    assert len(re.findall(r"<tr data-busca=", html)) == 3
+    ativo = re.search(r'<a class="kb-kpi[^>]*aria-current="page"[^>]*>', html).group(0)
+    assert "faixa=" not in ativo                                                           # o clique de novo tira
+    opcoes = re.search(r'<select [^>]*name="faixa".*?</select>', html, re.S).group(0)
+    assert re.findall(r'<option value="([^"]*)"', opcoes) == ["", "dia", "nunca", "atr", "7", "14", "30"]
+
+
+def test_o_kanban_das_em_dia_nao_oferece_cobranca(limpeza, abrir):  # noqa: F811
+    html = abrir("?ver=quadro&faixa=dia")
+    assert "Em Dia" in html and "data-rm-copiar" not in html and "2 dias" in html
+    assert "Nenhuma usina sem ronda" not in html
+
+
 @pytest.mark.parametrize("q, aba", [("", "mural"), ("cliente=Thopen", "mural"), ("aba=registros", "registros"),
                                     ("cob=atrasadas", "registros"), ("dia=hoje", "registros"), ("pend=sem_os", "registros"),
                                     ("ind=qualidade", "registros"), ("aba=sem", "registros"), ("aba=sujidade", "registros"),
