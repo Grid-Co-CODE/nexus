@@ -25,6 +25,7 @@ do cadastro da peça no Fracttal, a criticidade e a Curva ABC (no Itens) e o cus
 da peça achada, as fotos deles, a recontagem e o tipo `avariado`. O Nexus sobe ANTES do App, então tudo aqui aguenta o
 livro sem a coluna nova: o que falta é vazio ("sem curva", "sem custo"), nunca 0 nem "C" (`curva_abc`, `custo`).
 """
+import json
 import math
 import re
 
@@ -56,7 +57,10 @@ COLUNAS_PECAS = ("ID do lançamento", "Recebido em", "Usada em", "OS", "Tarefa",
                  # 12/11/2026 (o App v339, a "Peça de outro almoxarifado"): os almoxarifados da usina da OS, os IDs separados
                  # por vírgula. O "ID do almoxarifado" (a 9ª) é de onde a peça SAIU; fora destes, a peça veio de outro
                  # almoxarifado. O livro de antes da v339 não tem a coluna: vazio, sem marca
-                 "ID do almoxarifado da usina da OS")
+                 "ID do almoxarifado da usina da OS",
+                 # 28/12/2026 (o App v438): o número de série de cada unidade, a instalada e a retirada, das peças que já pedem a
+                 # série no inventário: um JSON que o `series_informadas` lê, com a foto pela chave opaca. Vazio nas outras
+                 "Séries informadas")
 INICIO = "Início do ciclo"
 
 # O livro das contagens do inventário (26/10/2026): 1 linha = 1 peça de uma contagem enviada, a pendência fora do catálogo
@@ -250,6 +254,30 @@ def almoxarifados_da_usina_da_os(v) -> set[str]:
     """A 15ª coluna do livro Peças ("ID do almoxarifado da usina da OS") como os IDs: separados por vírgula, sem o ".0" e sem o
     vazio do `sync-xlsx` ("None"). Vazio (o livro de antes da v339, ou o App que não soube) é o conjunto vazio."""
     return {i for i in (id_ou_vazio(p) for p in _txt(v).split(",")) if i}
+
+
+def series_informadas(texto) -> list[dict]:
+    """O número de série que o técnico informou na OS, uma entrada por unidade (a coluna "Séries informadas" do livro Peças):
+    `{"instalada": {"numero", "foto", "fora", "sem"}, "retirada": {"numero", "foto", "sem", "nao"}}`. `foto` é a chave opaca do App,
+    `fora` o "O número não está na lista", `sem` a plaqueta ilegível ou sem número, `nao` o "Não houve retirada". O que não tem essa
+    cara volta como lista vazia: o livro de antes da v438 não tem a coluna."""
+    try:
+        unidades = json.loads(str(texto or ""))
+    except ValueError:
+        return []
+    if not isinstance(unidades, list):
+        return []
+
+    def lado(d, marcas):
+        d = d if isinstance(d, dict) else {}
+        return {"numero": _txt(d.get("n")), "foto": _txt(d.get("f")), **{m: bool(d.get(m)) for m in marcas}}
+    out = []
+    for u in unidades:
+        if isinstance(u, dict):
+            x = {"instalada": lado(u.get("e"), ("fora", "sem")), "retirada": lado(u.get("s"), ("sem", "nao"))}
+            if any(any(v.values()) for v in x.values()):
+                out.append(x)
+    return out
 
 
 def de_outro_almoxarifado(id_almox, usina_da_os) -> bool:

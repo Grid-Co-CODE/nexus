@@ -28,6 +28,9 @@
   criadas a partir da data da ligação o Nexus aceita sozinho, e cada uma fica na auditoria.{% endif %}</p>
 <p><b>Peça controlada por serial.</b> Escolha qual número de série sai: o Fracttal recusa a saída sem ele. Essas ficam sempre para
   o PCM. A controlada por lote se aceita na tela do Fracttal.</p>
+<p><b>Informado pelo técnico.</b> As peças que pedem o número de série no inventário também o pedem na OS, uma por unidade: a peça
+  instalada e a peça retirada, com a foto da plaqueta. A série informada já vem marcada quando está neste almoxarifado no Fracttal;
+  confira antes de aceitar. A peça retirada só fica registrada: ela não entra no almoxarifado.</p>
 <p><b>Sem saída em dobro.</b> Com o Nexus no ar, o PCM não faz mais a Saída "Geral" da requisição: antes de qualquer saída o Nexus
   procura no histórico do almoxarifado, desde 7 dias antes da requisição, uma Saída Geral da peça com o número da OS e, se
   achar, não faz outra (a requisição vai para Falhas: aprove e mude o status no Fracttal). A saída que o Nexus já fez, ou cuja
@@ -50,6 +53,7 @@
 <div data-rq-lista data-rq-fonte="{{ raiz }}/os/_nexus/inventario/requisicoes" data-rq-automatico="{{ raiz }}/os/_nexus/inventario/requisicoes/automatico" aria-live="polite">
   <div class="inv-vazio"><p>Lendo as requisições no Fracttal…</p></div>
 </div>
+{% with da_mesma = 'desta requisição' %}{% include "pcm/_foto_caixa.html" %}{% endwith %}
 <script src="{{ url_for('static', filename='pcm-requisicoes.js') }}"></script>
 {% endif %}
 </div>

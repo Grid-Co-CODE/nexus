@@ -30,6 +30,10 @@ Regras, com o caso que as criou:
 - **A peça "Controlado por serial" leva a série que sai** (22/12/2026, provado no TESTE - PA, OS 23161): sem ela, o Fracttal
   aprovava a requisição e recusava a saída (`ALERT_IN_BY_SERIAL`), e a requisição ficava pela metade. O PCM escolhe a série no
   Aceitar (`_com_as_series`), conferida ANTES de aprovar; a de lote não foi provada e se aceita na tela do Fracttal.
+- **A série que o técnico informou na OS** (28/12/2026, o App v438; o PCM: a peça que pede a série no inventário pede na OS): a
+  instalada e a retirada de cada unidade, com as fotos, vêm no livro Peças do App (`_informado`) e aparecem no Aceitar, com a
+  série que sai já marcada (`_com_o_informado`). Só sugere: quem confere e aceita é o PCM, e o `_com_as_series` valida igual. A
+  peça retirada só fica registrada (não entra no almoxarifado).
 - **O que fica na Falhas e o que tenta de novo:** o "não" do Fracttal (`Recusado`) e a resposta incerta tiram a requisição do
   automático e ficam à vista; a pausa (429) e o login vencido não registram falha (nada foi feito) e a próxima abertura tenta.
   O saldo é conferido ANTES de aprovar (a peça que não tem o bastante não chega a "aprovada, saída falhou").
@@ -191,6 +195,60 @@ def de_quem(pecas: list[dict] | None) -> str:
     """"sozinha" quando TODAS as peças são Rank B ou C conhecidas (o Nexus aceita sozinho); senão "pcm" (uma A, uma de curva
     desconhecida, uma controlada por serial ou lote, que alguém precisa dizer qual sai, ou as peças que não se leram)."""
     return "sozinha" if pecas and all(p["curva"] in CURVAS_SOZINHAS and not p["controle"] for p in pecas) else "pcm"
+
+
+def _informado(cfg) -> dict | None:
+    """O que o técnico informou na OS, `{(OS, almoxarifado, id da peça): [unidades]}`, das peças lançadas pelo App (o livro Peças, a
+    cópia de 2 min), com a foto de cada número pronta para a tela. None quando o livro não se lê agora. Lido no pedido, como o
+    resto do `contexto`."""
+    from ...campo import visao
+    from . import curadoria as CU
+    try:
+        linhas = visao._livro(A.LIVRO_PECAS, A.ABA_PECAS)
+    except Exception as ex:      # noqa: BLE001 — sem o informado a fila e o Aceitar seguem, e a tela diz
+        log.warning("requisições: o livro das peças do App não se leu (%s)", type(ex).__name__)
+        return None
+    out: dict = {}
+    for l in linhas:
+        unidades = A.series_informadas(l.get("Séries informadas")) if A._txt(l.get("Situação")) == "lançada" else []
+        for u in unidades:
+            for lado in u.values():
+                chave, versao = lado["foto"], CU._versao_da_foto(cfg, lado["foto"])
+                lado["foto"] = {"foto_id": CU.nome_da_foto(chave), "tem": bool(versao), "versao": versao} if chave else None
+        if unidades:
+            chave = (_digitos(l.get("OS")), A._id(l.get("ID do almoxarifado")), A._id(l.get("ID do item")))
+            out.setdefault(chave, []).extend(unidades)
+    return out
+
+
+def _digitos(os_) -> str:
+    return "".join(c for c in str(os_ or "") if c.isdigit())
+
+
+def _com_o_informado(p: dict, unidades: list[dict]) -> None:
+    """Põe na peça o que o técnico informou: `informadas` (as unidades), `marcadas` (as séries que vêm marcadas no Aceitar),
+    `fora_do_almox` (os números que não estão neste almoxarifado no Fracttal) e `informadas_a_mais` (mais unidades informadas que as
+    pedidas). A mesma peça lançada duas vezes na mesma OS são duas requisições, que o livro não separa: quando as que ainda estão no
+    almoxarifado são exatamente as pedidas, são elas (a outra já saiu); senão mostra todas e não marca nenhuma. O número informado
+    que não está no almoxarifado nunca cede o lugar a outro sozinho: quem escolhe é o PCM."""
+    qtd, tem = p["qtd"] or 0, {_chave(s): s for s in p.get("series") or []}
+    achadas = {}                                          # a série como o Fracttal a tem -> a unidade
+    for u in unidades:
+        s = tem.get(_chave(u["instalada"]["numero"]))
+        if s:
+            achadas.setdefault(s, u)
+    if len(unidades) > qtd and len(achadas) == qtd:
+        unidades = list(achadas.values())
+    com_serial = p["controle"] == "serial" and p.get("series") is not None
+    p["informadas"], p["informadas_a_mais"] = unidades, len(unidades) > qtd
+    p["fora_do_almox"] = [u["instalada"]["numero"] for u in unidades
+                          if com_serial and u["instalada"]["numero"] and _chave(u["instalada"]["numero"]) not in tem]
+    if len(achadas) > qtd:
+        p["marcadas"] = []
+    elif achadas or p["fora_do_almox"] or len(tem) != qtd:
+        p["marcadas"] = list(achadas)
+    else:
+        p["marcadas"] = list(tem.values())               # exatamente as pedidas: não há o que escolher
 
 
 def _com_as_series(estoque, almox: str, linhas: list[dict], pecas: list[dict], escolhidas: dict | None) -> list[dict]:
@@ -360,7 +418,8 @@ def limpar() -> None:
 def contexto(cfg, mapa: dict | None) -> dict:
     """O que a lista e o aceite precisam, lido NO PEDIDO (a thread do automático não tem o app): a letra do Rank de cada peça
     pelo código (`curvas`, do mapa das peças do Fracttal, `classificacao.mapa_guardado`), o nome, a usina e o `usina_id` de cada
-    almoxarifado (a de-para que o Almoxarifado já usa) e os almoxarifados de teste."""
+    almoxarifado (a de-para que o Almoxarifado já usa), os almoxarifados de teste e o que o técnico informou na OS
+    (`_informado`)."""
     from .. import almoxarifado
     d = almoxarifado.montar().dados or {}
     curvas = {codigo: CL.letra_do_rank(g.get("classificacao_2")) for codigo, g in (mapa or {}).items()}
@@ -370,7 +429,7 @@ def contexto(cfg, mapa: dict | None) -> dict:
         a = almoxes.get(A._id(l.get("id_almox")))
         if a is not None and a["usina_id"] is None and l.get("usina_id"):
             a["usina_id"] = int(l["usina_id"])
-    return {"curvas": curvas, "almoxes": almoxes, "teste": set(A.ids_de_teste(cfg))}
+    return {"curvas": curvas, "almoxes": almoxes, "teste": set(A.ids_de_teste(cfg)), "informado": _informado(cfg)}
 
 
 def montar(cfg, estoque, ctx: dict, agora: datetime | None = None) -> dict:
@@ -416,6 +475,7 @@ def montar(cfg, estoque, ctx: dict, agora: datetime | None = None) -> dict:
                         p["series"] = sorted(estoque.linhas_de_serie(r["id_almox"], p["id_item"]))
                     except Exception:    # noqa: BLE001 — idem: a tela diz que não leu, e o Aceitar confere de novo
                         p["series"] = None
+                _com_o_informado(p, (ctx.get("informado") or {}).get((_digitos(r["os"]), r["id_almox"], p["id_item"]), []))
             x["controle"] = next((c for c in ("lote", "serial") if any(p["controle"] == c for p in x["pecas"] or [])), "")
             x["de_quem"] = de_quem(x["pecas"])
             x["rank_a"] = any(p["curva"] == "A" for p in x["pecas"] or [])
@@ -436,6 +496,7 @@ def montar(cfg, estoque, ctx: dict, agora: datetime | None = None) -> dict:
         a = almoxes.get(g["almox"]) or {}
         g["almox_nome"] = a.get("nome") or f"Almoxarifado {g['almox']}"
     return {**grupos, "aceitas_sozinhas": livro["sozinhas"][:20], "livro_lido": livro_lido,
+            "informado_lido": ctx.get("informado") is not None,
             "ids_sozinhas": [x["id"] for x in grupos["sozinhas"]], "n_total": len(reqs), "auto_desde": auto_desde_txt(),
             "auto_ligado": auto_ligado()}
 

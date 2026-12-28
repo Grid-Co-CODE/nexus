@@ -1874,6 +1874,16 @@ details.inv-card:not([open])>summary{border-bottom:0}
 .rq-series label{display:flex;align-items:center;gap:7px;min-height:32px;font-size:13px;color:var(--tinta);cursor:pointer;
   overflow-wrap:anywhere}
 .rq-card .cu-op{max-width:520px}
+/* o que o técnico informou na OS (28/12/2026): a instalada e a retirada de cada unidade, com a foto */
+.rq-inf{margin-top:14px;max-width:520px}
+.rq-inf .alm-t{table-layout:fixed}
+.rq-inf th:first-child{width:84px}
+.rq-inf .gc-rotulo{margin:0 0 6px}
+.rq-inf .inv-tw{border:1px solid var(--linha);border-radius:8px}
+.rq-inf tbody tr:last-child td{border-bottom:0}
+.rq-inf>.rq-aviso{margin:8px 0 0}
+.rq-lado{display:flex;flex-direction:column;align-items:center;gap:6px}
+@media (max-width:640px){.rq-inf .inv-tw{border:0}.rq-inf .alm-t.inv-t tr{margin:8px 0}.rq-lado{align-items:flex-end;text-align:right}}
 .rq-erro{margin:0;color:var(--critico);font-size:13px}
 .rq-erro[hidden],.rq-auto[hidden]{display:none}
 .rq-aviso{color:var(--alerta)}
