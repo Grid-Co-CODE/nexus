@@ -945,7 +945,8 @@ def test_detalhe_por_cliente_usa_a_usina_nao_o_campo_cliente_digitado(html, tmp_
     regra: dentro do contrato, cada usina leva sua fatia por potência, nunca o valor cheio repetido."""
     extras = ("mesAnoKey", "r2", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
               "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "financeiroAtivos", "gastosEquipeAtivos",
-              "finProvisoesAtivas", "finClientesDoRegistro", "finPesoUsinaMwp", "finEhContratoAnual", "finClienteDetalhe")
+              "finProvisoesAtivas", "finClientesDoRegistro", "finPesoUsinaMwp", "finEhContratoAnual",
+              "somaPagamentosParciais", "pagamentosRealizadosDaParcela", "finEventosPcm", "finClienteDetalhe")
     saida = _rodar_no_node(html, tmp_path, r"""
 var _cacheRender = null, _semAcentoCache = new Map();
 state = {
@@ -1011,7 +1012,8 @@ def test_filtro_cliente_do_resumo_usa_a_usina_nao_so_o_texto_digitado(html, tmp_
     contrato que cobre usina de mais de um cliente — bate com o card "Detalhe por cliente" da Composição."""
     extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
               "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
-              "finClientesDoItem", "finPesoUsinaMwp", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
+              "finClientesDoItem", "finPesoUsinaMwp", "somaPagamentosParciais", "pagamentosRealizadosDaParcela",
+              "finEventosPcm", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
               "finConciliar", "finCtx", "finValorRateado", "finChaveFornecedor", "finTextosFornecedor",
               "finNomeFornecedor", "finRegistroLanc", "finRegistroItem", "finRegistroProvisao", "finPassaFiltro",
               "finFiltrosNorm", "metaMensalZeladoria", "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
@@ -1052,6 +1054,54 @@ console.log(JSON.stringify({ nov: { realizado: nov.realizado, aPagar: nov.aPagar
     # fica de fora, e a FIN-1 (compartilhada) entra rateada pela potência: R$ 74.423,08 de R$ 90.000, não o valor cheio
     assert d["nov"] == {"realizado": 7094, "aPagar": 0}
     assert d["dez"] == {"realizado": 143647.08, "aPagar": 3000}
+
+
+def test_visao_executiva_conta_o_pago_pela_data_real_nao_pelo_mes_previsto(html, tmp_path):
+    """Pedido do HEAD da zeladoria (28/12/2026): a Visão Executiva (Resumo, gráfico, Pagamentos do mês) contava a
+    parcela inteira no mês PREVISTO, só com um pago/a-pagar de sim-ou-não — uma parcela em aberto (sem Data
+    realizada) com pagamento parcial já feito (ex.: 90 mil previstos, 70 mil já pagos) aparecia 100% "a pagar",
+    escondendo os 70 mil que já saíram do caixa; e uma parcela paga num mês diferente do previsto contava no mês
+    errado. finEventosPcm conserta isso: cada pagamento de verdade (pagamentosRealizadosDaParcela) conta no mês em
+    que aconteceu; o que falta de uma parcela ainda aberta continua a pagar no mês previsto, como sempre."""
+    extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
+              "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
+              "finClientesDoItem", "finPesoUsinaMwp", "somaPagamentosParciais", "pagamentosRealizadosDaParcela",
+              "finEventosPcm", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
+              "finConciliar", "finCtx", "finValorRateado", "finChaveFornecedor", "finTextosFornecedor",
+              "finNomeFornecedor", "finRegistroLanc", "finRegistroItem", "finRegistroProvisao", "finPassaFiltro",
+              "finFiltrosNorm", "metaMensalZeladoria", "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _cacheRender = null, _semAcentoCache = new Map(), _finCtxCache = null, FIN_ORCAMENTO_PADRAO = 357902;
+state = {
+  usinas: [],
+  financeiro: [
+    // aberta (sem Data realizada), mas já pagou 70 mil dos 90 mil previstos, em 09/12 — os 70 mil não podem sumir
+    {id:'FIN-A', fornecedor:'Fornecedor Um', valorParcela:90000, numeroParcelas:13,
+     dataPrevistoPagamento:'2026-12-09', dataRealizadoPagamento:null,
+     pagamentosParciais:[{data:'2026-12-09', valor:70000}], excluido:false},
+    // prevista pra novembro, mas paga de fato em dezembro — tem que contar em dezembro, não em novembro
+    {id:'FIN-B', fornecedor:'Fornecedor Dois', valorParcela:5000, numeroParcelas:1,
+     dataPrevistoPagamento:'2026-11-15', dataRealizadoPagamento:'2026-12-03', excluido:false},
+    // aberta, sem nenhum pagamento parcial — continua 100% a pagar no mês previsto, como sempre
+    {id:'FIN-C', fornecedor:'Fornecedor Tres', valorParcela:8000, numeroParcelas:1,
+     dataPrevistoPagamento:'2026-12-20', dataRealizadoPagamento:null, excluido:false},
+    // simples, paga no mesmo mês previsto — não muda nada
+    {id:'FIN-D', fornecedor:'Fornecedor Quatro', valorParcela:100000, numeroParcelas:1,
+     dataPrevistoPagamento:'2026-12-05', dataRealizadoPagamento:'2026-12-05', excluido:false}
+  ],
+  gastosEquipe: [], finProvisoes: [], finVinculos: [], finItens: [], fornecedores: [], finAlias: []
+};
+var nov = finMesInfo('2026-11', { escopo: 'T' });
+var dez = finMesInfo('2026-12', { escopo: 'T' });
+console.log(JSON.stringify({ nov: { realizado: nov.realizado, aPagar: nov.aPagar }, dez: { realizado: dez.realizado, aPagar: dez.aPagar } }));
+""", extras=extras)
+    d = json.loads(saida)
+    # novembro: FIN-B tinha previsto aqui, mas foi paga em dezembro — não sobra nada em novembro
+    assert d["nov"] == {"realizado": 0, "aPagar": 0}
+    # dezembro: FIN-A entra com os 70 mil já pagos (realizado) + 20 mil que ainda faltam (a pagar); FIN-B entra aqui
+    # (paga de fato em dezembro); FIN-C continua 100% a pagar; FIN-D continua simples, pago no mesmo mês
+    assert d["dez"]["realizado"] == 70000 + 5000 + 100000
+    assert d["dez"]["aPagar"] == 20000 + 8000
 
 
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──

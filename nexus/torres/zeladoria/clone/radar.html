@@ -11311,10 +11311,15 @@ function finCtx(){
        fora da visão de um cliente só (ver finValorRateado). */
     var pesoTotalPcm = 0, pesoPorClientePcm = {};
     usinasObjPcm.forEach(function(u){ var p = finPesoUsinaMwp(u); pesoTotalPcm += p; if (u.cliente) pesoPorClientePcm[u.cliente] = (pesoPorClientePcm[u.cliente] || 0) + p; });
+    /* mes/valor/pago aqui continuam representando a parcela INTEIRA pelo previsto (chave 'pcm:'+f.id preservada:
+       é nela que os vínculos manuais da conciliação se penduram — mexer nisso quebraria o religamento de provisão
+       já conciliada). Quem quiser saber EM QUE MÊS o dinheiro de fato andou usa `eventos` (finEventosPcm): finMesInfo
+       e finPagamentosMes leem de lá; o resto (filtro por fornecedor/usina/cliente/busca, finConciliar) usa os campos
+       de sempre, que não mudam. */
     lanc.push({ chave: 'pcm:' + f.id, origem: 'pcm', id: f.id, tipo: 'T', mes: m, valor: Number(f.valorParcela) || 0, pago: !!f.dataRealizadoPagamento,
       fornecedorId: porNome[finNomeNorm(f.fornecedor)] || null, fornecedorNome: f.fornecedor || null, via: f.via === 'Zlcliente01' ? 'Zlcliente01' : 'Grid', criadoMs: tsMs(f.criadoEm),
       servico: [f.investimento, f.ufv].filter(Boolean).join(' · '), usina: f.ufv || null, cliente: f.cliente || null, clientes: clientesPcm,
-      pesoTotal: pesoTotalPcm, pesoPorCliente: pesoPorClientePcm, investimento: f.investimento || null });
+      pesoTotal: pesoTotalPcm, pesoPorCliente: pesoPorClientePcm, investimento: f.investimento || null, eventos: finEventosPcm(f) });
   });
   gastosEquipeAtivos().forEach(function(g){
     var m = mesAnoKey(g.data); if (!m) return;
@@ -11569,7 +11574,24 @@ function finMesInfo(m, opcoes){
   }
   function soma(tipo, k, v, L, servico){ R[k] += v; R.porTipo[tipo][k] += v; L[k] += v; if (servico && L.servicos.indexOf(servico) === -1) L.servicos.push(servico); }
   ctx.lanc.forEach(function(l){
-    if (l.mes !== m || !ok(l.tipo)) return;
+    if (!ok(l.tipo)) return;
+    /* pcm: cada evento (finEventosPcm) conta no mês em que de fato aconteceu, não no previsto da parcela inteira
+       (28/12/2026) — ver finCtx. O status pro filtro também é por evento: uma parcela aberta com parcial já pago
+       passa como "realizado" no mês do parcial e "a pagar" no mês previsto do que falta, nunca as duas coisas juntas
+       no mesmo registro. */
+    if (l.origem === 'pcm') {
+      var regBase = finRegistroLanc(l, ctx);
+      (l.eventos || []).forEach(function(ev){
+        if (ev.mes !== m) return;
+        var reg = Object.assign({}, regBase, { status: ev.pago ? 'realizado' : 'aPagar' });
+        if (F && !finPassaFiltro(reg, F)) return;
+        var v = clienteUnico ? finValorRateado({ valor: ev.valor, pesoTotal: l.pesoTotal, pesoPorCliente: l.pesoPorCliente }, clienteUnico) : ev.valor;
+        if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
+        soma(l.tipo, ev.pago ? 'realizado' : 'aPagar', v, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
+      });
+      return;
+    }
+    if (l.mes !== m) return;
     if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
     var v = clienteUnico ? finValorRateado(l, clienteUnico) : l.valor;
     if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
@@ -12018,25 +12040,35 @@ function finClienteDetalhe(meses, cliente, op){
   var porUsina = {}, rateio = [];
   function usinaLinha(nome, pago, valor){ var o = porUsina[nome] || (porUsina[nome] = { usina: nome, pago: 0, aPagar: 0 }); o[pago ? 'pago' : 'aPagar'] = r2(o[pago ? 'pago' : 'aPagar'] + valor); }
   if (escopo !== 'P') financeiroAtivos().forEach(function(f){
-    var m = mesAnoKey(f.dataPrevistoPagamento); if (!m || !porMes[m]) return;
-    var valor = Number(f.valorParcela) || 0, pago = !!f.dataRealizadoPagamento;
-    porMes[m].totalPago = r2(porMes[m].totalPago + (pago ? valor : 0)); porMes[m].totalAPagar = r2(porMes[m].totalAPagar + (pago ? 0 : valor));
     var usinasObj = usinasCadastroDoFinanceiro(f), clientesAqui = finClientesDoRegistro(usinasObj);
-    if (clientesAqui.indexOf(cliente) === -1) return;
     var usinasCliente = usinasObj.filter(function(u){ return u && u.cliente === cliente; });
     var pesoTotal = usinasObj.reduce(function(s, u){ return s + (u ? finPesoUsinaMwp(u) : 0); }, 0);
     var pesoCliente = usinasCliente.reduce(function(s, u){ return s + finPesoUsinaMwp(u); }, 0);
+    var ehDoCliente = clientesAqui.indexOf(cliente) !== -1;
     /* Rateio por potência (MWp), pedido do HEAD da zeladoria (22/12/2026): entre clientes diferentes, a parte do
-       cliente filtrado é só a fatia que é dele (valorCliente); dentro das usinas DELE, cada uma leva sua própria
-       fatia do contrato (usinaLinha abaixo) — nunca o valor cheio repetido pra cada usina, mesmo quando o contrato é
-       só desse cliente mas cobre várias usinas dele (ex.: um contrato anual "guarda-chuva" pra 20 usinas). */
-    var valorCliente = (clientesAqui.length > 1 && pesoTotal) ? r2(valor * pesoCliente / pesoTotal) : valor;
+       cliente filtrado é só a fatia que é dele; dentro das usinas DELE, cada uma leva sua própria fatia do contrato
+       (usinaLinha abaixo) — nunca o valor cheio repetido pra cada usina, mesmo quando o contrato é só desse cliente
+       mas cobre várias usinas dele (ex.: um contrato anual "guarda-chuva" pra 20 usinas). A fração é a mesma em
+       qualquer mês (a composição de usinas da parcela não muda); só o valor de cada evento muda. */
+    var fracaoCliente = (clientesAqui.length > 1 && pesoTotal) ? pesoCliente / pesoTotal : 1;
     var cat = finEhContratoAnual(f.numeroParcelas) ? 'anual' : 'spot';
-    porMes[m][pago ? 'pago' : 'aPagar'] = r2(porMes[m][pago ? 'pago' : 'aPagar'] + valorCliente); porMes[m].cats[cat] = r2(porMes[m].cats[cat] + valorCliente);
-    usinasCliente.forEach(function(u){ usinaLinha(u.usina, pago, pesoTotal ? r2(valor * finPesoUsinaMwp(u) / pesoTotal) : valor); });
-    if (clientesAqui.length > 1) {
-      rateio.push({ mes: m, fornecedor: f.fornecedor || '—', valor: valor, pct: pesoTotal ? pesoCliente / pesoTotal : 1,
-        parte: valorCliente, usinasCliente: usinasCliente.length, usinasTotal: usinasObj.length });
+    /* Cada evento (finEventosPcm, 28/12/2026) conta no mês em que de fato aconteceu, não no previsto da parcela
+       inteira — uma parcela aberta com parcial já pago soma em "pago" no mês do parcial e em "a pagar" só o que
+       falta, no mês previsto (mesma regra do finMesInfo). */
+    finEventosPcm(f).forEach(function(ev){
+      if (!porMes[ev.mes]) return;
+      porMes[ev.mes].totalPago = r2(porMes[ev.mes].totalPago + (ev.pago ? ev.valor : 0));
+      porMes[ev.mes].totalAPagar = r2(porMes[ev.mes].totalAPagar + (ev.pago ? 0 : ev.valor));
+      if (!ehDoCliente) return;
+      var valorCliente = r2(ev.valor * fracaoCliente);
+      porMes[ev.mes][ev.pago ? 'pago' : 'aPagar'] = r2(porMes[ev.mes][ev.pago ? 'pago' : 'aPagar'] + valorCliente);
+      porMes[ev.mes].cats[cat] = r2(porMes[ev.mes].cats[cat] + valorCliente);
+      usinasCliente.forEach(function(u){ usinaLinha(u.usina, ev.pago, pesoTotal ? r2(ev.valor * finPesoUsinaMwp(u) / pesoTotal) : ev.valor); });
+    });
+    if (ehDoCliente && clientesAqui.length > 1) {
+      var valorContrato = Number(f.valorParcela) || 0, mRateio = mesAnoKey(f.dataPrevistoPagamento);
+      rateio.push({ mes: mRateio, fornecedor: f.fornecedor || '—', valor: valorContrato, pct: pesoTotal ? pesoCliente / pesoTotal : 1,
+        parte: r2(valorContrato * fracaoCliente), usinasCliente: usinasCliente.length, usinasTotal: usinasObj.length });
     }
   });
   if (escopo !== 'T') gastosEquipeAtivos().forEach(function(g){
@@ -12099,14 +12131,22 @@ function finPagamentosMes(m, op){
   gastosEquipeAtivos().forEach(function(x){ gj[x.id] = x; });
   function ok(t){ return escopo === 'G' || escopo === t; }
   ctx.lanc.forEach(function(l){
-    if (l.mes !== m || !ok(l.tipo)) return;
-    if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
+    if (!ok(l.tipo)) return;
+    /* pcm: um evento por linha, na data em que de fato aconteceu (ou a prevista, pro que ainda falta) — mesma regra
+       do finMesInfo (28/12/2026): uma parcela com pagamento parcial vira mais de uma linha, cada uma no seu dia. */
     if (l.origem === 'pcm') {
-      var p = fin[l.id] || {};
-      linhas.push({ data: String(p.dataPrevistoPagamento || '').slice(0, 10), usina: l.usina, forn: finNomeFornecedor(l.fornecedorId, l.fornecedorNome, 'T'), servico: l.investimento,
-        parc: p.numeroParcelas > 1 ? 'parcela ' + p.parcela + '/' + p.numeroParcelas : '', valor: l.valor, pago: l.pago, zlcliente01: l.via === 'Zlcliente01', tipo: 'T' });
+      var regBase = finRegistroLanc(l, ctx), p = fin[l.id] || {};
+      (l.eventos || []).forEach(function(ev){
+        if (ev.mes !== m) return;
+        var reg = Object.assign({}, regBase, { status: ev.pago ? 'realizado' : 'aPagar' });
+        if (F && !finPassaFiltro(reg, F)) return;
+        linhas.push({ data: String(ev.data || '').slice(0, 10), usina: l.usina, forn: finNomeFornecedor(l.fornecedorId, l.fornecedorNome, 'T'), servico: l.investimento,
+          parc: p.numeroParcelas > 1 ? 'parcela ' + p.parcela + '/' + p.numeroParcelas : '', valor: ev.valor, pago: ev.pago, zlcliente01: l.via === 'Zlcliente01', tipo: 'T' });
+      });
       return;
     }
+    if (l.mes !== m) return;
+    if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
     var g = gj[l.id] || {}, d = String(g.data || '').slice(0, 10), k = d + '|' + (l.fornecedorId || '');
     var o = equipe[k] || (equipe[k] = { data: d, usinas: [], forn: finNomeFornecedor(l.fornecedorId, null, 'P'), servicos: [], n: 0, valor: 0, pago: true, tipo: 'P' });
     o.n++; o.valor = r2(o.valor + l.valor);
@@ -17031,6 +17071,22 @@ function pagamentosRealizadosDaParcela(f){
     if (resto) lista = lista.concat([{ data: f.dataRealizadoPagamento, valor: resto }]);
   }
   return lista;
+}
+/* Eventos de verdade de uma parcela (28/12/2026, pedido do HEAD da zeladoria): a Visão Executiva (Resumo, gráfico,
+   Composição, Pagamentos do mês) contava a parcela inteira pago/a-pagar só pelo mês PREVISTO — uma parcela em aberto
+   com pagamento parcial já feito (ex.: 90 mil previstos, 70 mil já pagos, ainda sem Data realizada) aparecia 100%
+   "a pagar" no mês previsto, escondendo os 70 mil que já saíram do caixa; e uma parcela paga fora do mês previsto
+   (antes ou depois) também contava errado. Aqui cada eventos[] é { mes, data, valor, pago }: um por pagamento de
+   verdade (pagamentosRealizadosDaParcela, cada um na SUA data) mais, se a parcela ainda está aberta, um último
+   evento com o que falta, no mês previsto, como a-pagar — a mesma regra que já valia no KPI "Já pago" do
+   Acompanhamento, agora também na Visão Executiva. */
+function finEventosPcm(f){
+  var eventos = pagamentosRealizadosDaParcela(f).map(function(p){ return { mes: mesAnoKey(p.data), data: p.data, valor: Number(p.valor) || 0, pago: true }; }).filter(function(e){ return e.mes && e.valor > 0.004; });
+  if (!f.dataRealizadoPagamento) {
+    var falta = r2((Number(f.valorParcela) || 0) - somaPagamentosParciais(f)), mPrevisto = mesAnoKey(f.dataPrevistoPagamento);
+    if (mPrevisto && falta > 0.004) eventos.push({ mes: mPrevisto, data: f.dataPrevistoPagamento, valor: falta, pago: false });
+  }
+  return eventos;
 }
 function modalPagamentosParciais(){
   var f = editingPagParcialId ? (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }) : null;
