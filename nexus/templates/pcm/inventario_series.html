@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='engenharia.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">
 {# PCM → Almoxarifado → Estoque → Nº de série (21/12/2026): onde caem os números de série que o técnico manda pelo App de Campo
-   (contados por unidade: inversor, NCU, RSU e TCU desde a v428, toda peça Rank A desde a v432). Uma linha por UNIDADE (série + peça), na contagem mais nova
+   (contados por unidade: inversor, NCU, RSU e TCU desde a v428, toda peça Rank A desde a v432 e a Rank B dos tipos com plaqueta desde a v436). Uma linha por UNIDADE (série + peça), na contagem mais nova
    que a viu. A conta e as regras dos alertas estão em nexus/pcm/inventario/series.py. Só leitura: nada vai ao Fracttal. A
    barra e os números do alto filtram na própria página (filtro-local.js); o endereço com ?filtro= já chega filtrado. Abaixo de 640 px a tabela vira cartões, como as outras do Almoxarifado (o data-r é o rótulo). #}
 {% from "_explica.html" import explica %}
@@ -16,6 +16,7 @@
 {% call explica('Entenda esta tela') %}
   <p><b>De onde vem.</b> Das contagens do inventário que o técnico manda pelo App de Campo. Ele conta uma
     unidade por vez, com o número de série e a foto da plaqueta, toda peça Rank A do Fracttal, além de inversor, NCU, RSU e TCU.
+    Da Rank B entram disjuntor, chave, nobreak, motor, switch, câmera, anemômetro e central de alarme.
     Ficam fora módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível, vara de manobra). A peça fora do catálogo e o
     genérico a identificar que trazem série também entram, como "na curadoria", até o PCM decidir a peça.</p>
   <p><b>Como se conta.</b> Cada linha é uma unidade: o número de série (sem espaço nas pontas e em maiúscula) e o código da
@@ -105,7 +106,7 @@
 </section>
 {% else %}
 <div class="inv-vazio"><p><b>Nenhuma unidade com número de série chegou ainda.</b> O técnico manda pelo App de Campo ao
-  contar inversor, NCU, RSU, TCU e as peças Rank A.</p></div>
+  contar inversor, NCU, RSU, TCU e as peças Rank A e Rank B que têm plaqueta.</p></div>
 {% endif %}
 {% endif %}
 {% if pode and linhas %}

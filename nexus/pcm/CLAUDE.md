@@ -696,7 +696,7 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   auditadas", 68 estavam marcadas Próprio sem almoxarifado no saldo do Fracttal (a linha diz isso na nota).
 - **Nº de série** (Estoque → Nº de série, `/t/pcm/pecas/serie`, `inventario/series.py`): junta numa lista os números de
   série que o técnico manda pelo App de Campo. Desde a v428 ele conta inversor, NCU, RSU e TCU por unidade, cada uma com a
-  série e a foto da plaqueta, e desde a v432 (25/12/2026) toda peça Rank A; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
+  série e a foto da plaqueta, desde a v432 (25/12/2026) toda peça Rank A e desde a v436 (28/12/2026) a Rank B dos tipos com plaqueta; o pedido do PCM foi que esses dados caíssem direto num módulo de número de série do Nexus,
   em vez de ficarem escondidos em cada contagem. **De onde vem:** só de `leitura.ler`, sem o almoxarifado de teste e com as
   avariadas já levadas ao -AV. É só leitura: nada vai ao Fracttal nem grava no banco (pôr a peça em controle por série no
   Fracttal é a etapa seguinte, e depende da prova da entrada com série pela API). **A regra:** uma linha por unidade, que é
@@ -717,7 +717,12 @@ campo, com o "Mostrar todos"; veem o PCM e a Supervisão Campo (`do_setor`) e os
   ("Tampa da caixa do inversor" não é inversor), nada se grava, e o que não casa fica "Sem tipo". Tipo novo é uma linha lá.
   **A peça sem nome:** a que a Curadoria cadastrou e o catálogo do App não traz mais aparecia só com o código (18 de 69 em
   25/12/2026); agora vale o que o técnico escreveu, com "Código fora do catálogo". A tela não liga o
-  código velho a um novo parecido: quem sabe é o PCM. **O Abrir** leva a `?linha=<ID da linha>#contagem`: a contagem abre na
+  código velho a um novo parecido: quem sabe é o PCM. **O código que o PCM trocou** (28/12/2026: ele conferiu os 17 que faltavam; 15 ligados, e os 2 do SP-CTR-103.06 novo esperam o ID dele)
+  segue pela peça nova, em `series.TROCADAS`, do ID do item antigo para o do novo; o que virou -AV fica avariado, na peça boa.
+  Troca nova é uma linha lá, só com a confirmação dele. **As TCU da Suntrack** são dois modelos, pela
+  plaqueta: T1A-SPB-300-DC2-ZB-B-S-004 é o SP-CTR-103.04, e o mesmo sem o "-004" é o SP-CTR-103.06 (o 103.06 de antes, sem controle
+  por série, virou 103.09). Os pares com e sem controle por série (103.04 e 103.08, 103.06 e 103.09,
+  601.05 e 601.11, 606.01 e 606.05, EAX-101.09 e EAX-101.23) não são troca nem repetição: o PCM pediu para não juntar. **O Abrir** leva a `?linha=<ID da linha>#contagem`: a contagem abre na
   etapa Contagem, na peça. Provar: `tests/test_pcm_inventario_series.py`.
 - **As fotos na contagem** (25/12/2026; Levi: "quando vai para a contagem, não tem a foto do item"): cada foto na linha da peça
   dela (`curadoria.fotos_nas_pecas`); as que não são de peça (almoxarifado vazio, achado descartado) ficam em "Outras fotos do
@@ -1799,7 +1804,11 @@ branco não é pendência, nem a avariada sem o ID E sem o Código da peça boa 
   Rank A (a Classificação 2 do Fracttal), menos módulo fotovoltaico, cabo, consumível e o que não tem plaqueta (viga, fusível,
   vara de manobra); a avariada segue o rank da peça boa. Quem decide é o servidor do App (`_inv_serie_pelo_rank`), e o Nexus não
   guarda lista de peças. A plaqueta ilegível vem com "n/a" no Número de série e a foto obrigatória: conta 1 e aparece como "sem
-  número legível". O Rank B espera a resposta do PCM. Prova: `tests/test_pcm_inventario_serie_unidade_17_12.py`.
+  número legível". **App v436 (28/12/2026, a resposta do
+  PCM):** entra também o Rank B dos tipos com plaqueta (disjuntor, chave, nobreak, motor, switch, câmera, anemômetro e central de
+  alarme, pelo começo do nome); o disjuntor Rank C fica pelo número. E a peça FORA DO CATÁLOGO com número de série vem uma por
+  linha, Contado 1, menos o módulo fotovoltaico: cada unidade é um achado na Curadoria. Prova:
+  `tests/test_pcm_inventario_serie_unidade_17_12.py`.
 - **As fotos chegam pela rota assinada** `POST <raiz>/t/pcm/pecas/inventario/foto` (`fotos_app.py`, 30/10/2026; endpoint
   `torre_pcm.inventario_foto_receber`, em `auth.ROTAS_PUBLICAS`, só POST): multipart com `chave` (a mesma do livro), `ts` (segundos
   Unix), `assinatura` e o arquivo `foto`. Chave da assinatura = HMAC-SHA256(NEXUS_PESSOA_HMAC, `"nexus:pcm:fotos-inventario"`);

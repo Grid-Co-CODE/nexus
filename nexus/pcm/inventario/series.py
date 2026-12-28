@@ -1,7 +1,7 @@
 """O Nº de série do almoxarifado (21/12/2026, PCM → Almoxarifado → Estoque → Nº de série, `/t/pcm/pecas/serie`).
 
 Por quê: desde o App v428 (17/12/2026) o técnico conta inversor, NCU, RSU e TCU por UNIDADE (e, desde o v432, 25/12/2026, toda
-peça Rank A do Fracttal), cada uma com o número de série e a foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
+peça Rank A do Fracttal; desde o v436, 28/12/2026, a Rank B dos tipos com plaqueta), cada uma com o número de série e a foto da plaqueta; o pedido do PCM foi "Levi vai configurar para os dados caírem direto no módulo de serial number no Nexus".
 Até aqui a série chegava e ficava escondida dentro de cada contagem: esta tela junta todas, uma linha por unidade.
 
 De onde vem: só das contagens do App (`leitura.ler`, as linhas com as avariadas já levadas ao -AV, sem o almoxarifado de teste).
@@ -49,6 +49,29 @@ _BRT = timezone(timedelta(hours=-3))
 # diz a frase de verdade (qual livro não se leu), nunca uma lista vazia no lugar do que não leu
 _RECUSA: dict = {}
 
+# A peça que a Curadoria cadastrou e cujo código o PCM trocou depois no Fracttal: o item antigo saiu do catálogo, e a unidade
+# aparecia como "Código fora do catálogo" (17 em 28/12/2026). ID do item antigo → ID do novo, conferidos um a um pelo PCM; pelo
+# ID, porque um código antigo pode voltar em outra peça: no mesmo dia o SP-CTR-103.06 passou a ser outra peça, e a de antes virou
+# SP-CTR-103.09. Faltam duas TCU que são do 103.06 novo (54312858, SP-CTR-003, e 54637529, SP-CTR-008), porque o ID dele só
+# chega na varredura do App. Troca nova é uma linha aqui, só com a confirmação do PCM.
+TROCADAS = {
+    "54351775": "54812000",      # SP-COM-003 → SP-SEN-205.01
+    "54351798": "54812001",      # SP-COM-005 → SP-COM-204.04
+    "53960730": "54670280",      # SP-CTR-002 → SP-CTR-103.04
+    "54565020": "54811991",      # SP-CTR-006 → SP-CTR-102.01
+    "53785015": "45562151",      # SP-EAX-002 → SP-EAX-101.00
+    "54322166": "54812003",      # SP-EAX-009 → SP-EAX-101.21
+    "53960733": "54812005",      # SP-HSE-001 → SP-HSE-101.05
+    "53913439": "54811981",      # SP-INS-004 → SP-INS-601.05
+    "53960735": "54811993",      # SP-INS-007 → SP-SEN-104.04
+    "54159000": "54811985",      # SP-INS-010 → SP-INS-606.01-AV: o inversor está avariado
+    "54637566": "54811986",      # SP-INS-021 → SP-INS-606.03
+    "53786620": "54811996",      # SP-PEL-003 → SP-EAX-401.05
+    "54386003": "54811994",      # SP-SEN-006 → SP-SEN-301.02
+    "54386007": "54811999",      # SP-SEN-007 → SP-SEN-105.04
+    "54636008": "54811997",      # SP-SEN-009 → SP-SEN-201.03
+}
+
 SELO = {"dois_lugares": "critico", "pecas_diferentes": "critico", "mudou": "alerta"}
 ROTULO = {"dois_lugares": "Em dois lugares", "pecas_diferentes": "Em peças diferentes", "mudou": "Mudou de almoxarifado"}
 
@@ -79,9 +102,11 @@ def _tipo(l: dict) -> str:
 
 
 def _decidida(dec: dict, itens: dict) -> tuple[str, str, str] | None:
-    """(chave, situação, rótulo) da peça que o PCM decidiu (cadastrar, é a peça, confirmar): o código do catálogo ou, se ele
-    ainda não chegou com a varredura do App, o que o cadastro criou. O -AV conta pela peça boa, avariada."""
-    cod = (itens.get(A.id_ou_vazio(dec.get("id_item"))) or {}).get("codigo") or CU._txt(dec.get("codigo_criado"))
+    """(chave, situação, rótulo) da peça que o PCM decidiu (cadastrar, é a peça, confirmar): o código do catálogo, o da peça
+    que ficou no lugar dela (`TROCADAS`) ou, se ele ainda não chegou com a varredura do App, o que o cadastro criou. O -AV
+    conta pela peça boa, avariada."""
+    id_item = A.id_ou_vazio(dec.get("id_item"))
+    cod = (itens.get(id_item) or itens.get(TROCADAS.get(id_item)) or {}).get("codigo") or CU._txt(dec.get("codigo_criado"))
     av = cod.upper().endswith(avariados.SUFIXO)
     cod = cod[: -len(avariados.SUFIXO)] if av else cod
     return (cod.upper(), "avariada" if av else "boa", cod) if cod else None

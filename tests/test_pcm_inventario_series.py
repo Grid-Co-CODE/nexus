@@ -93,6 +93,31 @@ def test_fora_do_catalogo_entra_na_curadoria():
     assert u["situacao"] == "curadoria" and u["codigo"] == "" and u["nome"] == "Placa sem etiqueta"
 
 
+def test_o_codigo_trocado_pelo_pcm_segue_pelo_novo(monkeypatch):
+    """28/12/2026: o PCM trocou o código de peças que a Curadoria tinha cadastrado (o item antigo saiu do catálogo). A unidade
+    segue pela peça nova, pelo ID; a que virou -AV fica avariada, na peça boa; e a contagem seguinte, já no código novo, é a
+    mesma unidade."""
+    monkeypatch.setattr(S, "TROCADAS", {"901": "21", "902": "33"})
+    fora = dict(tipo="fora_do_catalogo", id_item="", codigo="", **{"Descrição": "Inversor escrito pelo técnico"})
+    dec = {("C-1", "a"): {"decisao": "cadastrar", "id_item": "901", "codigo_criado": "SP-INV-001"},
+           ("C-1", "b"): {"decisao": "cadastrar", "id_item": "902", "codigo_criado": "SP-INV-002"},
+           ("C-1", "c"): {"decisao": "cadastrar", "id_item": "903", "codigo_criado": "SP-INV-003"}}
+    us = _por_serie(S.unidades([_c("C-1", "10", 10, _l("a", "SN-1", **fora), _l("b", "SN-2", **fora), _l("c", "SN-3", **fora)),
+                                _c("C-2", "10", 15, _l("a", "SN-1"))], ITENS, dec))
+    assert len(us) == 3
+    assert (us["SN-1"]["codigo"], us["SN-1"]["nome"], us["SN-1"]["fora"], us["SN-1"]["n_contagens"]) == (
+        "SP-INV-1", "Inversor de teste", False, 2)
+    assert (us["SN-2"]["codigo"], us["SN-2"]["situacao"], us["SN-2"]["fora"]) == ("SP-INV-1", "avariada", False)
+    # o que ninguém ligou segue dizendo que está fora do catálogo
+    assert (us["SN-3"]["codigo"], us["SN-3"]["fora"]) == ("SP-INV-003", True)
+
+
+def test_a_lista_das_trocas_nao_encadeia():
+    """As que o PCM conferiu, de ID para ID: nenhum antigo é destino de outro (a troca pararia no meio)."""
+    assert S.TROCADAS and not set(S.TROCADAS) & set(S.TROCADAS.values())
+    assert all(k.isdigit() and v.isdigit() for k, v in S.TROCADAS.items())
+
+
 def test_em_dois_lugares():
     """A última contagem de cada almoxarifado que contou a peça traz a série: a unidade aparece nos dois."""
     us = S.unidades([_c("C-1", "10", 10, _l("a", "SN-1")), _c("C-2", "20", 15, _l("a", "SN-1"))], ITENS)
