@@ -179,6 +179,21 @@
     {% endfor %}</tbody>
   </table></div>
   {% if w.presas.quem %}<p class="cad-pe">Funções em execução que mais ocupam: {% for q in w.presas.quem %}{{ q.nome }} ({{ q.mb|round|int }} MB){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  {% if w.presas.alocador %}{% set a = w.presas.alocador %}
+  <div class="gc-titulo-explica rx-presas-titulo"><h3>Para onde vai a memória</h3>
+    {% call explica('Como ler') %}<p>Lido no próprio alocador do Linux, na mesma medida de cima.</p>
+      <p>“Sem dono” é dado em uso que nenhuma variável, função ou biblioteca do Python alcança. O tipo diz o que ele é; “sem tipo” costuma ser memória de biblioteca.</p>
+      <p>“Prende” são as páginas em que só há dado daquele tipo.</p>{% endcall %}</div>
+  <div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-tabela rx-alocador">
+    <thead><tr><th>Parte</th><th>Memória</th></tr></thead>
+    <tbody>{% for v in a.partes %}<tr><td>{{ v.nome }}</td><td class="gc-num">{{ v.mb|round|int }} MB</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if a.grupos %}<div class="cad-rolagem cad-rolagem--secao"><table class="cad-tabela rx-tabela rx-sem-dono">
+    <thead><tr><th>Dado sem dono, por tipo</th><th>Prende</th><th>Ocupa</th><th>Dados</th></tr></thead>
+    <tbody>{% for g in a.grupos %}<tr><td><span class="gc-dado">{{ g.nome }}</span></td><td class="gc-num">{{ g.prende_mb|round|int }} MB</td><td class="gc-num">{{ g.dado_mb|round|int }} MB</td><td class="gc-num">{{ "{:,}".format(g.pedacos)|replace(",", ".") }}</td></tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+  {% if a.parcial or a.perdidos_mb >= 1 %}<p class="cad-pe"><strong class="rx-tom--alerta">{% if a.parcial %}Leitura incompleta: parou no limite de tempo.{% else %}{{ a.perdidos_mb|round|int }} MB mudaram durante a leitura e ficaram de fora.{% endif %}</strong></p>{% endif %}
+  {% endif %}
   {% endif %}
   {% endif %}
 </section>

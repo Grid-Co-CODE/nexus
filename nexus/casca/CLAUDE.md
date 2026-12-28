@@ -524,7 +524,10 @@ OS Creator, que roda DENTRO do processo do Nexus (a ponte, sem proxy).
   **Quem prende a memória já solta** (27/12/2026, `raio_x._presas`, só no worker): ~1,9 GB seguiam presos com ele parado,
   e o tamanho da variável não diz quanto ela prende. A tabela conta as páginas de 4 KB que cada uma toca
   (`medida_memoria.paginas_presas`, que o worker roda com 1 h e com 4 h no ar) e o que está "sem dono". O relatório sem a
-  medida abre sem a tabela. Prova: `tests/test_raio_x_quem_prende_27_12.py`.
+  medida abre sem a tabela. **Para onde vai a memória** (`raio_x._alocador`): a 1ª versão olhava as 30 maiores variáveis e
+  deixou 1.827 de 3.432 MB sem dono. Agora vão todas, as bibliotecas e as funções, e o worker lê o próprio alocador do Linux
+  (`plataforma/medida_heap.py`): as páginas com dono, as só com dado sem dono (por tipo), as vazias e o que mora fora do
+  alocador somam o total. Prova: `tests/test_raio_x_quem_prende_27_12.py`.
 - **Teto do OS Creator** (`casca/teto_os.py`, ligado no servir.py antes do presos): o servidor sobe com 32 threads e
   `/os/*` + `/t/os/*` usam no máximo 16 ao mesmo tempo; o seguinte espera 3 s por uma vaga e volta 503 (a tela se
   recarrega em 8 s; o pedido de dados recebe o recado em JSON). Os estáticos do OS Creator, a pré-carga e o Nexus Pocket

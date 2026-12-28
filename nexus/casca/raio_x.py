@@ -404,9 +404,23 @@ def _presas(p) -> dict | None:
                            prende_mb=max(0, round(fora["so_dela_mb"] - fora["dado_mb"], 1))))
     linhas.sort(key=lambda v: (-v["prende_mb"], -v["dado_mb"]))
     total = p.get("total_mb")
-    return {"quando": _hora(p.get("quando")), "parcial": bool(p.get("parcial")), "total_mb": total, "linhas": linhas[:10],
+    return {"alocador": _alocador(p.get("alocador"), total), "quando": _hora(p.get("quando")), "parcial": bool(p.get("parcial")), "total_mb": total, "linhas": linhas[:10],
             "tocadas_mb": p.get("tocadas_mb"), "quem": fora.get("quem") or [],
             "sem_dono_mb": max(0, total - p["tocadas_mb"]) if total and p.get("tocadas_mb") is not None else None}
+
+
+def _alocador(a, total) -> dict | None:
+    """O que o Linux tem vivo sem dono achado (27/12/2026; `medida_heap`, na plataforma): em `partes`, para onde vai a memória do
+    processo, somando o total; em `grupos`, os tipos do que ninguém reclamou. None no relatório de antes."""
+    if not isinstance(a, dict) or not a.get("residente_mb"):
+        return None
+    partes = [{"nome": "Páginas com dado de dono conhecido", "mb": a["com_dono_mb"]},
+              {"nome": "Páginas só com dado sem dono", "mb": a["sem_dono_mb"]},
+              {"nome": "Páginas vazias que não voltaram", "mb": a["vazias_mb"]}]
+    if total:
+        partes.append({"nome": "Fora do alocador: blocos grandes, bibliotecas e pilhas", "mb": max(0, total - a["residente_mb"])})
+    return {"partes": partes, "grupos": (a.get("grupos") or [])[:8], "dado_sem_dono_mb": a.get("dado_sem_dono_mb"),
+            "perdidos_mb": a.get("perdidos_mb") or 0, "parcial": bool(a.get("parcial"))}
 
 
 def _hora(quando):

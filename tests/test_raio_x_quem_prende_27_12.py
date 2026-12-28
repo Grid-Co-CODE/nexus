@@ -42,3 +42,29 @@ def test_a_tela_mostra_quem_prende(app, logado, monkeypatch):
     assert "_falhas_recalcular: trk (42 MB)." in h
     assert "Medida incompleta: parou no limite" in abre(_rel(presas=dict(PRESAS, parcial=True)))
     assert "Quem prende" not in abre(_rel())
+
+
+ALOCADOR = {"residente_mb": 2800.0, "com_dono_mb": 1500.0, "sem_dono_mb": 900.0, "vazias_mb": 400.0, "dado_sem_dono_mb": 310.0,
+            "grupos": [{"nome": "sem tipo, até 1 KB", "pedacos": 410000, "dado_mb": 210.0, "prende_mb": 777.0},
+                       {"nome": "str", "pedacos": 90000, "dado_mb": 12.0, "prende_mb": 31.0}], "perdidos_mb": 0.2, "parcial": False}
+
+
+def test_as_partes_do_alocador_somam_o_que_o_worker_ocupa():
+    a = R._resumir(_rel(presas=dict(PRESAS, alocador=ALOCADOR)))["presas"]["alocador"]
+    assert sum(p["mb"] for p in a["partes"]) == 3000 and a["partes"][-1]["mb"] == 200
+
+
+def test_a_tela_mostra_para_onde_vai_a_memoria(app, logado, monkeypatch):
+    monkeypatch.setattr(R, "_processador", lambda janela_s=1.0: {"pct": 10, "nucleos": 4, "carga": None})
+    monkeypatch.setattr(R, "_memoria_por_programa", lambda prazo_s=R.PRAZO_MEMORIA_S: None)
+    monkeypatch.setattr(R, "_web_plataforma", lambda *a, **k: None)
+
+    def abre(alocador):
+        monkeypatch.setattr(R, "_worker_plataforma", lambda *a, **k: R._resumir(_rel(presas=dict(PRESAS, alocador=alocador))))
+        return " ".join(logado.get("/t/base/raio-x").get_data(as_text=True).split())
+    h = abre(ALOCADOR)
+    assert "Para onde vai a memória" in h and "777 MB" in h and "410.000" in h and "ficaram de fora" not in h
+    assert "12 MB mudaram durante a leitura" in abre(dict(ALOCADOR, perdidos_mb=12.0))
+    assert "Leitura incompleta" in abre(dict(ALOCADOR, parcial=True))
+    for antes in (None, {}, "x"):
+        assert "Para onde vai a memória" not in abre(antes)
