@@ -76,8 +76,8 @@ BLOCO_JS = r"""
   Object.keys(ANALISE_IND).forEach(function(i){ cont[i] = d.semCliente.filter(ANALISE_IND[i].f).length; });
   out.farol = { n: d.semCliente.length, doCliente: d.comCliente.length, cont: cont,
     linhas: porId(d.todasInfo, function(i){ return i.usina.id; }, function(i){
-      return { sv: i.situacaoSv, lm: i.situacaoLm, diasSv: i.diasSemSv, diasLm: i.diasSemLm, nada: !!i.nadaFeito, exp: !!i.exp, mob: i.mob || null, lim: i.lim,
-        left: i.left, sv1: i.sv1, lm1: i.lm1, svTotal: i.svTotal, lmTotal: i.lmTotal, pqTotal: i.pqTotal, minR: i.minRocagens, minL: i.minLavagens,
+      return { sv: i.situacaoSv, lm: i.situacaoLm, diasSv: i.diasSemSv, diasLm: i.diasSemLm, nada: !!i.nadaFeito, exp: !!i.exp, mob: i.mob || null, ini: i.ini, lim: i.lim,
+        ano: i.ano, meses: i.meses, venceuHa: i.venceuHa, pq1: i.pq1, svAnt: i.svAnt, lmAnt: i.lmAnt, left: i.left, sv1: i.sv1, lm1: i.lm1, svTotal: i.svTotal, lmTotal: i.lmTotal, pqTotal: i.pqTotal, minR: i.minRocagens, minL: i.minLavagens,
         mobilizada: !!i.mobilizada, temMeta: !!i.temMeta, ultimaSv: i.ultimaSv, ultimaLm: i.ultimaLm, cli: !!i.responsabilidadeCliente }; }) };
   var tl = analiseTimelinePorUsina(); out.timeline = {};
   Object.keys(tl).forEach(function(u){ out.timeline[u] = tl[u].map(function(s){ return [s.tipo || '', s.data || '', s.origem || '', s.empresa || ''].join('|'); }).sort(); });
@@ -177,7 +177,9 @@ def extrato(r, servicos_app=()) -> dict:
                     "cont": {k: sum(1 for i in d["semCliente"] if teste(i)) for k, (_rot, teste) in ANALISE_IND.items()},
                     "linhas": {i["usina"]["id"]: {
                         "sv": i["situacaoSv"], "lm": i["situacaoLm"], "diasSv": i["diasSemSv"], "diasLm": i["diasSemLm"],
-                        "nada": bool(i["nadaFeito"]), "exp": bool(i["exp"]), "mob": i["mob"] or None, "lim": i["lim"],
+                        "nada": bool(i["nadaFeito"]), "exp": bool(i["exp"]), "mob": i["mob"] or None, "ini": i["ini"], "lim": i["lim"],
+                        "ano": i["ano"], "meses": i["meses"], "venceuHa": i["venceuHa"], "pq1": i["pq1"],
+                        "svAnt": i["svAnt"], "lmAnt": i["lmAnt"],
                         "left": i["left"], "sv1": i["sv1"], "lm1": i["lm1"], "svTotal": i["svTotal"],
                         "lmTotal": i["lmTotal"], "pqTotal": i["pqTotal"], "minR": i["minRocagens"],
                         "minL": i["minLavagens"], "mobilizada": bool(i["mobilizada"]), "temMeta": bool(i["temMeta"]),

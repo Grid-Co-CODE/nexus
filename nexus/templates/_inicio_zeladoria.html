@@ -116,7 +116,7 @@
     <div class="ip-lbl">Lavagem vencida, não feita</div>
     <div class="ip-linha"><span class="ip-val{% if f.n %} ip-val--pede{% endif %}">{{ mil(f.n) }}</span><span class="ip-note">usina{{ s(f.n) }} de <b>{{ mil(f.total) }}</b> em operação · <b>{{ f.cont.sv_venc }}</b> com roçagem vencida</span></div>
     <div class="ip-gr">{% if f.graf %}{{ colunas(f.graf, "Usinas com a lavagem vencida, por cliente") }}{% endif %}</div>
-    {{ pe("pelo período do contrato · por cliente", "Ver as usinas") }}
+    {{ pe("pelo ano de contrato · por cliente", "Ver as usinas") }}
   </div>
   {% else %}{{ sem_leitura("Lavagem vencida, não feita", v.farol) }}{% endif %}
   {% if v.pag.ok %}{% set p = v.pag %}
@@ -144,15 +144,15 @@
 {% if v.farol.ok %}{% set f = v.farol %}
 <div class="ip-gav" id="ip-gav-farol" hidden>
   <div class="ip-gav-t"><h3>Usinas com a lavagem vencida e não feita</h3><a class="ip-ir" href="{{ v.urls.farol|na_raiz }}">Abrir Farol Contratual →</a></div>
-  <p class="ip-res">O período do contrato (12 meses da mobilização) acabou sem a lavagem em <b>{{ mil(f.n) }} usina{{ s(f.n) }}</b>. Outras {{ f.cont.lm_pend }} ainda estão no prazo e {{ f.cont.lm_fora }} só tiveram lavagem fora dele.{% if f.cont.none_exp %} {{ f.cont.none_exp }} usina{{ s(f.cont.none_exp) }} {{ 'está' if f.cont.none_exp == 1 else 'estão' }} sem roçagem nem lavagem com o período vencido.{% endif %}</p>
+  <p class="ip-res">O ano de contrato anterior (contado da mobilização) fechou sem a lavagem em <b>{{ mil(f.n) }} usina{{ s(f.n) }}</b>, e ela segue sem ser feita. {{ f.cont.lm_pend }} {{ 'está pendente' if f.cont.lm_pend == 1 else 'estão pendentes' }} neste ano, sem dever do anterior.{% if f.cont.none_exp %} {{ f.cont.none_exp }} usina{{ s(f.cont.none_exp) }} {{ 'está' if f.cont.none_exp == 1 else 'estão' }} sem roçagem nem lavagem, com um ano de contrato já fechado.{% endif %}</p>
   <div class="ip-dois ip-dois--zel">
-    <div class="ip-cartao">{% if f.linhas %}<table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Sem lavagem há</th><th class="ip-d">O período venceu há</th><th>Roçagem</th></tr></thead>
+    <div class="ip-cartao">{% if f.linhas %}<table class="ip-t"><thead><tr><th>Usina</th><th>Cliente</th><th>Sem lavagem há</th><th class="ip-d">O ano fechou há</th><th>Roçagem</th></tr></thead>
       <tbody>{% for x in f.linhas %}<tr><td class="ip-cli">{{ x.usina }}</td><td class="ip-c2">{{ vazio(x.cliente) }}</td><td>{% if x.dias_lm is none %}<span class="ip-apagado">sem lavagem registrada</span>{% else %}<span class="ip-ibar"><b class="ip-num">{{ mil(x.dias_lm) }}</b><span class="ip-tr"><i style="width:{{ x.p }}%"></i></span></span>{% endif %}</td><td class="ip-d ip-nw">{{ dias(x.venceu_ha) }}</td><td>{{ x.sv }}</td></tr>{% endfor %}</tbody></table>
       <p class="ip-cpe">{% if f.n > f.linhas|length %}As {{ f.linhas|length }} vencidas há mais tempo, de {{ f.n }}.{% else %}Da vencida há mais tempo para a mais nova.{% endif %}</p>
       {% else %}<p class="ip-tudo-ok">Nenhuma usina com a lavagem vencida.</p>{% endif %}</div>
-    <div class="ip-cartao"><h4 class="ip-ct">O placar do Farol</h4><table class="ip-t"><thead><tr><th></th><th class="ip-d">No prazo</th><th class="ip-d">Fora do prazo</th><th class="ip-d">Vencida</th><th class="ip-d">Pendente</th></tr></thead>
-      <tbody><tr><td class="ip-cli">Roçagem</td><td class="ip-d">{{ f.cont.sv_win }}</td><td class="ip-d">{{ f.cont.sv_fora }}</td><td class="ip-d">{% if f.cont.sv_venc %}<b class="ip-num ip-pede">{{ f.cont.sv_venc }}</b>{% else %}0{% endif %}</td><td class="ip-d">{{ f.cont.sv_pend }}</td></tr>
-      <tr><td class="ip-cli">Lavagem</td><td class="ip-d">{{ f.cont.lm_win }}</td><td class="ip-d">{{ f.cont.lm_fora }}</td><td class="ip-d">{% if f.cont.lm_venc %}<b class="ip-num ip-pede">{{ f.cont.lm_venc }}</b>{% else %}0{% endif %}</td><td class="ip-d">{{ f.cont.lm_pend }}</td></tr></tbody></table>
+    <div class="ip-cartao"><h4 class="ip-ct">O placar do Farol</h4><table class="ip-t"><thead><tr><th></th><th class="ip-d">Completa</th><th class="ip-d">Pendente</th><th class="ip-d">Faltou no ano anterior</th><th class="ip-d">Vencida</th></tr></thead>
+      <tbody><tr><td class="ip-cli">Roçagem</td><td class="ip-d">{{ f.cont.sv_win }}</td><td class="ip-d">{{ f.cont.sv_pend }}</td><td class="ip-d">{{ f.cont.sv_antes }}</td><td class="ip-d">{% if f.cont.sv_venc %}<b class="ip-num ip-pede">{{ f.cont.sv_venc }}</b>{% else %}0{% endif %}</td></tr>
+      <tr><td class="ip-cli">Lavagem</td><td class="ip-d">{{ f.cont.lm_win }}</td><td class="ip-d">{{ f.cont.lm_pend }}</td><td class="ip-d">{{ f.cont.lm_antes }}</td><td class="ip-d">{% if f.cont.lm_venc %}<b class="ip-num ip-pede">{{ f.cont.lm_venc }}</b>{% else %}0{% endif %}</td></tr></tbody></table>
       <p class="ip-cpe">{{ f.cont.na }} usina{{ s(f.cont.na) }} {{ 'está' if f.cont.na == 1 else 'estão' }} sem a data de mobilização: sem ela o prazo não se confere.</p></div>
   </div>
 </div>{% endif %}

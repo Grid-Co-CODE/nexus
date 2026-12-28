@@ -84,11 +84,11 @@ def _partes():
                               _crit("Usina E", 6, "tint-warn", 2, 2, 14, "2026-12-09"),
                               _crit("Usina F", 1, "tint-good", 0, 1, 2, "2026-12-21")]}
     cont = {k: 0 for k in CR.ANALISE_IND}
-    cont.update(sv_win=20, sv_fora=6, sv_venc=1, sv_pend=10, lm_win=9, lm_fora=5, lm_venc=3, lm_pend=14, na=7, none_exp=1)
+    cont.update(sv_win=20, sv_antes=6, sv_venc=1, sv_pend=10, lm_win=9, lm_antes=5, lm_venc=3, lm_pend=14, na=7, none_exp=1)
     farol = {"ok": True, "n": 40, "do_cliente": 4, "cont": cont, "vencidas": [
         {"usina": "Cliente B - Usina G - PR", "cliente": "Cliente B", "dias_lm": 400, "venceu_ha": 35, "sv": "feito_periodo"},
         {"usina": "Usina H", "cliente": "Cliente B", "dias_lm": None, "venceu_ha": 120, "sv": "nao_feita_vencido"},
-        {"usina": "Usina I", "cliente": "Cliente A", "dias_lm": 500, "venceu_ha": 9, "sv": "so_fora_prazo"}]}
+        {"usina": "Usina I", "cliente": "Cliente A", "dias_lm": 500, "venceu_ha": 9, "sv": "faltou_antes"}]}
     pagamentos = {"ok": True, "cont": {"Atrasado": 2, "Vence em breve": 2, "A vencer": 5, "Sem data prevista": 1, "Pago": 9},
                   "valor": {}, "atrasadas": [{"cliente": "Cliente A", "prev": "2026-12-10", "valor": 1500.5, "dias": 13},
                                              {"cliente": "", "prev": "2026-11-01", "valor": 20000, "dias": 52}],
@@ -191,7 +191,8 @@ def test_a_lavagem_vencida_pela_mais_antiga_e_por_cliente():
     f = _vista()["farol"]
     assert (f["n"], f["total"], f["cont"]["sv_venc"], f["cont"]["na"]) == (3, 40, 1, 7)
     assert [(x["usina"], x["dias_lm"], x["venceu_ha"], x["sv"]) for x in f["linhas"]] == [
-        ("Usina H", None, 120, "Vencida, não feita"), ("Usina G", 400, 35, "No prazo"), ("Usina I", 500, 9, "Fora do prazo")]
+        ("Usina H", None, 120, "Vencida, não feita"), ("Usina G", 400, 35, "Completa"),
+        ("Usina I", 500, 9, "Faltou no ano anterior")]
     assert [(c["rot"], c["valor"]) for c in f["graf"]["cols"]] == [("Cliente B", 2), ("Cliente A", 1)]
     assert _vista(farol=dict(_partes()["farol"], vencidas=[]))["farol"]["graf"] is None       # sem coluna, sem gráfico
 
@@ -253,7 +254,7 @@ def test_o_administrador_abre_o_inicio_da_zeladoria_pelo_seletor(app, cliente):
     for gaveta in ("prog", "serv", "cot", "crit", "farol", "pag"):
         assert f'data-abre="{gaveta}"' in html and f'id="ip-gav-{gaveta}" hidden' in html
     assert "1 rodada está aberta: 4 venceram sem fechar e 2 foram fechadas." in html
-    assert "1 usina está sem roçagem nem lavagem com o período vencido." in html
+    assert "1 usina está sem roçagem nem lavagem, com um ano de contrato já fechado." in html
     assert "sem lavagem registrada" in html and "o orçamento do mês contra a meta" in html      # dito: ficou de fora
 
 

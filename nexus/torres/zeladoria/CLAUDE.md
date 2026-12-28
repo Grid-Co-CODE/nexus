@@ -457,27 +457,40 @@ card, muita tabela". As duas telas entram no desenho de Cotações e Serviços: 
 encolhe com o zoom; `zel-tela-farol`, `zel-tela-contratos`), a explicação vai para o "!" do título (`TELA_EXPLICA`, no
 lugar da frase embaixo do título, do parágrafo solto e do cartão "Regras aplicadas"), e tudo o que era cartão de número
 ou tabela virou a lista em linha `zel-lst` (uma grade por lista, linhas em `subgrid`, 32 px por linha, nada quebra de
-linha; cada lista dá as colunas, `zel-lst--farol`, `--contratos`, `--escopo`, `--os`, `--extras`, `--parcelas`, `--cob`).
-As contas não mudaram (`analiseUsinaInfo`, `situacaoEscopo`, `coberturaUsinas`): só o desenho.
+linha; cada lista dá as colunas, `zel-lst--farol`, `--escopo`, `--os`, `--extras`, `--parcelas`, `--cob`).
+
+**As bolinhas (28/12/2026).** O HEAD da zeladoria não gostou do Farol de 12/12 (o placar de números); aprovou num esboço
+o desenho de hoje, com três decisões: as bolinhas recomeçam a cada ano de contrato, a roçagem contínua mostra a quantidade
+que o contrato do cliente pede, e a poda química mostra só as feitas. As duas telas têm a mesma troca de visão
+(`bolVistaHtml`, `ui.bolVista`), à direita dos Filtros, e as mesmas peças (`bol*` no clone):
+- **Por quantidade:** uma bolinha por serviço contratado (cheia = feita), com "1 de 4, há 59 d" embaixo.
+- **Por tempo do contrato:** os meses do contrato numa faixa, a parte verde é o que já passou, e a marca R, L ou P fica no dia
+  de cada serviço; à direita, o que falta. No Farol os meses são 1 a 12 (cada usina tem a sua data); no contrato, o nome do mês.
+- **O ano de contrato é a conta nova** (`analiseAnoContrato`, com o espelho em `nexus/zeladoria/contas_radar/_farol.py`): o ano
+  corre da mobilização, de 12 em 12 meses (ou o prazo da regra do cliente), e só o serviço feito dentro dele conta. Antes a
+  conta era dos últimos 6 ou 12 meses, e o filtro desse período saiu. A usina sem meta também tem o ano correndo.
+- **Vermelho no Farol** = o ano fechou sem o serviço (`nao_feita_vencido`) ou o ano anterior fechou devendo (`faltou_antes`,
+  com a linha "ano anterior: 0 de 1"). Usina no 2º ano com a dívida do 1º conta como "Vencida, não feita" só quando não fez
+  nenhuma nos dois; quem fez parte aparece em "incompleta no ano anterior". Nos Contratos, vermelho é o contrato que acabou devendo.
+- Medido em 28/12/2026 com o dado real: 196 usinas em operação (49 no 1º ano, 57 no 2º, 2 no 3º), 86 sem meta de contrato.
 - **Farol Contratual.** Eram 16 cartões de número em seis faixas, dois cartões de barras, uma tabela de 15 colunas com
   três linhas por célula e dois cartões no pé (umas 17 telas de altura a 1440 px; agora 4, com o cliente sem regra fechado).
-  - **O alto** (`farolPlacarHtml`): uma faixa de pastilhas (o todo) e uma grade de duas linhas, Roçagem e Lavagem, com a
-    barra das situações e os números No prazo, Fora do prazo, Vencida não feita, Pendente e Sem fazer há +30, +60 e +90
-    dias. **Todo número é um botão que filtra a lista** (o `data-analise-kpi` de sempre; clicar de novo volta). Os
-    indicadores `sv_venc`, `sv_pend`, `lm_venc` e `lm_pend` nasceram para isso.
+  - **O placar de números saiu em 28/12/2026.** Os recortes dele viraram dois filtros do painel: Situação
+    (`flt-analise-situacao`) e Tempo sem fazer (`flt-analise-tempo`, 30, 60 e 90 dias por serviço).
   - **A lista** (`farolGruposDe`, `farolLinhaHtml`): um grupo por cliente (por Responsável O&M quando um cliente está
-    filtrado), e o grupo diz a regra do contrato uma vez, com a barrinha de cada serviço em cima da coluna dele. O
-    cliente sem regra cadastrada nasce fechado (a tela é o farol do contrato) e, com filtro, busca ou número escolhido,
-    tudo abre; o que a pessoa abriu ou fechou fica (`ui.farolGrupos`). A linha da usina: o prazo do contrato ("venceu
-    há 53 d"), e a roçagem e a lavagem numa palavra colorida e há quantos dias. A ordem é a de sempre (o pior primeiro).
+    filtrado), e o grupo diz a regra do contrato uma vez, com "24 de 73" usinas completas em cada serviço. O cliente sem
+    regra cadastrada nasce fechado (a tela é o farol do contrato) e, com filtro ou busca, tudo abre; o que a pessoa abriu
+    ou fechou fica (`ui.farolGrupos`). A ordem é a de sempre (o pior primeiro). O nome da usina vai inteiro, com as etiquetas
+    da ronda e a linha menor embaixo dele.
   - **O que saiu da linha está na usina aberta** (`analiseDetalheHtml`): cidade, responsável, técnico, potência, área,
     mobilização, poda química e receitas, cada serviço registrado (o lançado à mão se edita e exclui ali), o Lançar
     serviço e a marca de responsabilidade do cliente. A coluna Prioridade saiu (a palavra da situação já diz).
 - **Contratos Anuais.** Eram seis cartões para escolher o contrato, um cartão de cabeçalho, onze cartões de número e
   quatro tabelas uma embaixo da outra.
-  - **A lista dos contratos compara** (`contratoLinhaHtml`, `contratoResumo`): vigência, quanto decorreu, escopo,
-    alertas (usina com roçagem contratada há 90 dias ou mais sem roçagem, ou Vegetação ou Sujidade em 4 ou 5 no serviço
-    contratado) e parcelas pagas. Clicar abre o contrato embaixo.
+  - **Um cartão por contrato** (`contratoCartaoHtml`; desde 28/12/2026, no lugar das linhas): a barra do tempo, "mês 3 de
+    12", as roçagens e lavagens feitas de quantas e os alertas (usina com roçagem contratada há 90 dias ou mais sem roçagem,
+    ou Vegetação ou Sujidade em 4 ou 5 no serviço contratado). Clicar abre o contrato embaixo. Conta o serviço feito dentro
+    da vigência (`servicosDoContrato`), e o clique na usina do escopo mostra um a um (`ctrEscopoDetalheHtml`).
   - **O contrato aberto** (`contratoCabHtml`): o nome, o "+ Usina no escopo" e o resto nos três pontos (Editar, Gerar ou
     Reaplicar plano no Financeiro, Relatório, Excluir); a ficha numa faixa sem moldura (Vigência, Valor global, Previsto
     até hoje, Pago, Regras), com os avisos de sempre ("renovar ou aditivo?" a 60 dias do fim, plano diferente do valor
@@ -488,15 +501,15 @@ As contas não mudaram (`analiseUsinaInfo`, `situacaoEscopo`, `coberturaUsinas`)
     escopo; eram cinco botões por linha). O fundo vermelho da linha saiu: o "há N d" fica vermelho.
   - **Cobertura das usinas:** os cinco cartões de número viraram os filtros do alto (o mesmo `data-cob-kpi`, com o
     "Todas"), e o filtro de Status do painel saiu por isso.
-- **No celular** a linha vira bloco, com o rótulo de cada dado (`data-rot`), e a grade do placar vira quatro números
-  por linha com o rótulo em cima. O "!" virou uma folha de baixo para cima em todas as telas da família: preso ao
+- **No celular** a linha vira bloco, com o rótulo de cada dado (`data-rot`), e as três colunas de bolinhas ficam lado a
+  lado, com o nome do serviço em cima. O "!" virou uma folha de baixo para cima em todas as telas da família: preso ao
   botão, saía da tela quando o título é comprido.
 - **A altura da linha se mede sem multiplicar pelo zoom:** o `getBoundingClientRect` do clone já vem na medida da tela
   (o `zoom: 0.75` do `<html>` entra na conta). Multiplicar de novo deu os "24 px" que este guia dizia até 12/12; a
   letra, que vem do `getComputedStyle`, é a que se multiplica por 0,75.
-- **Prova:** `tests/test_zeladoria_clone.py` (no node, com dado fictício: a linha e o grupo do Farol, o placar com os
-  números que filtram, a linha do contrato, a linha do escopo com as ações nos três pontos, as seções, e a trava de que
-  as duas telas não trazem `kpiTile`, `class="card` nem `<table`). Na cópia de prova com o dado real só lido
+- **Prova:** `tests/test_zeladoria_clone.py` (no node, com dado fictício: a linha do escopo com as ações nos três pontos, as seções, e a trava de que as
+  duas telas não trazem `kpiTile`, `class="card` nem `<table`) e `tests/test_zeladoria_farol_bolinhas_28_12.py` (o ano de
+  contrato e as bolinhas nas duas visões). Na cópia de prova com o dado real só lido
   (12/12/2026): a 1440 px, linhas de 32 px, letra de 10,5 a 16 px, sem rolar de lado e sem erro no console; a 375 px,
   sem rolar de lado; contraste de 5,0:1 para cima nos dois temas. Não foram clicados Editar, Excluir, + OS nem os
   lançamentos (mudariam o dado da cópia).

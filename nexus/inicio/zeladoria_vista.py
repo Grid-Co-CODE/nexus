@@ -24,7 +24,7 @@ URLS = {"planejamento": "/t/zeladoria/planejamento", "andamento": "/t/zeladoria/
         "contratos": "/t/zeladoria/contratos", "seguranca": "/t/zeladoria/seguranca-os"}
 SITUACAO = {"execucao": "Em execução", "confirmado": "Confirmado", "proposto": "Proposto", "standby": "Parado"}
 ORIGEM = {"contrato": "Contrato anual", "rota": "Rota da equipe", "cotacao": "Cotação", "planejado": "Planejado"}
-FAROL = {"feito_periodo": "No prazo", "so_fora_prazo": "Fora do prazo", "nao_feita_vencido": "Vencida, não feita",
+FAROL = {"feito_periodo": "Completa", "faltou_antes": "Faltou no ano anterior", "nao_feita_vencido": "Vencida, não feita",
          "pendente_prazo": "Pendente", "regra_indefinida": "Sem regra", "sem_mobilizacao": "Sem mobilização"}
 ESPERA = ((7, "até 7 dias"), (15, "8 a 15 dias"), (30, "16 a 30 dias"), (None, "mais de 30 dias"))
 RONDAS = (("f15", "16 a 30 dias"), ("f30", "31 a 60 dias"), ("f60", "61 a 90 dias"), ("f90", "mais de 90 dias"),

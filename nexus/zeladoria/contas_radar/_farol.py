@@ -25,29 +25,50 @@ _SO_ALGARISMOS = re.compile(r"\A[0-9]+\Z")
 _HIFEN_SOLTO = re.compile(r"\s+-\s*|\s*-\s+")
 _UF = re.compile(r"\A[A-Za-z]{2}\Z")
 
-# os indicadores do Farol (a grade de números da tela): chave -> (rótulo, teste sobre a ficha da usina)
+_MOBILIZACAO = re.compile(r"\A(?:19|20)[0-9]{2}-[0-9]{2}-[0-9]{2}\Z")
+
+
+def _completa(i) -> bool:
+    return all(i[k] in ("feito_periodo", "regra_indefinida") for k in ("situacaoSv", "situacaoLm"))
+
+
+# os indicadores do Farol (os dois filtros da tela, a situação e o tempo sem fazer): chave -> (rótulo, teste)
 ANALISE_IND = {
+    "vencida": ("Vencida, não feita", lambda i: "nao_feita_vencido" in (i["situacaoSv"], i["situacaoLm"])),
+    "falta": ("Falta serviço neste ano", lambda i: bool(i["mob"]) and i["temMeta"] and not _completa(i)),
+    "completa": ("Tudo feito neste ano", lambda i: bool(i["mob"]) and i["temMeta"] and _completa(i)),
+    "sem_meta": ("Sem meta no contrato", lambda i: not i["temMeta"]),
+    "sv_win": ("Roçagem completa neste ano", lambda i: i["situacaoSv"] == "feito_periodo"),
+    "sv_pend": ("Roçagem pendente, no prazo", lambda i: i["situacaoSv"] == "pendente_prazo"),
+    "sv_antes": ("Roçagem incompleta no ano anterior", lambda i: i["situacaoSv"] == "faltou_antes"),
+    "sv_venc": ("Roçagem vencida, não feita", lambda i: i["situacaoSv"] == "nao_feita_vencido"),
+    "lm_win": ("Lavagem completa neste ano", lambda i: i["situacaoLm"] == "feito_periodo"),
+    "lm_pend": ("Lavagem pendente, no prazo", lambda i: i["situacaoLm"] == "pendente_prazo"),
+    "lm_antes": ("Lavagem incompleta no ano anterior", lambda i: i["situacaoLm"] == "faltou_antes"),
+    "lm_venc": ("Lavagem vencida, não feita", lambda i: i["situacaoLm"] == "nao_feita_vencido"),
     "sv_any": ("Com roçagem (qualquer data)", lambda i: i["svTotal"] > 0),
     "lm_any": ("Com lavagem (qualquer data)", lambda i: i["lmTotal"] > 0),
-    "sv_win": ("Roçagem dentro do prazo", lambda i: i["situacaoSv"] == "feito_periodo"),
-    "sv_fora": ("Roçagem fora do prazo", lambda i: i["situacaoSv"] == "so_fora_prazo"),
-    "lm_win": ("Lavagem dentro do prazo", lambda i: i["situacaoLm"] == "feito_periodo"),
-    "lm_fora": ("Lavagem fora do prazo", lambda i: i["situacaoLm"] == "so_fora_prazo"),
-    "sv_venc": ("Roçagem vencida, não feita", lambda i: i["situacaoSv"] == "nao_feita_vencido"),
-    "sv_pend": ("Roçagem pendente, no prazo", lambda i: i["situacaoSv"] == "pendente_prazo"),
-    "lm_venc": ("Lavagem vencida, não feita", lambda i: i["situacaoLm"] == "nao_feita_vencido"),
-    "lm_pend": ("Lavagem pendente, no prazo", lambda i: i["situacaoLm"] == "pendente_prazo"),
-    "none_exp": ("Nada feito · período vencido", lambda i: i["nadaFeito"] and i["exp"]),
-    "none_mob": ("Nada feito · já mobilizada", lambda i: i["nadaFeito"] and i["mobilizada"]),
+    "none_exp": ("Nada feito, com o 1º ano fechado", lambda i: i["nadaFeito"] and i["exp"]),
+    "none_mob": ("Nada feito, já mobilizada", lambda i: i["nadaFeito"] and i["mobilizada"]),
     "na": ("Sem data de mobilização", lambda i: not i["mob"]),
-    "sv_30": ("+30 dias sem roçagem", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 30),
-    "sv_60": ("+60 dias sem roçagem", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 60),
-    "sv_90": ("+90 dias sem roçagem", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 90),
-    "lm_30": ("+30 dias sem lavagem", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 30),
-    "lm_60": ("+60 dias sem lavagem", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 60),
-    "lm_90": ("+90 dias sem lavagem", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 90),
+    "sv_30": ("Sem roçagem há 30 dias ou mais", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 30),
+    "sv_60": ("Sem roçagem há 60 dias ou mais", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 60),
+    "sv_90": ("Sem roçagem há 90 dias ou mais", lambda i: i["diasSemSv"] is not None and i["diasSemSv"] >= 90),
+    "lm_30": ("Sem lavagem há 30 dias ou mais", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 30),
+    "lm_60": ("Sem lavagem há 60 dias ou mais", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 60),
+    "lm_90": ("Sem lavagem há 90 dias ou mais", lambda i: i["diasSemLm"] is not None and i["diasSemLm"] >= 90),
     "cli": ("Responsabilidade do cliente", lambda i: i["responsabilidadeCliente"]),
 }
+
+
+def analiseAnoContrato(mob, ref, meses):
+    """O ano de contrato que contém o dia `ref`, contado da mobilização; `prox` é o 1º dia do ano seguinte."""
+    if not _MOBILIZACAO.match(str(mob or "")):
+        return None
+    k = 0
+    while analiseAddMeses(mob, meses * (k + 1)) <= ref:
+        k += 1
+    return {"ano": k + 1, "ini": analiseAddMeses(mob, meses * k), "prox": analiseAddMeses(mob, meses * (k + 1))}
 
 
 def zcEhUfv(r) -> bool:
@@ -230,7 +251,7 @@ class Farol:
         self._memo["analiseTimelinePorUsina"] = mapa
         return mapa
 
-    def analiseUsinaInfo(self, usina, timeline, periodoMeses=12) -> dict:
+    def analiseUsinaInfo(self, usina, timeline, periodoMeses=None) -> dict:
         hj = self.hoje()
         regra = self.regraCliente(usina.get("cliente"))
         # sem regra do cliente, a meta por usina da tabela contratual; nunca as duas na mesma usina
@@ -240,31 +261,40 @@ class Farol:
             regra = self.regraCliente(usina["clienteAnterior"])
         minRocagens = (regra.get("minRocagens") or 1) if regra else (zc["rocagens"] if zc else None)
         minLavagens = (regra.get("minLavagens") or 1) if regra else (zc["lavagens"] if zc else None)
-        temRegraSv, temRegraLm = bool(regra) or minRocagens is not None, bool(regra) or minLavagens is not None
-        mob = usina.get("dataMobilizacao")
-        lim = analiseAddMeses(mob, periodoMeses or (regra and regra.get("periodoMeses")) or 12) \
-            if ((temRegraSv or temRegraLm) and mob) else None
+        temRegraSv, temRegraLm = (minRocagens or 0) > 0, (minLavagens or 0) > 0
+        # o ano de contrato em curso: as bolinhas recomeçam no aniversário da mobilização, com meta ou sem
+        meses = periodoMeses or (regra and regra.get("periodoMeses")) or 12
+        ciclo = analiseAnoContrato(usina.get("dataMobilizacao"), hj, meses)
+        mob, ini, lim, iniAnt = None, None, None, None
+        if ciclo:
+            mob, ini, lim = usina["dataMobilizacao"], ciclo["ini"], somarDias(ciclo["prox"], -1)
+            if ciclo["ano"] > 1:
+                iniAnt = analiseAddMeses(mob, meses * (ciclo["ano"] - 2))
         svLista = [s for s in timeline if s.get("tipo") == "ROÇAGEM"]
         lmLista = [s for s in timeline if s.get("tipo") == "LIMPEZA DE MÓDULOS"]
         pqLista = [s for s in timeline if s.get("tipo") == "PODA QUÍMICA"]
 
-        def dentroJanela(s):
-            return bool(mob and lim and s.get("data") and mob <= s["data"] <= lim)
+        def noAno(lista):
+            return sum(1 for s in lista if s.get("data") and ini <= s["data"] < ciclo["prox"]) if ciclo else 0
 
-        sv1, lm1 = sum(1 for s in svLista if dentroJanela(s)), sum(1 for s in lmLista if dentroJanela(s))
+        def noAnterior(lista):
+            return sum(1 for s in lista if s.get("data") and iniAnt <= s["data"] < ini) if iniAnt else None
+
+        sv1, lm1, pq1, svAnt, lmAnt = (noAno(svLista), noAno(lmLista), noAno(pqLista), noAnterior(svLista),
+                                       noAnterior(lmLista))
         left = analiseDiasEntre(hj, lim) if lim else None
-        exp = left is not None and left < 0
+        exp = bool(iniAnt) and (temRegraSv or temRegraLm)
 
-        # "feita no período" exige a QUANTIDADE mínima do contrato, não uma vez só
-        def statusServico(temRegraServico, minimo, feitasNoPeriodo, totalQualquerData):
+        # feita = a QUANTIDADE do contrato no ano em curso; o ano anterior que fechou devendo decide a cor do que falta
+        def statusServico(temRegraServico, minimo, neste, anterior):
             if not temRegraServico:
                 return "regra_indefinida"
-            if not mob:
+            if not ciclo:
                 return "sem_mobilizacao"
-            if feitasNoPeriodo >= (minimo or 1):
+            if neste >= minimo:
                 return "feito_periodo"
-            if exp:
-                return "so_fora_prazo" if totalQualquerData else "nao_feita_vencido"
+            if anterior is not None and anterior < minimo:
+                return "faltou_antes" if anterior + neste else "nao_feita_vencido"
             return "pendente_prazo"
 
         svTotal, lmTotal = len(svLista), len(lmLista)
@@ -273,21 +303,24 @@ class Farol:
         diasSemSv = analiseDiasEntre(ultimaSv, hj) if svTotal > 0 else (analiseDiasEntre(mob, hj) if mob else None)
         diasSemLm = analiseDiasEntre(ultimaLm, hj) if lmTotal > 0 else (analiseDiasEntre(mob, hj) if mob else None)
         return {"usina": usina, "regra": regra, "zcMeta": zc, "minRocagens": minRocagens, "minLavagens": minLavagens,
-                "temMeta": temRegraSv or temRegraLm, "mob": mob, "lim": lim, "left": left, "exp": exp,
-                "mobilizada": bool(mob) and mob <= hj, "sv1": sv1, "lm1": lm1, "svTotal": svTotal,
+                "temMeta": temRegraSv or temRegraLm, "mob": mob, "ini": ini, "lim": lim,
+                "ano": ciclo["ano"] if ciclo else None, "meses": meses, "left": left, "exp": exp,
+                "venceuHa": analiseDiasEntre(ini, hj) if iniAnt else None,
+                "mobilizada": bool(mob) and mob <= hj, "sv1": sv1, "lm1": lm1, "pq1": pq1, "svAnt": svAnt,
+                "lmAnt": lmAnt, "svTotal": svTotal,
                 "lmTotal": lmTotal, "pqTotal": len(pqLista), "ultimaSv": ultimaSv, "ultimaLm": ultimaLm,
                 "diasSemSv": diasSemSv, "diasSemLm": diasSemLm,
-                "situacaoSv": statusServico(temRegraSv, minRocagens, sv1, svTotal),
-                "situacaoLm": statusServico(temRegraLm, minLavagens, lm1, lmTotal),
+                "situacaoSv": statusServico(temRegraSv, minRocagens, sv1, svAnt),
+                "situacaoLm": statusServico(temRegraLm, minLavagens, lm1, lmAnt),
                 "nadaFeito": svTotal == 0 and lmTotal == 0,
                 "responsabilidadeCliente": bool(usina.get("responsabilidadeCliente")), "timeline": timeline}
 
-    def analiseServicosDados(self, periodoMeses=12) -> list:
+    def analiseServicosDados(self) -> list:
         tl = self.analiseTimelinePorUsina()
-        return [self.analiseUsinaInfo(u, tl.get(u["id"]) or [], periodoMeses) for u in self.usinasEmOperacao()]
+        return [self.analiseUsinaInfo(u, tl.get(u["id"]) or []) for u in self.usinasEmOperacao()]
 
     def analiseFiltrados(self) -> dict:
-        """O Farol como a tela abre: 12 meses, todos os clientes, sem busca. `semCliente` é a lista da tela (o que é
+        """O Farol como a tela abre: todos os clientes, sem busca. `semCliente` é a lista da tela (o que é
         responsabilidade do cliente fica à parte)."""
         todas = self.analiseServicosDados()
         return {"todasInfo": todas, "semCliente": [i for i in todas if not i["responsabilidadeCliente"]],
@@ -317,17 +350,23 @@ class Farol:
         x = next((k for k in (self.state.get("cotacoes") or []) if k["id"] == id), None)
         return bool(x and x.get("extraContratoId"))
 
+    def servicosDoContrato(self, c, item, timeline) -> list:
+        """Os serviços que ESTE contrato fez na usina: do fornecedor dele, dentro da vigência, fora as lavagens extras."""
+        ini, fim = c.get("dataInicio"), contratoFim(c)
+        return [s for s in (item.get("usinaId") and timeline.get(item["usinaId"])) or []
+                if s.get("data") and (not ini or s["data"] >= ini) and (not fim or s["data"] <= fim)
+                and self.empresaEhDoContrato(s.get("empresa"), c)
+                and not (s.get("cotacaoId") and self.cotacaoEhExtra(s["cotacaoId"]))]
+
     def situacaoEscopo(self, c, item, timeline, critPorUsina) -> dict:
         """A situação de UM item do escopo do contrato: o feito no período, a última vez na usina (qualquer empresa),
         os dias sem, a nota da ronda e os alertas."""
         hj = self.hoje()
         tl = (item.get("usinaId") and timeline.get(item["usinaId"])) or []
-        ini, fim = c.get("dataInicio"), contratoFim(c)
+        feitos = self.servicosDoContrato(c, item, timeline)
 
         def doContrato(tipo):
-            return [s for s in tl if s.get("tipo") == tipo and s.get("data") and (not ini or s["data"] >= ini)
-                    and (not fim or s["data"] <= fim) and self.empresaEhDoContrato(s.get("empresa"), c)
-                    and not (s.get("cotacaoId") and self.cotacaoEhExtra(s["cotacaoId"]))]
+            return [s for s in feitos if s.get("tipo") == tipo]
 
         def naUsina(tipo):
             return [s for s in tl if s.get("tipo") == tipo and s.get("data")]
