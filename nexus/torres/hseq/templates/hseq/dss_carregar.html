@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Carregar · {{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='hseq.css') }}">
+{# A conferência do relatório de presença do Teams (DSS, 14/12/2026; nexus/hseq/dss.py): o relatório fica 30 min na
+   memória do servidor (o token), nunca em disco. Aqui: quem casou e como, quem não casou (com a escolha da pessoa, que
+   grava só o HMAC do nome), os robôs fora da conta, o tema, quem apresentou e a área, e o Gravar, que grava só o novo. #}
+<div class="campo-nativa dss">
+  <div class="cn-cab">
+    <div><p class="gc-eyebrow"><a href="{{ url_for('.dss', mes=rel.inicio.strftime('%Y-%m')) }}">{{ torre.nome }} · {{ tela.nome }}</a></p>
+    <h1 class="cn-titulo">Conferência do relatório do Teams</h1>
+    <p class="cn-pergunta">DSS de {{ rel.inicio.strftime('%d/%m/%Y') }} às {{ rel.inicio.strftime('%H:%M') }}{% if rel.duracao_min %} · {{ rel.duracao_min|round|int }} min{% endif %}</p></div>
+  </div>
+  {% if erro %}<div class="cn-erro" role="alert"><b>{{ erro }}</b></div>{% endif %}
+  {% if ok %}<p class="hs-feito" role="status">{{ ok }}</p>{% endif %}
+
+  <div class="cn-numeros">
+    <span><span class="gc-rotulo">No relatório</span><span class="v">{{ rel.participantes|length }}</span><span class="d">linhas de participantes</span></span>
+    <span><span class="gc-rotulo">Casaram</span><span class="v cn-t-ok">{{ cas.casados|length }}</span><span class="d">com o cadastro{% if fora_base %} ({{ fora_base }} desligado{{ 's' if fora_base > 1 }}, fora da base){% endif %}</span></span>
+    <span><span class="gc-rotulo">Não casaram</span><span class="v{% if cas.nao_casaram %} cn-t-alerta{% endif %}">{{ cas.nao_casaram|length }}</span><span class="d">não entram, a não ser que você associe</span></span>
+    <span><span class="gc-rotulo">Fora da conta</span><span class="v">{{ cas.robos|length }}</span><span class="d">robôs de anotação</span></span>
+    <span><span class="gc-rotulo">A gravar</span><span class="v{% if g.presencas %} cn-t-alerta{% endif %}">{{ g.presencas|length }}</span><span class="d">{{ 'presenças, com o DSS novo' if novo else 'presenças novas; o DSS já está gravado' }}</span></span>
+  </div>
+
+  <form class="dss-gravar" method="post" action="{{ url_for('.dss_gravar') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    {% if novo %}
+    <label class="ext-filtro dss-tema"><span class="gc-rotulo">Tema do DSS</span>
+      <input class="gc-campo" name="tema" maxlength="{{ tema_max }}" required placeholder="o assunto do DSS"></label>
+    <label class="ext-filtro"><span class="gc-rotulo">Quem apresentou</span>
+      <input class="gc-campo" name="apresentador" list="dss-pessoas" value="{{ sug_txt }}" placeholder="digite o nome"></label>
+    <label class="ext-filtro"><span class="gc-rotulo">Área</span>
+      <select class="gc-campo" name="area">{% for a in areas %}<option{% if a == sug_area %} selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+    {% endif %}
+    <button class="gc-btn gc-btn--ui" type="submit"{% if not novo and not g.presencas %} disabled{% endif %}>Gravar</button>
+    <a class="gc-btn gc-btn--ui gc-btn--contorno" href="{{ url_for('.dss', mes=rel.inicio.strftime('%Y-%m')) }}">Cancelar</a>
+    <span class="mudo">{% if novo %}Quem apresentou vem do papel "Apresentador" no Teams; troque se foi outra pessoa (alguém fora do cadastro pode ser digitado pelo nome).{% elif not g.presencas %}Nada novo para gravar.{% else %}Grava só as presenças que ainda não estão no DSS.{% endif %}</span>
+  </form>
+
+  {% if cas.nao_casaram %}
+  <h2 class="gc-rotulo col-secao">Não casaram com o cadastro</h2>
+  <p class="mudo">Escolha a pessoa do cadastro de cada nome e associe: o Nexus guarda só o código do nome (nunca o nome) e da próxima vez ele casa sozinho. Quem não é da operação, deixe em branco.</p>
+  <form method="post" action="{{ url_for('.dss_associar') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <div class="cn-tab cn-tab--compacta"><table>
+      <thead><tr><th>Nome no Teams</th><th>Por quê</th><th>Pessoa do cadastro</th></tr></thead>
+      <tbody>{% for x in cas.nao_casaram %}<tr><td>{{ x.nome_limpo }}{% if not x.verificado %} <span class="mudo">(não verificado)</span>{% endif %}<input type="hidden" name="nome" value="{{ x.nome_limpo }}"></td>
+        <td class="mudo">{{ x.motivo }}{% if not x.email %} · sem e-mail{% endif %}</td>
+        <td><input class="gc-campo" name="pessoa" list="dss-pessoas" placeholder="digite o nome" aria-label="Pessoa do cadastro para {{ x.nome_limpo }}"></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p><button class="gc-btn gc-btn--ui gc-btn--contorno" type="submit">Associar</button></p>
+  </form>
+  {% endif %}
+
+  <h2 class="gc-rotulo col-secao">Casaram com o cadastro</h2>
+  <div class="cn-tab cn-tab--compacta"><table>
+    <thead><tr><th>Nome no Teams</th><th>Pessoa do cadastro</th><th>Como casou</th><th>Função</th><th>Minutos</th></tr></thead>
+    <tbody>{% for x in cas.casados %}<tr><td>{{ x.nome_limpo }}</td><td>{{ x.pessoa.nome or ('Pessoa ' ~ x.pessoa_id) }}{% if x.pessoa.desligado %} <span class="mudo">(desligado)</span>{% endif %}<br><span class="mudo">{{ x.pessoa.grupo }}</span></td>
+      <td>{{ x.como }}</td><td>{{ x.funcao }}</td><td>{{ x.minutos if x.minutos is not none else '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+
+  {% if cas.robos %}
+  <h2 class="gc-rotulo col-secao">Fora da conta</h2>
+  <p class="mudo">{% for x in cas.robos %}{{ x.nome_limpo }}{{ ', ' if not loop.last }}{% endfor %}: sem e-mail e com nome de robô de anotação.</p>
+  {% endif %}
+
+  <datalist id="dss-pessoas">{% for p in pessoas %}<option value="{{ p.nome }} · {{ p.grupo }} · #{{ p.pessoa_id }}"></option>{% endfor %}</datalist>
+</div>
+{% endblock %}

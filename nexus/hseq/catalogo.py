@@ -143,6 +143,42 @@ FATOS = (
                     "aguardando ou outro. Quem registrou e a observação (até 300 letras) só cifrados (dados_cifrados, "
                     "regra 8). Assinada (assinatura, HMAC com a chave derivada da NEXUS_PESSOA_HMAC, rótulo "
                     "nexus:hseq:tratativas)"),
+    # o DSS, o Diálogo Semanal de Segurança (14/12/2026, o pedido da Segurança com o mockup): quem da operação
+    # participou de cada DSS, pelo relatório de presença do Teams carregado na tela. O Nexus é a FONTE. Nome e e-mail do
+    # Teams nunca vão ao banco: a pessoa vai pelo pessoa_id e o nome do Teams associado, só como HMAC. Registrado antes
+    # da 1ª gravação
+    Fato("dss", "DSS realizado (Diálogo Semanal de Segurança)", "hseq",
+         "nexus_hseq_dss · fato_dss",
+         "1 linha = 1 DSS (uma reunião do Teams), identificado pelo início e pelo título",
+         _d(data=("id", "data_id (o dia de Brasília do DSS; semana_id, a segunda-feira da semana dele)"),
+            pessoa=("id", "apresentador_pessoa_id (quem apresentou, quando está no cadastro) + carregado_por_hmac "
+                          "(quem carregou)")),
+         tipo="sem_medida", chave=("dss_id",),
+         fontes=("nexus_hseq_dss · fato_dss",),
+         janela_origem="o Nexus é a fonte (só acrescenta)",
+         observacao="dss_id = sha256 do início e do título (o mesmo relatório duas vezes não duplica). apresentador_area "
+                    "(domínio): SSO, RH ou Liderança. origem: teams. O tema, o título, quem carregou e o nome de quem "
+                    "apresentou fora do cadastro só cifrados (dados_cifrados, regra 8). Assinada (assinatura, HMAC com "
+                    "a chave derivada da NEXUS_PESSOA_HMAC, rótulo nexus:hseq:dss)"),
+    Fato("presenca_dss", "Presença no DSS", "hseq",
+         "nexus_hseq_dss · fato_presenca_dss",
+         "1 linha = 1 pessoa do cadastro num DSS (quem entrou na reunião)",
+         _d(data=("id", "data_id (o dia de Brasília do DSS)"),
+            pessoa=("id", "pessoa_id (casada pelo e-mail, pelo nome ou pela associação gravada)")),
+         tipo="sem_medida", chave=("dss_id", "pessoa_id"),
+         fontes=("nexus_hseq_dss · fato_presenca_dss",),
+         janela_origem="o Nexus é a fonte (só acrescenta)",
+         observacao="minutos (a duração no Teams) e funcao_teams (domínio: Organizador, Apresentador, Participante). "
+                    "Quem não casou com o cadastro e os robôs de anotação não entram"),
+    Fato("apelido_teams", "Nome do Teams associado a uma pessoa", "hseq",
+         "nexus_hseq_dss · fato_apelido_teams",
+         "1 linha = 1 associação de um nome do Teams (só o HMAC) a 1 pessoa do cadastro; vale a última de cada nome",
+         _d(pessoa=("id", "pessoa_id + gravado_por_hmac (quem associou)")),
+         tipo="sem_medida", chave=("apelido_hmac", "gravado_em"),
+         fontes=("nexus_hseq_dss · fato_apelido_teams",),
+         janela_origem="o Nexus é a fonte (só acrescenta)",
+         observacao="apelido_hmac = HMAC do nome do Teams normalizado, com a chave derivada da NEXUS_PESSOA_HMAC (rótulo "
+                    "nexus:hseq:dss-apelido): o nome não vai ao banco"),
 )
 
 LIVROS = (
@@ -177,6 +213,12 @@ LIVROS = (
           "registrado em 25/11/2026 antes de existir: nasce com a 1ª tratativa. A tela lê com cache de 1 minuto e a "
           "gravação relê o banco antes e troca o livro inteiro",
           so_cresce=True),
+    Livro("nexus_hseq_dss", ("fato_dss", "fato_presenca_dss", "fato_apelido_teams"),
+          "a cada relatório do Teams gravado na tela DSS e a cada associação de nome",
+          "nexus/hseq/dss.py, pela tela DSS da Segurança", False,
+          "registrado em 14/12/2026 antes de existir: nasce com o 1º DSS gravado. A tela lê com cache de 1 minuto e a "
+          "gravação relê o banco antes e troca o livro inteiro (as três abas juntas)",
+          so_cresce=True),
 )
 
 RESUMO = {
@@ -188,6 +230,9 @@ RESUMO = {
     "extintor_dia": "Os extintores fora do em dia, dia a dia, pelas mudanças",
     "foto_extintores_dia": "Os dias em que a foto dos extintores foi gravada",
     "tratativa_extintor": "O que a Segurança fez com os extintores vencidos de cada cliente",
+    "dss": "Os Diálogos Semanais de Segurança, com o tema e quem apresentou",
+    "presenca_dss": "Quem da operação participou de cada DSS",
+    "apelido_teams": "Os nomes do Teams ligados às pessoas do cadastro, para o DSS",
 }
 
 PARA_QUE = {
@@ -217,4 +262,11 @@ PARA_QUE = {
                           "usina (cliente notificado, recarga agendada, OS de recarga aberta, troca realizada, "
                           "aguardando o cliente). A tela Extintores mostra a última e o histórico. Quem registrou e a "
                           "observação vão cifrados.",
+    "dss": "Guarda cada DSS que a Segurança carrega pelo relatório de presença do Teams: o dia, a duração, o tema e "
+           "quem apresentou, com a área (SSO, RH ou Liderança). É a base da aderência ao DSS (meta de 1 por semana). O "
+           "tema e os nomes vão cifrados.",
+    "presenca_dss": "Guarda quem do cadastro entrou em cada DSS, com os minutos. A tela DSS conta a aderência do mês, "
+                    "por equipe e por pessoa. Só o número da pessoa no cadastro, nunca o nome nem o e-mail.",
+    "apelido_teams": "Guarda os nomes do Teams que a Segurança ligou à mão a uma pessoa do cadastro (quando o Teams "
+                     "não traz o e-mail e o nome não bate). O nome vai só como código, nunca em claro.",
 }
