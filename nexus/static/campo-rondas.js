@@ -2,7 +2,7 @@
    página, e a busca filtra enquanto se digita (Levi: as pessoas de campo "querem uma solução fácil e rápida").
    A conta é a do servidor: o que se clica é um endereço de verdade; aqui ele é buscado e só o miolo ([data-rd-vivo]) é
    trocado. Se a busca falhar, o navegador vai ao endereço, como sempre foi.
-   O Mural (28/12/2026) é a 3ª aba e mora no mesmo miolo: aqui ficam a busca nos cartões, o Copiar cobrança (só copia, nada
+   O Mural (28/12/2026) é a aba que abre e mora no mesmo miolo: aqui ficam a busca nos cartões, o Copiar cobrança (só copia, nada
    é enviado), as setas do quadro e as pessoas que abrem no celular. Os ouvintes são do documento: o miolo é refeito. */
 (function () {
   "use strict";
@@ -24,6 +24,13 @@
       if (ok) n++;
     });
     if (quadro) colunas(quadro, ps.length > 0, n);
+    // as sem ronda no mês: com uma busca, o grupo e o título contam só as encontradas
+    v.querySelectorAll(".rm-grupo, .rm-sem30").forEach(function (g) {
+      var achadas = g.querySelectorAll("li:not([hidden])").length, conta = g.querySelector("[data-rm-conta]");
+      if (!conta.dataset.rmConta) conta.dataset.rmConta = conta.textContent;
+      conta.textContent = ps.length ? achadas : conta.dataset.rmConta;
+      if (g.classList.contains("rm-grupo")) g.hidden = !achadas;
+    });
     var vazio = v.querySelector("[data-rd-vazio]");
     if (vazio) {
       vazio.hidden = n > 0;
@@ -154,7 +161,21 @@
   window.addEventListener("resize", setas);
   window.addEventListener("load", setas);                // a letra chegou: a largura muda
 
+  // os números abrem e fecham no botão KPIs. A escolha fica na moldura, que a troca de filtro ou de aba não refaz
+  function kpis(abre) {
+    var tela = document.querySelector(".rd-tela"), b = vivo().querySelector("[data-rd-kpis]");
+    if (abre !== undefined) tela.classList.toggle("rd-com-kpis", abre);
+    if (b) b.setAttribute("aria-expanded", tela.classList.contains("rd-com-kpis") ? "true" : "false");
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-rd-kpis]");
+    if (!b) return;
+    kpis(b.getAttribute("aria-expanded") !== "true");
+    window.dispatchEvent(new Event("resize"));           // a lista e o quadro refazem a conta da altura
+  });
+
   function montar() {
+    kpis();
     var v = vivo(), caixa = v.querySelector(".rm-caixa"), pessoas = v.querySelectorAll(".rm-col");
     if (window.FiltrosOS) FiltrosOS.montar(v);
     if (window.NexusOrdenar) NexusOrdenar(v);

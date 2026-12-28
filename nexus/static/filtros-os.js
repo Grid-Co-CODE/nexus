@@ -17,6 +17,8 @@
                           que mudou (na ordem do formulário), e não envia. Sem isso, o Aplicar envia o formulário;
    - data-fo-fora       → a <select> que fica na barra, fora do painel;
    - data-padrao        → o valor "sem filtro" da <select> (o padrão é o da 1ª opção);
+   - data-fo-sem-etiqueta → o filtro que a tela já mostra aceso fora do painel (o cliente do Mural de rondas): conta no
+                          número do botão, e não ganha etiqueta;
    - data-fo-some       → o que o padrão substitui (o "Filtrar", o "Limpar os filtros" antigo), dentro do formulário ou
                           logo depois dele: some pelo CSS (o botão escondido ainda envia o formulário no Enter).
    O corpo trocado depois (o Monitoramento do COS, a cada 30 s) é montado de novo sozinho. Sem este script, a tela segue
@@ -279,6 +281,7 @@
       badge.hidden = !ativos.length;
       badge.textContent = ativos.length;
       etiquetas.textContent = "";
+      ativos = ativos.filter(function (c) { return !c.s.hasAttribute("data-fo-sem-etiqueta"); });
       etiquetas.hidden = !ativos.length;
       ativos.forEach(function (c) {
         var chip = el("span", "fo-chip"), valor = textoDe(c, c.aplicado), x = el("button", "fo-chip-x", "×");

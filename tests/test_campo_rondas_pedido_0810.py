@@ -42,7 +42,7 @@ def _sem_fracttal(monkeypatch, respostas=None):
 
 # ── 1, 2 e 3: Registros sem Região, Início e Fim; Duração ao lado da Data, com o início e o fim no mouse ───────────
 def test_registros_sem_regiao_inicio_fim_e_a_duracao_ao_lado_da_data(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     # a coluna Fotos saiu (03/11/2026): a linha abre a barra lateral com tudo da ronda, fotos inclusive
     assert _cabecalho(html, "rd-t--rondas") == ["Data", "Duração", "Usina", "Técnico", "Equipe", "Tipo", "Qualidade",
                                                 "Veredito", "Pendências", "Trackers", "OS"]
@@ -51,12 +51,12 @@ def test_registros_sem_regiao_inicio_fim_e_a_duracao_ao_lado_da_data(banco, loga
     assert '<span class="cn-oculto">. Iniciou às 07:00 · terminou às 08:00 (Brasília)</span>' in html   # leitor de tela
     assert 'id="cn-dica-flut" hidden' in html
     # o CSV continua com tudo (início e fim inclusive): é a exportação, não a tela
-    assert "Início;Fim" in logado.get("/t/campo/rondas?csv=1").get_data(as_text=True)
+    assert "Início;Fim" in logado.get("/t/campo/rondas?aba=registros&csv=1").get_data(as_text=True)
 
 
 # ── 4 e 4.1: as fotos da ronda; desde 03/11/2026 na barra lateral, a mesma da tabela e do histórico da usina ──────
 def test_botao_fotos_na_tabela_e_no_historico_com_o_mesmo_componente(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     # a linha abre a barra lateral (03/11/2026: "Tira esse botão 'Fotos' ao clicar na linha já abre uma barra lateral");
     # as duas rondas da Altair têm OS 500, a de Brodowski não tem OS: a barra diz que as fotos ficam no App
     # (a caixa que amplia é a mesma da Zeladoria e da Segurança, que seguem com o botão: o script dele vem junto)
@@ -79,7 +79,7 @@ def test_indicador_nunca_tiveram_ronda_conta_todo_o_registro(banco, logado):
     assert d["registro_desde"] == _dia(3)
     k = visao.painel_rondas(d["todas"], d["cobertura"], 7, d["hoje"])["kpi"]
     assert k["nunca"] == 1                                     # Coração 1
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     desde = _dia(3)
     # não é um número da faixa (12/11/2026, a revisão de desenho): o "!" conta quantas e desde quando, e a lista é o
     # "Mostrar" dos Filtros
@@ -215,16 +215,16 @@ def test_painel_compara_regiao_equipe_cliente_regiao_de_campo_e_gestor(banco, lo
 
 
 def test_indicadores_levam_a_aba_sem_ronda(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
-    assert 'href="?cob=sem"' in html and 'value="atrasadas"' in html      # a atrasada: só no "Mostrar" (12/11/2026)
-    # as abas: a Sem ronda virou o "Mostrar" dos Filtros (03/11/2026), e o Mural entrou em 28/12/2026
-    abas = re.findall(r'<nav class="rd-seg" id="abas".*?</nav>', html, re.S)[0]
-    assert re.findall(r">(\w+) <b>(\d+)</b></a>", abas) == [("Rondas", "3"), ("Trackers", "0"), ("Mural", "1")]
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
+    assert 'href="?aba=registros&amp;cob=sem"' in html and 'value="atrasadas"' in html      # a atrasada: só no "Mostrar" (12/11/2026)
+    # as abas: a Sem ronda virou o "Mostrar" dos Filtros (03/11/2026), e o Mural entrou em 28/12/2026, na frente
+    abas = re.findall(r'<nav class="gc-subabas rd-abas" id="abas".*?</nav>', html, re.S)[0]
+    assert re.findall(r">(\w+) <b>(\d+)</b></a>", abas) == [("Mural", "1"), ("Rondas", "3"), ("Trackers", "0")]
 
 
 # ── Revisão (08/10): a seta mostra a ordem do servidor, a pessoa ordena pelo nome e o veredito pela gravidade ───────
 def test_ordem_inicial_marcada_pessoa_pelo_nome_veredito_pela_gravidade(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     # a mais recente primeiro já vem do servidor: o 1º clique em Data tem de inverter, não repetir
     assert '<th data-primeiro="desc" aria-sort="descending">Data</th>' in html
     # o técnico é só o nome (sem avatar, 23/12/2026), e o veredito ordena pela gravidade

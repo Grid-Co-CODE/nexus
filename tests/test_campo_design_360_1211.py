@@ -46,7 +46,7 @@ def test_rotas_do_dia_sai_do_menu_ate_existir(logado):
     assert "rotas" not in {t.id for t in TC.TORRE.telas}
     r = logado.get("/t/campo/rotas")
     assert r.status_code == 302 and r.headers["Location"].endswith("/t/campo/responsaveis")
-    assert "Rotas do dia" not in logado.get("/t/campo/rondas").get_data(as_text=True)
+    assert "Rotas do dia" not in logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
 
 
 # ── a tabela de todos ─────────────────────────────────────────────────────────────────────────────────────────────────

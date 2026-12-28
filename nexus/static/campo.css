@@ -1676,7 +1676,11 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rd-cab .gc-eyebrow{margin:0 0 2px}
 .rd-cab .cn-titulo{margin:0;font-size:26px;line-height:32px}
 .rd-periodo{font-size:13px;color:var(--mudo)}
+.rd-direita{flex:1;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px 16px}
 .rd-acoes{display:flex;gap:8px}
+/* os números só abrem no botão KPIs (Levi, 28/12/2026: "para não tomar tanto espaço") */
+.rd-tela:not(.rd-com-kpis) .rd-kpis{display:none}
+.rd-acoes .fo-btn[aria-expanded="true"]{background:var(--superficie-3);color:var(--tinta)}
 .rd-acoes .fo-btn{display:inline-flex;align-items:center;gap:7px;box-sizing:border-box;font:600 13px/1 var(--font-sans);text-decoration:none}
 .rd-tela .kb-kpis{margin-top:14px}
 /* a nota da Cobertura é a mais longa: a coluna dela leva a folga, e a faixa fica numa linha só a 1.366 px */
@@ -1687,6 +1691,12 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rd-barra{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:14px}
 .rd-filtros{flex:1;min-width:0}
 .rd-barra > .fo-etiquetas{order:9;flex:0 0 100%;margin:0}
+/* as abas na mesma linha da busca, à esquerda dela */
+.gc-subabas.rd-abas{flex:none;flex-wrap:nowrap;align-self:flex-start;height:36px;box-sizing:border-box;margin:0}
+.rd-abas a{display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;box-sizing:border-box;font-size:14px;white-space:nowrap}
+.rd-abas b{font-weight:600;font-size:12.5px;color:var(--mudo);font-variant-numeric:tabular-nums}
+.rd-abas a[aria-current="page"] b{color:var(--tinta-2)}
+.rd-abas a:focus-visible{outline:2px solid var(--foco);outline-offset:-2px;border-radius:6px}
 .rd-seg{display:inline-flex;flex:none;gap:2px;height:36px;padding:3px;box-sizing:border-box;border:1px solid var(--linha-forte);border-radius:10px;background:var(--barra)}
 .rd-seg a{display:flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;border-radius:7px;color:var(--mudo);font:600 13px/1 var(--font-sans);text-decoration:none}
 .rd-seg b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -1720,6 +1730,8 @@ button.pn-it:hover{background:var(--superficie-2)}
   .rd-barra{flex-direction:column;align-items:stretch}.rd-filtros{flex:none}
   .rd-filtros .fo-campo,.rd-filtros > .fo-btn{height:44px}.rd-filtros .fo-campo{flex:1 1 0;min-width:0}
   .rd-seg{height:44px}.rd-seg a{flex:1}
+  .rd-cab{flex-wrap:wrap;gap:12px}.rd-direita{display:contents}
+  .gc-subabas.rd-abas{align-self:stretch;height:44px;margin-right:0;padding-right:0}.rd-abas a{flex:1;justify-content:center;height:44px}
   .rd-lista{overflow:visible;border:0;background:transparent;scroll-margin-top:124px}
   .rd-t,.rd-t tbody{display:block}.rd-t thead{display:none}
   .rd-t tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;margin-bottom:8px;padding:12px 14px;border:1px solid var(--linha);border-radius:12px;background:var(--superficie)}
@@ -1735,12 +1747,69 @@ button.pn-it:hover{background:var(--superficie-2)}
    quadro agrupa pessoas, e não estados: sem alça e sem arrastar. */
 .rm-escolhas{display:flex;align-items:center;gap:8px;flex:none}
 .rm-rot{font-size:13px;color:var(--mudo);white-space:nowrap}
-.rm-ver a{width:34px;padding:0;font-size:17px}
-/* a busca não encolhe até sumir: quando não cabe tudo numa linha, o seletor das abas desce, ainda à direita */
-@media (min-width:901px){.rm-tela .rd-filtros{flex:1 1 330px;min-width:330px}.rm-tela .fo-busca{flex:1 1 90px}.rm-tela .rd-seg#abas{margin-left:auto}.rm-rola{overflow-x:auto}.rm-t{min-width:1000px}}
+.rm-ver i{font-size:16px}
+/* a busca tem o tamanho dela, e o resto da linha é dos clientes, que quebram em duas linhas antes de sumir */
+@media (min-width:901px){.rm-tela .rd-filtros{flex:0 1 330px;min-width:300px}.rm-tela .fo-busca{flex:1 1 90px;min-width:0}}
+.rm-clientes{flex:1 1 420px;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:36px}
+/* sem largura para todos em duas linhas, eles descem inteiros para a linha de baixo; os poucos seguem ao lado */
+@media (min-width:901px) and (max-width:1500px){.rm-clientes{flex-basis:auto}}
+.rm-clientes a{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;box-sizing:border-box;border:1px solid var(--linha);border-radius:var(--raio-controle);
+  background:var(--superficie);color:var(--tinta-2);font:500 12.5px/1 var(--font-sans);text-decoration:none;white-space:nowrap}
+.rm-clientes b{font-weight:700;color:var(--tinta);font-variant-numeric:tabular-nums}
+.rm-clientes a:hover{border-color:var(--mudo);color:var(--tinta)}
+.rm-clientes a[aria-current]{border-color:var(--verde);background:var(--superficie-3);color:var(--tinta)}
+.rm-clientes a:focus-visible{outline:2px solid var(--foco);outline-offset:1px}
 /* o quadro fica com a altura que sobra da janela: as etiquetas dos filtros entram e saem sem conta em pixel. Os 36 px são o
    recuo da .conteudo nas Rondas (20 em cima, 16 embaixo) */
-[data-rd-vivo]:has(.rm-quadro){display:flex;flex-direction:column;min-height:calc(100dvh - var(--topo) - 36px)}
+[data-rd-vivo]:is(:has(.rm-quadro),:has(.rm-painel)){display:flex;flex-direction:column;min-height:calc(100dvh - var(--topo) - 36px)}
+/* o Dashboard: a lista à esquerda, a matriz e as sem ronda no mês à direita, tudo numa tela só */
+.rm-painel{flex:1 1 0;min-height:400px;display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,27%,420px);gap:12px;margin-top:12px}
+.rd-tela [aria-busy="true"] .rm-painel{opacity:.55}
+.rm-painel .rd-lista{margin:0;display:flex;flex-direction:column}
+.rm-painel .pl-pe{margin-top:auto}
+.rm-lado{display:grid;grid-template-rows:auto minmax(0,1fr);gap:12px;min-width:0;min-height:0}
+.rm-bloco{min-width:0;border:1px solid var(--linha);border-radius:12px;background:var(--superficie)}
+.rm-tit{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:10px 14px}
+.rm-tit h2{margin:0;font:700 14px/20px var(--font-sans);color:var(--tinta)}
+.rm-tit span{font-size:12.5px;color:var(--mudo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rm-recado{margin:0;padding:0 14px 10px;font-size:12.5px;color:var(--alerta)}
+/* o atraso: a barra enche em 30 dias, e o texto diz os dias */
+.rm-atraso{display:grid;grid-template-columns:minmax(24px,1fr) 58px;align-items:center;gap:8px;text-align:right}
+.rm-atraso i{height:6px;border-radius:3px;background:linear-gradient(currentColor,currentColor) 0/calc(var(--q)*100%/30) 100% no-repeat var(--superficie-3)}
+.rm-atraso:not(.rd-r,.rd-a){color:var(--mudo)}
+.rm-nivel{color:var(--tinta-2)}
+.rm-t td.rm-indice{font:var(--tema-num-peso) 16px/1 var(--tema-num);color:var(--tinta)}
+/* a matriz: a cor é a quantidade, o contorno é o que pede serviço */
+.rm-mat{width:calc(100% - 28px);margin:0 14px;border-collapse:separate;border-spacing:3px 2px;table-layout:fixed}
+.rm-mat td{padding:0}
+.rm-mat th{width:20px;padding:0;font:600 12px/1 var(--font-sans);color:var(--mudo);text-align:center}
+.rm-mat tfoot td{width:20px}.rm-mat tfoot th{width:auto;height:18px}
+.rm-mat abbr{text-decoration:none}
+.rm-casa{display:grid;place-items:center;height:27px;box-sizing:border-box;border:1.5px solid transparent;border-radius:6px;font:700 13.5px/1 var(--font-sans);
+  color:var(--tinta);text-decoration:none;font-variant-numeric:tabular-nums;background:color-mix(in srgb,var(--info-cheio) calc(10% + var(--q,0)*35%),var(--superficie-2))}
+.rm-casa--zero{background:none;color:var(--mudo);font-weight:400}
+.rm-casa--acao{border-color:var(--alerta)}
+a.rm-casa:hover{border-color:var(--tinta-2)}
+.rm-casa[aria-current]{box-shadow:0 0 0 2px var(--verde)}
+.rm-casa:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
+.rm-eixos{display:flex;justify-content:space-between;gap:10px;margin:2px 14px 10px;font-size:11.5px;color:var(--mudo)}
+.rm-chave::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;box-sizing:border-box;border:1.5px solid var(--alerta);border-radius:3px;vertical-align:-1px}
+.rm-sem30{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.rm-sem30-rola{position:relative;flex:1 1 0;min-height:120px;overflow-y:auto;overscroll-behavior:contain;padding:0 14px 10px;scrollbar-width:thin;scrollbar-color:var(--rolagem) transparent}
+.rm-sem30-rola .rd-vazio{padding:20px 0}
+.rm-grupo+.rm-grupo{margin-top:8px}
+.rm-grupo[hidden]{display:none}
+.rm-grupo h3{display:flex;justify-content:space-between;gap:10px;margin:0;padding:5px 0;border-bottom:1px solid var(--linha);font:600 12.5px/18px var(--font-sans);color:var(--tinta-2)}
+.rm-grupo h3 span{font-weight:500;color:var(--mudo);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rm-grupo ul{margin:0;padding:3px 0 0;list-style:none}
+.rm-grupo li{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;line-height:23px}
+.rm-grupo li[hidden]{display:none}
+.rm-grupo li a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tinta);text-decoration:none}
+.rm-grupo li a:hover{color:var(--verde-texto);text-decoration:underline}
+.rm-grupo li span{flex:none;color:var(--critico);font-weight:600;font-variant-numeric:tabular-nums}
+/* no Kanban a linha do título leva mais um seletor: o recado sai antes de ela quebrar (o "!" diz o mesmo) */
+@media (max-width:1600px){[data-rd-vivo]:has(.rm-quadro) .rd-periodo{display:none}}
+@media (min-width:901px) and (max-width:1180px){.rm-tela .rd-periodo{display:none}.rm-painel{flex:none;grid-template-columns:minmax(0,1fr)}.rm-lado{grid-template:auto/1fr 1fr}.rm-sem30{max-height:320px}}
 .rm-caixa{position:relative;flex:1 1 0;min-height:360px;margin-top:12px;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
 .rm-caixa .rd-vazio{align-self:start}
 .rd-tela [aria-busy="true"] .rm-caixa{opacity:.55}
@@ -1792,18 +1861,24 @@ button.pn-it:hover{background:var(--superficie-2)}
 .rm-seta[hidden]{display:none}.rm-seta--volta{left:-10px}.rm-seta--vai{right:-10px}
 .rm-seta:hover{border-color:var(--mudo);background:var(--superficie-3)}
 .rm-seta:focus-visible{outline:2px solid var(--foco);outline-offset:2px}
-.rm-t th,.rm-t th .cn-ordem{white-space:normal}.rm-t .cn-ordem{justify-content:center;text-align:center}
-.rm-t th:nth-child(1){width:17.5%}.rm-t th:nth-child(2),.rm-t th:nth-child(6){width:9%}
-.rm-t th:nth-child(3),.rm-t th:nth-child(4),.rm-t th:nth-child(5){width:14.5%}.rm-t th:nth-child(7){width:11.5%}.rm-t th:nth-child(8){width:9.5%}
+.rm-t th:nth-child(1){width:23%}.rm-t th:nth-child(2){width:11%}.rm-t th:nth-child(3){width:17%}.rm-t th:nth-child(4){width:20%}
+.rm-t th:nth-child(5),.rm-t th:nth-child(6),.rm-t th:nth-child(7){width:10%}
 .rm-bom i{display:block;margin-bottom:8px;font-size:28px;color:var(--ok)}
-@media (max-width:1180px){.rm-escolhas{order:5;flex:1 0 100%}.rm-ver{margin-left:auto}}
 /* no celular o quadro vira a lista das pessoas, que abrem no toque: dá para cobrar sem abrir, e nada rola dentro de nada */
 @media (max-width:900px){
-  .rm-tela .rd-periodo{display:block;flex:0 0 100%}
   /* nowrap: coluna que quebra ganha a largura do filho mais largo, e a barra vazava da tela */
-  .rm-tela .rd-barra{flex-wrap:nowrap}.rm-escolhas{order:3;flex:none;gap:6px}.rm-rot{font-size:12px}
-  .rm-por{flex:1;min-width:0}.rm-por a{padding:0 6px}.rm-ver a{width:42px}
-  [data-rd-vivo]:has(.rm-quadro){display:block;min-height:0}
+  .rm-tela .rd-barra{flex-wrap:nowrap}.rm-escolhas{order:3;flex:1 1 100%;flex-wrap:wrap;gap:8px}.rm-rot{font-size:12px}
+  .rm-por{flex:1;min-width:0}.rm-por a{padding:0 6px}.rm-ver{flex:1 1 100%;order:-1}
+  /* os clientes correm no dedo, numa linha só */
+  .rm-clientes{flex:none;flex-wrap:nowrap;gap:6px;min-height:44px;margin:0 -16px;padding:0 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .rm-clientes::-webkit-scrollbar{display:none}.rm-clientes a{flex:none;height:36px;padding:0 12px;font-size:13.5px}
+  .rm-painel{display:flex;flex-direction:column;min-height:0}.rm-painel .rd-lista{display:block}.rm-lado{display:flex;flex-direction:column}
+  .rm-atacar .rm-tit{padding:4px 2px 10px}.rm-tit{flex-wrap:wrap;gap:0 10px}
+  .rm-casa{height:44px;font-size:15px}
+  .rm-sem30-rola{overflow:visible;flex:none}.rm-grupo li a{line-height:44px}.rm-grupo li{line-height:44px;font-size:14px}
+  .rm-atraso{display:block}.rm-atraso i{display:none}
+  .rm-t td.rm-indice{font:600 14px/20px var(--font-sans)}.rm-t td.rm-indice::before{content:"Índice ";font-weight:400;color:var(--mudo)}.rm-t td .cn-nivel{justify-self:start}
+  [data-rd-vivo]:is(:has(.rm-quadro),:has(.rm-painel)){display:block;min-height:0}
   .rm-caixa{display:block;min-height:0}.rm-quadro{display:flex;flex-direction:column;gap:8px;overflow:visible}
   .rm-seta{display:none}.rm-col{display:block}.rm-corpo{overflow:visible}
   .rm-cab{padding:6px 6px 12px 14px}.rm-topo{min-height:44px}.rm-nome{font-size:15.5px;white-space:normal}

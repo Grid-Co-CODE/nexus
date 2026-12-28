@@ -358,7 +358,9 @@ As constantes ficam no topo do arquivo; cada função diz a regra no docstring.
 
 Levi: "usinas sem rondas a mais de 7 dias e usinas sem rondas técnico e supervisor de campo responsável e supervisor de
 contrato"; "plotar uma visão de Kanban por supervisor de campo e por supervisor de contrato. E aí conseguir cobrar cada um
-ali individualmente [...] algo que não fuja do padrão do Nexus". É a 3ª opção do seletor das Rondas, no mesmo miolo.
+ali individualmente [...] algo que não fuja do padrão do Nexus". No mesmo dia: "O padrão seria abrir no mural"; "quero
+duas visões do mural. Mural visão dashboard e visão Kanban [...] mais minimalista [...] numa visão só". É a aba que abre
+nas Rondas, no mesmo miolo. O Dashboard veio de um painel de rondas que o Levi mandou (artifact).
 - **Quem entra:** a usina de ronda COBRADA (a E1 fora) sem ronda há `DIAS_SEM_RONDA_ALERTA` dias ou mais (7, a régua do
   resto do Nexus), ou que nunca teve. As faixas são nunca, 30 ou mais, 14 a 29 e 7 a 13 (`FAIXAS`), e a cor é a da tabela
   "Usinas sem ronda": vermelho de 14 dias em diante, amarelo antes. Nenhuma conta nova: sai de `visao.rondas()["cobertura"]`.
@@ -366,9 +368,21 @@ ali individualmente [...] algo que não fuja do padrão do Nexus". É a 3ª opç
   de contrato (`gestor_contrato_id`), como no Almoxarifado. O Supervisor de Campo da REGIÃO não serve: em 28/12 estava vago
   nas 92 usinas pendentes. Técnico = o da ficha (`tecnico_om_id`); sem ele, ou se ele já saiu (2 usinas em 28/12), os da
   equipe, escritos como "Equipe: ...", e nunca quem fez a última ronda, que pode nem ser da usina.
-- **Quadro** (`por=campo|contrato`): uma coluna por pessoa, quem deve mais primeiro, "Sem supervisor" por último. Agrupa
-  pessoas, não estados: não se arrasta. No celular a pessoa vem fechada e abre no toque. **Lista** (`ver=lista`): as mesmas
-  usinas em páginas. Os cinco números (`faixa=`) e os Filtros valem nas duas, e o Baixar planilha leva a lista à vista.
+- **Dashboard** (`ver` vazio, o padrão; `ver=lista`, de antes, cai nele), tudo numa tela: **Onde atacar primeiro** (todas
+  as usinas cobradas, em dia inclusive, pelo índice), **Sujidade × vegetação** (5 × 5; a casa é um filtro, `sujidade=` e
+  `vegetacao=`) e **Sem ronda nos últimos 30 dias** (sempre por supervisor de contrato, a pedido dele). A "Cobertura das
+  rondas" do painel ficou de fora ("para mim não serve"), e os critérios moram no "!".
+- **O índice** (`mural_rondas.indice`, 0 a 100, a régua do painel dele): 45 do atraso (cheio em 30 dias), 27,5 de cada nível
+  (1 = nada, 5 = tudo) e 2,5 por sensor de irradiância sujo, até dois. Os níveis são os da Visão do responsável
+  (`responsaveis.limpeza()`: a última leitura em 90 dias). Sem leitura, só o atraso conta e a tela mostra "—"; com a leitura
+  fora do ar, o recado diz isso. Só o Mural paga essa conta: as Rondas e os Trackers não a leem.
+- **Kanban** (`ver=quadro`, `por=campo|contrato`): uma coluna por pessoa, quem deve mais primeiro, "Sem supervisor" por
+  último. Agrupa pessoas, não estados: não se arrasta. No celular a pessoa vem fechada e abre no toque.
+- **Os clientes ao lado dos Filtros** (`mural.clientes`): quantas pendentes em cada um; o clique filtra e o de novo tira. O
+  número não olha o cliente escolhido (senão os outros sumiriam), mas segue os demais filtros. A matriz faz o mesmo com os
+  níveis. O escolhido não ganha etiqueta embaixo (`data-fo-sem-etiqueta`, `filtros-os.js`): já está aceso ali.
+- Os números (`faixa=`) e os Filtros valem nas duas visões, e o Baixar planilha leva a lista à vista (no Dashboard, todas as
+  cobradas; no Kanban, as pendentes).
 - **Copiar cobrança:** a mensagem pronta com as usinas à vista na coluna. Só copia: o Nexus não envia nada nem grava que
   cobrou. Sem telefone nem e-mail. A mensagem nunca mostra um pedaço como se fosse tudo: com filtro, ganha a linha
   "Recorte: ..."; com a busca, o `campo-rondas.js` tira as linhas escondidas e escreve "2 de 18 (só as da busca ...)". O
@@ -381,7 +395,8 @@ ali individualmente [...] algo que não fuja do padrão do Nexus". É a 3ª opç
 - **O voltar da página da usina** leva ao mural como ele estava, pelo Referer (`_volta_ao_mural`).
 - **Medido em 28/12/2026** (banco real): 90 a 92 de 135 usinas (a ronda feita na manhã tira a usina), 9 que nunca tiveram;
   9 supervisores de campo e 4 de contrato; 59 das 92 com técnico na ficha.
-- Prova: `tests/test_campo_mural_rondas_28_12.py` e as fotos (1440x900, 1536x695 e 375 px, escuro e claro).
+- Prova: `tests/test_campo_mural_rondas_28_12.py`, `tests/test_campo_mural_dashboard_28_12.py` e as fotos (1440x900,
+  1536x695, 1100 e 375 px, escuro e claro).
 
 ### Ronda não cobrada: a E1 (11/12/2026)
 
@@ -440,7 +455,9 @@ de Campo muda no repositório dele; aqui, o Nexus.
   próximas 1, 2, 3. Não dá para entender"; "Aqui o sistema ele não é para itens, não. São para as pessoas de campo que
   querem facilidade". Vendo o esboço: "achei muito melhor essa versão". A 1440x900 a página tinha 20.517 px, com 6 rondas
   à vista; agora cabe na tela, com 13. De cima para baixo:
-  - **Cinco números que filtram a lista** (`_kpis.html`): Rondas feitas (`dia=hoje`), Cobertura (`cob=sem`), Qualidade média
+  - **Cinco números que filtram a lista** (`_kpis.html`), escondidos até o clique no botão KPIs, nas três abas (Levi,
+    28/12/2026: "Então a pessoa clica, aparece lá, para não tomar tanto espaço"; a escolha segue ao trocar de aba ou de
+    filtro, e some ao recarregar a página): Rondas feitas (`dia=hoje`), Cobertura (`cob=sem`), Qualidade média
     (`nota=baixa`), Duração média (`dur=longa`) e Rápidas demais (`dur=curta`, a única em cor). O clique de novo tira. O
     `ind=` e o `aba=sem` de link antigo viram o filtro que eram. O pendente não é número daqui (12/11/2026: "Rondas fica só
     com o que foi feito"): quantas nunca tiveram ronda está no "!", com o link da Visão do responsável.
@@ -450,8 +467,10 @@ de Campo muda no repositório dele; aqui, o Nexus.
   - **O botão Filtros do Histórico de OS** (`filtros-os.js`): Mostrar (as rondas ou as usinas sem ronda), Dia, Usina,
     Cliente, Equipe, Responsável O&M, Duração, Qualidade, Pendência, Região do Brasil, Região de campo e Gestor. Os três que
     vêm do login têm o "sem filtro" em `*`.
-  - **Rondas | Trackers | Mural** (o Mural, desde 28/12/2026: seção "Mural de rondas", acima). Os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com quantos ele
-    respondeu. Levi: "são separados mesmo [...] Eu achei bom".
+  - **As abas Mural | Rondas | Trackers**, à esquerda da busca. O endereço sem `aba` abre o Mural (seção "Mural de rondas",
+    acima); a lista das rondas é `aba=registros`. O link guardado de antes, com filtro de ronda feita (`cob`, `dia`, `dur`,
+    `nota`, `pend`, `ind`), segue abrindo as Rondas (`_aba_das_rondas`). Os trackers são das mesmas rondas: as que a
+    Performance mandou o técnico olhar, com quantos ele respondeu. Levi: "são separados mesmo [...] Eu achei bom".
   - **A lista em páginas do tamanho da tela** (`paginas-lista.js`), uma linha por ronda (38 px), sem avatar nem barra, cor
     só no que pede ação, ordem no cabeçalho. As linhas vêm TODAS no HTML (423 em 23/12: 528 KB, 0,2 s com a conta quente);
     passando de ~1.500, a página tem de vir do servidor. No celular cada ronda é um cartão (as células `c1` a `c5`).

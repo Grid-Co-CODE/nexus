@@ -10,8 +10,9 @@
    números, que filtram (`_kpis.html`, o de Chamados > Garantias); uma busca e o botão Filtros (`data-fo`, o do Histórico
    de OS); Rondas ou Trackers; e a lista em páginas do tamanho da tela (`data-paginas`). A linha é uma só por ronda, com
    cor só no que pede ação. O miolo ([data-rd-vivo]) troca sem recarregar (static/campo-rondas.js); o "como ler" mora na
-   exclamação. As contas: nexus/campo/visao.py (rondas, painel_rondas). O Mural (aba=mural, 28/12/2026) entra nesta mesma
-   moldura, com os números, os filtros e o miolo do _rondas_mural.html. #}
+   exclamação. As contas: nexus/campo/visao.py (rondas, painel_rondas). O Mural (28/12/2026) é a aba que abre e entra nesta
+   mesma moldura, com os números, os filtros e o miolo do _rondas_mural.html. No mesmo dia (Levi: "para não tomar tanto
+   espaço"), os números passaram a abrir no botão KPIs, e as abas foram para a esquerda da busca. #}
 {% macro ha(dias) %}{{ 'nunca' if dias >= 999 else ('hoje' if dias == 0 else dias ~ ' d') }}{% endmacro %}
 {% macro dmy(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endmacro %}
 {% macro dm(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}{% endmacro %}
@@ -19,8 +20,8 @@
 {% macro da_usina(x) %}{% if x.usina_id %}<a href="{{ url_for('torre_campo.rondas_usina', usina_id=x.usina_id) }}" title="{{ x.usina }}: a página da usina">{{ x.usina }}</a>{% else %}{{ x.usina }}{% endif %}{% endmacro %}
 {# uma lista do painel dos Filtros; `todos` é o rótulo do "sem filtro", e `padrao`, o valor dele ("*" vence o filtro que
    já vem marcado no login); `sem` troca só o nome da opção sem dono ("Sem gestor..." é "Sem supervisor..." no Mural) #}
-{% macro lista(nome, rotulo, todos, opcoes, valor, padrao='', sem='') %}<label class="rd-cel"><span class="gc-rotulo">{{ rotulo }}</span>
-        <select class="gc-campo" name="{{ nome }}" data-padrao="{{ padrao }}"><option value="{{ padrao }}"{% if not valor %} selected{% endif %}>{{ todos }}</option>{% for v, rot in opcoes %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ sem if sem and v[:4] == 'Sem ' else rot }}</option>{% endfor %}</select></label>{% endmacro %}
+{% macro lista(nome, rotulo, todos, opcoes, valor, padrao='', sem='', etiqueta=True) %}<label class="rd-cel"><span class="gc-rotulo">{{ rotulo }}</span>
+        <select class="gc-campo" name="{{ nome }}" data-padrao="{{ padrao }}"{% if not etiqueta %} data-fo-sem-etiqueta{% endif %}><option value="{{ padrao }}"{% if not valor %} selected{% endif %}>{{ todos }}</option>{% for v, rot in opcoes %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ sem if sem and v[:4] == 'Sem ' else rot }}</option>{% endfor %}</select></label>{% endmacro %}
 {% import 'campo/_rondas_mural.html' as visao_mural with context %}
 <div class="campo-nativa rd-tela">
 {# a classe do Mural vai aqui, e não na raiz: é só este pedaço que a troca no lugar refaz #}
@@ -53,10 +54,12 @@
         {{ termo('De onde vem') }}<dd>O livro de rondas do App, lido às {{ lido }}; as rondas avulsas; e a carga do checklist
           das rondas sem OS. {% include 'campo/_aviso_fato.html' %}</dd>
       {% endcall %}<span class="rd-periodo">{% if mural %}Mural das usinas sem ronda há 7 dias ou mais{% else %}últimos {{ dias }} dias{% endif %}</span></div></div>
+    <div class="rd-direita">{% if mural %}{{ visao_mural.escolhas() }}{% endif %}
     <div class="rd-acoes">
+      <button type="button" class="fo-btn" data-rd-kpis aria-expanded="false" aria-controls="rd-kpis" aria-label="KPIs" title="Mostrar ou esconder os números"><i class="ph ph-chart-bar" aria-hidden="true"></i><span>KPIs</span></button>
       <a class="fo-btn" href="{{ url(csv='1') }}" data-rd-csv aria-label="Baixar planilha" title="{{ 'Baixar as usinas sem ronda desta tela em planilha' if mural else 'Baixar a lista de agora em planilha' }}"><i class="ph ph-download-simple" aria-hidden="true"></i><span>Baixar planilha</span></a>
       <a class="fo-btn" href="{{ url_for('torre_campo.ronda_avulsa_lancar') }}" aria-label="Ronda avulsa" title="{{ explicacao_avulsa }}"><i class="ph ph-plus" aria-hidden="true"></i><span>Ronda avulsa</span></a>
-    </div>
+    </div></div>
   </div>
   {% if leitura.erro %}<div class="cn-erro" role="alert"><b>{{ leitura.erro }}.</b></div>{% endif %}
   {% include 'campo/_aviso_estrutura.html' %}
@@ -64,11 +67,12 @@
 
   {# cada número filtra a lista, e o clique de novo tira o filtro (Levi, 05/10/2026). A cobertura leva às usinas sem ronda;
      o título do número diz de quantas e a comparação com os 30 dias de antes #}
-  {% set limpo = dict(aba=None, dia=None, dur=None, nota=None, pend=None, ind=None, cob=None, q=None) %}
+  {% set limpo = dict(aba='registros', dia=None, dur=None, nota=None, pend=None, ind=None, cob=None, q=None) %}
   {% macro ir(ativo, destino) %}{{ url(**dict(limpo, **({} if ativo else destino))) }}{% endmacro %}
   {% set sem_n = k.usinas - k.cobertas %}{% set na_lista = aba == 'registros' %}
   {% set dica_cob = k.cobertas ~ ' de ' ~ k.usinas ~ ' usinas com ronda' %}
   {% if k.cobertura_pct is not none and k.cobertura_ant_pct is not none %}{% set dl = k.cobertura_pct - k.cobertura_ant_pct %}{% set dica_cob = dica_cob ~ ('; igual aos ' if dl == 0 else '; ' ~ dl|abs ~ (' pontos acima dos ' if dl > 0 else ' pontos abaixo dos ')) ~ dias ~ ' dias anteriores' %}{% endif %}
+  <div class="rd-kpis" id="rd-kpis">
   {% if mural %}{{ visao_mural.numeros() }}{% else %}
   {% call faixa('As rondas dos últimos ' ~ dias ~ ' dias') %}
     {{ kpi('Rondas feitas', k.rondas, k.hoje ~ ' hoje', href=ir(na_lista and dia == 'hoje', dict(dia='hoje')), ativo=na_lista and dia == 'hoje', dica='Ver as de hoje') }}
@@ -78,10 +82,16 @@
     {{ kpi('Rápidas demais', k.curtas, 'abaixo de ' ~ k.dur_min ~ ' min', tom='critico', href=ir(na_lista and dur == 'curta', dict(dur='curta')), ativo=na_lista and dur == 'curta', dica='O checklist não foi percorrido. Ver as abaixo de ' ~ k.dur_min ~ ' min') }}
   {% endcall %}
   {% endif %}
+  </div>
 
   <div class="rd-barra">
+    {# os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com o que ele respondeu. O Mural é das
+       usinas SEM ronda: ao entrar nele saem os filtros da ronda feita, e ao sair, os dele (um filtro que a outra aba não
+       mostra ficaria valendo sem ninguém ver). `sem_o_login`: o nome que só repete o filtro do login também sai #}
+    {% set da_ronda = dict(cob=None, dia=None, dur=None, nota=None, pend=None, ind=None) %}{% set do_mural = dict(cob=None, por=None, ver=None, faixa=None, sujidade=None, vegetacao=None) %}
+    <nav class="gc-subabas rd-abas" id="abas" aria-label="O que mostrar">{% for a, nome in abas %}<a href="{{ url(aba=a, **dict(da_ronda if a == 'mural' else do_mural, **sem_o_login)) }}" data-troca{% if a == aba %} aria-current="page"{% endif %} title="{{ {'mural': 'As usinas sem ronda há 7 dias ou mais, e onde atacar primeiro', 'trackers': 'As rondas em que a Performance apontou trackers para o técnico olhar'}.get(a, 'As rondas feitas nos últimos ' ~ dias ~ ' dias') }}">{{ nome }} <b>{{ n_aba[a] }}</b></a>{% endfor %}</nav>
     <form class="rd-filtros" method="get" action="{{ url_for('torre_campo.rondas') }}" data-rd-form data-fo>
-      {% if aba != 'registros' %}<input type="hidden" name="aba" value="{{ aba }}">{% endif %}
+      <input type="hidden" name="aba" value="{{ aba }}">
       {% set buscar = 'Buscar usina, técnico ou supervisor' if mural else 'Buscar usina, técnico, equipe ou OS' %}<input type="search" name="q" value="{{ q }}" placeholder="{{ buscar }}" aria-label="{{ buscar }}" autocomplete="off">
       {% if mural %}{{ visao_mural.filtros(lista) }}{% else %}
       {% if na_lista %}{{ lista('cob', 'Mostrar', 'Rondas feitas', [('sem', 'Usinas sem ronda em ' ~ dias ~ ' dias'), ('atrasadas', 'Usinas sem ronda há 7 dias ou mais'), ('nunca', 'Usinas que nunca tiveram ronda')], cob) }}{% endif %}
@@ -100,12 +110,7 @@
       {% endif %}
       <button type="submit" class="gc-btn gc-btn--primario" data-fo-some>Filtrar</button>
     </form>
-    {% if mural %}{{ visao_mural.escolhas() }}{% endif %}
-    {# os trackers são das mesmas rondas: as que a Performance mandou o técnico olhar, com o que ele respondeu. O Mural é das
-       usinas SEM ronda: ao entrar nele saem os filtros da ronda feita, e ao sair, os dele (um filtro que a outra aba não
-       mostra ficaria valendo sem ninguém ver). `sem_o_login`: o nome que só repete o filtro do login também sai #}
-    {% set da_ronda = dict(cob=None, dia=None, dur=None, nota=None, pend=None, ind=None) %}{% set do_mural = dict(cob=None, por=None, ver=None, faixa=None) %}
-    <nav class="rd-seg" id="abas" aria-label="O que mostrar">{% for a, nome in abas %}<a href="{{ url(aba=None if a == 'registros' else a, **dict(da_ronda if a == 'mural' else do_mural, **sem_o_login)) }}" data-troca{% if a == aba %} aria-current="page"{% endif %}{% if a == 'trackers' %} title="As rondas em que a Performance apontou trackers para o técnico olhar"{% elif a == 'mural' %} title="As usinas sem ronda há 7 dias ou mais, por supervisor"{% endif %}>{{ nome }} <b>{{ n_aba[a] }}</b></a>{% endfor %}</nav>
+    {% if mural %}{{ visao_mural.por_cliente() }}{% endif %}
   </div>
   {% if cliente and cliente_sem_ronda %}<p class="rd-aviso"><b>{{ cliente }}</b> não tem cobrança de ronda: {{ 'as usinas ficam fora do Mural.' if mural else 'as feitas aparecem na lista, sem cobertura.' }}</p>{% endif %}
 

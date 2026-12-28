@@ -1297,7 +1297,8 @@ leem, e nada vai para elas antes do Aplicar. `<select>` = lista de um valor (com
 multiple>` = lista de marcar (como o Cliente; vai ao servidor como `a=1&a=2`, lido com `getlist`); `data-fo="local"` = a
 tela filtra na própria página (o Aplicar grava as `<select>` e dispara o `change` de cada uma que mudou, na ordem do
 formulário, sem enviar); `data-fo-fora` deixa a `<select>` na barra; `data-padrao` diz o valor "sem filtro";
-`data-fo-some` marca o que o padrão substitui (o "Filtrar", o "Limpar os filtros" antigo), que some pelo CSS. O corpo
+`data-fo-some` marca o que o padrão substitui (o "Filtrar", o "Limpar os filtros" antigo), que some pelo CSS;
+`data-fo-sem-etiqueta`, o filtro que a tela já mostra aceso fora do painel (o cliente do Mural de rondas). O corpo
 trocado depois (o Monitoramento do COS) é montado de novo sozinho. Sem o script, a tela segue com as `<select>` à vista.
 
 **Quem já usa:** o Comando > Usinas, as seis telas do COS com filtro, a Aprovação de OS da Usinas 360° (25/11/2026,

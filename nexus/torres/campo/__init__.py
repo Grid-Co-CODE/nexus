@@ -1292,7 +1292,7 @@ def pt_assinar(numero):
 # filtro de registros"). O endereço antigo de cada aba cai nos Registros (o da Sem ronda, no filtro)
 # O Mural (Levi, 28/12/2026: "tenha esse mural de rondas para acompanhamento"): as usinas sem ronda há 7 dias ou mais, por
 # supervisor de campo ou de contrato (nexus/campo/mural_rondas.py)
-ABAS_RONDAS = (("registros", "Rondas"), ("trackers", "Trackers"), ("mural", "Mural"))
+ABAS_RONDAS = (("mural", "Mural"), ("registros", "Rondas"), ("trackers", "Trackers"))       # a 1ª é a que abre (28/12/2026)
 # o que os Registros mostram além das rondas feitas: as usinas sem ronda no período (o padrão do filtro), há 7 dias ou
 # mais, ou nunca em todo o registro (a tabela da antiga aba Sem ronda)
 FILTROS_SEM_RONDA = ("sem", "atrasadas", "nunca")
@@ -1357,7 +1357,19 @@ def _papeis_das_rondas(aba) -> tuple[str, dict, dict, list[str]]:
     return por, {**nas_rondas, **escolhidos}, {**no_mural, **escolhidos}, repetidos
 
 
-PARAMETROS_DO_MURAL = {"aba", "por", "ver", "faixa", "usina", "cliente", "equipe", "regiao", "q", *PAPEIS_DO_FILTRO}
+# os filtros que são só da ronda FEITA: quem os traz no endereço, sem a aba, quer as Rondas
+SO_DA_RONDA = ("cob", "dia", "dur", "nota", "pend", "ind")
+PARAMETROS_DO_MURAL = {"aba", "por", "ver", "faixa", "usina", "cliente", "equipe", "regiao", "q", "sujidade", "vegetacao",
+                       *PAPEIS_DO_FILTRO}
+
+
+def _aba_das_rondas(args) -> str:
+    """A aba do endereço. Sem nada, o Mural (Levi, 28/12/2026: "O padrão seria abrir no mural"). O endereço guardado de
+    antes, com filtro de ronda feita ou com aba que já saiu da tela, segue abrindo as Rondas."""
+    pedida = args.get("aba") or ""
+    if pedida in ("mural", "trackers"):
+        return pedida
+    return "registros" if pedida or any(args.get(p) for p in SO_DA_RONDA) else "mural"
 
 
 def _volta_ao_mural() -> dict:
@@ -1365,8 +1377,24 @@ def _volta_ao_mural() -> dict:
     não veio dele). Só pelo caminho das Rondas e só os parâmetros daqui: o resto do Referer não entra."""
     from urllib.parse import parse_qsl, urlsplit
     ref = urlsplit(request.referrer or "")
-    args = {k: v for k, v in parse_qsl(ref.query) if k in PARAMETROS_DO_MURAL}
-    return args if ref.path == url_for("torre_campo.rondas") and args.get("aba") == "mural" else {}
+    todos = dict(parse_qsl(ref.query))
+    if ref.path != url_for("torre_campo.rondas") or _aba_das_rondas(todos) != "mural":
+        return {}
+    return {"aba": "mural", **{k: v for k, v in todos.items() if k in PARAMETROS_DO_MURAL}}
+
+
+def _nivel_do_filtro(nome) -> int:
+    v = request.args.get(nome, "")
+    return int(v) if v in {str(n) for n in mural_rondas.NIVEIS} else 0
+
+
+def _limpeza_das_usinas() -> tuple[dict, bool]:
+    """({usina_id: a última leitura de sujidade e vegetação}, se a leitura falhou): a mesma conta da Visão do responsável."""
+    try:
+        return campo_resp.limpeza()[0], False
+    except Exception:      # noqa: BLE001 — sem ela o Mural vale: o índice conta só o atraso, e a tela diz isso
+        current_app.logger.warning("mural de rondas: sem a leitura de sujidade e vegetação", exc_info=True)
+        return {}, True
 
 
 def _ordem_sem_ronda(c):
@@ -1399,9 +1427,9 @@ def rondas_do_cliente() -> tuple[dict, bool]:
 def rondas():
     """Cobertura, duração e qualidade da ronda dos últimos 30 dias, no padrão de tela de 23/12/2026 (Levi: "O padrão de
     KPI é o mesmo que está em chamados e garantias. O padrão de filtros é o mesmo que está no OS Creator histórico de
-    OS"): cinco números numa faixa baixa, que filtram a lista; uma busca e o botão Filtros; as Rondas, os Trackers ou o
-    Mural (28/12/2026); e a lista em páginas do tamanho da tela. A troca é no lugar (static/campo-rondas.js), com a conta
-    sempre daqui.
+    OS"): cinco números numa faixa baixa, que filtram a lista e desde 28/12/2026 abrem no botão KPIs; as abas Mural (a que
+    abre), Rondas e Trackers; uma busca e o botão Filtros; e a lista em páginas do tamanho da tela. A troca é no
+    lugar (static/campo-rondas.js), com a conta sempre daqui.
     `csv=1` baixa a lista de agora, com os mesmos filtros e a busca."""
     dias = DIAS_RONDAS
     from ...auth import setor_telas
@@ -1419,8 +1447,7 @@ def rondas():
     # equipe!"). O responsável é o da ficha da usina (`usinas.responsavel_om_id`), o mesmo da Central; a usina vai pelo
     # id do cadastro (o nome do livro do App não é chave)
     usina = request.args.get("usina", "")
-    pedida = request.args.get("aba") or ""
-    aba = pedida if pedida in ("trackers", "mural") else "registros"
+    pedida, aba = request.args.get("aba") or "", _aba_das_rondas(request.args)
     cob = request.args.get("cob", "") if request.args.get("cob") in FILTROS_SEM_RONDA else ""
     if pedida in ("sem", "cobertura") and not cob:
         cob = "sem"                         # o endereço da antiga aba Sem ronda (e da Cobertura de antes dela)
@@ -1436,10 +1463,10 @@ def rondas():
     por, papeis_das_rondas, papeis_do_mural, repetidos = _papeis_das_rondas(aba)
     papeis_da_aba = papeis_do_mural if aba == "mural" else papeis_das_rondas
 
-    def filtra(lista, sem_usina=False, papeis=papeis_das_rondas):
+    def filtra(lista, sem_usina=False, papeis=papeis_das_rondas, sem_cliente=False):
         return [x for x in lista if (not regiao or x.get("regiao_br") == regiao)
                 and _do_papel(x, **papeis)
-                and (not cliente or x.get("cliente") == cliente)
+                and (sem_cliente or not cliente or x.get("cliente") == cliente)
                 and (not equipe or x.get("equipe") == equipe)
                 and (sem_usina or not usina or str(x.get("usina_id") or "") == usina)]
     # a cobertura, o sem ronda e o nunca teve: só as usinas de ronda cobrada (Levi, 11/12/2026: a E1 sai da conta); as
@@ -1454,9 +1481,15 @@ def rondas():
     nome_da_usina = next((c["usina"] for c in d.get("cobertura") or [] if str(c["usina_id"]) == usina), usina)
     recorte = [f"{rot} {v}" for rot, v in (("usina", nome_da_usina), ("cliente", cliente), ("equipe", equipe), do_outro,
                                            ("região", regiao), ("região de campo", papeis_do_mural["regiao_campo"])) if v]
-    # montado em toda aba (são ~130 linhas já na memória): o seletor diz o total do mural também de fora dele
-    mural = mural_rondas.montar(filtra(d.get("cobertura") or [], papeis=papeis_do_mural), por, request.args.get("faixa", ""),
-                                request.args.get("ver", ""), date.fromisoformat(painel["hoje"]), recorte)
+    # montado em toda aba (são ~130 linhas já na memória): o seletor diz o total do mural também de fora dele. Os níveis de
+    # sujidade e vegetação são filtro só do Mural, e só ele paga a conta da leitura
+    no_mural, leituras, sem_limpeza, suj, veg = aba == "mural", {}, False, 0, 0
+    if no_mural:
+        (leituras, sem_limpeza), suj, veg = _limpeza_das_usinas(), _nivel_do_filtro("sujidade"), _nivel_do_filtro("vegetacao")
+        recorte += [f"{rot} nível {n}" for rot, n in (("sujidade", suj), ("vegetação", veg)) if n]
+    mural = mural_rondas.montar(filtra(d.get("cobertura") or [], papeis=papeis_do_mural, sem_cliente=True), por,
+                                request.args.get("faixa", ""), request.args.get("ver", ""), date.fromisoformat(painel["hoje"]),
+                                recorte, cliente=cliente, leituras=leituras, sujidade=suj, vegetacao=veg)
     lim, dia_de_hoje = k["dur_min"], date.fromisoformat(painel["hoje"])
     desde = {"hoje": (0, 0), "ontem": (1, 1), "7": (0, 6)}.get(dia)
     palavras = visao._norm_nome(q).split()
@@ -1485,17 +1518,21 @@ def rondas():
         buf = io.StringIO()
         w = csv.writer(buf, delimiter=";")
         if aba == "mural":
+            # a lista que está na tela: no Dashboard, todas as cobradas pelo índice; no Kanban, as pendentes
+            do_painel = mural["ver"] == "painel"
             w.writerow(["Usina", "Cliente", "Cidade", "Estado", "Equipe", "Técnico", "Supervisor de campo",
-                        "Supervisor de contrato", "Dias sem ronda", "Última ronda", "Última OS", "Data da última OS"])
-            for x in (x for x in mural["lista"] if achou(x, *mural_rondas.CAMPOS_DA_BUSCA)):
+                        "Supervisor de contrato", "Dias sem ronda", "Última ronda", "Última OS", "Data da última OS",
+                        "Sujidade", "Vegetação", "Data da leitura", "Índice"])
+            for x in (x for x in mural["prioridade" if do_painel else "lista"] if achou(x, *mural_rondas.CAMPOS_DA_BUSCA)):
                 o = x["ultima_os"] or {}
                 w.writerow([x["usina"], x["cliente"], x["cidade"], x["uf"], x["equipe"],
                             x["tecnico"] + (" (da equipe)" if x["tecnico_da_equipe"] else ""), x["campo"], x["contrato"],
                             "" if x["dias"] >= 999 else x["dias"],
                             x["ultima"] or ("nunca" if x["faixa"] == "nunca" else "sem data"), o.get("os") or "",
-                            o.get("data") or ""])
+                            o.get("data") or "", x["sujidade"] or "", x["vegetacao"] or "", x["leitura"] or "", x["indice"]])
+            arquivo = "onde-atacar-primeiro" if do_painel else "mural-de-rondas"
             return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
-                            headers={"Content-Disposition": 'attachment; filename="mural-de-rondas.csv"'})
+                            headers={"Content-Disposition": f'attachment; filename="{arquivo}.csv"'})
         # a planilha é a lista que está na tela: com as usinas sem ronda à vista, são elas (23/12/2026)
         if cob and aba == "registros":
             w.writerow(["Usina", "Cidade", "Estado", "Equipe", "Técnicos", "Região de campo", "Supervisor de campo",
@@ -1549,7 +1586,8 @@ def rondas():
         nota=nota, pend=pend, pendencias=[(c, rot) for c, (rot, _cor) in visao.FEITA.items() if c != "ok"], cob=cob,
         q=request.args.get("q", ""), k=k, registros=registros, sem_ronda=sem_ronda, trackers=trackers,
         n_aba={"registros": len(painel["periodo"]), "trackers": len(painel["trackers"]), "mural": mural["total"]},
-        mural=mural if aba == "mural" else None, sem_o_login=dict.fromkeys(repetidos),
+        mural=mural if no_mural else None, sem_limpeza=sem_limpeza,
+        niveis=[(str(n), f"Nível {n}") for n in mural_rondas.NIVEIS], sem_o_login=dict.fromkeys(repetidos),
         longas=sum(1 for r in painel["periodo"] if (r["dur_min"] or 0) > 120),
         registro_desde=d.get("registro_desde") or "", campos_da_busca=CAMPOS_DA_BUSCA, pares=lambda vs: [(v, v) for v in vs],
         regioes=visao.REGIOES, **papeis, duracao=_duracao,
@@ -1576,7 +1614,7 @@ def rondas_buscar_usina():
     achada = iguais[0] if iguais else (contem[0] if len(contem) == 1 else None)
     if achada:
         return redirect(na_raiz(f"/t/campo/rondas/usina/{achada}"))
-    return redirect(na_raiz("/t/campo/rondas") + ("?" + urlencode({"q": texto}) if texto else ""))
+    return redirect(na_raiz("/t/campo/rondas?") + urlencode({"aba": "registros", **({"q": texto} if texto else {})}))
 
 
 @bp.route("/rondas/usina/<int:usina_id>")

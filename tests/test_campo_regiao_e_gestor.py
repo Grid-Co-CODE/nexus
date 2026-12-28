@@ -39,7 +39,7 @@ def test_estrutura_nao_publicada_avisa_e_nao_quebra(banco, logado):
     for url in ("/t/hseq/apr-pt", "/t/campo/rondas", "/t/campo/rondas?aba=painel"):
         html = logado.get(url).get_data(as_text=True)
         assert "Estrutura de campo ainda não publicada" in html, url
-    assert "Altair" in logado.get("/t/campo/rondas?gestor=Beltrano+Supervisor").get_data(as_text=True)
+    assert "Altair" in logado.get("/t/campo/rondas?aba=registros&gestor=Beltrano+Supervisor").get_data(as_text=True)
     # com a estrutura no banco, o aviso some
     _aba(banco, "cadastro_nexus", "regioes_campo", REGIOES)
     visao.limpar()
@@ -47,17 +47,17 @@ def test_estrutura_nao_publicada_avisa_e_nao_quebra(banco, logado):
 
 
 def test_rondas_filtram_por_regiao_de_campo_e_por_gestor_e_o_csv_leva_os_dois(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     # no botão Filtros
     assert 'name="regiao_campo"' in html and 'name="gestor"' in html and 'name="supervisor"' not in html
     assert '<option value="Sudeste 03">Sudeste 03 · Supervisora Campo</option>' in html
     assert "Coração 1" in logado.get("/t/campo/rondas?aba=sem&cob=nunca&regiao_campo=Sul+01").get_data(as_text=True)
-    assert "data-rd-vazio><b>Nenhuma ronda encontrada" in logado.get("/t/campo/rondas?regiao_campo=Sul+01").get_data(as_text=True)
-    so_b = logado.get("/t/campo/rondas?gestor=Beltrano+Supervisor").get_data(as_text=True)
+    assert "data-rd-vazio><b>Nenhuma ronda encontrada" in logado.get("/t/campo/rondas?aba=registros&regiao_campo=Sul+01").get_data(as_text=True)
+    so_b = logado.get("/t/campo/rondas?aba=registros&gestor=Beltrano+Supervisor").get_data(as_text=True)
     assert "Altair" in so_b and '<option value="Beltrano Supervisor" selected>' in so_b
     assert "Coração 1" not in _tabela(logado.get("/t/campo/rondas?aba=sem&cob=nunca&gestor=Beltrano+Supervisor").get_data(as_text=True))
     # o CSV leva a região de campo, o supervisor de campo e o gestor no FIM (as colunas de antes no mesmo lugar)
-    csv = logado.get("/t/campo/rondas?csv=1").get_data(as_text=True)
+    csv = logado.get("/t/campo/rondas?aba=registros&csv=1").get_data(as_text=True)
     cab = csv.splitlines()[0].lstrip("﻿").split(";")
     assert cab[:2] == ["Data", "Técnico"] and cab[-3:] == ["Região de campo", "Supervisor de campo", "Gestor de contrato"]
     assert ";Sudeste 03;Supervisora Campo;Beltrano Supervisor" in csv
@@ -79,7 +79,7 @@ def test_ordens_imagens_e_ranking_sairam_do_menu_e_o_endereco_leva_a_visao(logad
     from nexus.torres import descobrir_torres
     campo = next(t for t in descobrir_torres() if t.id == "campo")
     assert not {"os", "imagens"} & {t.id for t in campo.telas}
-    menu = logado.get("/t/campo/rondas").get_data(as_text=True)
+    menu = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "Ordens de serviço" not in menu and "Imagens da ronda" not in menu and ">Ranking<" not in menu
     for tela in ("os", "imagens"):
         r = logado.get(f"/t/campo/{tela}")

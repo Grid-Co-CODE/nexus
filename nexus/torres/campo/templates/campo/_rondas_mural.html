@@ -1,8 +1,10 @@
 {# O Mural das Rondas (28/12/2026, Levi: "tenha esse mural de rondas para acompanhamento [...] plotar uma visão de Kanban por
    supervisor de campo e por supervisor de contrato. E aí conseguir cobrar cada um ali individualmente [...] algo que não
-   fuja do padrão do Nexus"): as usinas de ronda cobrada sem ronda há 7 dias ou mais. É a 3ª opção do seletor das Rondas e
-   mora no mesmo [data-rd-vivo]: a troca no lugar, os números e os Filtros são os de lá. O quadro agrupa PESSOAS, e não
-   estados: por isso não se arrasta. Nada é enviado nem gravado: o "Copiar cobrança" só copia o texto que veio do servidor.
+   fuja do padrão do Nexus"): as usinas de ronda cobrada sem ronda há 7 dias ou mais. É a aba que abre nas Rondas e mora no
+   mesmo [data-rd-vivo]: a troca no lugar, os números e os Filtros são os de lá. Duas visões (Levi, no mesmo dia: "Mural
+   visão dashboard e visão Kanban [...] mais minimalista [...] numa visão só"): o Dashboard, com onde atacar primeiro, a
+   sujidade × vegetação e as sem ronda no mês por supervisor de contrato; e o Kanban, que agrupa PESSOAS, e não estados:
+   por isso não se arrasta. Nada é enviado nem gravado: o "Copiar cobrança" só copia o texto que veio do servidor.
 
    O rondas.html importa este arquivo `with context` e chama uma macro em cada lugar da tela; o dado é a variável `mural`
    da rota, e o `lista` (o filtro do painel) e o `dmy` (a data por extenso) são os de lá. Estilo: .rm-* no campo.css.
@@ -26,18 +28,30 @@
 {% macro ultima_os(o) %}{% if o %}Última OS na usina: OS {{ o.os or '—' }}, {{ dmy(o.data) }}{% if o.tipo %}, {{ o.tipo }}{% endif %}{% if o.tecnico %}, {{ o.tecnico }}{% endif %}{% else %}Nenhuma OS fechada pelo App nos últimos 90 dias{% endif %}{% endmacro %}
 
 {% macro termos() %}
-        {{ termo('O Mural') }}<dd>As usinas com ronda cobrada que estão sem ronda há 7 dias ou mais, agrupadas por supervisor,
-          para acompanhar e cobrar cada um.</dd>
+        {{ termo('O Mural') }}<dd>As usinas com ronda cobrada que estão sem ronda há 7 dias ou mais. Os clientes ao lado dos Filtros
+          mostram quantas estão pendentes em cada um; clicar filtra, e clicar de novo tira.</dd>
         {{ termo('Supervisor de campo') }}<dd>O Responsável O&amp;M da ficha da usina, no Registro mestre.</dd>
         {{ termo('Supervisor de contrato') }}<dd>O Gestor de contrato da ficha da usina, no Registro mestre.</dd>
+        {% if mural.ver == 'painel' %}
+        {{ termo('Onde atacar primeiro') }}<dd>Todas as usinas com ronda cobrada, inclusive as em dia, pelo índice de prioridade.</dd>
+        {{ termo('Índice (0 a 100)') }}<dd>45 pontos do atraso (cheio em 30 dias sem ronda), 27,5 da sujidade e 27,5 da vegetação (nível 1 não
+          soma, nível 5 soma tudo) e 2,5 por sensor de irradiância sujo, até dois. Sem leitura, só o atraso conta.</dd>
+        {{ termo('Sujidade e vegetação') }}<dd>O nível de 1 a 5 da última ronda com o checklist, nos últimos 90 dias. Níveis 4 e 5 pedem
+          serviço: limpeza dos módulos ou roçagem.</dd>
+        {{ termo('Sujidade × vegetação') }}<dd>Quantas usinas estão em cada par de níveis. S é a sujidade, V a vegetação, e o contorno marca as que pedem serviço. Clicar num
+          número filtra a tela.</dd>
+        {{ termo('Sem ronda nos últimos 30 dias') }}<dd>As de 30 dias ou mais e as que nunca tiveram, por supervisor de contrato. "8 de 40" são 8
+          usinas, das 40 com ronda cobrada na carteira da pessoa.</dd>
+        {% else %}
         {{ termo('18 de 22') }}<dd>18 usinas sem ronda, das 22 com ronda cobrada na carteira da pessoa. Com um filtro, só as que passam
           nele. Com uma busca, as encontradas sobre as sem ronda da coluna.</dd>
-        {{ termo('A barra da coluna') }}<dd>Quanto das usinas sem ronda está em cada faixa, nas cores dos números do alto e na mesma ordem:
-          em vermelho, as que nunca tiveram, as de 30 dias ou mais e as de 14 a 29; em amarelo, as de 7 a 13.</dd>
+        {{ termo('A barra da coluna') }}<dd>Quanto das usinas sem ronda está em cada faixa: em vermelho, as que nunca tiveram, as de 30 dias
+          ou mais e as de 14 a 29; em amarelo, as de 7 a 13.</dd>
         {{ termo('Técnico') }}<dd>O técnico da ficha da usina. Sem ele, os técnicos da equipe, com "Equipe:" na frente.</dd>
         {{ termo('OS 22/12') }}<dd>O dia da última OS, de qualquer tipo, fechada pelo App na usina nos últimos 90 dias.</dd>
         {{ termo('Copiar cobrança') }}<dd>Copia uma mensagem com as usinas à vista na coluna, para colar onde quiser. Com um filtro ou uma
           busca, a mensagem diz qual. O Nexus não envia nem registra nada.</dd>
+        {% endif %}
         {{ termo('Ronda não cobrada') }}<dd>As usinas de cliente sem cobrança de ronda ({{ clientes_sem_ronda|join(', ') }}) ficam fora
           do Mural.</dd>
 {% endmacro %}
@@ -60,22 +74,30 @@
       <input type="hidden" name="por" value="{{ mural.por }}"><input type="hidden" name="ver" value="{{ mural.ver }}">
       {{ lista('faixa', 'Sem ronda há', 'Todas as faixas', [('nunca', 'Nunca tiveram ronda'), ('30', '30 dias ou mais'), ('14', '14 a 29 dias'), ('7', '7 a 13 dias')], mural.faixa) }}
       {{ lista('usina', 'Usina', 'Todas', opcoes_usina, usina) }}
-      {{ lista('cliente', 'Cliente', 'Todos', pares(clientes), cliente) }}
+      {# o cliente escolhido já está aceso ao lado dos Filtros: a etiqueta embaixo só o repetiria #}
+      {{ lista('cliente', 'Cliente', 'Todos', pares(clientes), cliente, etiqueta=False) }}
       {{ lista('equipe', 'Equipe', 'Todas', pares(equipes), equipe) }}
       {{ lista('responsavel', 'Supervisor de campo', 'Todos', pares(opcoes_responsavel), responsavel, '*', 'Sem supervisor de campo') }}
       {{ lista('gestor', 'Supervisor de contrato', 'Todos', pares(opcoes_gestor), gestor, '*', 'Sem supervisor de contrato') }}
+      {% for nome, rotulo in (('sujidade', 'Sujidade'), ('vegetacao', 'Vegetação')) %}{{ lista(nome, rotulo, 'Todos', niveis, mural[nome]|string) }}{% endfor %}
       {{ lista('regiao', 'Região do Brasil', 'Todas', pares(regioes), regiao) }}
       {{ lista('regiao_campo', 'Região de campo', 'Todas', opcoes_regiao, regiao_campo, '*') }}
 {% endmacro %}
 
-{# na Lista, o "Supervisor de" sai: ela já mostra os dois, e a escolha não mudaria nada (o `por` segue no endereço) #}
-{% macro escolhas() %}{# o "campo" vai escrito no endereço: sem o `por`, quem é só gestor de contrato abre por contrato, e o link não sairia dele #}
+{# o "campo" vai escrito no endereço: sem o `por`, quem é só gestor de contrato abre por contrato, e o link não sairia dele.
+   No Dashboard não há o que agrupar: a escolha não mudaria nada, e não aparece (o `por` segue no endereço) #}
+{% macro escolhas() %}
     <div class="rm-escolhas">
       {% if mural.ver == 'quadro' %}<span class="rm-rot" aria-hidden="true">Supervisor de</span>
       <nav class="rd-seg rm-por" aria-label="Agrupar por supervisor"><a href="{{ url(por='campo', **sem_o_login) }}" data-troca aria-label="Supervisor de campo" title="Uma coluna por supervisor de campo"{% if mural.por == 'campo' %} aria-current="page"{% endif %}>campo</a><a href="{{ url(por='contrato', **sem_o_login) }}" data-troca aria-label="Supervisor de contrato" title="Uma coluna por supervisor de contrato"{% if mural.por == 'contrato' %} aria-current="page"{% endif %}>contrato</a></nav>{% endif %}
-      <nav class="rd-seg rm-ver" aria-label="Como mostrar"><a href="{{ url(ver=None) }}" data-troca aria-label="Quadro" title="Quadro: uma coluna por supervisor"{% if mural.ver == 'quadro' %} aria-current="page"{% endif %}><i class="ph ph-kanban" aria-hidden="true"></i></a><a href="{{ url(ver='lista') }}" data-troca aria-label="Lista" title="Lista: todas as usinas numa tabela"{% if mural.ver == 'lista' %} aria-current="page"{% endif %}><i class="ph ph-list-bullets" aria-hidden="true"></i></a></nav>
+      <nav class="rd-seg rm-ver" aria-label="Visão do Mural"><a href="{{ url(ver=None) }}" data-troca title="Onde atacar primeiro, sujidade e vegetação"{% if mural.ver == 'painel' %} aria-current="page"{% endif %}><i class="ph ph-squares-four" aria-hidden="true"></i>Dashboard</a><a href="{{ url(ver='quadro') }}" data-troca title="Uma coluna por supervisor, para cobrar cada um"{% if mural.ver == 'quadro' %} aria-current="page"{% endif %}><i class="ph ph-kanban" aria-hidden="true"></i>Kanban</a></nav>
     </div>
 {% endmacro %}
+
+{# o que está pendente em cada cliente, ao lado dos Filtros (Levi: "Mostra os clientes, o que está pendente de cada") #}
+{% macro por_cliente() %}{% if mural.clientes %}
+    <nav class="rm-clientes" aria-label="Pendentes por cliente">{% for c in mural.clientes %}<a href="{{ url(cliente=None if c.escolhido else c.nome) }}" data-troca{% if c.escolhido %} aria-current="true"{% endif %} title="{{ c.n }} de {{ c.carteira }}{{ ' usina' if c.carteira == 1 else ' usinas' }}: {{ frase[mural.faixa] if mural.faixa else 'sem ronda há 7 dias ou mais' }}. {{ 'Ver todos os clientes' if c.escolhido else 'Ver só este cliente' }}">{{ c.nome }} <b>{{ c.n }}</b></a>{% endfor %}</nav>
+{% endif %}{% endmacro %}
 
 {# uma coluna do quadro. Sem script, tudo fica aberto; no celular o campo-rondas.js liga a dobra (.rm-dobra) #}
 {% macro coluna(c, cid) %}{% set por_campo = mural.por == 'campo' %}
@@ -121,37 +143,74 @@
   </div>
 {% endmacro %}
 
-{# as células sem c1/c2 levam o rótulo no data-rot: no celular a linha vira um cartão e o cabeçalho some #}
-{% macro tabela() %}
-  <section class="rd-lista" data-paginas-caixa aria-label="Usinas sem ronda">
-    <div class="rd-rola rm-rola">
-    <table class="rd-t rm-t cn-ordenavel" data-paginas>
-      <thead><tr><th>Usina</th><th>Cliente</th><th>Técnico</th><th>Supervisor de campo</th><th>Supervisor de contrato</th><th>Equipe</th><th data-primeiro="desc" title="A última OS de qualquer tipo fechada pelo App na usina, nos últimos 90 dias">Última OS na usina</th><th data-primeiro="desc" aria-sort="descending">Sem ronda há</th></tr></thead>
-      <tbody>
-      {% for l in mural.lista %}{% set o = l.ultima_os %}{% set quem = tecnico_de(l) %}{% set campo = '' if l.sem_campo else l.campo %}{% set contrato = '' if l.sem_contrato else l.contrato %}
-        <tr data-busca="{{ alvo_de(l) }}"><td class="rd-us c1"><a href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}">{{ l.usina }}</a></td>
-          <td class="rd-s" data-rot="Cliente" title="{{ l.cliente or '' }}">{{ l.cliente or '—' }}</td>
-          <td data-rot="Técnico" title="{{ quem }}">{{ quem }}</td>
-          <td data-rot="Supervisor de campo" title="{{ campo }}">{{ campo or '—' }}</td>
-          <td data-rot="Supervisor de contrato" title="{{ contrato }}">{{ contrato or '—' }}</td>
-          <td class="rd-s" data-rot="Equipe" title="{{ l.equipe or '' }}">{{ l.equipe or '—' }}</td>
-          <td class="rd-s" data-rot="Última OS" data-ordem="{{ o.data if o else '' }}" title="{{ ultima_os(o) }}">{% if o %}OS {{ o.os or '—' }}, {{ dia_curto(o.data) }}{% else %}sem OS pelo App{% endif %}</td>
-          <td class="c2" data-ordem="{{ l.dias }}" title="{{ ultima_ronda(l) }}"><span class="{{ cor[l.faixa] }}">{{ dias_de(l) }}</span></td></tr>
-      {% endfor %}
-      </tbody></table>
-    <p class="rd-vazio" data-rd-vazio hidden><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>
-    </div>
-  </section>
+{# ── o Dashboard ── #}
+{# só o nível que pede serviço ganha cor (4 e 5): os outros são a rotina #}
+{% macro nivel(n, l) %}{% if n %}<span class="{{ 'cn-nivel cn-nivel--' ~ n if n >= 4 else 'rm-nivel' }}" title="Leitura de {{ dmy(l.leitura) }}">{{ n }}</span>{% else %}<span class="rd-s" title="Sem leitura nos últimos 90 dias">—</span>{% endif %}{% endmacro %}
+
+{# as células sem c1 a c4 levam o rótulo no data-rot: no celular a linha vira um cartão e o cabeçalho some #}
+{% macro atacar() %}
+    <section class="rd-lista rm-atacar" data-paginas-caixa aria-labelledby="rm-atacar-t">
+      <header class="rm-tit"><h2 id="rm-atacar-t">Onde atacar primeiro</h2><span>Pelo índice de prioridade</span></header>
+      {% if sem_limpeza %}<p class="rm-recado" role="status">Sem a leitura de sujidade e vegetação agora: o índice conta só o atraso.</p>{% endif %}
+      <div class="rd-rola">
+      <table class="rd-t rm-t cn-ordenavel" data-paginas>
+        <thead><tr><th>Usina</th><th>Cliente</th><th>Supervisor de campo</th><th data-primeiro="desc">Sem ronda há</th><th data-primeiro="desc">Sujidade</th><th data-primeiro="desc">Vegetação</th><th data-primeiro="desc" aria-sort="descending" title="0 a 100: o atraso, a sujidade e a vegetação juntos">Índice</th></tr></thead>
+        <tbody>
+        {% for l in mural.prioridade %}{% set campo = '' if l.sem_campo else l.campo %}
+          <tr data-busca="{{ alvo_de(l) }}"><td class="rd-us c1"><a href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}" title="{{ l.usina }}{% if l.cidade %}, {{ l.cidade }}{% if l.uf %} - {{ l.uf }}{% endif %}{% endif %}. Técnico: {{ tecnico_de(l) }}">{{ l.usina }}</a></td>
+            <td class="rd-s c3" title="{{ l.cliente }}">{{ l.cliente or '—' }}</td>
+            <td data-rot="Supervisor de campo" title="{{ campo }}">{{ campo or '—' }}</td>
+            <td class="c2" data-ordem="{{ l.dias }}" title="{{ ultima_ronda(l) }}"><span class="rm-atraso {{ cor.get(l.faixa, '') }}"><i style="--q:{{ [l.dias, 30]|min }}"></i><span>{{ dias_de(l) if l.faixa else ('hoje' if l.dias == 0 else l.dias ~ (' dia' if l.dias == 1 else ' dias')) }}</span></span></td>
+            <td data-rot="Sujidade" data-ordem="{{ l.sujidade or '' }}">{{ nivel(l.sujidade, l) }}</td>
+            <td data-rot="Vegetação" data-ordem="{{ l.vegetacao or '' }}">{{ nivel(l.vegetacao, l) }}</td>
+            <td class="rm-indice c4" data-ordem="{{ l.indice }}">{{ l.indice }}</td></tr>
+        {% endfor %}
+        </tbody></table>
+      <p class="rd-vazio" data-rd-vazio{% if mural.prioridade %} hidden{% endif %}><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>
+      </div>
+    </section>
 {% endmacro %}
 
-{# o quadro ou a lista; sem usina, o motivo. Leitura que falhou sem dado guardado não mostra nada daqui: o erro já está em
+{% macro matriz() %}{% set z = mural.matriz %}
+    <section class="rm-bloco" aria-labelledby="rm-mat-t">
+      <header class="rm-tit"><h2 id="rm-mat-t">Sujidade × vegetação</h2><span title="{{ z.com }} com leitura nos últimos 90 dias, {{ z.sem }} sem">{{ z.com }} de {{ z.com + z.sem }} lidas</span></header>
+      <table class="rm-mat"><caption class="sr-only">Quantas usinas em cada par de níveis; 4 e 5 pedem serviço</caption>
+        <tbody>
+        {% for f in z.linhas %}<tr><th scope="row"><abbr title="Vegetação nível {{ f.vegetacao }}">V{{ f.vegetacao }}</abbr></th>
+          {% for n in f.casas %}{% set s = loop.index %}{% set aqui = mural.sujidade == s and mural.vegetacao == f.vegetacao %}<td>{% if n %}<a class="rm-casa{% if s >= 4 or f.vegetacao >= 4 %} rm-casa--acao{% endif %}" style="--q:{{ (n / z.maior)|round(2) }}" href="{{ url(sujidade=None if aqui else s, vegetacao=None if aqui else f.vegetacao) }}" data-troca{% if aqui %} aria-current="true"{% endif %} title="{{ n }}{{ ' usina' if n == 1 else ' usinas' }} com sujidade {{ s }} e vegetação {{ f.vegetacao }}. {{ 'Tirar o filtro' if aqui else 'Ver só estas' if n > 1 else 'Ver só esta' }}">{{ n }}</a>{% else %}<span class="rm-casa rm-casa--zero">0</span>{% endif %}</td>{% endfor %}</tr>
+        {% endfor %}</tbody>
+        <tfoot><tr><td></td>{% for s in range(1, 6) %}<th scope="col"><abbr title="Sujidade nível {{ s }}">S{{ s }}</abbr></th>{% endfor %}</tr></tfoot>
+      </table>
+      <p class="rm-eixos" aria-hidden="true"><span>S sujidade, V vegetação</span><span class="rm-chave">pede serviço</span></p>
+    </section>
+{% endmacro %}
+
+{% macro sem_30() %}
+    <section class="rm-bloco rm-sem30" aria-labelledby="rm-30-t">
+      <header class="rm-tit"><h2 id="rm-30-t">Sem ronda nos últimos 30 dias</h2><span data-rm-conta>{{ mural.sem_30|sum(attribute='n') }}</span></header>
+      <div class="rm-sem30-rola">
+      {% for g in mural.sem_30 %}<div class="rm-grupo"><h3 title="Supervisor de contrato">{{ g.nome }}<span data-rm-conta>{{ g.n }} de {{ g.carteira }}</span></h3>
+        <ul>{% for l in g.usinas %}<li data-busca="{{ alvo_de(l) }}"><a href="{{ url_for('torre_campo.rondas_usina', usina_id=l.usina_id) }}" title="{{ l.usina }}. {{ ultima_ronda(l) }}. Supervisor de campo: {{ 'sem supervisor' if l.sem_campo else l.campo }}">{{ l.usina }}</a><span>{{ dias_de(l) }}</span></li>{% endfor %}</ul></div>
+      {% else %}<p class="rd-vazio">Nenhuma usina{% if mural.faixa %} nesta faixa{% endif %}.</p>{% endfor %}
+      </div>
+    </section>
+{% endmacro %}
+
+{% macro painel() %}
+  <div class="rm-painel">{{ atacar() }}
+    <div class="rm-lado">{{ matriz() }}{{ sem_30() }}</div>
+  </div>
+{% endmacro %}
+
+{# o Dashboard (que mostra também as em dia) ou o Kanban; sem usina, o motivo. Leitura que falhou sem dado guardado não mostra nada daqui: o erro já está em
    cima, e "Nenhuma usina sem ronda" por falha de leitura seria mentira #}
 {% macro miolo() %}
-  {% if mural.lista %}{{ quadro() if mural.ver == 'quadro' else tabela() }}
+  {% if mural.ver == 'painel' and mural.prioridade %}{{ painel() }}
+  {% elif mural.lista %}{{ quadro() }}
   {% elif mural.total %}
   <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina nesta faixa</b><a class="cn-link" href="{{ url(faixa=None) }}" data-troca>Ver todas as faixas</a></p></div>
   {% elif leitura.erro %}
-  {% elif mural.cobradas %}{% set filtrado = usina or cliente or equipe or responsavel or gestor or regiao or regiao_campo %}
+  {% elif mural.cobradas %}{% set filtrado = usina or cliente or equipe or responsavel or gestor or regiao or regiao_campo or mural.sujidade or mural.vegetacao %}
   <div class="rd-lista"><p class="rd-vazio rm-bom"><i class="ph ph-check-circle" aria-hidden="true"></i><b>Nenhuma usina sem ronda há 7 dias ou mais</b><span>{% if mural.cobradas == 1 %}A usina {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} está em dia.{% else %}As {{ mural.cobradas }} usinas {{ 'deste filtro' if filtrado else 'com ronda cobrada' }} estão em dia.{% endif %}</span></p></div>
   {% else %}
   <div class="rd-lista"><p class="rd-vazio"><b>Nenhuma usina com ronda cobrada neste filtro</b><span>Tire um filtro para ver as demais.</span></p></div>

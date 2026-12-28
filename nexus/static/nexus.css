@@ -1427,7 +1427,7 @@ table[data-copiavel] .tc-marc{background:color-mix(in srgb,var(--verde) 22%,tran
    confere que são iguais e que toda classe daqui existe). */
 :is(.bloco,.card-torre,.kb-kpis,.gc-numeros,.atu-mes,
   .cn-tab,.cn-numeros,.cn-barra-filtros,.cn-cartao,.cn-painel,.cn-item,.cn-grupo,.cn-pt,.cn-kpi,.cn-idades,.cn-equipe,.cn-pend-cluster,
-  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.rm-col,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
+  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.rm-col,.rm-bloco,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
   .cl-faixa,.cl-usina,.cl-painel,.cl-matriz,.cl-bloco,.us-cartao,.us-cli,.ip-pn,.ip-cartao,.ip-kpis,
   .ins-lista,.ins-c,.cmu-quadro,.dm-lista,.pm-sec,.pu-painel,.inf-painel,.ia--embutida,.ct-det,.ctr-tab,.ctr-cal,.qc-folha,
   .pcm-passo,.gs-semana,.gs-caminho,.pgn,.pgf,.pgc,.pg-kpi,.q-col,.q-pend,.q-gravadas,.rp-tabela,.tt-kpis,.pa-lado,.pa-painel,.pa-sec,.alm-painel,.inv-card,.inv-fluxo,.inv-tiles,.cu-card,.tr-plano,
@@ -1440,7 +1440,7 @@ table[data-copiavel] .tc-marc{background:color-mix(in srgb,var(--verde) 22%,tran
 :is(.gc-numeros,.cn-numeros,.cad-numeros,.ins-c,.pgn){--superficie-2:var(--tema-cartao)}
 :is(.bloco,.card-torre,.kb-kpis,.gc-numeros,.atu-mes,
   .cn-tab,.cn-numeros,.cn-barra-filtros,.cn-cartao,.cn-painel,.cn-item,.cn-grupo,.cn-pt,.cn-kpi,.cn-idades,.cn-equipe,.cn-pend-cluster,
-  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.rm-col,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
+  .pn-q,.pn-kpi,.pa-card,.cu-q,.vc-q,.vc-det,.vc-numeros,.me-bloco,.me-lado,.apq-lote,.apq-coluna,.rd-lista,.rm-col,.rm-bloco,.eq-lado,.eq-adesao,.eq-clima,.eq-piloto,.zl-calor-caixa,
   .cl-faixa,.cl-usina,.cl-painel,.cl-matriz,.cl-bloco,.us-cartao,.us-cli,.ip-pn,.ip-cartao,.ip-kpis,
   .ins-lista,.ins-c,.cmu-quadro,.dm-lista,.pm-sec,.pu-painel,.inf-painel,.ia--embutida,.ct-det,.ctr-tab,.ctr-cal,.qc-folha,
   .pcm-passo,.gs-semana,.gs-caminho,.pgn,.pgf,.pgc,.pg-kpi,.q-col,.q-pend,.q-gravadas,.rp-tabela,.tt-kpis,.pa-lado,.pa-painel,.pa-sec,.alm-painel,.inv-card,.inv-fluxo,.inv-tiles,.cu-card,.tr-plano,

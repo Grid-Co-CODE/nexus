@@ -142,13 +142,13 @@ def test_o_epi_e_a_regua_de_7_dias_nao_mudam(e1):
 
 
 def test_a_tela_de_rondas_sem_a_e1_no_sem_ronda_e_com_o_historico_dela(e1, logado):
-    html = logado.get("/t/campo/rondas?cob=atrasadas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros&cob=atrasadas").get_data(as_text=True)
     sem = html[html.index("rd-t--sem"):]
     sem = sem[:sem.index("</table>")]
     assert sem.count("<tr data-busca=") == 2 and ' de 4 usinas com ronda' in html and ">Poconé 1</a>" in sem and ">Poconé</a>" not in sem
     assert ">Brasília</a>" not in sem
     # o cliente sem cobrança segue no filtro, e a tela diz que não há cobertura para ele
-    cli = logado.get("/t/campo/rondas?cliente=E1").get_data(as_text=True)
+    cli = logado.get("/t/campo/rondas?aba=registros&cliente=E1").get_data(as_text=True)
     assert "<b>E1</b> não tem cobrança de ronda" in cli and re.search(r'<option value="E1"', cli)
     # o histórico da usina da E1, com a ronda feita
     hist = logado.get("/t/campo/rondas/usina/6")

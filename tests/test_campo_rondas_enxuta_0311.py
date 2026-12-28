@@ -14,51 +14,51 @@ from nexus.campo import visao
 
 def test_sem_filtro_de_dias_e_as_linhas_todas_na_pagina(banco, logado):
     """O "de 300 em 300" de 03/11 saiu em 23/12/2026: vêm todas, e a página mostra as que cabem (paginas-lista.js)."""
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "últimos 7 dias" not in html and "dias=" not in html and "últimos 30 dias" in html
     assert html.count('class="rd-linha"') == 3 and "pag=" not in html and "data-paginas>" in html
     # o dias=7 e o pag=2 de um link antigo não mudam nada
-    assert logado.get("/t/campo/rondas?dias=7&pag=2").get_data(as_text=True).count('class="rd-linha"') == 3
+    assert logado.get("/t/campo/rondas?aba=registros&dias=7&pag=2").get_data(as_text=True).count('class="rd-linha"') == 3
 
 
 def test_os_filtros_sao_os_do_historico_de_os(banco, logado):
     """O botão Filtros, o painel com o Aplicar e a etiqueta de cada filtro são do filtros-os.js (o do Histórico de OS),
     que lê as listas do formulário: aqui se confere o que ele recebe."""
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     form = html.split("data-rd-form data-fo>", 1)[1].split("</form>", 1)[0]
     assert re.findall(r'<select class="gc-campo" name="(\w+)"', form) == [
         "cob", "dia", "usina", "cliente", "equipe", "responsavel", "dur", "nota", "pend", "regiao", "regiao_campo", "gestor"]
     assert "onchange" not in form and "filtros-os.js" in html and 'type="search" name="q"' in form
     # o "sem filtro" dos que podem vir marcados do login é o "*" (todos): tirar a etiqueta vence o login
     assert re.findall(r'name="(\w+)" data-padrao="\*"', form) == ["responsavel", "regiao_campo", "gestor"]
-    h = logado.get("/t/campo/rondas?cliente=Thopen&equipe=SP+Norte+01&dur=curta&regiao_campo=Sudeste+03").get_data(as_text=True)
+    h = logado.get("/t/campo/rondas?aba=registros&cliente=Thopen&equipe=SP+Norte+01&dur=curta&regiao_campo=Sudeste+03").get_data(as_text=True)
     for opcao in ('"Thopen" selected>', '"SP Norte 01" selected>', '"curta" selected>Abaixo de 10 min', '"Sudeste 03" selected>'):
         assert "<option value=" + opcao in h, opcao
 
 
 def test_a_duracao_e_a_pendencia_sao_filtros_e_o_cabecalho_ordena(banco, logado):
     """Até 23/12/2026 as duas se escolhiam num menu do cabeçalho; no padrão novo, todo filtro mora no botão Filtros."""
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "<details" not in html.split("<thead>", 1)[1].split("</thead>", 1)[0] and 'data-primeiro="desc">Duração</th>' in html
-    assert logado.get("/t/campo/rondas?pend=sem_os").get_data(as_text=True).count('class="rd-linha"') == 1
-    assert logado.get("/t/campo/rondas?dur=longa").get_data(as_text=True).count('class="rd-linha"') == 0
+    assert logado.get("/t/campo/rondas?aba=registros&pend=sem_os").get_data(as_text=True).count('class="rd-linha"') == 1
+    assert logado.get("/t/campo/rondas?aba=registros&dur=longa").get_data(as_text=True).count('class="rd-linha"') == 0
 
 
 def test_a_busca_leva_a_pagina_da_usina(banco, logado):
     """Levi, 03/11/2026: "a pessoa pesquisa o nome da UFV [...] já leva para a página só da usina". A busca é uma só desde
     23/12/2026: sem ronda com o nome, ela oferece a página da usina (todas, sem os filtros)."""
-    html = logado.get("/t/campo/rondas?cliente=Outro+Cliente").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros&cliente=Outro+Cliente").get_data(as_text=True)
     lista = json.loads(html.split('id="rd-lista-usinas">', 1)[1].split("</script>", 1)[0])
     assert lista == [["Altair", "/t/campo/rondas/usina/1"], ["Brodowski 1", "/t/campo/rondas/usina/2"],
                      ["Coração 1", "/t/campo/rondas/usina/3"]]
     # o endereço de antes: o nome igual (sem acento nem caixa) ou o único que contém vai à usina; senão, a busca
     assert logado.get("/t/campo/rondas/buscar-usina?nome=coracao+1").headers["Location"] == "/t/campo/rondas/usina/3"
     assert logado.get("/t/campo/rondas/buscar-usina?nome=brodow").headers["Location"] == "/t/campo/rondas/usina/2"
-    assert logado.get("/t/campo/rondas/buscar-usina?nome=Xique").headers["Location"] == "/t/campo/rondas?q=Xique"
+    assert logado.get("/t/campo/rondas/buscar-usina?nome=Xique").headers["Location"] == "/t/campo/rondas?aba=registros&q=Xique"
 
 
 def test_o_como_ler_e_o_de_onde_vem_na_exclamacao_amarela(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     titulo = html.split('<div class="gc-titulo-explica"><h1 class="cn-titulo">Rondas</h1>', 1)[1].split("</details>", 1)[0]
     assert '<details class="gc-explica"><summary class="gc-explica-bt" title="Como ler as Rondas"' in titulo
     assert "De onde vem" in titulo and "lido às" in titulo and 'class="cn-entenda"' not in html
@@ -128,7 +128,7 @@ def test_a_os_da_barra_abre_o_card_da_os(banco, logado, monkeypatch):
     # sem OS, nada para abrir
     assert "data-rg-os" not in logado.get(f"/t/campo/rondas/usina/2/ronda?data={_dia(2)}&ini=07:00").get_data(as_text=True)
     # as duas telas da barra trazem o card e o clique dele
-    for url in ("/t/campo/rondas", "/t/campo/rondas/usina/1"):
+    for url in ("/t/campo/rondas?aba=registros", "/t/campo/rondas/usina/1"):
         h = logado.get(url).get_data(as_text=True)
         assert "window.NexusOsCard" in h and "NexusOsCard.abrirFolio(os.getAttribute('data-rg-os')" in h, url
         assert h.index("!document.querySelector('.nexus-card-os, .os-modal:not([hidden])')") < h.index("window.NexusOsCard = window.NexusOsCard"), url

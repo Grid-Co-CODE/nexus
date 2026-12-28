@@ -24,7 +24,8 @@ from nexus.torres import campo
 AGORA = datetime.combine(HOJE, time(12), BRT)
 BELTRANO, CICLANO, DA_FICHA, DA_EQUIPE = "Beltrano Supervisor", "Ciclano Chefe", "Fulana Ficha", "Fulano Equipe"
 CHAVES_LINHA = {"usina_id", "usina", "cliente", "cidade", "uf", "equipe", "dias", "faixa", "ultima", "tecnico",
-                "tecnico_da_equipe", "tecnicos", "campo", "contrato", "sem_campo", "sem_contrato", "ultima_os"}
+                "tecnico_da_equipe", "tecnicos", "campo", "contrato", "sem_campo", "sem_contrato", "ultima_os",
+                "sujidade", "vegetacao", "leitura", "indice"}
 
 
 def _c(uid, dias, usina=None, responsavel=CICLANO, gestor=BELTRANO, **kw):
@@ -56,9 +57,10 @@ def test_a_regua_e_a_do_nexus():
 
 def test_o_contrato_com_a_tela():
     m = MU.montar([_c(1, 8), _c(2, 2)], "campo", hoje=date(2026, 12, 28))
-    assert set(m) == {"por", "ver", "faixa", "papel", "recorte", "cobradas", "total", "faixas", "colunas", "lista"}
+    assert set(m) == {"por", "ver", "faixa", "papel", "recorte", "cobradas", "total", "faixas", "colunas", "lista",
+                      "clientes", "prioridade", "matriz", "sem_30", "sujidade", "vegetacao"}
     assert (m["por"], m["ver"], m["faixa"], m["papel"], m["cobradas"], m["total"]) == (
-        "campo", "quadro", "", "Supervisor de campo", 2, 1)
+        "campo", "painel", "", "Supervisor de campo", 2, 1)
     assert m["faixas"] == {"nunca": 0, "30": 0, "14": 0, "7": 1}
     assert set(m["colunas"][0]) == {"nome", "sem_dono", "n", "carteira", "faixas", "usinas", "cobranca"}
     assert set(m["lista"][0]) == CHAVES_LINHA
@@ -91,8 +93,8 @@ def test_a_ordem_das_linhas_nunca_depois_mais_dias_e_no_empate_o_nome():
 
 def test_a_faixa_recorta_as_colunas_e_a_lista_mas_nao_os_numeros_do_alto():
     cob = [_c(1, 8), _c(2, 20), _c(3, 20, responsavel=BELTRANO), _c(4, 999)]
-    m = MU.montar(cob, "campo", faixa="14", ver="lista")
-    assert (m["faixa"], m["ver"], m["total"], m["faixas"]) == ("14", "lista", 4, {"nunca": 1, "30": 0, "14": 2, "7": 1})
+    m = MU.montar(cob, "campo", faixa="14", ver="quadro")
+    assert (m["faixa"], m["ver"], m["total"], m["faixas"]) == ("14", "quadro", 4, {"nunca": 1, "30": 0, "14": 2, "7": 1})
     assert [x["usina_id"] for x in m["lista"]] == [2, 3]
     # a carteira segue inteira: "1 de 3" é das usinas da pessoa, não das da faixa
     assert [(c["nome"], c["n"], c["carteira"], c["faixas"]["14"]) for c in m["colunas"]] == [
@@ -110,7 +112,7 @@ def test_por_contrato_agrupa_pelo_gestor_da_ficha():
 
 def test_valor_fora_da_lista_cai_no_padrao():
     m = MU.montar([_c(1, 8)], "gerente", faixa="90", ver="mapa")
-    assert (m["por"], m["ver"], m["faixa"], len(m["lista"])) == ("campo", "quadro", "", 1)
+    assert (m["por"], m["ver"], m["faixa"], len(m["lista"])) == ("campo", "painel", "", 1)
 
 
 def test_o_tecnico_e_o_da_ficha_e_sem_ele_os_da_equipe_ditos_como_tais():
@@ -301,10 +303,10 @@ def test_as_outras_abas_nao_levam_o_mural_mas_contam(pedir):
 
 
 def test_o_endereco_escolhe_o_agrupamento_a_visao_e_a_faixa_e_o_invalido_cai_no_padrao(pedir):
-    m = pedir("&por=contrato&ver=lista&faixa=30")["mural"]
-    assert (m["por"], m["ver"], m["faixa"], _ids(m), m["total"]) == ("contrato", "lista", "30", [10], 4)
-    m = pedir("&por=x&ver=y&faixa=z")["mural"]
-    assert (m["por"], m["ver"], m["faixa"], len(m["lista"])) == ("campo", "quadro", "", 4)
+    m = pedir("&por=contrato&ver=quadro&faixa=30")["mural"]
+    assert (m["por"], m["ver"], m["faixa"], _ids(m), m["total"]) == ("contrato", "quadro", "30", [10], 4)
+    m = pedir("&por=x&ver=lista&faixa=z")["mural"]                   # "lista" foi a 2ª visão por algumas horas
+    assert (m["por"], m["ver"], m["faixa"], len(m["lista"])) == ("campo", "painel", "", 4)
 
 
 def test_os_filtros_de_sempre_valem_no_mural(pedir):
@@ -398,15 +400,15 @@ def test_o_filtro_que_so_veio_do_login_nao_vira_escolha_ao_trocar_de_agrupamento
     destino = _link(html, "Supervisor de contrato")
     assert "responsavel" not in destino and "gestor" not in destino and "cliente=Outro+Cliente" in destino
     # das Rondas, com os dois nomes no endereço: o número da aba e o que ela abre são os do Mural de sempre
-    html = abrir("?" + urlencode({"responsavel": BELTRANO, "gestor": BELTRANO, "regiao_campo": "*"}), login)
+    html = abrir("?" + urlencode({"aba": "registros", "responsavel": BELTRANO, "gestor": BELTRANO, "regiao_campo": "*"}), login)
     assert "Mural <b>1</b>" in html
     destino = _link(html, "Mural")
-    assert _colunas_na_tela(abrir(destino, login)) == [BELTRANO]
+    assert _colunas_na_tela(abrir(destino + "&ver=quadro", login)) == [BELTRANO]
 
 
 def test_o_nome_escolhido_de_proposito_segue_na_troca(abrir):
     login = {"responsavel": BELTRANO, "papel": _gestor(BELTRANO)}
-    html = abrir("?aba=mural&por=campo&responsavel=Ciclano+Chefe&gestor=*", login)
+    html = abrir("?aba=mural&ver=quadro&por=campo&responsavel=Ciclano+Chefe&gestor=*", login)
     assert "responsavel=Ciclano+Chefe" in _link(html, "Supervisor de contrato")
     # "Todos" escolhido por quem tem filtro no login também é escolha
     html = abrir("?aba=mural&por=campo&responsavel=*", login)
@@ -421,7 +423,7 @@ def test_passar_pelo_mural_nao_tira_o_filtro_do_login_das_rondas(abrir):
 
 
 def test_o_quadro_na_tela(abrir):
-    html = abrir()
+    html = abrir("?aba=mural&ver=quadro")
     assert _colunas_na_tela(html) == [CICLANO, BELTRANO, "Sem supervisor de campo"]
     cartoes = re.findall(r'<li data-busca="[^"]*"><a class="rm-cartao".*?</a></li>', html, re.S)
     assert len(cartoes) == 4
@@ -433,13 +435,6 @@ def test_o_quadro_na_tela(abrir):
     col = html.split('<section class="rm-col"')[1]
     nomes = [HTML.unescape(x) for x in re.findall(r'<span class="rm-usina"[^>]*>([^<]*)</span>', col)]
     assert [x[2:].split(" (")[0] for x in textos[0].splitlines() if x.startswith("- ")] == nomes == ["Altair", "Brodowski 1"]
-
-
-def test_a_lista_na_tela(abrir):
-    html = abrir("?aba=mural&ver=lista")
-    linhas = re.findall(r"<tr data-busca=.*?</tr>", html, re.S)
-    assert len(linhas) == 4 and "rm-quadro" not in html
-    assert all(x in linhas[2] for x in ("Altair", DA_FICHA, CICLANO, BELTRANO, "14 dias"))
 
 
 def test_o_nome_do_cadastro_nao_vira_html_no_mural(mural, abrir):
@@ -460,9 +455,9 @@ def test_a_pagina_da_usina_volta_ao_mural_como_ele_estava(mural, logado):
     html = pagina("http://localhost/t/campo/rondas?aba=mural&por=contrato&faixa=14&cliente=Thopen&x=1")
     volta = HTML.unescape(re.search(r'<p class="cn-voltar"><a class="cn-link" href="([^"]*)">Voltar para o Mural</a>', html).group(1))
     assert volta == "/t/campo/rondas?aba=mural&por=contrato&faixa=14&cliente=Thopen"
-    for ref in ("", "http://localhost/t/campo/rondas", "https://outro.site/x?aba=mural", "http://localhost/t/campo/usinas?aba=mural"):
+    for ref in ("", "http://localhost/t/campo/rondas?aba=registros", "https://outro.site/x?aba=mural", "http://localhost/t/campo/usinas?aba=mural"):
         html = pagina(ref)
-        assert "Voltar para o Mural" not in html and 'href="/t/campo/rondas">Voltar para Rondas</a>' in html
+        assert "Voltar para o Mural" not in html and 'href="/t/campo/rondas?aba=registros">Voltar para Rondas</a>' in html
 
 
 def _csv(cliente, q=""):
@@ -473,10 +468,11 @@ def _csv(cliente, q=""):
 
 
 def test_a_planilha_do_mural(mural, logado):
-    nome, linhas = _csv(logado)
+    nome, linhas = _csv(logado, "&ver=quadro")
     assert 'filename="mural-de-rondas.csv"' in nome and [x["Usina"] for x in linhas] == ["Coração 1", "Sem Dono", "Altair", "Brodowski 1"]
     assert list(linhas[0]) == ["Usina", "Cliente", "Cidade", "Estado", "Equipe", "Técnico", "Supervisor de campo",
-                               "Supervisor de contrato", "Dias sem ronda", "Última ronda", "Última OS", "Data da última OS"]
+                               "Supervisor de contrato", "Dias sem ronda", "Última ronda", "Última OS", "Data da última OS",
+                               "Sujidade", "Vegetação", "Data da leitura", "Índice"]
     cor, _sem, alt, _bro = linhas
     assert (cor["Técnico"], cor["Dias sem ronda"], cor["Última ronda"], cor["Última OS"]) == (f"{DA_EQUIPE} (da equipe)", "", "nunca", "")
     assert (alt["Técnico"], alt["Supervisor de campo"], alt["Supervisor de contrato"]) == (DA_FICHA, CICLANO, BELTRANO)
@@ -485,7 +481,7 @@ def test_a_planilha_do_mural(mural, logado):
 
 
 def test_a_planilha_segue_a_faixa_os_filtros_e_a_busca(mural, logado):
-    usinas = lambda q: [x["Usina"] for x in _csv(logado, q)[1]]
+    usinas = lambda q: [x["Usina"] for x in _csv(logado, "&ver=quadro" + q)[1]]
     assert usinas("&faixa=14") == ["Altair"] and usinas("&cliente=Outro+Cliente") == ["Coração 1"]
     # a busca, como a da tela: cada palavra, sem acento e sem caixa, também no supervisor e no técnico
     assert usinas("&q=CORACAO") == ["Coração 1"] and usinas("&q=thopen+ciclano") == ["Altair", "Brodowski 1"]

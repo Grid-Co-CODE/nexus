@@ -15,7 +15,7 @@ STATIC = Path(__file__).resolve().parents[1] / "nexus" / "static"
 
 
 def _csv(cliente, q):
-    r = cliente.get("/t/campo/rondas" + q)
+    r = cliente.get("/t/campo/rondas?aba=registros" + q.replace("?", "&"))
     texto = r.get_data(as_text=True)
     assert texto.startswith("\ufeff")                                          # o Excel abre com acento
     linhas = list(csv.DictReader(io.StringIO(texto[1:]), delimiter=";"))
@@ -23,10 +23,10 @@ def _csv(cliente, q):
 
 
 def test_uma_faixa_uma_barra_e_uma_tabela_com_o_que_troca_num_pedaco_so(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     vivo = html.split("<div data-rd-vivo>", 1)[1].split('id="cn-dica-flut"', 1)[0]
-    # de cima para baixo: o título, os números, a barra e a lista; tudo no pedaço que o campo-rondas.js troca
-    ordem = [vivo.index(x) for x in ('class="cn-titulo"', 'class="kb-kpis', "data-rd-form data-fo", 'class="rd-seg"', "data-paginas-caixa")]
+    # de cima para baixo: o título, os números (que o botão KPIs abre), as abas, a barra e a lista; tudo no pedaço que o campo-rondas.js troca
+    ordem = [vivo.index(x) for x in ('class="cn-titulo"', 'class="kb-kpis', 'class="gc-subabas rd-abas"', "data-rd-form data-fo", "data-paginas-caixa")]
     assert ordem == sorted(ordem) and vivo.count("<table") == 1 and vivo.count("data-paginas>") == 1
     # a gaveta, a dica e os scripts ficam de fora: trocar a lista não os desliga
     for fora in ('id="rd-gaveta"', "paginas-lista.js", "campo-rondas.js", 'id="rd-lista-usinas"'):
@@ -37,7 +37,7 @@ def test_uma_faixa_uma_barra_e_uma_tabela_com_o_que_troca_num_pedaco_so(banco, l
 
 
 def test_a_linha_e_uma_so_e_a_cor_so_no_que_pede_acao(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     linhas = re.findall(r'<tr class="rd-linha".*?</tr>', html, re.S)
     assert len(linhas) == 3 and all(x.count("<td") == 11 for x in linhas)
     # 90% de qualidade com pendência: amarelo na nota e no veredito; a duração de 1 h, neutra
@@ -81,4 +81,4 @@ def test_os_trackers_sao_as_mesmas_rondas_e_seguem_os_filtros(banco, logado):  #
     assert logado.get("/t/campo/rondas?aba=trackers&usina=2").get_data(as_text=True).count("<tr data-busca=") == 1
     # o número do alto volta às Rondas, e a aba Rondas sai dos Trackers
     faixa = h.split('<nav class="kb-kpis', 1)[1].split("</nav>", 1)[0]
-    assert "aba=" not in faixa and 'href="?" data-troca>Rondas <b>3</b>' in h
+    assert "aba=trackers" not in faixa and re.search(r'href="\?aba=registros" data-troca [^>]*>Rondas <b>3</b>', h)

@@ -36,7 +36,7 @@ def test_zeladoria_e_triagem_sairam_e_o_endereco_leva_ao_lugar_novo(logado):
                         ("/t/campo/triagem?dias=7", "/t/campo/aprovacao")):
         r = logado.get(velho)
         assert r.status_code == 302 and r.headers["Location"].endswith(novo), velho
-    menu = logado.get("/t/campo/rondas").get_data(as_text=True).split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
+    menu = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True).split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert 'href="/t/campo/zeladoria"' not in menu and 'href="/t/campo/triagem"' not in menu
 
 
@@ -55,7 +55,7 @@ def test_nenhuma_tela_aponta_para_o_azure_nem_abre_moldura(logado):
 
 def test_sem_banco_a_tela_avisa_e_nao_some(logado):
     # no teste não há banco (nunca vai à rede): a tela do Nexus abre e diz que não conseguiu ler
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "Não consegui ler o banco do Nexus" in html and "Rondas" in html
 
 

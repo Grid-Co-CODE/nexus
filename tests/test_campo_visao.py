@@ -193,16 +193,16 @@ def test_painel_de_rondas_duracao_veredito_e_indicadores(banco):
 
 
 def test_tela_de_rondas(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "Rondas feitas" in html and "rd-t--rondas" in html and "Fulano Souza" in html
     assert "1h00" in html and "Atenção" in html and "Baixar planilha" in html
-    r = logado.get("/t/campo/rondas?csv=1")
+    r = logado.get("/t/campo/rondas?aba=registros&csv=1")
     assert r.mimetype == "text/csv" and "Fulano Souza" in r.get_data(as_text=True)
     assert "Coração 1" in logado.get("/t/campo/rondas?aba=cobertura").get_data(as_text=True)
     # o Quem ronda saiu (Levi, 03/11/2026: "Menos é mais!"): o endereço cai nas Rondas
     quem = logado.get("/t/campo/rondas?aba=quem").get_data(as_text=True)
     assert "Quem ronda" not in quem and "rd-t--rondas" in quem and "Fulano Souza" in quem
-    assert '<p class="rd-vazio" data-rd-vazio><b>Nenhuma ronda encontrada' in logado.get("/t/campo/rondas?dur=curta").get_data(as_text=True)
+    assert '<p class="rd-vazio" data-rd-vazio><b>Nenhuma ronda encontrada' in logado.get("/t/campo/rondas?aba=registros&dur=curta").get_data(as_text=True)
 
 
 def test_pt_fila_da_mais_antiga_nome_resumido_e_local(banco):
@@ -249,15 +249,15 @@ def test_central_em_tres_visoes(banco):
 
 
 def test_telas_mostram_o_dado_do_banco(banco, logado):
-    assert "Coração 1" in logado.get("/t/campo/rondas").get_data(as_text=True)
+    assert "Coração 1" in logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "PT-1" in logado.get("/t/hseq/apr-pt?modo=tabela").get_data(as_text=True)
 
 
 def test_as_pendencias_das_rondas_e_a_pt_parada_sem_hashtag_na_os(banco, logado):
-    html = logado.get("/t/campo/rondas?pend=sem_os").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros&pend=sem_os").get_data(as_text=True)
     # a pendência é um dos Filtros (no cabeçalho da coluna de 03/11 a 23/12/2026)
     assert '<option value="sem_os" selected>' in html and "Não criada" in html and "Brodowski 1" in html and "#500" not in html
-    html = logado.get("/t/campo/rondas?pend=incompleta").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros&pend=incompleta").get_data(as_text=True)
     assert "item sem foto de evidência" in html and ">500<" in html
     html = logado.get("/t/hseq/apr-pt").get_data(as_text=True)
     # o Ver PT leva à linha (PT × equipamento: decisão 4, 11/10/2026)
@@ -674,20 +674,21 @@ def test_pt_ja_decidida_no_app_nao_recebe_decisao_e_outro_site_nao_decide(app, b
 
 def test_indicadores_da_ronda_filtram_a_tabela(banco, logado):
     """Levi, 05/10: "quero que esses botões sejam clicáveis e filtre a tabela"."""
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     faixa = html.split('<nav class="kb-kpis', 1)[1].split("</nav>", 1)[0]
     # 12/11/2026 (a revisão de desenho): cinco, só do que foi feito; o pendente mora na Visão do responsável
-    assert re.findall(r'href="([^"]+)"', faixa) == ["?dia=hoje", "?cob=sem", "?nota=baixa", "?dur=longa", "?dur=curta"]
+    assert re.findall(r'href="([^"]+)"', faixa) == [
+        f"?aba=registros&amp;{q}" for q in ("dia=hoje", "cob=sem", "nota=baixa", "dur=longa", "dur=curta")]
 
     def linhas(q):
-        return logado.get("/t/campo/rondas" + q).get_data(as_text=True).count('class="rd-linha"')
+        return logado.get("/t/campo/rondas" + (q or "?aba=registros")).get_data(as_text=True).count('class="rd-linha"')
     assert linhas("") == 3 and linhas("?dia=hoje") == 0 and linhas("?dia=ontem") == 1 and linhas("?dia=7") == 3
     assert linhas("?nota=baixa") == 0                                         # todas com 90%
     # o escolhido fica marcado, e o clique de novo tira o filtro; o endereço de antes (`ind`) segue valendo
     for q in ("?dia=hoje", "?ind=hoje"):
         h = logado.get("/t/campo/rondas" + q).get_data(as_text=True)
-        assert 'href="?" data-troca aria-current="page" title="Ver as de hoje"' in h and 'value="hoje" selected' in h, q
-    assert 'value="baixa" selected' in logado.get("/t/campo/rondas?ind=qualidade").get_data(as_text=True)
+        assert 'href="?aba=registros" data-troca aria-current="page" title="Ver as de hoje"' in h and 'value="hoje" selected' in h, q
+    assert 'value="baixa" selected' in logado.get("/t/campo/rondas?aba=registros&ind=qualidade").get_data(as_text=True)
     html = logado.get("/t/campo/rondas?aba=cobertura&cob=sem").get_data(as_text=True)
     corpo = html.split('<section class="rd-lista"', 1)[1].split("</section>", 1)[0]
     assert "Coração 1" in corpo and "Brodowski 1" not in corpo and '<option value="sem" selected>' in html
@@ -725,10 +726,10 @@ def test_filtro_por_cliente_conta_a_cobertura_pelas_usinas_do_cadastro(banco, lo
     mestre (o cadastro): Thopen tem Altair e Brodowski 1 mobilizadas, as duas com ronda."""
     cob = {c["usina"]: c["cliente"] for c in visao.rondas().dados["cobertura"]}
     assert cob == {"Altair": "Thopen", "Brodowski 1": "Thopen", "Coração 1": "Outro Cliente"}
-    html = logado.get("/t/campo/rondas?cliente=Thopen").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros&cliente=Thopen").get_data(as_text=True)
     # a faixa solta do cliente saiu em 23/12/2026: o número da Cobertura já é o dele, e o mouse diz de quantas usinas
     assert '>100<small>%</small></b>' in html and 'title="2 de 2 usinas com ronda' in html
-    outro = logado.get("/t/campo/rondas?cliente=Outro+Cliente").get_data(as_text=True)
+    outro = logado.get("/t/campo/rondas?aba=registros&cliente=Outro+Cliente").get_data(as_text=True)
     assert 'title="0 de 1 usinas com ronda' in outro
 
 
@@ -740,7 +741,7 @@ def test_historico_de_rondas_da_usina_com_sujidade_e_vegetacao(banco, logado):
     assert [r["data"] for r in h] == [_dia(1), _dia(3)]                 # a mais recente primeiro
     assert (h[0]["sujidade"], h[0]["vegetacao"], h[0]["lida"]) == (4, 2, True)
     assert visao.historico_usina(d["todas"], {}, 3) == []               # Coração 1 nunca teve ronda
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert '/t/campo/rondas/usina/1"' in html                           # o nome da usina é o link do histórico
     pag = logado.get("/t/campo/rondas/usina/1").get_data(as_text=True)
     assert "Histórico de rondas" in pag and "Altair" in pag and "Thopen" in pag and "SP Norte" in pag

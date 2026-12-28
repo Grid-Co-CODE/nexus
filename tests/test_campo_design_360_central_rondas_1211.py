@@ -9,7 +9,7 @@ from test_campo_visao import banco  # noqa: F401  (fixture)
 
 # ── as Rondas ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_as_rondas_ficam_com_o_que_foi_feito_e_levam_a_visao_pelo_pendente(banco, logado):
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     faixa = html.split('<nav class="kb-kpis', 1)[1].split("</nav>", 1)[0]
     for feito in ("Rondas feitas", "Cobertura", "Qualidade média", "Duração média"):
         assert feito in faixa, feito

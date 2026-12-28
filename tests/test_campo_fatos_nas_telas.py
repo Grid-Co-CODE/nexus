@@ -104,7 +104,7 @@ def test_coluna_nova_sem_a_chave_nao_quebra_e_diz_que_falta_a_chave(app, banco, 
     _linhas_cruas(banco, "rondas_app_campo", "OS de ronda", [nova])
     app.config["NEXUS_PESSOA_HMAC"] = None
     visao.limpar()
-    r = logado.get("/t/campo/rondas")
+    r = logado.get("/t/campo/rondas?aba=registros")
     html = r.get_data(as_text=True)
     assert r.status_code == 200
     assert "não tem a chave NEXUS_PESSOA_HMAC: 1 ronda sem o nome do técnico" in html
@@ -114,7 +114,7 @@ def test_coluna_nova_sem_a_chave_nao_quebra_e_diz_que_falta_a_chave(app, banco, 
 
 # ── Passo 4: as telas leem o fato ────────────────────────────────────────────────────────────────────────────────
 def test_sem_o_fato_no_banco_a_tela_monta_na_hora_e_diz(banco, logado):  # noqa: F811
-    html = logado.get("/t/campo/rondas").get_data(as_text=True)
+    html = logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
     assert "fato_ronda calculado na hora; o banco ainda não tem" in html
     assert "fato_pt calculado na hora; o banco ainda não tem" in logado.get("/t/hseq/apr-pt").get_data(as_text=True)
     assert visao.rondas().dados["fatos"]["fechamento"].startswith("fato_fechamento calculado na hora")
@@ -150,7 +150,7 @@ def test_fato_do_banco_da_mesma_versao_do_livro_vale_sem_aviso(app, banco, logad
     assert d["fatos"]["ronda"] == ""
     cob = {c["usina"]: c["dias"] for c in d["cobertura"]}
     assert cob["Coração 1"] == 2 and cob["Brodowski 1"] == 999
-    assert "fato_ronda calculado na hora" not in logado.get("/t/campo/rondas").get_data(as_text=True)
+    assert "fato_ronda calculado na hora" not in logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
 
 
 def test_fato_do_banco_mais_velho_que_o_livro_a_tela_monta_na_hora(app, banco, logado):  # noqa: F811
@@ -163,7 +163,7 @@ def test_fato_do_banco_mais_velho_que_o_livro_a_tela_monta_na_hora(app, banco, l
     assert len(d["todas"]) == 3
     assert d["fatos"]["ronda"] == ("fato_ronda calculado na hora; o banco tem a carga das 08/10 16:40, de antes do "
                                    "livro do App das 08/10 16:50")
-    assert "de antes do livro do App" in logado.get("/t/campo/rondas").get_data(as_text=True)
+    assert "de antes do livro do App" in logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)
 
 
 def test_pt_e_ultima_os_pelo_fato_do_banco(app, banco):  # noqa: F811
@@ -212,7 +212,7 @@ def test_ronda_repetida_no_livro_nao_conta_em_dobro(banco, logado):  # noqa: F81
     visao.limpar()
     leitura = visao.rondas()
     assert leitura.erro.startswith("O livro do App tem a mesma linha duas vezes") and not leitura.dados
-    r = logado.get("/t/campo/rondas")
+    r = logado.get("/t/campo/rondas?aba=registros")
     assert r.status_code == 200 and "não conta em dobro" in r.get_data(as_text=True)
 
 
@@ -269,7 +269,7 @@ def test_validacao_por_foto_nao_e_ronda(banco, logado):  # noqa: F811
     k = visao.painel_rondas(d["todas"], d["cobertura"], 7, d["hoje"])["kpi"]
     assert (k["rondas"], k["cobertas"], k["nunca"]) == (3, 2, 1)
     assert [v["usina"] for v in d["validacoes"]] == ["Coração 1"]
-    assert 'class="cn-validada"' not in logado.get("/t/campo/rondas").get_data(as_text=True)   # nem em Registros
+    assert 'class="cn-validada"' not in logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True)   # nem em Registros
 
 
 def test_avulsa_sem_origem_continua_ronda(banco):  # noqa: F811

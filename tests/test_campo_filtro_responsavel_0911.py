@@ -17,10 +17,10 @@ def _escolhido(html: str, nome: str) -> bool:
 
 def test_as_rondas_abrem_no_responsavel_que_entrou(tela, cliente):
     c = _responsavel(cliente)
-    assert _escolhido(c.get("/t/campo/rondas").get_data(as_text=True), BELTRANO)
-    assert not _escolhido(c.get("/t/campo/rondas?responsavel=*").get_data(as_text=True), BELTRANO)
+    assert _escolhido(c.get("/t/campo/rondas?aba=registros").get_data(as_text=True), BELTRANO)
+    assert not _escolhido(c.get("/t/campo/rondas?aba=registros&responsavel=*").get_data(as_text=True), BELTRANO)
 
 
 def test_quem_nao_e_responsavel_abre_em_todas(tela, logado):
     """O administrador (sem ficha de responsável de usina) e o coordenador abrem as Rondas em todas."""
-    assert not _escolhido(logado.get("/t/campo/rondas").get_data(as_text=True), BELTRANO)
+    assert not _escolhido(logado.get("/t/campo/rondas?aba=registros").get_data(as_text=True), BELTRANO)

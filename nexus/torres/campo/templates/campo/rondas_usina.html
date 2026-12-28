@@ -11,7 +11,7 @@
 {# nível só com a cor da fonte, como na aba Sujidade e vegetação (Levi, 08/10: "quero só a cor da fonte mesmo") #}
 {% macro nivel(n) %}{% if n is none %}<span class="mudo">—</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
 <div class="campo-nativa">
-  <p class="cn-voltar">{% if volta_ao_mural %}<a class="cn-link" href="{{ url_for('torre_campo.rondas', **volta_ao_mural) }}">Voltar para o Mural</a>{% else %}<a class="cn-link" href="{{ url_for('torre_campo.rondas') }}">Voltar para Rondas</a>{% endif %}</p>
+  <p class="cn-voltar">{% if volta_ao_mural %}<a class="cn-link" href="{{ url_for('torre_campo.rondas', **volta_ao_mural) }}">Voltar para o Mural</a>{% else %}<a class="cn-link" href="{{ url_for('torre_campo.rondas', aba='registros') }}">Voltar para Rondas</a>{% endif %}</p>
   <div class="cn-cab">
     <div><p class="gc-eyebrow">{{ torre.nome }} · Rondas · Histórico da usina</p>
       <div class="hs-titulo"><h1 class="cn-titulo">{{ usina.usina if usina else 'Usina ' ~ usina_id }}</h1>
