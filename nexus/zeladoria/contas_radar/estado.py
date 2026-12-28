@@ -243,7 +243,10 @@ def linhaParaGastoEquipe(r: dict) -> dict:
     return {"id": r.get("id"), "data": r.get("data"), "tipoGasto": r.get("tipo_gasto"),
             "fornecedorId": r.get("fornecedor_id"), "colaboradorId": r.get("colaborador_id"),
             "valor": _n(r.get("valor")), "excluido": bool(r.get("excluido")), "usina": r.get("usina") or None,
-            "servicos": r.get("servicos") or []}
+            "servicos": r.get("servicos") or [], "incerto": bool(r.get("incerto")),
+            "dataPrevistoPagamento": r.get("data_previsto_pagamento"),
+            "dataRealizadoPagamento": r.get("data_realizado_pagamento"),
+            "numeroParcelas": _n(r.get("numero_parcelas")), "parcela": _n(r.get("parcela"))}
 
 
 def montar(rf: dict) -> dict:

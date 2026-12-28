@@ -70,6 +70,16 @@ COLUNA_CLIENTE_ANTERIOR = "cliente_anterior"
 COLUNA_NOME_ANTERIOR = "nome_anterior"          # o nome que a usina tinha aqui, pelo mesmo motivo
 COLUNAS_NOVAS["usinas"] += [(COLUNA_CLIENTE_ANTERIOR, "text"), (COLUNA_NOME_ANTERIOR, "text")]
 
+# 28/12/2026, pedido do HEAD da zeladoria: por padrão o gasto da Equipe continua como sempre (a `data` já é a de
+# verdade, sem Situação nenhuma). Quando `incerto` fica true (uma conta lançada sem certeza se já foi paga, tipo um
+# aluguel mensal) a Situação passa a valer de verdade — Pago/Vence em breve/Atrasado por `data_previsto_pagamento` e
+# `data_realizado_pagamento`, a mesma `statusPagamento` do financeiro Terceirizado — e `parcela`/`numero_parcelas`
+# marcam o gasto de um lançamento em série (ex.: 12 meses do mesmo aluguel de uma vez).
+COLUNAS_NOVAS.setdefault("gastos_equipe", []).extend([
+    ("incerto", "boolean"), ("data_previsto_pagamento", "date"), ("data_realizado_pagamento", "date"),
+    ("numero_parcelas", "numeric"), ("parcela", "numeric"),
+])
+
 # as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O
 # nome entra também na tupla do livro (`_APP` ou `HISTORICO`); aqui vão a chave e as colunas, na ordem. Ao ler, a tabela
 # que o livro ainda não tem nasce vazia, e a 1ª gravação do livro a cria no banco. Regras em

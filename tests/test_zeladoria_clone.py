@@ -947,6 +947,79 @@ console.log(JSON.stringify({
     assert r["janCasaRestante"] is True and r["janCasaParcial"] is False
 
 
+# ── Busca, Situação e parcelamento no gasto da Equipe (28/12/2026) ──
+def test_gasto_da_equipe_tem_busca_situacao_e_parcelamento(html, tmp_path):
+    """Pedido do HEAD da zeladoria (28/12/2026): nos Primarizados, buscar por texto livre (equipe, tipo, usina,
+    serviço, descrição, valor ou situação); e um gasto `incerto` (uma conta lançada sem certeza se já foi paga, tipo
+    um aluguel mensal) ganha Pago/Vence em breve/Atrasado, igual ao financeiro Terceirizado (`statusPagamento`). O
+    gasto comum (sem `incerto`) continua implicitamente "Pago", sem mexer no "Provisionado" de data futura de
+    sempre. `parcelasGastoEquipe` lança vários meses de uma vez (ex.: aluguel de equipamento), uma parcela incerta
+    por mês, a 1ª na data escolhida e as seguintes um mês depois da outra."""
+    extras = ("statusPagamento", "statusPagamentoClasse", "colaboradorById", "semAcentoLower", "mesAnoKey",
+              "somarMeses", "statusGastoEquipe", "gastoEhProvisao", "marcarGastoEquipeComoPago", "buscaGastoEquipe",
+              "parcelasGastoEquipe", "menuMaisHtml", "itemMais", "linhaGastoEquipeHtml")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _semAcentoCache = new Map();
+state = { colaboradores: [{id: 'COL1', nome: 'Colaborador Um'}], fornecedores: [{id: 'EQ1', empresa: 'Equipe Um'}] };
+var comum = {id: 'GJ-0001', data: '2026-12-05', formaPagamento: 'Pix', tipoGasto: 'Aluguel de equipamentos',
+  fornecedorId: 'EQ1', valor: 950, descricao: 'Aluguel mensal fixo', usina: 'Usina A', servicos: []};
+var incertoAberto = Object.assign({}, comum, {id: 'GJ-0002', incerto: true,
+  dataPrevistoPagamento: '2026-12-09', dataRealizadoPagamento: null, data: '2026-12-09'});
+var incertoAtrasado = Object.assign({}, comum, {id: 'GJ-0003', incerto: true,
+  dataPrevistoPagamento: '2026-11-20', dataRealizadoPagamento: null, data: '2026-11-20'});
+var incertoPago = Object.assign({}, comum, {id: 'GJ-0004', incerto: true,
+  dataPrevistoPagamento: '2026-12-01', dataRealizadoPagamento: '2026-12-03', data: '2026-12-03'});
+var futuro = Object.assign({}, comum, {id: 'GJ-0005', data: '2027-01-15'});
+marcarGastoEquipeComoPago(incertoAberto, '2026-12-07');
+var parcelas = parcelasGastoEquipe({formaPagamento: 'Pix', tipoGasto: 'Aluguel de equipamentos', fornecedorId: 'EQ1'},
+  '2027-01-10', 12000, 3);
+console.log(JSON.stringify({
+  statusComum: statusGastoEquipe(comum), statusAberto: statusGastoEquipe(incertoAberto),
+  statusAtrasado: statusGastoEquipe(incertoAtrasado), statusPago: statusGastoEquipe(incertoPago),
+  provisaoComum: gastoEhProvisao(futuro), provisaoIncertoNaoConta: gastoEhProvisao(incertoAtrasado),
+  marcouComoPago: { dataRealizadoPagamento: incertoAberto.dataRealizadoPagamento, data: incertoAberto.data },
+  buscaEquipe: buscaGastoEquipe(comum, 'equipe um'), buscaAluguel: buscaGastoEquipe(comum, 'aluguel equipamentos'),
+  buscaAtrasado: buscaGastoEquipe(incertoAtrasado, 'atrasado'), buscaNaoBate: buscaGastoEquipe(comum, 'diesel'),
+  parcelas: parcelas.map(function(p){ return {data: p.data, valor: p.valor, incerto: p.incerto,
+    dataPrevistoPagamento: p.dataPrevistoPagamento, dataRealizadoPagamento: p.dataRealizadoPagamento,
+    numeroParcelas: p.numeroParcelas, parcela: p.parcela}; }),
+  linhaComumSemSituacao: linhaGastoEquipeHtml(comum, true).indexOf('cell-muted">—</span>') !== -1,
+  linhaIncertaComSituacao: linhaGastoEquipeHtml(incertoAtrasado, true).indexOf('>Atrasado<') !== -1,
+  linhaIncertaBotaoPagar: linhaGastoEquipeHtml(incertoAtrasado, true).indexOf('data-marcar-pago-gasto-equipe="GJ-0003"') !== -1,
+  linhaPagaSemBotao: linhaGastoEquipeHtml(incertoPago, true).indexOf('data-marcar-pago-gasto-equipe') !== -1
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["statusComum"] == "Pago"
+    assert r["statusAberto"] == "Pago"           # já foi marcado como pago antes de computar a Situação
+    assert r["statusAtrasado"] == "Atrasado" and r["statusPago"] == "Pago"
+    assert r["provisaoComum"] is True and r["provisaoIncertoNaoConta"] is False
+    assert r["marcouComoPago"] == {"dataRealizadoPagamento": "2026-12-07", "data": "2026-12-07"}
+    assert r["buscaEquipe"] is True and r["buscaAluguel"] is True and r["buscaAtrasado"] is True
+    assert r["buscaNaoBate"] is False
+    assert r["parcelas"] == [
+        {"data": "2027-01-10", "valor": 12000, "incerto": True, "dataPrevistoPagamento": "2027-01-10",
+         "dataRealizadoPagamento": None, "numeroParcelas": 3, "parcela": 1},
+        {"data": "2027-02-10", "valor": 12000, "incerto": True, "dataPrevistoPagamento": "2027-02-10",
+         "dataRealizadoPagamento": None, "numeroParcelas": 3, "parcela": 2},
+        {"data": "2027-03-10", "valor": 12000, "incerto": True, "dataPrevistoPagamento": "2027-03-10",
+         "dataRealizadoPagamento": None, "numeroParcelas": 3, "parcela": 3},
+    ]
+    assert r["linhaComumSemSituacao"] is True
+    assert r["linhaIncertaComSituacao"] is True
+    assert r["linhaIncertaBotaoPagar"] is True
+    assert r["linhaPagaSemBotao"] is False
+
+
+def test_modal_do_gasto_da_equipe_tem_incerto_e_parcelamento(html):
+    """O modal de "Novo gasto"/"Editar gasto" ganha o toggle "Ainda não sei se foi pago" (sempre) e, só na criação
+    (parcelar vários lançamentos de uma vez não faz sentido editando UM gasto que já existe), o toggle de
+    parcelamento com valor mensal e quantidade de meses."""
+    modal = _funcao(html, "modalGastoEquipe")
+    for alvo in ("gj-incerto", "gj-data-pago", "gj-parcelado", "gj-parc-valor", "gj-parc-qtd", "gj-valor-row"):
+        assert alvo in modal, alvo
+    assert "editando ? '' :" in modal and "lançar vários meses de uma vez" in modal
+
+
 # ── Detalhe por cliente na Composição (22/12/2026) ──
 def test_detalhe_por_cliente_usa_a_usina_nao_o_campo_cliente_digitado(html, tmp_path):
     """Pedido do HEAD da zeladoria: ver o gasto de um cliente (ex.: Cliente A) em detalhe, porque o filtro "Cliente" de sempre só

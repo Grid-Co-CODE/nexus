@@ -129,6 +129,32 @@ def test_as_colunas_novas_das_parcelas_gravam_e_voltam(logado, gravando, app):
     assert _salvar(logado, ruim, versao=2).status_code == 403
 
 
+def test_as_colunas_novas_do_gasto_da_equipe_gravam_e_voltam(logado, gravando, app):
+    """28/12/2026, pedido do HEAD da zeladoria: o gasto da Equipe (Primarizado) ganha a mesma Situação do financeiro
+    Terceirizado (Pago/Vence em breve/Atrasado) quando `incerto` é true — uma conta lançada sem certeza se já foi
+    paga, tipo um aluguel mensal fixo — e `parcela`/`numero_parcelas` marcam um lançamento em série (vários meses de
+    uma vez). O gasto comum (a maioria, `incerto` false) não muda: a `data` continua sendo a de verdade, sem Situação."""
+    GJ = [{"op": "upsert", "view": "rf_gastos_equipe",
+           "linhas": [{"id": "GJ-0001", "incerto": True, "data_previsto_pagamento": "2027-01-10",
+                       "data_realizado_pagamento": None, "numero_parcelas": "12", "parcela": "1"}]}]
+    r = _salvar(logado, GJ)
+    assert r.status_code == 200, r.get_json()
+    gravacao.do_app(app.config).persistir()
+    est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
+    assert list(est["tipos"]["gastos_equipe"])[-5:] == ["incerto", "data_previsto_pagamento", "data_realizado_pagamento",
+                                                        "numero_parcelas", "parcela"]
+    assert est["tipos"]["gastos_equipe"]["incerto"] == "boolean"
+    assert est["tipos"]["gastos_equipe"]["data_previsto_pagamento"] == "date"
+    assert est["tipos"]["gastos_equipe"]["numero_parcelas"] == "numeric"
+    g1 = next(l for l in est["abas"]["gastos_equipe"] if l["id"] == "GJ-0001")
+    assert (g1["incerto"], g1["data_previsto_pagamento"], g1["numero_parcelas"], g1["parcela"]) == (True, "2027-01-10", 12, 1)
+    # o clone manda as cinco em todo gasto, vazias/false como de costume (`radar.html`): passa
+    vazio = [{"op": "upsert", "view": "rf_gastos_equipe",
+              "linhas": [{"id": "GJ-0002", "incerto": False, "data_previsto_pagamento": None,
+                          "data_realizado_pagamento": None, "numero_parcelas": None, "parcela": None}]}]
+    assert _salvar(logado, vazio, versao=1).status_code == 200
+
+
 def test_tabela_nova_nasce_vazia_grava_e_volta_sem_mexer_no_banco(logado, gravando, app, monkeypatch):
     """21/12/2026, Levi: o HEAD da zeladoria cria tabela sem pedir acesso ao banco. A tabela declarada em
     `TABELAS_NOVAS` nasce vazia ao ler (sem ela, "a cópia está incompleta" derrubava a Zeladoria inteira), e a 1ª
