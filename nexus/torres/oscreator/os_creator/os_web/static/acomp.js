@@ -476,9 +476,11 @@
         if (onde) caixa.appendChild(linha([onde]));
         if (o.incidente) caixa.appendChild(linha(["Incidente em " + o.incidente]));
         caixa.hidden = false;
-        const livre = j.ativos.filter(function (a) { return !a.aberto; })[0];
+        // o ativo sem chamado em aberto primeiro; a estrutura inteira de trackers pode ser escolhida, e a tela pergunta
+        const livre = j.ativos.filter(function (a) { return !a.aberto && !a.pergunta; })[0] ||
+                      j.ativos.filter(function (a) { return !a.aberto; })[0];
         opcoes(sAtivo, j.ativos.map(function (a) {
-          return {v: a.code, txt: a.nome + (a.nome !== a.code ? " · " + a.code : "") + (a.aberto ? " (já tem chamado em aberto)" : ""),
+          return {v: a.code, txt: a.nome + (a.nome !== a.code ? " · " + a.code : "") + (a.aberto || a.pergunta ? " (já tem chamado em aberto)" : ""),
                   off: !!a.aberto};
         }), livre ? livre.code : "");
         celAtivo.hidden = j.ativos.length < 2;
@@ -536,9 +538,12 @@
         if (!sMarca.value) { msg(mNova, "Escolha o fornecedor (ou A confirmar).", "er"); sMarca.focus(); return; }
         if (!fData.value) { msg(mNova, "Diga quando a falha aconteceu.", "er"); fData.focus(); return; }
         if (!sCanal.value) { msg(mNova, "Diga por onde a solicitação chegou.", "er"); sCanal.focus(); return; }
+        const escolhido = conferida.ativos.filter(function (x) { return x.code === sAtivo.value; })[0] || {};
+        if (escolhido.pergunta && !confirm(escolhido.pergunta)) return;
         bCriar.disabled = true;
         try {
-          const j = await postar("/os/api/acomp/nova", {os: conferida.origem.folio, ativo: sAtivo.value, marca: sMarca.value,
+          const j = await postar("/os/api/acomp/nova", {outra_falha: !!escolhido.pergunta,
+                                                       os: conferida.origem.folio, ativo: sAtivo.value, marca: sMarca.value,
                                                        data_falha: fData.value, canal: sCanal.value, pedido: fPedido.value});
           criada = true;
           campos.disabled = true; fOs.disabled = true; bConf.disabled = true;

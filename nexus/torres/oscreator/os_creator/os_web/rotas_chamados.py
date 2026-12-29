@@ -154,7 +154,8 @@ def api_pai():
 @bp.route("/api/insp/criar", methods=["POST"])
 @exige_sessao
 def api_criar():
-    kwargs, erro = iw.validar_criar(request.get_json(silent=True) or {}, _cat())
+    corpo = request.get_json(silent=True) or {}
+    kwargs, erro = iw.validar_criar(corpo, _cat())
     if erro:
         return jsonify({"erro": erro}), 400
     # as duas travas do App (25/11/2026, `insp_web.pai_de_origem`): a OS pai é de origem (conferida de novo aqui, porque o
@@ -168,7 +169,14 @@ def api_criar():
             return jsonify({"erro": iw.erro_pai(tipo)}), 400
     ab = chamado_aberto.do_ativo((kwargs.get("asset") or {}).get("code"))
     if ab:
-        return jsonify({"erro": iw.erro_chamado_aberto(ab)}), 409
+        det = chamado_aberto.detalhes(kwargs["asset"].get("code"), ab)
+        recado = {"erro": iw.erro_chamado_aberto(ab, det)}
+        if not chamado_aberto.estrutura_inteira(kwargs["asset"]):
+            return jsonify(recado), 409
+        # a estrutura inteira (29/12/2026): a tela pergunta, e só o "é outra falha" de quem abre cria outro
+        if corpo.get("outra_falha") is not True:
+            return jsonify(dict(recado, pergunta=iw.pergunta_outra_falha(det))), 409
+        kwargs["note"] = ("%s\n%s: %s" % (kwargs.get("note") or "", iw.ROTULO_OUTRA_FALHA, iw.quais_abertos(det))).strip()
     try:
         r = api.create_inspecao_chamado(**kwargs)
     except Exception as e:                              # noqa: BLE001

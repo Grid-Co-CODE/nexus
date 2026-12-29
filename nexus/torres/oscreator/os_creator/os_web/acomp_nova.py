@@ -13,7 +13,8 @@ A conferência (`conferir`) recusa, com o motivo:
   ganha a administrativa dela sozinha quando é realizada (`acomp_cadeia`). A inspeção comum vale como origem;
 - a OS de origem que já tem OS de acompanhamento viva (as filhas dela com a etiqueta CHAMADOS, lidas ao vivo, como o
   `acomp_cadeia` faz antes de criar);
-- o ativo que já tem chamado em aberto (a foto do Nexus que o App e a Inspeção da web também leem, `chamado_aberto`).
+- o ativo que já tem chamado em aberto (a foto do Nexus que o App e a Inspeção da web também leem, `chamado_aberto`). Na
+  estrutura inteira de trackers, desde 29/12/2026, a tela pergunta se é outra falha, e o "sim" cria (`outra_falha`).
 A criação (`criar`) confere tudo de novo no servidor, porque o corpo vem do navegador, e cria pelo mesmo caminho da
 administrativa automática (`acomp_cadeia.gravar`): tipo Administrativa, etiqueta CHAMADOS, no nome da equipe de chamados,
 filha da OS de origem e com a subtarefa do ticket.
@@ -156,6 +157,16 @@ def _chamado_aberto(code):
         return None
 
 
+def _trava(a: dict, ab: dict) -> tuple:
+    """(o motivo da recusa, a pergunta, os chamados) do ativo com chamado em aberto: a estrutura inteira pergunta, o resto
+    recusa."""
+    from . import chamado_aberto
+    det = chamado_aberto.detalhes(a["code"], ab)
+    if chamado_aberto.estrutura_inteira(a["asset"]):
+        return "", insp_web.pergunta_outra_falha(det), det
+    return insp_web.erro_chamado_aberto(ab, det), "", det
+
+
 def conferir(folio_digitado) -> dict:
     """A OS de origem conferida ao vivo no Fracttal. → {"ok": True, "origem", "ativos", "canais", "data_falha"} ou
     {"erro"}: o motivo em uma frase. SessionExpired passa (a rota manda ao login)."""
@@ -180,7 +191,7 @@ def conferir(folio_digitado) -> dict:
         return {"erro": "A OS %s já tem a OS de acompanhamento %s: siga por ela no quadro." % (folio, ", ".join(vivas))}
     for a in ativos:
         ab = _chamado_aberto(a["code"])
-        a["aberto"] = insp_web.erro_chamado_aberto(ab) if ab and (ab.get("inspecao") or ab.get("adm")) else ""
+        a["aberto"], a["pergunta"], a["_det"] = _trava(a, ab) if ab and (ab.get("inspecao") or ab.get("adm")) else ("", "", [])
     livres = [a for a in ativos if not a["aberto"]]
     if not livres:
         return {"erro": ativos[0]["aberto"]}
@@ -190,7 +201,7 @@ def conferir(folio_digitado) -> dict:
             "origem": {"folio": folio, "id": det.get("id_work_order"), "tipo": det.get("tipo") or "",
                        "titulo": str(det.get("descricao") or "")[:90], "status": status,
                        "usina": ", ".join(det.get("usinas") or ()), "incidente": inc.strftime("%d/%m/%Y %H:%M") if inc else ""},
-            "ativos": [dict({k: a[k] for k in ("code", "nome", "tipo", "aberto")}, **marcas_do_ativo(a, cat))
+            "ativos": [dict({k: a[k] for k in ("code", "nome", "tipo", "aberto", "pergunta")}, **marcas_do_ativo(a, cat))
                        for a in ativos],
             "canais": list(CANAIS), "data_falha": insp_web.para_input(inc or agora_brt()),
             "_ativos": ativos}
@@ -220,6 +231,9 @@ def criar(corpo: dict) -> dict:
         return {"erro": ERRO_ATIVO}
     if ativo["aberto"]:
         return {"erro": ativo["aberto"]}
+    if ativo["pergunta"] and corpo.get("outra_falha") is not True:
+        return {"erro": "Esta estrutura já tem chamado em aberto. Confira de novo a OS de origem e confirme que é outra falha.",
+                "pergunta": ativo["pergunta"]}
     marca = str(corpo.get("marca") or "").strip()
     marca = "" if marca == A_CONFIRMAR else marca
     if marca and marca not in marcas_do_ativo(ativo, list(api.load_assets_cached() or []))["marcas"]:
@@ -229,6 +243,8 @@ def criar(corpo: dict) -> dict:
         return {"erro": "A equipe de chamados não está escolhida (o botão Equipe, do administrador): sem ela a OS não "
                         "tem no nome de quem nascer."}
     d = montar(c["origem"], ativo, marca, falha, canal, texto_limpo(corpo.get("pedido"), TETO_PEDIDO), agora)
+    if ativo["pergunta"]:
+        d["nota"] = ("%s\n%s: %s" % (d["nota"], insp_web.ROTULO_OUTRA_FALHA, insp_web.quais_abertos(ativo["_det"])))[:TETO_NOTA]
     r, avisos = acomp_cadeia.gravar(ativo["asset"], d, c["origem"]["id"], rid, nome)
     acomp_cadeia.na_lista(r)
     return {"ok": True, "folio": str(r.get("wo_folio") or ""), "id_work_order": r.get("id_work_order"),

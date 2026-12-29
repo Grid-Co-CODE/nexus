@@ -35,7 +35,7 @@
     const r = await (typeof OsCarga !== 'undefined' ? OsCarga.buscar(url, o, 'Carregando…') : fetch(url, o));
     let j = {};
     try { j = await r.json(); } catch (e) { /* corpo vazio */ }
-    if (!r.ok) throw new Error(j.erro || ('HTTP ' + r.status));
+    if (!r.ok) { const e = new Error(j.erro || ('HTTP ' + r.status)); e.dados = j; throw e; }
     return j;
   }
   const postar = (url, corpo) => pedir(url, {method: 'POST', body: JSON.stringify(corpo),
@@ -191,6 +191,17 @@
   }
 
   // ── criar ──
+  // a estrutura inteira de trackers com chamado em aberto (29/12/2026): o servidor devolve a pergunta, com do que é cada um e com
+  // quem está; o "OK" (é outra falha) manda de novo, confirmado. null = a pessoa desistiu
+  async function pedirCriacao(corpo) {
+    try { return await postar('/os/api/insp/criar', corpo); }
+    catch (e) {
+      const pergunta = e.dados && e.dados.pergunta;
+      if (!pergunta) throw e;
+      if (!confirm(pergunta)) return null;
+      return postar('/os/api/insp/criar', Object.assign({}, corpo, {outra_falha: true}));
+    }
+  }
   async function criar() {
     if (criando) return;
     const a = ativoAtual();
@@ -203,11 +214,12 @@
     if (!confirm(conf.texto)) return;
     criando = true; bCriar.disabled = true; res.hidden = true; dica('criando no Fracttal…');
     try {
-      const j = await postar('/os/api/insp/criar', {
+      const j = await pedirCriacao({
         ativo: a.id, marca: cb.marca.value, resp_id: cb.resp.value,
         resp_nome: cb.resp.options[cb.resp.selectedIndex] ? cb.resp.options[cb.resp.selectedIndex].text : '',
         inc: dtInc.value, prog: dtProg.value, pai_id: pai && pai.id_work_order ? pai.id_work_order : null,
         obs: edObs.value.trim()});
+      if (!j) return;
       res.className = 'insp-ok' + (j.aviso ? ' aviso' : '');
       res.innerHTML = esc(j.texto) + (j.folio ? ' <a href="/os/os/folio/' + encodeURIComponent(j.folio) +
         '" target="_blank" rel="noopener">abrir a OS ' + esc(j.folio) + '</a>' : '') + (j.aviso ? '<br>' + esc(j.aviso) : '');

@@ -48,7 +48,8 @@ ERRO_RESP = "Escolha o responsável em campo."
 # pelo App de campo continua sendo como está. No OS Creator pode ser um pouquinho mais flexível, porque vai ter a análise
 # do back-office". Então na web a OS pai é QUALQUER OS menos as da própria cadeia do chamado, a Inspeção e a
 # Administrativa (o caso da manhã); o App segue com o `TIPOS_ORIGEM`. A outra trava fica: o ativo com chamado em aberto
-# não ganha outro (`chamado_aberto.py`).
+# não ganha outro (`chamado_aberto.py`; na estrutura inteira de trackers, desde 29/12/2026, a pessoa confirma que é outra
+# falha e segue).
 _CADEIA = {TIPO_TAREFA.lower(), TIPO_TAREFA_ACOMPANHAMENTO.lower()}
 
 
@@ -67,14 +68,36 @@ def erro_pai(tipo, folio=None) -> str:
             "escolha essa OS ou crie sem OS pai." % (qual, tipo or "do chamado"))
 
 
-def erro_chamado_aberto(ab: dict) -> str:
-    """O recado do ativo que já tem chamado em aberto (a foto do Nexus que o App também lê)."""
+def linhas_chamados(detalhes) -> str:
+    """Uma linha por chamado em aberto (`chamado_aberto.detalhes`): o nº, do que é, com quem está e desde quando."""
+    return "\n".join(" · ".join(p for p in ("OS %s" % d["folio"], d.get("titulo"), d.get("com") and "com " + d["com"],
+                                            d.get("desde") and "desde " + d["desde"]) if p) for d in detalhes or ())
+
+
+def pergunta_outra_falha(detalhes) -> str:
+    """A pergunta da estrutura inteira de trackers com chamado em aberto, antes de criar outro."""
+    n = len(detalhes or ())
+    return ("Esta estrutura já tem %s em aberto:\n\n%s\n\nO problema de agora é outra falha? OK cria um chamado novo; "
+            "Cancelar não cria nada." % ("um chamado" if n == 1 else "%d chamados" % n, linhas_chamados(detalhes)))
+
+
+def quais_abertos(detalhes) -> str:
+    """O que a nota do chamado novo conta: "já havia em aberto a OS 17356 e a OS 17355."."""
+    nums = ["a OS %s" % d["folio"] for d in detalhes or () if d.get("folio")]
+    return "já havia em aberto %s." % (" e ".join([", ".join(nums[:-1]), nums[-1]] if len(nums) > 1 else nums) or "outro chamado")
+
+
+ROTULO_OUTRA_FALHA = "Outra falha na mesma estrutura"
+
+
+def erro_chamado_aberto(ab: dict, detalhes=()) -> str:
+    """O recado do ativo que já tem chamado em aberto (a foto do Nexus que o App também lê), com do que é e com quem está."""
     ab = ab or {}
     partes = [("inspeção %s" % ab["inspecao"]) if ab.get("inspecao") else "",
               ("administrativa %s" % ab["adm"]) if ab.get("adm") else ""]
     qual = " e ".join(p for p in partes if p) or "de garantia"
     return ("Este ativo já tem chamado em aberto (%s). Siga por ele no Acompanhamento de chamados: outro chamado do "
-            "mesmo ativo duplicaria a cadeia." % qual)
+            "mesmo ativo duplicaria a cadeia." % qual) + ("\n\n" + linhas_chamados(detalhes) if detalhes else "")
 
 
 # ── o catálogo da inspeção ──────────────────────────────────────────────────────────────────────

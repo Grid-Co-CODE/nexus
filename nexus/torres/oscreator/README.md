@@ -3894,6 +3894,14 @@ Engenharia, o Raio X, o card por cima das telas do Nexus.
   `_meta_tarefa_por_os`, porque o corpo chega de fora); (2) o ativo com chamado em aberto não ganha outro (409 com a inspeção
   e a administrativa dele), pela mesma foto que o App lê na v333 e na v361, o livro `nexus_chamados_abertos`
   (`os_web/chamado_aberto.py`, 1 min de memória). Sem OS pai segue valendo (a data do incidente é a escolhida).
+- **A estrutura inteira de trackers pergunta, e não trava** (29/12/2026, aprovado pelo Levi). O caso: a corretiva da NCU 2 de
+  uma estrutura não abria chamado porque a estrutura já tinha um, de três TCUs de dois meses antes. A estrutura é um código só
+  para NCU, RSU, TCU e motor da usina toda. Em `chamado_aberto.estrutura_inteira` (o código sem ponto depois do ETKR e a
+  descrição "Estrutura"), o criar devolve 409 com `pergunta`: os chamados abertos, do que é cada um, com quem está e desde
+  quando (`detalhes`, da lista central, sem pedido ao Fracttal). O "OK" reenvia com `outra_falha`, e a nota diz quais já
+  estavam abertos. O inversor e o tracker individual seguem travados, com o mesmo detalhe no motivo. Vale também na Nova OS de
+  acompanhamento (`acomp_nova._trava`). **É a mesma regra do App de Campo (v440, `_ativo_estrutura_inteira`): mudou num, muda
+  no outro.** Prova: `tests/test_oscreator_chamado_estrutura_29_12.py`.
 - **Sem a leitura, cria como antes:** o tipo da OS pai que não veio, ou a foto que não abriu (banco fora), não trava a
   equipe de chamados; é a regra do App na OS ("não li" não cala a pergunta). O recado fica no log.
 - **O que não muda:** a criação pelo App, a administrativa da Inspeção realizada e a inspeção sem OS pai.
