@@ -361,6 +361,7 @@ contrato"; "plotar uma visão de Kanban por supervisor de campo e por supervisor
 ali individualmente [...] algo que não fuja do padrão do Nexus". No mesmo dia: "O padrão seria abrir no mural"; "quero
 duas visões do mural. Mural visão dashboard e visão Kanban [...] mais minimalista [...] numa visão só". É a aba que abre
 nas Rondas, no mesmo miolo. O Dashboard veio de um painel de rondas que o Levi mandou (artifact).
+O cliente vê este Dashboard, só com as usinas dele e sem as pessoas (29/12/2026): "Rondas", nas versões do cliente.
 - **Quem entra:** a usina de ronda COBRADA (a E1 fora) sem ronda há `DIAS_SEM_RONDA_ALERTA` dias ou mais (7, a régua do
   resto do Nexus), ou que nunca teve. As faixas são nunca, 7 a 13, 14 a 29 e 30 ou mais, e a cor é a da tabela
   "Usinas sem ronda": vermelho de 14 dias em diante, amarelo antes. Nenhuma conta nova: sai de `visao.rondas()["cobertura"]`.
@@ -2560,18 +2561,26 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
     de que o resto não carregou e sem o PDF. O cartão antigo de 08/11 saiu (Levi, 16/12/2026: "essa tela ridícula aqui
     de feia"). OS de usina de outro cliente ou inexistente = 404 "não achamos", também no desenho do card. `?volta=` só aceita `/t/...`. Toda OS que o cliente vê
     numa tela linka para cá.
-- **Rondas** (`campo/versao_cliente.rondas`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
-  **por usina desde 16/12/2026** (Levi: "agrupa por usina, mostra só a última ronda aí. Se o cliente clicar, ele vai ver
-  todas as rondas [...] Não precisa ter essa obrigatoriedade por OS, se foi concluída, se não foi. Mostra sempre a
-  última concluída [...] E aí as notas, sujidade, vegetação, se teve alguma observação"): uma linha por usina com a
-  última ronda feita, há quantos dias, a sujidade e a vegetação (1 a 5), as observações (vala e sensores sujos) e a OS;
-  o clique na usina abre a barra lateral da ronda (22/12/2026, ver "Os nove pedidos"). O checklist é o da OS no Fracttal
-  (`visao.resposta_da_ronda` + `ronda_checklist.respostas()`, os mesmos do histórico da usina da Grid); sem ele a
-  célula diz "checklist não lido", nunca um nível inventado. A situação da OS (pendente ou não) saiu. Números: rondas
-  no mês do topo (e quantas usinas visitadas), sem ronda há 7 dias ou mais (só as de ronda cobrada) e sujidade ou
-  vegetação acima de 3 na última ronda, com o nome das usinas na nota. Sem técnico, nota de qualidade, duração,
-  filtros nem Excel. As sub-rotas das Rondas (`/t/campo/rondas/usina/...`) são da Grid; as do cliente são
-  `/t/campo/cliente/ronda/...`, que o portão só abre com a tela Rondas marcada para ele.
+- **Rondas** (`campo/versao_cliente.rondas` e `.mural`, `campo/rondas_cliente.html`; a tela `rondas` tem `do_cliente=True`):
+  **o Dashboard do Mural desde 29/12/2026** (Levi: "Gostei desse mural viu, bota essa visão para o cliente, sem o
+  kanban"). Os números que fecham e filtram, a lista por prioridade, a sujidade × vegetação e as sem ronda no mês, só das
+  usinas dele. Antes era uma linha por usina, com 5.400 px de altura no maior cliente.
+  - **A conta é a do Mural da Grid** (`mural_rondas.montar`, a mesma cobertura e a mesma leitura de sujidade e vegetação):
+    o número que o cliente vê é o que a Grid vê no Mural filtrado por ele. `versao_cliente.mural` devolve uma lista FECHADA
+    de campos: o Mural traz supervisor, técnico, equipe e última OS, e nada disso é do cliente. Campo novo na tela dele
+    entra ali, de propósito.
+  - **Os números e a matriz são as macros do `_rondas_mural.html`**; a lista é do `rondas_cliente.html`, porque a da Grid
+    leva à página da usina (`/t/campo/rondas/usina/...`, 403 para ele). Mudou o Mural da Grid, abra a tela do cliente.
+  - **A linha** traz as luvas isolantes, as observações (vala e sensores sujos) e a OS da última ronda, e abre a barra
+    lateral dela (22/12/2026, ver "Os nove pedidos"), em `/t/campo/cliente/ronda/...`, que o portão só abre com as Rondas
+    marcadas. O checklist é o da OS (`visao.resposta_da_ronda`); sem ele a célula é "—", nunca um nível inventado.
+  - **O mês do topo** vale só para a frase ao lado do título ("N rondas em dezembro, em X de Y usinas"), que é o
+    número do cartão do Início; o resto é de hoje, e o "!" diz isso.
+  - **Até três usinas** (7 dos 17 clientes): só os números e a lista; a matriz seria um quadro de zeros. **Cliente sem
+    ronda cobrada** (a E1): só as rondas feitas, sem números, atraso nem índice. Leitura que falhou: o aviso, sem zeros.
+  - Fora: Kanban, supervisor, técnico, nota de qualidade, duração, clientes, planilha e a cobrança.
+  - **Conferido em 29/12/2026** com o banco real, nos 17 clientes: em dia + nunca + atrasadas = as linhas da lista, as três
+    faixas = as atrasadas, e a matriz = as usinas lidas. Prova: `tests/test_clientes_rondas_mural_29_12.py`.
 
 Prova: `tests/test_clientes_acesso.py` (o cartão da OS 901 abre e o da 902, de outro cliente, dá 404; o mês escolhido
 no topo; as Rondas só das usinas dele e a sub-rota 403) e a prévia local na porta 5215.

@@ -1,51 +1,91 @@
 {% extends "base.html" %}
+{% from "_explica.html" import explica, termo %}
 {% block titulo %}Rondas{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# As Rondas na versão do cliente POR USINA (16/12/2026, Levi: "agrupa por usina, mostra só a última ronda aí. Se o
-   cliente clicar, ele vai ver todas as rondas"; nexus/campo/versao_cliente.rondas): uma linha por usina com a última
-   ronda feita e o que o checklist achou, com as luvas isolantes (a tela EPI e EPC do cliente virou esta coluna em
-   22/12/2026). O clique abre a barra lateral da ronda, com as fotos e as rondas de antes (Levi: "Ao expandir a ronda
-   aparece a mesma informação da linha, seria melhor aparecer a mesma barra lateral das rondas tradicionais"). Sem
-   técnico, nota, duração, situação da OS, filtros internos nem exportação. #}
-{% macro nivel(n) %}{% if n is none %}<span class="mudo">—</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
-{% macro dia(d) %}{{ d[8:10] }}/{{ d[5:7] }}/{{ d[:4] }}{% endmacro %}
-{% macro achados(x) %}{% if not x.lida %}<span class="mudo">checklist não lido</span>{% else %}{% set l = [] %}{% if x.vala %}{% set _ = l.append('vala ' ~ x.vala|lower) %}{% endif %}{% if x.sensores_sujos %}{% set _ = l.append('sensor sujo: ' ~ x.sensores_sujos|join(', ')) %}{% endif %}{% if l %}{{ l|join(' · ') }}{% else %}<span class="mudo">sem observação</span>{% endif %}{% endif %}{% endmacro %}
-{% macro os_(x) %}{% if x.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/campo/rondas">OS {{ x.os }}</a>{% else %}<span class="mudo">—</span>{% endif %}{% endmacro %}
-<div class="campo-nativa">
-  <div class="cn-cab"><div><p class="gc-eyebrow">Rondas · {{ mes_nome }}</p>
-    <h1 class="cn-titulo">Rondas nas suas usinas</h1>
-    <p class="cn-pergunta">A última ronda de cada usina e o que ela encontrou. Clique na usina para ver as fotos e as rondas anteriores.</p></div></div>
-  {% if erro %}<div class="cn-erro cn-aviso" role="status">Parte das informações não carregou agora. Tente de novo em instantes.</div>{% endif %}
-  <div class="vc-numeros cli-rondas-num">
-    <section class="vc-num"><p class="vc-num-t">Rondas em {{ mes_nome }}</p><p class="vc-num-v"><b>{{ r.n }}</b></p><p class="vc-num-d">{{ r.visitadas }} de {{ r.total }} usina{{ 's' if r.total != 1 }} visitada{{ 's' if r.total != 1 }}</p></section>
-    <section class="vc-num"><p class="vc-num-t">Sem ronda há 7 dias ou mais</p><p class="vc-num-v"><b{% if r.atrasadas %} class="cn-t-alerta"{% endif %}>{{ r.atrasadas|length }}</b></p><p class="vc-num-d">{{ r.atrasadas|join(', ') if r.atrasadas else 'nenhuma, agora' }}</p></section>
-    <section class="vc-num"><p class="vc-num-t">Sujidade ou vegetação acima de 3</p><p class="vc-num-v"><b{% if r.atencao %} class="cn-t-alerta"{% endif %}>{{ r.atencao|length }}</b></p><p class="vc-num-d">{{ r.atencao|join(', ') if r.atencao else 'nenhuma na última ronda' }}</p></section>
+{# As Rondas do cliente são o Dashboard do Mural (29/12/2026, Levi: "Gostei desse mural viu, bota essa visão para o cliente,
+   sem o kanban"), só com as usinas dele: os números que fecham e filtram, a lista por prioridade, a sujidade × vegetação e as
+   sem ronda no mês. A conta é a da Grid (nexus/campo/versao_cliente.mural) e os números e a matriz são as mesmas macros; a
+   lista é daqui, porque a de lá traz supervisor e técnico e leva à página da usina, que é da Grid. A linha abre a barra
+   lateral da última ronda, com as fotos e as de antes (22/12/2026). Sem técnico, supervisor, nota, duração nem planilha.
+   A troca no lugar, a busca e as páginas são do campo-rondas.js, como na Grid. #}
+{% macro dmy(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endmacro %}
+{% import 'campo/_rondas_mural.html' as visao_mural with context %}
+{% set filtrado = mural.faixa or mural.sujidade or mural.vegetacao %}
+{# com até três usinas a lista já diz tudo: a matriz seria um quadro de zeros, e a das sem ronda repetiria a lista #}
+{% set com_lado = mural.cobrada and r.total > 3 %}
+<div class="campo-nativa rd-tela cli-rd">
+<div data-rd-vivo class="rm-tela">
+  <div class="rd-cab">
+    <div><p class="gc-eyebrow">Rondas</p>
+      <div class="gc-titulo-explica"><h1 class="cn-titulo">Rondas nas suas usinas</h1>
+      {% call explica('Como ler as rondas', termos=True) %}
+        {{ termo('As rondas do mês') }}<dd>As rondas feitas no mês escolhido no alto da tela. Todo o resto mostra a situação de hoje.</dd>
+        {% if mural.cobrada %}
+        {{ termo('Em dia, nunca tiveram ronda e atrasadas') }}<dd>Os três somam as suas usinas. Em dia é a ronda feita há menos de 7 dias. As
+          atrasadas se abrem em 7 a 13, 14 a 29 e 30 dias ou mais. Clicar num número mostra só as usinas dele.</dd>
+        {{ termo('Índice (0 a 100)') }}<dd>A ordem da lista: 45 pontos do tempo sem ronda (cheio em 30 dias), 27,5 da sujidade e 27,5 da
+          vegetação (nível 1 não soma, nível 5 soma tudo) e 2,5 por sensor de irradiância sujo, até dois.</dd>
+        {% if com_lado %}{{ termo('Sujidade × vegetação') }}<dd>Quantas usinas estão em cada par de níveis: S é a sujidade, V a vegetação, e o contorno marca as
+          que pedem serviço. Clicar num número filtra a lista.</dd>{% endif %}
+        {% endif %}
+        {{ termo('Sujidade e vegetação') }}<dd>De 1 a 5, pela última ronda com o checklist, nos últimos 90 dias. Níveis 4 e 5 pedem
+          serviço: limpeza dos módulos ou roçagem.</dd>
+        {{ termo('Luvas isolantes') }}<dd>Se as luvas estavam disponíveis na usina, pela última ronda que respondeu.</dd>
+        {{ termo('A última ronda') }}<dd>Clique na usina para ver as informações, as fotos e as rondas anteriores.</dd>
+      {% endcall %}
+      {% if r.linhas %}<span class="cli-rd-mes"><b>{{ r.n }}</b> ronda{{ 's' if r.n != 1 }} em {{ mes_nome }}, em {{ r.visitadas }} de {{ r.total }} usina{{ 's' if r.total != 1 }}</span>{% endif %}</div></div>
+    {% if r.linhas|length > 1 %}<form class="rd-direita cli-rd-busca" method="get" action="{{ url_for('torre_campo.rondas') }}" role="search" data-rd-form>
+      {% for nome in ('faixa', 'sujidade', 'vegetacao') if mural[nome] %}<input type="hidden" name="{{ nome }}" value="{{ mural[nome] }}">{% endfor %}
+      {% if filtrado %}<a class="fo-btn cli-rd-limpa" href="{{ url(faixa=None, sujidade=None, vegetacao=None) }}" data-troca><i class="ph ph-x" aria-hidden="true"></i>Limpar filtros</a>{% endif %}
+      <label class="fo-campo fo-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ request.args.get('q', '') }}" placeholder="Buscar usina" aria-label="Buscar usina" autocomplete="off"></label>
+    </form>{% endif %}
   </div>
-  <section class="vc-q cli-tab" aria-labelledby="cli-rondas-t">
-    <div class="vc-q-cab"><h2 id="cli-rondas-t">Última ronda de cada usina</h2><span class="mudo">sujidade e vegetação de 1 a 5</span></div>
-    {% if r.linhas %}
-    <div class="cn-tab"><table class="cli-cartoes cli-ronda-tb cli-ronda-us">
-      <thead><tr><th>Usina</th><th>Última ronda</th><th>Sujidade</th><th>Vegetação</th><th>Luvas isolantes</th><th>Observações</th><th>OS</th></tr></thead>
-      <tbody>
-      {% for x in r.linhas %}{% set u = x.ultima %}
-        <tr class="cli-ronda-l{% if u %} rd-linha{% endif %}"{% if u %} tabindex="0" title="Ver a ronda" data-detalhe="{{ url_for('torre_campo.cliente_ronda', usina_id=x.usina_id, chave=u.chave) }}"{% endif %}>
-          <td><b>{{ x.usina }}</b></td>
-          <td>{% if u %}{{ dia(u.data) }}<span class="det{% if x.atrasada %} cn-t-alerta{% endif %}">{{ 'hoje' if x.dias == 0 else ('há ' ~ x.dias ~ (' dia' if x.dias == 1 else ' dias')) }}</span>{% else %}<span class="{{ 'cn-t-alerta' if x.atrasada else 'mudo' }}">nenhuma registrada</span>{% endif %}</td>
-          <td>{{ nivel(u.sujidade if u else none) }}</td><td>{{ nivel(u.vegetacao if u else none) }}</td>
-          <td>{% if x.luvas %}<span class="cn-pill cn-{{ 'ok' if x.luvas.luvas else 'critico' }}">{{ 'Sim' if x.luvas.luvas else 'Não' }}</span>{% if x.luvas.data != u.data %}<span class="det">em {{ dia(x.luvas.data) }}</span>{% endif %}{% else %}<span class="mudo">—</span>{% endif %}</td>
-          <td>{% if u %}{{ achados(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
-          <td>{% if u %}{{ os_(u) }}{% else %}<span class="mudo">—</span>{% endif %}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-    {% else %}<p class="mudo vc-vazio">Nenhuma ronda registrada nas suas usinas.</p>{% endif %}
-  </section>
+  {% if leitura.erro %}<div class="cn-erro cn-aviso" role="status">Parte das informações não carregou agora. Tente de novo em instantes.</div>{% endif %}
+  {% if mural.cobrada %}{{ visao_mural.numeros() }}{% endif %}
+  {% if mural.linhas or filtrado %}
+  {% if com_lado %}<div class="rm-painel">{% endif %}
+    <section class="rd-lista rm-atacar" data-paginas-caixa aria-labelledby="cli-rd-t">
+      <header class="rm-tit"><h2 id="cli-rd-t">{{ 'Usinas por prioridade' if mural.cobrada else 'Última ronda de cada usina' }}</h2>{% if mural.cobrada %}<span>Pelo índice</span>{% endif %}</header>
+      {% if sem_limpeza and mural.cobrada %}<p class="rm-recado" role="status">Sem a leitura de sujidade e vegetação agora: o índice conta só o tempo sem ronda.</p>{% endif %}
+      <div class="rd-rola">
+      <table class="rd-t rm-t cli-rd-t cn-ordenavel{% if not mural.cobrada %} cli-rd-t--livre{% endif %}" data-paginas>
+        <thead><tr><th>Usina</th><th data-primeiro="desc">{{ 'Sem ronda há' if mural.cobrada else 'Última ronda' }}</th><th data-primeiro="desc">Sujidade</th><th data-primeiro="desc">Vegetação</th><th>Luvas isolantes</th><th>Observações</th><th>OS</th>{% if mural.cobrada %}<th data-primeiro="desc" aria-sort="descending" title="0 a 100: o tempo sem ronda, a sujidade e a vegetação juntos">Índice</th>{% endif %}</tr></thead>
+        <tbody>
+        {% for l in mural.linhas %}{% set obs = l.obs|join(', ') %}
+          <tr data-busca="{{ l.usina }}"{% if l.chave %} class="rd-linha" tabindex="0" title="Ver a última ronda" data-detalhe="{{ url_for('torre_campo.cliente_ronda', usina_id=l.usina_id, chave=l.chave) }}"{% endif %}>
+            <td class="rd-us c1" title="{{ l.usina }}{{ ': ver a última ronda' if l.chave }}">{{ l.usina }}</td>
+            {% if mural.cobrada %}<td class="c2" data-ordem="{{ l.dias }}" title="{{ visao_mural.ultima_ronda(l) }}"><span class="rm-atraso {{ {'7': 'rd-a'}.get(l.faixa, 'rd-r' if l.faixa else '') }}"><i style="--q:{{ [l.dias, 30]|min }}"></i><span>{{ visao_mural.dias_de(l) }}</span></span></td>
+            {% else %}<td class="c2" data-ordem="{{ l.ultima or '' }}">{{ dmy(l.ultima) if l.ultima else '—' }}</td>{% endif %}
+            <td data-rot="Sujidade" data-ordem="{{ l.sujidade or '' }}">{{ visao_mural.nivel(l.sujidade, l) }}</td>
+            <td data-rot="Vegetação" data-ordem="{{ l.vegetacao or '' }}">{{ visao_mural.nivel(l.vegetacao, l) }}</td>
+            <td data-rot="Luvas" title="{{ 'Ronda de ' ~ dmy(l.luvas.data) if l.luvas else 'Nenhuma ronda respondeu' }}">{% if l.luvas %}<span class="cn-pill cn-{{ 'ok' if l.luvas.luvas else 'critico' }}">{{ 'Sim' if l.luvas.luvas else 'Não' }}</span>{% else %}<span class="rd-s">—</span>{% endif %}</td>
+            <td class="cli-rd-obs" data-rot="Observações"{% if obs %} title="{{ obs|capitalize }}"{% endif %}>{% if obs %}{{ obs[0]|upper ~ obs[1:] }}{% else %}<span class="rd-s"{% if l.chave %} title="{{ 'Nenhuma na última ronda' if l.lida else 'O checklist da última ronda não foi lido' }}"{% endif %}>—</span>{% endif %}</td>
+            <td data-rot="OS">{% if l.os %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ l.os }}?volta=/t/campo/rondas">OS {{ l.os }}</a>{% else %}<span class="rd-s">—</span>{% endif %}</td>
+            {% if mural.cobrada %}<td class="rm-indice" data-rot="Índice" data-ordem="{{ l.indice if l.indice is not none else '' }}">{{ l.indice if l.indice is not none else '—' }}</td>{% endif %}</tr>
+        {% endfor %}
+        </tbody></table>
+      <p class="rd-vazio" data-rd-vazio{% if mural.linhas %} hidden{% endif %}><b>Nenhuma usina encontrada</b><span>Tire um filtro ou procure por outro nome.</span></p>
+      </div>
+    </section>
+  {% if com_lado %}
+    <div class="rm-lado">{{ visao_mural.matriz() }}
+      <section class="rm-bloco rm-sem30" aria-labelledby="cli-30-t">
+        <header class="rm-tit"><h2 id="cli-30-t">Sem ronda nos últimos 30 dias</h2><span data-rm-conta>{{ mural.sem_30|length }}</span></header>
+        <div class="rm-sem30-rola">{% if mural.sem_30 %}<ul class="cli-rd-30">{% for l in mural.sem_30 %}<li data-busca="{{ l.usina }}"><b title="{{ l.usina }}. {{ visao_mural.ultima_ronda(l) }}">{{ l.usina }}</b><span>{{ visao_mural.dias_de(l) }}</span></li>{% endfor %}</ul>
+          {% else %}<p class="rd-vazio">Nenhuma usina{% if filtrado %} neste filtro{% endif %}.</p>{% endif %}</div>
+      </section></div>
+  </div>
+  {% endif %}
+  {% elif not leitura.erro %}<div class="rd-lista"><p class="rd-vazio"><b>Nenhuma ronda registrada nas suas usinas.</b></p></div>{% endif %}
 </div>
-<script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
-{# a barra lateral e a caixa que amplia a foto: as mesmas das Rondas da Grid #}
-{% set do_cliente = true %}
-{% include 'campo/_ronda_fotos_caixa.html' %}
-{% include 'campo/_ronda_gaveta.html' %}
+  <div class="cn-dica-flut" role="tooltip" id="cn-dica-flut" hidden></div>
+  {# a barra lateral e a caixa que amplia a foto: as mesmas das Rondas da Grid #}
+  {% set do_cliente = true %}
+  {% include 'campo/_ronda_fotos_caixa.html' %}
+  {% include 'campo/_ronda_gaveta.html' %}
+  {% include 'campo/_ordenar.html' %}
+  <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+  <script src="{{ url_for('static', filename='campo-rondas.js') }}"></script>
+</div>
 {% endblock %}

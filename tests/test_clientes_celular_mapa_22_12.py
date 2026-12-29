@@ -195,7 +195,8 @@ def test_a_legenda_usa_as_mesmas_bolinhas_do_mapa(cliente_tela, entrar, monkeypa
 
 
 # ── o celular ───────────────────────────────────────────────────────────────────────────────────────────────────────
-TABELAS = {"/t/campo/cliente": ["cli-cmd-tb"], "/t/campo/chamados": ["cli-ch-tb"], "/t/campo/rondas": ["cli-ronda-us"]}
+# as Rondas saíram daqui em 29/12/2026: são o Dashboard do Mural, e o cartão no celular é o das Rondas da Grid (.rd-t)
+TABELAS = {"/t/campo/cliente": ["cli-cmd-tb"], "/t/campo/chamados": ["cli-ch-tb"]}
 
 
 def test_as_tabelas_do_cliente_viram_cartoes_no_celular(cliente_tela, entrar, quadro):  # noqa: F811
@@ -209,7 +210,7 @@ def test_as_tabelas_do_cliente_viram_cartoes_no_celular(cliente_tela, entrar, qu
     # toda tabela das telas do cliente, também as que só aparecem com dado (extintores, almoxarifado, ocorrências)
     for p in (*(RAIZ / "nexus").rglob("*_cliente.html"), RAIZ / "nexus/torres/campo/templates/campo/cliente.html"):
         t = p.read_text(encoding="utf-8")
-        assert t.count("<table") == t.count('<table class="cli-cartoes'), p.name
+        assert t.count("<table") == t.count('<table class="cli-cartoes') + t.count('<table class="rd-t '), p.name
 
 
 NODE_CELULAR = r"""

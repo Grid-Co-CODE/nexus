@@ -175,7 +175,7 @@ def test_o_numero_do_cartao_e_o_da_tela(cliente_tela, entrar, cadastro, quadro, 
     if k["/t/campo/cliente"][0]:
         assert k["/t/campo/cliente"][0] == _numero(html, "Performance") and k["/t/campo/cliente"][1] == "do esperado no mês"
     assert k["/t/campo/chamados"] == [_numero(_html(c, "/t/campo/chamados"), "Em andamento"), "em andamento"]
-    assert k["/t/campo/rondas"][0] == _numero(_html(c, "/t/campo/rondas"), "Rondas em")
+    assert k["/t/campo/rondas"][0] == re.search(r'class="cli-rd-mes"><b>(\d+)</b> ronda', _html(c, "/t/campo/rondas")).group(1)
     assert re.match(r"feitas? em (janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)$",
                     k["/t/campo/rondas"][1])
     assert k["/t/pcm/pecas"][0] == _numero(_html(c, "/t/pcm/pecas"), "Abaixo do mínimo")
