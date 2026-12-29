@@ -70,6 +70,22 @@ controle (a leitura do Nexus não dispara a montagem).
 Cada fonte é isolada (`dados.Fontes`): a que falha vira "Não carregou agora: ..." na tela, sem derrubar as outras.
 "Em meu nome" = atribuída no Fracttal ou na programação. Devolvida é a que o App diz; atrasada, a régua do PCM (mais de 10 dias).
 
+## A usina hoje (`usina_hoje.py`, 29/12/2026)
+
+Levi: "Em minha usinas seria interessante eles conseguirem ver a visão de Usina da Sala de Controle". Na tela da usina, três
+blocos que chegam **depois** da tela aberta (`/usinas/<id>/hoje`, um pedaço só, posto pelo `tecnico.js` nos lugares
+`data-hoje`): a potência de hoje contra a irradiância, inversor por inversor e as quedas do mês.
+
+- **De onde vem:** a plataforma, pela ponte só de leitura (`performance/ponte.py`): `/api/sala/curva-dia` (uma por planta da
+  usina, `partes`), a análise da estação da fonte e `/api/painel/falhas/mural?usina=`. Guardado 2 min por usina.
+- **As contas são ESPELHO** da aba Usina da Sala (`plataforma/templates/_sala_usina.html`: `somaUsina`, `faixas`, `defeito`,
+  `solDe`, `solServe`, `kwhDaCurva`). Mudou lá, muda aqui no mesmo trabalho. Em 29/12/2026 as duas deram o mesmo em 192
+  curvas e 1.991 inversores.
+- **A estação da Athon e da Axis não é consultada:** sai da SunOp, que é paga. Lá a curva aparece sem a irradiância.
+- **Vermelho é só 0 kW com sol.** O inversor que calou sai da soma e a tela diz quem; o sensor com defeito não entra no
+  gráfico; a estação que marcou 0 com a usina gerando por mais de meia hora vira uma linha embaixo dele.
+- **A rota fechada na plataforma (403) não é erro:** responde 204 e os lugares somem. Fora do ar, a tela diz que não carregou.
+
 ## O Justificar (`justificar.py`, 29/12/2026)
 
 Levi: "Deve ser possível o técnico justificar o motivo de não ter feito certa tarefa que nem fazem no nexus field". No cartão da
@@ -104,4 +120,4 @@ informação e responder; o número vermelho do menu é o das que esperam por el
   1,2 s: antes de dizer que "não anima", olhe essa opção (era o caso do PC em que foi pedida).
 - `tecnico.css` só entra nesta torre; Rondas soma o `campo.css` e a Programação, o `pcm.css`. Tela nova `do_tecnico` já fica fora da pré-carga.
 
-Prova: `tests/test_tecnico_visao_25_12.py`, `tests/test_tecnico_equipe_29_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).
+Prova: `tests/test_tecnico_visao_25_12.py`, `tests/test_tecnico_equipe_29_12.py`, `tests/test_tecnico_usina_hoje_29_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).

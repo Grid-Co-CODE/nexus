@@ -321,7 +321,7 @@ def usinas(pid: int, uids: set[int]) -> dict:
 def usina(uid: int) -> dict:
     from ...campo import perf_campo as P
     est = P.estado(current_app.config)
-    d = {**P.detalhe(est, uid), "aviso": _aviso_do_tempo_real(est)}
+    d = {**P.detalhe(est, uid), "aviso": _aviso_do_tempo_real(est), "tem_hoje": bool(est["tr"].get(uid))}
     _pintar(d["usina"])
     d["obs"] = _sem_as_contas(d["causa"])
     return d

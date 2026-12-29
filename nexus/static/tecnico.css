@@ -243,6 +243,42 @@ a.vt-eq-p:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
 .vt-ia-f input{flex:1;min-width:0}
 .vt-ia-f .gc-btn{width:44px;padding:0;justify-content:center;font-size:17px}
 
+/* a usina hoje: a visão de Usina da Sala de controle (29/12/2026) */
+.uh-lendo{min-height:314px}
+.uh-g{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 8px;padding:16px 18px 0 12px}
+.uh-eixo{display:flex;flex-direction:column;justify-content:space-between;height:214px;margin:-7px 0;text-align:right;font:400 11px/14px var(--font-sans);color:var(--mudo);font-variant-numeric:tabular-nums}
+.uh-area{position:relative;height:200px;touch-action:pan-y}
+.uh-area svg{display:block;width:100%;height:100%;overflow:visible}
+.uh-area path{fill:none;vector-effect:non-scaling-stroke}
+.uh-grade{stroke:var(--linha);stroke-width:1}
+.uh-pot{stroke:var(--serie-vegetacao);stroke-width:2;stroke-linejoin:round}
+.uh-sol{stroke:var(--serie-poa);stroke-width:1.5;stroke-dasharray:5 4;stroke-linejoin:round}
+.uh-horas{position:relative;display:block;height:16px;font:400 11px/16px var(--font-sans);color:var(--mudo)}
+.uh-g>.uh-horas{grid-column:2}
+.uh-horas span{position:absolute;transform:translateX(-50%)}
+.uh-mira{position:absolute;top:0;bottom:0;width:1px;background:var(--linha-forte);pointer-events:none}
+.uh-dica{position:absolute;top:6px;display:grid;gap:1px;margin-left:10px;padding:6px 10px;border:1px solid var(--linha-forte);border-radius:6px;background:var(--superficie-2);font:400 12px/17px var(--font-sans);font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.uh-dica.esq{margin-left:-10px;transform:translateX(-100%)}
+.uh-mira[hidden],.uh-dica[hidden]{display:none}
+.uh-leg{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:10px 18px 14px;color:var(--mudo);font-size:12px;line-height:16px}
+.uh-leg span{display:inline-flex;align-items:center;gap:6px}
+.uh-leg i{width:16px;height:0;border-top:2px solid var(--serie-vegetacao)}
+.uh-leg i.uh-l-sol{border-top:2px dashed var(--serie-poa)}
+.uh-leg i.uh-l-zero{width:12px;height:10px;border:0;border-radius:2px;background:var(--critico)}
+.uh-leg i.uh-l-mudo{border-top:1px solid var(--fraco)}
+[data-hoje="quedas"] .pl-pe:not([hidden]){display:flex;flex-wrap:wrap;justify-content:space-between}
+.uh-nota{margin:0;padding:0 18px 14px;color:var(--mudo);font-size:12.5px;line-height:18px}
+.uh-zero{color:var(--critico);font-weight:600}
+.uh-inv td:nth-child(2){width:62%}
+.uh-inv td:first-child{white-space:nowrap}
+.uh-inv th .uh-horas{letter-spacing:0;text-transform:none;font-weight:400}
+.uh-fx{display:block;width:100%;height:14px;border-radius:3px;background:var(--superficie-2)}
+.uh-fx--leg{display:inline-block;width:56px;height:10px}
+.uh-fx .n0{fill:none}.uh-fx .m{fill:var(--fraco)}.uh-fx .z{fill:var(--critico)}
+.uh-fx .n1{fill:color-mix(in srgb,var(--serie-vegetacao) 16%,var(--superficie))}.uh-fx .n2{fill:color-mix(in srgb,var(--serie-vegetacao) 28%,var(--superficie))}
+.uh-fx .n3{fill:color-mix(in srgb,var(--serie-vegetacao) 40%,var(--superficie))}.uh-fx .n4{fill:color-mix(in srgb,var(--serie-vegetacao) 52%,var(--superficie))}
+.uh-fx .n5{fill:color-mix(in srgb,var(--serie-vegetacao) 64%,var(--superficie))}.uh-fx .n6{fill:color-mix(in srgb,var(--serie-vegetacao) 76%,var(--superficie))}
+.uh-fx .n7{fill:color-mix(in srgb,var(--serie-vegetacao) 88%,var(--superficie))}.uh-fx .n8{fill:var(--serie-vegetacao)}
 @media (max-width:1100px){.vt-grade,.vt-caixa,.vt-mapa{grid-template-columns:minmax(0,1fr)}.vt-mapa-lado{border-left:0;border-top:1px solid var(--linha);max-height:none}}
 @media (max-width:820px){
   .vt-seg a{padding:11px 14px}
@@ -258,6 +294,14 @@ a.vt-eq-p:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
   .vt-tab td::before{content:attr(data-rot);flex:none;color:var(--mudo);font-size:12px;text-align:left}
   .vt-tab td:first-child{justify-content:flex-start;gap:8px;text-align:left;font-size:14px}
   .vt-tab td:first-child::before{content:none}
+  .uh-inv thead,.uh-inv thead tr,.uh-inv th:nth-child(2){display:block}
+  .uh-inv thead tr{padding:6px 16px;border:0}
+  .uh-inv th:not(:nth-child(2)){display:none}
+  .uh-inv th:nth-child(2){padding:0}
+  .uh-inv tbody tr:not([hidden]):not(.pl-fora){display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 14px}
+  .uh-inv td,.uh-inv td:nth-child(2){width:auto;padding:0;align-items:center}
+  .uh-inv td:nth-child(2){grid-row:2;grid-column:1/-1}
+  .uh-inv td::before{content:none}
   .vt-pdf{width:44px;height:40px}
   .vt-mapa svg{height:56vh}
   .vt-caixa.com-uma .vt-dems,.vt-caixa:not(.com-uma) .vt-uma{display:none}

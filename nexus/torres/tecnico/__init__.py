@@ -41,7 +41,7 @@ TORRE = Torre("tecnico", "Técnico de campo", ordem=90, icone="hard-hat",
               ])
 bp = TORRE.criar_blueprint(__name__)
 
-from . import assistente, caixa, dados, justificar  # noqa: E402 — o `dados` importa a torre Campo, que já está carregada aqui
+from . import assistente, caixa, dados, justificar, usina_hoje as UH  # noqa: E402 — o `dados` importa a torre Campo, que já está carregada aqui
 
 SITUACOES = tuple(dados.SITUACAO_OS)
 
@@ -274,6 +274,26 @@ def usina(usina_id):
         r = f.ler("as rondas", lambda: dados.rondas(eu["pessoa_id"], {usina_id}), None)
     nome = (b.por_id.get(usina_id) or {}).get("nome") if b is not None else (u or {}).get("usina", {}).get("nome")
     return _pagina("usina", f, usina_id=usina_id, nome=nome or f"Usina {usina_id}", u=u, o=o, r=r)
+
+
+@bp.route("/usinas/<int:usina_id>/hoje")
+def hoje_da_usina(usina_id):
+    """Os blocos da visão de Usina da Sala, pedidos pela tela depois de aberta: ela não espera a plataforma. Sem a leitura liberada
+    lá, 204, e a tela segue sem eles."""
+    if usina_id not in _uids():
+        abort(404)
+    from ...campo import perf_campo
+    tr = perf_campo.estado(current_app.config)["tr"].get(usina_id)
+    if not tr:
+        return "", 204
+    try:
+        h = UH.montar(UH.ler(current_app.config, usina_id, tr))
+    except UH.SemAcesso:
+        return "", 204
+    except Exception as e:      # noqa: BLE001 — a plataforma fora não derruba a tela
+        _log.warning("visão do técnico: a usina %s hoje não carregou (%s: %s)", usina_id, type(e).__name__, str(e)[:160])
+        h = None
+    return render_template("tecnico/_usina_hoje.html", h=h, os_abre=_tem("os"))
 
 
 # ── as rondas ────────────────────────────────────────────────────────────────────────────────────────────────────────

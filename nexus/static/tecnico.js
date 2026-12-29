@@ -117,6 +117,50 @@
     janela(a);
   });
 
+  // a usina hoje (29/12/2026): os blocos da visão de Usina da Sala chegam depois da tela aberta, cada um no lugar dele. Sem a
+  // leitura (204), os lugares somem. No gráfico, a mira e a dica seguem o ponteiro e o dedo
+  var uh = document.querySelector('[data-uh-de]');
+  function mira(area) {
+    var pts = JSON.parse(area.getAttribute('data-uh')), risca = area.querySelector('.uh-mira'), dica = area.querySelector('.uh-dica');
+    function n(v) { return Math.round(v).toLocaleString('pt-BR'); }
+    function some() { risca.hidden = dica.hidden = true; }
+    area.addEventListener('pointermove', function (ev) {
+      var r = area.getBoundingClientRect(), k = Math.max(0, Math.min(pts.length - 1, Math.round((ev.clientX - r.left) / r.width * 168)));
+      while (k > 0 && pts[k][0] === null && pts[k][1] === null) k--;
+      var p = pts[k], m = 300 + 5 * k, x = k / 168;
+      if (!p || (p[0] === null && p[1] === null)) { some(); return; }
+      dica.textContent = '';
+      [[('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2), 'b'], [p[0] === null ? '' : n(p[0]) + ' kW', 'span'], [p[1] === null ? '' : n(p[1]) + ' W/m²', 'span']].forEach(function (l) {
+        if (!l[0]) return;
+        var e = document.createElement(l[1]);
+        e.textContent = l[0];
+        dica.appendChild(e);
+      });
+      risca.style.left = dica.style.left = 100 * x + '%';
+      dica.classList.toggle('esq', x > 0.7);
+      risca.hidden = dica.hidden = false;
+    });
+    area.addEventListener('pointerleave', some);
+  }
+  if (uh) fetch(uh.getAttribute('data-uh-de'), { credentials: 'same-origin' }).then(function (r) {
+    if (r.redirected || !r.ok) throw new Error('não leu');
+    return r.status === 204 ? '' : r.text();
+  }).then(function (html) {
+    var nova = new DOMParser().parseFromString(html, 'text/html');
+    Array.prototype.forEach.call(uh.querySelectorAll('[data-hoje]'), function (lugar) {
+      var parte = nova.querySelector('[data-parte="' + lugar.getAttribute('data-hoje') + '"]');
+      if (!parte || !parte.children.length) { lugar.remove(); return; }
+      lugar.innerHTML = parte.innerHTML;
+      if (window.PaginasLista) window.PaginasLista.montar(lugar);
+      Array.prototype.forEach.call(lugar.querySelectorAll('[data-uh]'), mira);
+    });
+  }).catch(function () {
+    Array.prototype.forEach.call(uh.querySelectorAll('[data-hoje]'), function (lugar) {
+      var t = lugar.querySelector('.vt-vazio');
+      if (t) t.textContent = 'A potência de hoje não carregou agora. Recarregue a página em instantes.'; else lugar.remove();
+    });
+  });
+
   // responder e pedir informação pedem o texto; colocar em análise, não. O 2º clique não envia de novo
   var resp = document.querySelector('[data-vt-resp]');
   if (resp) resp.addEventListener('submit', function (ev) {

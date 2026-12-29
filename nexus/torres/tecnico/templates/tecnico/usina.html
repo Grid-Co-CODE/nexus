@@ -15,7 +15,11 @@
 {% endcall %}
 {% if u.obs %}<p class="vt-obs">{{ u.obs }}</p>{% endif %}
 {% endif %}
-<div class="vt-grade">
+{% set hoje = u and u.tem_hoje %}
+<div class="vt-grade"{% if hoje %} data-uh-de="{{ url_for('torre_tecnico.hoje_da_usina', usina_id=usina_id) }}"{% endif %}>
+  <div class="vt-col">
+  {# a visão de Usina da Sala (Levi, 29/12/2026): o tecnico.js enche os dois lugares depois da tela aberta #}
+  {% if hoje %}<div class="vt-col" data-hoje="curva"><section class="vt-card uh-lendo"><div class="vt-card-cab"><h2>Potência da usina hoje</h2></div><p class="vt-vazio">Lendo a potência de hoje…</p></section></div>{% endif %}
   <section class="vt-card" aria-labelledby="vt-uos">
     <div class="vt-card-cab"><h2 id="vt-uos">OS abertas</h2>{% if o %}<span class="mudo">{{ o.linhas|length }}</span>{% endif %}</div>
     {% if o and o.linhas %}
@@ -24,7 +28,9 @@
     </tbody></table>
     {% else %}{{ p.vazio('Nenhuma OS aberta nesta usina.' if o else 'As OS não aparecem para você nesta tela.' if not faltou else 'As OS não carregaram agora.') }}{% endif %}
   </section>
+  </div>
   <div class="vt-col">
+    {% if hoje %}<div data-hoje="quedas"></div>{% endif %}
     <section class="vt-card" aria-labelledby="vt-uch">
       <div class="vt-card-cab"><h2 id="vt-uch">Chamados de garantia</h2></div>
       {% if u and u.chamados is not none %}{% for c in u.chamados %}

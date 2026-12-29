@@ -1,0 +1,46 @@
+{# A usina hoje (29/12/2026), a visão de Usina da Sala de controle: a potência contra a irradiância, as quedas do mês e inversor por
+   inversor. O tecnico.js pede este pedaço depois da tela aberta e põe cada parte no lugar dela (data-hoje). #}
+{% import "tecnico/_pecas.html" as p %}
+{% macro kw(v) %}{{ ('{:,.0f}' if v >= 100 else '{:,.1f}').format(v)|replace(',', '_')|replace('.', ',')|replace('_', '.') }}{% endmacro %}
+{% set q = h.quedas if h else none %}
+<div data-parte="curva">
+<section class="vt-card" aria-labelledby="vt-uh">
+  <div class="vt-card-cab"><h2 id="vt-uh">Potência da usina hoje</h2>{% if h and h.curva %}<span class="mudo">Lida às {{ h.curva.lido }}</span>{% endif %}</div>
+  {% if h and h.curva %}{% set c = h.curva %}
+  <div class="uh-g">
+    <div class="uh-eixo" aria-hidden="true">{% for v in c.eixo %}<span>{{ p.num(v) }}</span>{% endfor %}</div>
+    <div class="uh-area" data-uh="{{ c.pontos }}">
+      <svg viewBox="0 0 168 100" preserveAspectRatio="none" role="img" aria-label="Potência da usina hoje, das 05 às 19 h{{ ', contra a irradiância da estação' if c.sol }}">
+        {% for y in (0, 25, 50, 75, 100) %}<path class="uh-grade" d="M0 {{ y }}H168"/>{% endfor %}
+        {% if c.sol %}<path class="uh-sol" d="{{ c.sol }}"/>{% endif %}<path class="uh-pot" d="{{ c.potencia }}"/>
+      </svg>
+      <i class="uh-mira" hidden></i><div class="uh-dica" role="status" hidden></div>
+    </div>
+    <div class="uh-horas" aria-hidden="true">{% for hh in (6, 9, 12, 15, 18) %}<span style="left:{{ '%.2f'|format((hh * 60 - 300) / 8.4) }}%">{{ '%02d'|format(hh) }}h</span>{% endfor %}</div>
+  </div>
+  <p class="uh-leg"><span><i class="uh-l-pot"></i>Potência (kW)</span>{% if c.sol %}<span><i class="uh-l-sol"></i>Irradiância, {{ c.sensor }} (W/m²)</span>{% endif %}</p>
+  {% if c.nota %}<p class="uh-nota">{{ c.nota }}</p>{% endif %}
+  {% else %}{{ p.vazio(h.motivo|capitalize if h else 'A potência de hoje não carregou agora. Recarregue a página em instantes.') }}{% endif %}
+</section>
+{% if h and h.inversores %}
+<section class="vt-card" aria-labelledby="vt-ui">
+  <div class="vt-card-cab"><h2 id="vt-ui">Inversor por inversor</h2>{% if h.em_zero %}<b class="uh-zero">{{ h.em_zero }} em 0 kW agora</b>{% else %}<span class="mudo">{{ h.inversores|length }}</span>{% endif %}</div>
+  <table class="vt-tab uh-inv" data-paginas="12"><thead><tr><th>Inversor</th><th><span class="uh-horas">{% for hh in (6, 9, 12, 15, 18) %}<span style="left:{{ '%.2f'|format((hh * 60 - 300) / 8.4) }}%">{{ '%02d'|format(hh) }}h</span>{% endfor %}</span></th><th>Agora</th><th>Hoje</th></tr></thead><tbody>
+  {% for i in h.inversores %}<tr><td><b>{{ i.nome }}</b></td><td data-rot="O dia"><svg class="uh-fx" viewBox="0 0 168 1" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="{{ i.nome }}: {{ 'em 0 kW desde ' ~ i.zero if i.zero else 'sem leitura agora' if i.mudo else 'gerando' }}">{% for a, n, t in i.faixa if t != 0 %}<rect class="{{ t if t is string else 'n' ~ t }}" x="{{ a }}" width="{{ n }}"{% if t == 'm' %} y=".45" height=".1"{% else %} height="1"{% endif %}/>{% endfor %}</svg></td><td data-rot="Agora">{% if i.zero %}<b class="uh-zero" title="Em 0 kW desde {{ i.zero }}, com sol">0 kW</b>{% elif i.mudo %}<span class="mudo">Sem leitura</span>{% else %}{{ kw(i.agora) }} kW{% endif %}</td><td data-rot="Hoje">{{ p.num(i.kwh) ~ ' kWh' if i.kwh is not none else '–' }}</td></tr>
+  {% endfor %}</tbody></table>
+  <p class="uh-leg"><span><svg class="uh-fx uh-fx--leg" viewBox="0 0 8 1" preserveAspectRatio="none" aria-hidden="true">{% for t in range(1, 9) %}<rect class="n{{ t }}" x="{{ t - 1 }}" width="1" height="1"/>{% endfor %}</svg>De pouca a muita potência</span><span><i class="uh-l-zero"></i>0 kW com sol</span><span><i class="uh-l-mudo"></i>Sem leitura</span></p>
+</section>
+{% endif %}
+</div>
+<div data-parte="quedas">
+{% if q %}
+<section class="vt-card" aria-labelledby="vt-uq">
+  <div class="vt-card-cab"><h2 id="vt-uq">Quedas do mês</h2>{% if q.linhas %}<span class="mudo">{{ q.linhas|length }}{% if q.kwh %} · {{ p.num(q.kwh) }} kWh perdidos{% endif %}</span>{% endif %}</div>
+  {% if q.linhas %}
+  <table class="vt-tab" data-paginas="6"><thead><tr><th>Quando</th><th>O que caiu</th><th>Durou</th><th>OS</th></tr></thead><tbody>
+  {% for x in q.linhas %}<tr><td><b>{{ p.dia(x.dia) }}</b><small>{{ x.hora }}</small></td><td data-rot="O que caiu">{{ x.eq }}{% if x.kwh %}<small>{{ p.num(x.kwh) }} kWh</small>{% endif %}</td><td data-rot="Durou">{% if x.aberta %}{{ p.status('Em aberto', 'critico') }}{% else %}{{ x.durou or '–' }}{% endif %}</td><td data-rot="OS">{{ p.os(x.os, os_abre) }}</td></tr>
+  {% endfor %}</tbody></table>
+  {% else %}{{ p.vazio('Nenhuma queda registrada neste mês.') }}{% endif %}
+</section>
+{% endif %}
+</div>
