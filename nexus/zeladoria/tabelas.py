@@ -80,6 +80,13 @@ COLUNAS_NOVAS.setdefault("gastos_equipe", []).extend([
     ("numero_parcelas", "numeric"), ("parcela", "numeric"),
 ])
 
+# 29/12/2026, pedido do HEAD da zeladoria: pagamento parcial de um gasto `incerto` (ex.: pagou metade da locação de
+# equipamento, o resto fica em aberto) — mesmo mecanismo do `financeiro_parcelas` acima (22/12/2026), cada pedaço
+# com sua própria data, para contar certo no mês em que de fato saiu do caixa (finEventosGastoEquipe).
+COLUNAS_NOVAS.setdefault("gastos_equipe", []).extend([
+    ("valor_pago_parcial", "numeric"), ("pagamentos_parciais", "jsonb"),
+])
+
 # as tabelas que o Nexus acrescenta (21/12/2026, Levi: autonomia ao HEAD da zeladoria, sem pedir acesso ao banco). O
 # nome entra também na tupla do livro (`_APP` ou `HISTORICO`); aqui vão a chave e as colunas, na ordem. Ao ler, a tabela
 # que o livro ainda não tem nasce vazia, e a 1ª gravação do livro a cria no banco. Regras em
