@@ -1479,6 +1479,13 @@ button.zel-lst-lin,.zel-lst-grupo{cursor:pointer}
 .zel-fin-prov .zel-fin-nome{max-width:200px}
 .zel-fin-prov .zel-fin-corta{max-width:135px}
 .zel-fin-gastos td.mono .pill{margin-left:4px}
+/* Pedido do HEAD (29/12/2026): "não tem a rolagem pra ir pro lado" — a coluna de Ações ficava fora da tela (a barra de rolagem
+   só aparece bem embaixo da tabela, depois das 30 linhas, então na prática ninguém a acha). Fixa a coluna de Ações
+   na borda direita da própria tabela (que ainda rola de lado por baixo dela, se precisar) — nunca mais precisa
+   rolar pra achar "Editar"/"⋯". */
+.zel-fin-gastos td.zel-fin-acoes{position:sticky;right:0;background:var(--surface);box-shadow:-6px 0 6px -6px rgba(0,0,0,.25)}
+.zel-fin-gastos thead th:last-child{position:sticky;right:0;background:var(--surface-2);z-index:1}
+.zel-fin-gastos tbody tr:hover td.zel-fin-acoes{background:var(--surface-2)}
 /* o detalhe do mês e os pagamentos por semana: a linha no lugar da caixa */
 .zel-tela-financeiro .fx-det{position:static}
 .zel-tela-financeiro .fx-det .big{font:600 21px/1.3 var(--font-sans);letter-spacing:-.01em}
