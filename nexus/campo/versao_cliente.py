@@ -43,9 +43,8 @@ def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = No
     por usina com a última ronda feita e o que o checklist dela achou (sujidade e vegetação de 1 a 5, a vala e os
     sensores sujos, pela OS: `visao.resposta_da_ronda`), e o histórico dos 90 dias do livro no clique. Sem técnico,
     sem a nota de qualidade da ronda (que avalia o técnico), sem duração e sem a situação da OS.
-    Os números: as rondas do mês escolhido no topo e as usinas visitadas nele; "sem ronda há 7 dias ou mais" é só das
-    usinas de ronda cobrada (`dados["cobertura"]`; a E1 não tem, 11/12/2026); "pedem atenção" = a última ronda com
-    sujidade ou vegetação acima de 3 (o alerta do `ronda_checklist`).
+    Os números: as rondas do mês escolhido no topo e as usinas visitadas nele. O atraso e a prioridade são do `mural`
+    (29/12/2026). A usina de ronda cobrada que nunca teve uma (`dados["cobertura"]`) entra sem `ultima`.
     `luvas` (22/12/2026, Levi: "EPI e EPC pode entrar na parte de rondas com o sim ou não direto!"): {(usina_id, início da
     ronda): True/False}, a resposta do item das luvas isolantes no checklist de cada ronda (`hseq.epi.luvas`). A linha da
     usina leva a última resposta que há, com o dia dela quando não é o da última ronda."""
@@ -81,16 +80,50 @@ def rondas(dados: dict, usinas: set[int], mes: date, respostas: dict | None = No
             dias = (hoje - date.fromisoformat(ultima["data"])).days if ultima else None
         except ValueError:
             dias = None
-        atrasada = uid in cobrada and (dias is None or dias >= 7)
-        atencao = bool(ultima and ((ultima["sujidade"] or 0) > 3 or (ultima["vegetacao"] or 0) > 3))
-        linhas.append({"usina_id": uid, "usina": nome, "ultima": ultima, "dias": dias, "atrasada": atrasada,
-                       "atencao": atencao, "hist": hist,
+        linhas.append({"usina_id": uid, "usina": nome, "ultima": ultima, "dias": dias, "hist": hist,
                        "luvas": next((h for h in hist if h["luvas"] is not None), None)})
     # quem está há mais tempo sem ronda primeiro (a que nunca teve, no alto); empate pelo nome
     linhas.sort(key=lambda x: (-(x["dias"] if x["dias"] is not None else 99999), x["usina"]))
-    return {"linhas": linhas, "n": n_mes, "visitadas": len(no_mes), "total": len(linhas),
-            "atrasadas": [x["usina"] for x in linhas if x["atrasada"]],
-            "atencao": [x["usina"] for x in linhas if x["atencao"]]}
+    return {"linhas": linhas, "n": n_mes, "visitadas": len(no_mes), "total": len(linhas)}
+
+
+def _observacoes(ronda: dict | None) -> list[str]:
+    """O que o checklist da última ronda achou fora dos níveis: a vala de drenagem e os sensores sujos."""
+    if not ronda:
+        return []
+    vala, sensores = ronda["vala"], ronda["sensores_sujos"]
+    return ([f"vala {vala.lower()}"] if vala else []) + ([f"sensor sujo: {', '.join(sensores)}"] if sensores else [])
+
+
+def mural(r: dict, cobertura: list[dict], leituras: dict | None = None, *, faixa: str = "", sujidade: int = 0,
+          vegetacao: int = 0) -> dict:
+    """O Dashboard do Mural de rondas para o cliente (29/12/2026, Levi: "Gostei desse mural viu, bota essa visão para o
+    cliente, sem o kanban"). A conta é a do Mural da Grid (`mural_rondas.montar`), com a mesma cobertura, a mesma leitura de
+    sujidade e vegetação e os mesmos filtros, para o número que o cliente vê ser o que a Grid vê. O que sai daqui é uma lista
+    FECHADA de campos: o Mural traz o supervisor, o técnico, a equipe e a última OS de cada usina, e nada disso é do cliente.
+    `r` = o que `rondas` devolveu (as usinas dele, com a última ronda, as luvas e o endereço da barra lateral).
+    A usina sem ronda cobrada (a E1, 11/12/2026) entra no fim, sem atraso nem índice, e só sem filtro: ela não está em
+    número nenhum. Sem nenhuma cobrada, `cobrada` é False e a tela é só a lista das rondas feitas."""
+    from . import mural_rondas
+    dele = {x["usina_id"]: x for x in r["linhas"]}
+    m = mural_rondas.montar([c for c in cobertura if c.get("usina_id") in dele], faixa=faixa, leituras=leituras,
+                            sujidade=sujidade, vegetacao=vegetacao)
+
+    def linha(x, da_grid=None):
+        u = x["ultima"] or {}
+        g = da_grid or {"dias": x["dias"], "faixa": "", "ultima": u.get("data"), "sujidade": u.get("sujidade"),
+                        "vegetacao": u.get("vegetacao"), "leitura": u.get("data"), "indice": None}
+        return {"usina_id": x["usina_id"], "usina": x["usina"], "chave": u.get("chave"), "os": u.get("os"),
+                "lida": bool(u.get("lida")), "obs": _observacoes(x["ultima"]),
+                "luvas": x["luvas"] and {k: x["luvas"][k] for k in ("luvas", "data")},
+                **{k: g[k] for k in ("dias", "faixa", "ultima", "sujidade", "vegetacao", "leitura", "indice")}}
+    linhas = [linha(dele[x["usina_id"]], x) for x in m["prioridade"]]
+    cobradas = {c.get("usina_id") for c in cobertura}
+    if not (cobradas & set(dele)) or not (m["faixa"] or sujidade or vegetacao):
+        linhas += [linha(x) for x in reversed(r["linhas"]) if x["usina_id"] not in cobradas and x["ultima"]]
+    return {"cobrada": bool(cobradas & set(dele)), "linhas": linhas,
+            "sem_30": [linha(dele[x["usina_id"]], x) for x in m["lista"] if x["faixa"] in ("nunca", "30")],
+            **{k: m[k] for k in ("cobradas", "em_dia", "atrasadas", "faixas", "matriz", "faixa", "sujidade", "vegetacao")}}
 
 
 # ── Quadro da semana (PCM) ────────────────────────────────────────────────────────────────────────────────────────────

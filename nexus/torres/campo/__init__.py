@@ -1423,6 +1423,19 @@ def rondas_do_cliente() -> tuple[dict, bool]:
                       luvas=luvas_por_ronda()), bool(leitura.erro)
 
 
+def _mural_do_cliente():
+    """As Rondas do cliente (29/12/2026): o Dashboard do Mural, com a leitura de sujidade e vegetação que o da Grid usa e os
+    filtros no mesmo endereço (`faixa`, `sujidade` e `vegetacao`), o único que o portão do cliente abre."""
+    from ...auth import setor_telas
+    from ...campo import versao_cliente as VCL
+    leitura, (r, _erro), (leituras, sem_limpeza) = visao.rondas(), rondas_do_cliente(), _limpeza_das_usinas()
+    m = VCL.mural(r, (leitura.dados or {}).get("cobertura") or [], leituras, faixa=request.args.get("faixa", ""),
+                  sujidade=_nivel_do_filtro("sujidade"), vegetacao=_nivel_do_filtro("vegetacao"))
+    return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"), leitura=leitura, url=_url,
+                           r=r, mural=m, sem_limpeza=sem_limpeza,
+                           mes_nome=setor_telas.nome_do_mes(setor_telas.mes_do_cliente()))
+
+
 @bp.route("/rondas")
 def rondas():
     """Cobertura, duração e qualidade da ronda dos últimos 30 dias, no padrão de tela de 23/12/2026 (Levi: "O padrão de
@@ -1434,9 +1447,7 @@ def rondas():
     dias = DIAS_RONDAS
     from ...auth import setor_telas
     if setor_telas.visao_de_cliente():
-        r, erro = rondas_do_cliente()
-        return render_template("campo/rondas_cliente.html", torre=TORRE, tela=TORRE.tela("rondas"), r=r,
-                               mes_nome=setor_telas.nome_do_mes(setor_telas.mes_do_cliente()), erro=erro)
+        return _mural_do_cliente()
     leitura = visao.rondas()
     d = leitura.dados
     regiao = request.args.get("regiao", "")

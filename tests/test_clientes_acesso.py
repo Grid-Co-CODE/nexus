@@ -267,7 +267,7 @@ def test_as_rondas_na_versao_do_cliente(app, dados, cliente_tela, monkeypatch):
                    hoje=hoje)
     # por usina (16/12/2026): a Brodowski 1, de ronda cobrada e sem nenhuma, vem primeiro; a Altair traz o checklist
     assert [x["usina"] for x in r["linhas"]] == ["Brodowski 1", "Altair"] and "Técnico" not in str(r)
-    assert r["atrasadas"] == ["Brodowski 1"] and r["atencao"] == ["Altair"] and (r["n"], r["visitadas"]) == (1, 1)
+    assert (r["n"], r["visitadas"], r["total"]) == (1, 1, 2) and r["linhas"][0]["ultima"] is None
     alt = r["linhas"][1]
     assert (alt["ultima"]["sujidade"], alt["ultima"]["vegetacao"], alt["dias"]) == (2, 4, 0) and len(alt["hist"]) == 1
     # pela tela, logado como cliente

@@ -2096,6 +2096,29 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 /* a UF ao lado do nome da usina (16/12/2026, Levi: "o nome da usina está repetindo 2 vezes, Capitão Poço, aí embaixo tem
    Capitão Poço /PA"): a cidade sai, que o nome da usina já é o da cidade */
 .vc-uf{margin-left:6px;font:500 11.5px var(--font-sans);color:var(--fraco)}
+/* As Rondas do cliente (29/12/2026, rondas_cliente.html): o Dashboard do Mural (.rd-*, .rm-*) com as colunas dele. O número do
+   mês fica ao lado do título e a busca na mesma linha, para a lista começar mais alto */
+.cli-rd-mes{font-size:13px;color:var(--mudo)}.cli-rd-mes b{color:var(--tinta);font-variant-numeric:tabular-nums}
+.cli-rd-busca{margin:0}
+.cli-rd-limpa{gap:6px;box-sizing:border-box;text-decoration:none}
+.cli-rd-t th:nth-child(1){width:21.5%}.cli-rd-t th:nth-child(2){width:15.5%}.cli-rd-t th:nth-child(3){width:8.5%}.cli-rd-t th:nth-child(4){width:9.5%}
+.cli-rd-t th:nth-child(5){width:12.5%}.cli-rd-t th:nth-child(6){width:15.5%}.cli-rd-t th:nth-child(7){width:10%}.cli-rd-t th:nth-child(8){width:7%}
+@media (min-width:901px){.cli-rd .rd-cab > div{min-width:0}.cli-rd .rd-cab .cli-rd-busca{flex:none;flex-wrap:nowrap}.cli-rd .cli-rd-busca .fo-busca{flex:none;width:240px}.cli-rd .cli-rd-t td{padding:0 5px}}
+.cli-rd-30{margin:0;padding:0;list-style:none}
+.cli-rd-30 li{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;line-height:25px}
+.cli-rd-30 li[hidden]{display:none}
+.cli-rd-30 b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--tinta)}
+.cli-rd-30 span{flex:none;color:var(--critico);font-weight:600;font-variant-numeric:tabular-nums}
+/* no celular o cartão mostra os quatro valores lado a lado, com o nome em cima: um por linha dava o dobro da altura */
+@media (max-width:900px){
+  .cli-rd-busca{display:flex;flex:1 1 100%}.cli-rd .cli-rd-busca .fo-busca{flex:1 1 0;max-width:none;height:44px}.cli-rd-limpa{height:44px}
+  .cli-rd .cli-rd-t tr{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .cli-rd .cli-rd-t td.c1{grid-area:1/1/auto/4}.cli-rd .cli-rd-t td.c2{grid-area:1/4;white-space:nowrap}
+  .cli-rd .cli-rd-t td[data-rot]{display:block;grid-column:auto}
+  .cli-rd .cli-rd-t td[data-rot]::before{content:attr(data-rot);display:block;margin-bottom:3px;font:400 12px/16px var(--font-sans);color:var(--mudo)}
+  .cli-rd .cli-rd-t td[data-rot="Observações"]{order:1;grid-column:span 3}.cli-rd .cli-rd-t td[data-rot="OS"]{order:1}
+  .cli-rd-30 li{font-size:14px;line-height:36px}
+}
 /* as Rondas do cliente por usina (16/12/2026): a linha da usina abre o histórico dela logo abaixo */
 .cli-ronda-tb td .det{display:block;margin-top:2px;font-size:12px;color:var(--mudo)}
 .cli-ronda-abre{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--tinta);font:inherit;cursor:pointer;text-align:left}
@@ -3511,25 +3534,21 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
   .campo-nativa .cli-cartoes--ok td[colspan],.campo-nativa .cli-oc-tb td:nth-child(6){grid-column:1 / -1}
   .campo-nativa .cli-cartoes--ok:not(.cli-cmd-tb) td[data-vazio]{display:none}
   /* o nome da linha e o que vai no canto direito, sem rótulo; `order` porque a ordem das colunas é a do computador */
-  .cli-cmd-tb td:nth-child(1),.cli-ch-tb .cli-ch-l td:nth-child(2),.cli-ronda-us td:nth-child(1),.cli-oc-tb td:nth-child(5),.cli-ext-tb td:nth-child(1),.cli-alm-tb td:nth-child(2),.cli-sai-tb td:nth-child(4){order:-2;font-size:15px;font-weight:600}
-  .cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-ronda-us td:nth-child(2),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2){order:-1}
-  .campo-nativa :is(.cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-ronda-us td:nth-child(2),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2)){text-align:right}
-  :is(.cli-cmd-tb,.cli-ronda-us,.cli-ext-tb) td:nth-child(1)::before,:is(.cli-cmd-tb,.cli-ch-tb,.cli-ronda-us,.cli-alm-tb,.cli-sai-tb) td:nth-child(2)::before,:is(.cli-ch-tb,.cli-oc-tb) td:nth-child(1)::before,.cli-oc-tb td:nth-child(5)::before,.cli-ext-tb td:nth-child(8)::before,.cli-alm-tb td:nth-child(6)::before,.cli-sai-tb td:nth-child(4)::before{display:none}
+  .cli-cmd-tb td:nth-child(1),.cli-ch-tb .cli-ch-l td:nth-child(2),.cli-oc-tb td:nth-child(5),.cli-ext-tb td:nth-child(1),.cli-alm-tb td:nth-child(2),.cli-sai-tb td:nth-child(4){order:-2;font-size:15px;font-weight:600}
+  .cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2){order:-1}
+  .campo-nativa :is(.cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2)){text-align:right}
+  :is(.cli-cmd-tb,.cli-ext-tb) td:nth-child(1)::before,:is(.cli-cmd-tb,.cli-ch-tb,.cli-alm-tb,.cli-sai-tb) td:nth-child(2)::before,:is(.cli-ch-tb,.cli-oc-tb) td:nth-child(1)::before,.cli-oc-tb td:nth-child(5)::before,.cli-ext-tb td:nth-child(8)::before,.cli-alm-tb td:nth-child(6)::before,.cli-sai-tb td:nth-child(4)::before{display:none}
   /* os campos curtos, três por linha */
-  .campo-nativa :is(.cli-cmd-tb td:nth-child(3),.cli-cmd-tb td:nth-child(4),.cli-cmd-tb td:nth-child(6),.cli-ronda-us td:nth-child(n+3):nth-child(-n+5),.cli-sai-tb td:nth-child(1),.cli-sai-tb td:nth-child(3),.cli-sai-tb td:nth-child(5)){grid-column:span 2}
+  .campo-nativa :is(.cli-cmd-tb td:nth-child(3),.cli-cmd-tb td:nth-child(4),.cli-cmd-tb td:nth-child(6),.cli-sai-tb td:nth-child(1),.cli-sai-tb td:nth-child(3),.cli-sai-tb td:nth-child(5)){grid-column:span 2}
   .cli-cmd-tb td:is(:nth-child(5),:nth-child(7)){order:1}
   .cli-cmd-tb .vc-barra{margin-left:0}
   .campo-nativa .cli-cartoes--ok .vc-sel td{box-shadow:none}
-  .campo-nativa .cli-ronda-us td:nth-child(6){grid-column:span 4}
-  .campo-nativa :is(.cli-ronda-us td:nth-child(7)){grid-column:span 2}
   .campo-nativa :is(.cli-ch-tb .cli-ch-l td:nth-child(8),.cli-ext-tb td:nth-child(2)){grid-column:1 / -1}
   .cli-mais:not([hidden]){display:flex;width:100%;justify-content:center;margin-top:12px}
 }
 @media (max-width:640px){
   /* a faixa de números: o status e a performance com a largura toda; a lista de nomes não empurra a tela */
   #vc-numeros .vc-num:nth-child(-n+2){grid-column:1 / -1;padding-left:0;border-left:0}
-  .cli-rondas-num .vc-num-d{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-  .cli-rondas-num .vc-num:nth-child(3){grid-column:1 / -1}
   .cli-kb-filtro,.cli-ch-abas{width:100%}
   .cli-ch-aba{flex:1}
   /* o quadro da semana: um dia por vez, e o dedo passa ao seguinte */
