@@ -18,6 +18,12 @@ Plano e registro: `docs/superpowers/plans/2026-11-03-zeladoria-etapas-1-e-2.md`.
     Dentro dela, o papel e as permissões por aba do Radar decidem, como lá.
 - **A ponte** (`nexus/static/zeladoria/ponte.js`) é o `window.supabase` do clone e fala com as rotas da torre:
   - `GET /api/rf/<view>` aceita `eq`/`neq`/`order`;
+  - `GET /api/rf-lote?q=<view?filtros>&q=...` (29/12/2026): as leituras que o clone faz juntas vão num pedido só. Quem junta é
+    a ponte (`ler`), sem lista de tabelas: a tabela nova que entrar no `carregarEstado` já vai no lote. Cada uma volta com o
+    próprio `status`; a que falha só derruba a dela, e a resposta pela metade é erro em todas, nunca tabela vazia. O lote e a
+    página do clone saem em gzip (`_compactada`). O caso: a abertura fazia 42 pedidos e baixava 1,8 MB de página sem
+    compactar, e com o Nexus ocupado levava de 7 a 14 s (3 s com ele folgado). Os dois andam juntos: o lote sem o gzip fica
+    MAIS lento que os 38 pedidos quando o processador está disputado. Prova: `tests/test_zeladoria_abertura_29_12.py`;
   - `GET /api/eu` devolve `{"user": {"id", "email"}}`;
   - `POST /api/funcao/fracttal-fotos` traz as fotos;
   - `POST /api/funcao/fracttal-os` traz a OS pelo número (até 10 por pedido; `nexus/zeladoria/fracttal_os.py`, os campos

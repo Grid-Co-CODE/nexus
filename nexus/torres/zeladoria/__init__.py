@@ -11,13 +11,16 @@ Até a troca a torre só lê: quem edita é o Radar, e a cópia do Supabase roda
 `NEXUS_ZELADORIA_GRAVA=1`, o servidor no dia da troca. Leia o CLAUDE.md desta pasta antes de mexer; o desenho é
 `docs/superpowers/specs/2026-11-03-zeladoria-no-nexus-design.md`.
 """
+import gzip
 import json
 import logging
 import re
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 from flask import (Response, abort, current_app, jsonify, redirect, render_template, request, send_file, session,
                    url_for)
+from werkzeug.datastructures import MultiDict
 
 from ...cadastro import setor_ids as SID
 from ...casca import tema_do_pedido
@@ -252,7 +255,7 @@ def app_radar():
     cab = {"Cache-Control": "no-store"}
     if faltam:
         cab["X-Nexus-Textos-Reservados"] = f"faltam {len(faltam)}"
-    return Response(html, mimetype="text/html", headers=cab)
+    return _compactada(Response(html, mimetype="text/html", headers=cab))
 
 
 def _do_setor() -> bool:
@@ -275,10 +278,26 @@ def _corpo() -> dict:
     return corpo if isinstance(corpo, dict) else {}
 
 
-def _filtros():
+# A partir deste tamanho a resposta sai compactada. O caso (29/12/2026): a página do clone (1,8 MB) e as tabelas (3,5 MB)
+# saíam puras do Nexus, em pedaços, e com ele ocupado cada pedaço espera a vez no processador (medido no PC, com uma tarefa
+# pesada junto: a página em 1,9 s pura e 0,4 s compactada).
+GZIP_DE = 2048
+
+
+def _compactada(resp):
+    """`resp` em gzip para o navegador que aceita; o conteúdo é o mesmo."""
+    resp.headers["Vary"] = "Accept-Encoding"
+    corpo = resp.get_data()
+    if len(corpo) >= GZIP_DE and request.accept_encodings.quality("gzip") > 0:
+        resp.set_data(gzip.compress(corpo, compresslevel=5))
+        resp.headers["Content-Encoding"] = "gzip"
+    return resp
+
+
+def _filtros(args):
     out = []
     for op in ("eq", "neq"):
-        for item in request.args.getlist(op):
+        for item in args.getlist(op):
             col, _, bruto = item.partition(":")
             try:
                 val = json.loads(bruto)
@@ -288,8 +307,8 @@ def _filtros():
     return out
 
 
-def _ordem():
-    o = request.args.get("order")
+def _ordem(args):
+    o = args.get("order")
     if not o:
         return None
     col, _, sentido = o.partition(":")
@@ -302,9 +321,27 @@ def api_rf(view: str):
     if est is None:
         return jsonify(erro=erro or "a cópia do Radar não está no banco"), 503
     try:
-        return jsonify(leitura.linhas(est, view, _filtros(), _ordem(), _quem(est)))
+        return jsonify(leitura.linhas(est, view, _filtros(request.args), _ordem(request.args), _quem(est)))
     except TabelaDesconhecida:
         abort(404)
+
+
+@bp.route("/api/rf-lote")
+def api_rf_lote():
+    """As leituras que a ponte juntou (o clone pede 38 tabelas ao abrir), num pedido só: cada `q` é o que iria sozinho a
+    `/api/rf/`, e a resposta traz, na mesma ordem, {"status", "corpo"} de cada um. A tabela que não existe só derruba a dela."""
+    est, erro = _estado()
+    if est is None:
+        return jsonify(erro=erro or "a cópia do Radar não está no banco"), 503
+    quem, partes = _quem(est), []
+    for q in request.args.getlist("q"):
+        view, _, consulta = q.partition("?")
+        args = MultiDict(parse_qsl(consulta, keep_blank_values=True))
+        try:
+            partes.append({"status": 200, "corpo": leitura.linhas(est, view, _filtros(args), _ordem(args), quem)})
+        except TabelaDesconhecida:
+            partes.append({"status": 404, "corpo": {"erro": f"A tabela {view} não existe."}})
+    return _compactada(jsonify(partes))
 
 
 @bp.route("/api/eu")

@@ -63,6 +63,39 @@
     });
   }
 
+  // As leituras feitas juntas vão num pedido só (29/12/2026). O clone pede 38 tabelas ao abrir e só desenha com a última;
+  // com o Nexus ocupado, cada pedido esperava a vez, e a tela levava de 7 a 14 s. O `setTimeout` junta o que o clone pediu
+  // de uma vez, também de dentro de um `Promise.resolve().then`. Uma leitura sozinha segue pelo caminho dela.
+  var fila = null;
+
+  function ler(caminho) {
+    return new Promise(function (ok) {
+      if (!fila) { fila = []; setTimeout(enviarFila, 0); }
+      fila.push({ caminho: caminho, ok: ok });
+    });
+  }
+
+  function enviarFila() {
+    var juntas = fila;
+    fila = null;
+    if (juntas.length === 1) { pedir(cfg.api + "/rf/" + juntas[0].caminho).then(juntas[0].ok); return; }
+    pedir(cfg.api + "/rf-lote?" + juntas.map(function (l) { return "q=" + encodeURIComponent(l.caminho); }).join("&"))
+      .then(function (r) {
+        // resposta pela metade é erro em todas: tabela sem resposta não pode virar tabela vazia
+        var inteira = Array.isArray(r.data) && r.data.length === juntas.length;
+        juntas.forEach(function (l, i) {
+          if (r.error) l.ok(resposta(null, r.error, r.status, r.statusText));
+          else if (!inteira) l.ok(resposta(null, { message: "O Nexus respondeu pela metade. Recarregue a página.", code: "LOTE" }, r.status, ""));
+          else l.ok(daParte(r.data[i]));
+        });
+      });
+  }
+
+  function daParte(p) {
+    if (p.status < 400) return resposta(p.corpo, null, p.status, "OK");
+    return resposta(null, { message: (p.corpo && p.corpo.erro) || ("O Nexus respondeu " + p.status + "."), code: String(p.status) }, p.status, "");
+  }
+
   function postar(caminho, corpo) {
     return pedir(cfg.api + caminho, {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
@@ -272,7 +305,7 @@
       }
       var partes = filtros.map(function (f) { return f[0] + "=" + encodeURIComponent(f[1] + ":" + JSON.stringify(f[2])); });
       if (ordem) partes.push("order=" + encodeURIComponent(ordem));
-      return pedir(cfg.api + "/rf/" + encodeURIComponent(view) + (partes.length ? "?" + partes.join("&") : ""))
+      return ler(encodeURIComponent(view) + (partes.length ? "?" + partes.join("&") : ""))
         .then(function (r) {
           if (GRAVA && !r.error && Array.isArray(r.data)) guardar(view, r.data, !filtros.length);
           return r;

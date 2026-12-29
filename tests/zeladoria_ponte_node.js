@@ -23,7 +23,7 @@ function montar(respostas, extra) {
     showToast: (t) => avisos.push(t),
     top: { location: { href: "", recarregou: 0, reload() { this.recarregou += 1; } } },
     fetch: (url, opcoes) => {
-      pedidos.push({ url: decodeURIComponent(url), opcoes: opcoes || {} });
+      pedidos.push({ url: decodeURIComponent(url), cru: url, opcoes: opcoes || {} });
       const r = respostas(url, opcoes || {});
       if (r instanceof Error) return Promise.reject(r);
       return Promise.resolve({ ok: r.status < 400, status: r.status, statusText: r.statusText || "",
@@ -116,6 +116,50 @@ const testes = {
     const { sb } = montar(() => ({ status: 404, corpo: { erro: "O PDF deste contrato ainda não foi trazido do Supabase para o Nexus." } }));
     const r = await sb.storage.from("contratos-zeladoria").createSignedUrl("cliente/b.pdf", 600);
     igual([r.data, r.error.message], [null, "O PDF deste contrato ainda não foi trazido do Supabase para o Nexus."]);
+  },
+  // ── as leituras feitas juntas num pedido só (29/12/2026: a tela abria com 38 pedidos) ──
+  async "as leituras feitas juntas vão num pedido só, e cada uma recebe a sua"() {
+    const dado = { rf_fornecedores: [{ id: "F1" }], rf_log: [{ id: 2 }, { id: 1 }], rf_perfis: [], rf_config: [{ chave: "a" }] };
+    const { sb, pedidos } = montar((url) => {
+      const q = [...new URLSearchParams(url.split("rf-lote?")[1]).getAll("q")];
+      return { status: 200, corpo: q.map((c) => ({ status: 200, corpo: dado[c.split("?")[0]] })) };
+    });
+    // as duas formas do clone: o construtor direto no Promise.all e o de dentro de um Promise.resolve().then
+    const r = await Promise.all([sb.from("rf_fornecedores").select("*"),
+                                 Promise.resolve().then(() => sb.from("rf_log").select("*").order("id", { ascending: false })),
+                                 sb.from("rf_perfis").select("*").eq("user_id", "u 1&2"),
+                                 // a que chega alguns passos depois, ainda na mesma volta, também entra no mesmo pedido
+                                 Promise.resolve().then(() => 0).then(() => 0).then(() => 0).then(() => sb.from("rf_config").select("*"))]);
+    igual(r.map((x) => [x.data, x.error, x.status]),
+          [[dado.rf_fornecedores, null, 200], [dado.rf_log, null, 200], [[], null, 200], [dado.rf_config, null, 200]]);
+    assert.strictEqual(pedidos.length, 1);
+    igual(new URLSearchParams(pedidos[0].cru.split("rf-lote?")[1]).getAll("q"),
+          ["rf_fornecedores", 'rf_perfis?eq=user_id%3A%22u%201%262%22', "rf_log?order=id%3Adesc", "rf_config"]);
+  },
+  async "no lote, a tabela com erro só derruba a dela"() {
+    const { sb } = montar(() => ({ status: 200, corpo: [{ status: 200, corpo: [{ id: 1 }] },
+                                                         { status: 404, corpo: { erro: "A tabela rf_x não existe." } }] }));
+    const [a, b] = await Promise.all([sb.from("rf_log").select("*"), sb.from("rf_x").select("*")]);
+    igual([a.data, a.error], [[{ id: 1 }], null]);
+    igual([b.data, b.error, b.status], [null, { message: "A tabela rf_x não existe.", code: "404" }, 404]);
+  },
+  async "no lote, sessão vencida, banco fora, rede fora e resposta pela metade são erro em todas"() {
+    const casos = [[{ status: 200, redirecionou: true, tipo: "text/html", corpo: null }, "SESSAO"],
+                   [{ status: 503, corpo: { erro: "a cópia" } }, "503"], [new Error("rede"), "REDE"],
+                   [{ status: 200, corpo: [{ status: 200, corpo: [] }] }, "LOTE"], [{ status: 200, corpo: null }, "LOTE"]];
+    for (const [resposta, codigo] of casos) {
+      const { sb } = montar(() => resposta);
+      const r = await Promise.all([sb.from("rf_log").select("*"), sb.from("rf_usinas").select("*")]);
+      igual(r.map((x) => [x.data, x.error.code]), [[null, codigo], [null, codigo]]);
+    }
+  },
+  async "o que veio no lote é a base da diferença ao salvar"() {
+    const { sb, pedidos } = montar((url, o) => (o.method === "POST" ? { status: 200, corpo: { versao: 1, ids: [[]] } }
+      : { status: 200, corpo: [{ status: 200, corpo: [{ id: "C1", valor: 1, obs: "a" }] }, { status: 200, corpo: [] }] }),
+      { somenteLeitura: false });
+    await Promise.all([sb.from("rf_cotacoes").select("*"), sb.from("rf_log").select("*")]);
+    await sb.from("rf_cotacoes").upsert([{ id: "C1", valor: 2, obs: "a" }]);
+    igual(JSON.parse(pedidos[1].opcoes.body).ops, [{ op: "upsert", view: "rf_cotacoes", linhas: [{ valor: 2, id: "C1" }] }]);
   },
   async "rede fora do ar vira erro, nunca exceção"() {
     const { sb } = montar(() => new Error("rede"));
