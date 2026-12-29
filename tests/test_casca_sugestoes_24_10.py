@@ -520,5 +520,51 @@ def test_a_pagina_numa_grade_so():
     assert ".sug-secao{margin:28px 0 12px;font:600 15px/20px var(--font-sans)" in css
     html = (raiz / "templates" / "sugestoes.html").read_text(encoding="utf-8")
     assert html.index('<ol class="sug-lista">') < html.index('<nav class="sug-setores"')      # a lista, depois o lado
-    assert '<li class="sug-item"><details class="sug-dobra sug-minha">' in html
+    assert '<li class="sug-item" data-sug-minha="{{ m.id }}"><details class="sug-dobra sug-minha">' in html
     assert 'class="ui-kicker"' not in html
+
+
+# ── 29/12/2026: responder e concluir sem perder o filtro ────────────────────────────────────────────────────────────
+def test_responder_e_concluir_trazem_a_sugestao_pronta_para_a_troca_no_lugar(app, banco, dados):
+    """Levi, 29/12/2026: "Sempre que vou colocar algum comentário atualiza a página e perco o filtro [...] Quero poder
+    comentar, concluir e mesmo assim não perder o filtro". O sugestoes-recebidas.js manda o mesmo formulário por trás e
+    troca só a sugestão mexida, com o que vem na página devolvida: a linha pelo id, o aviso marcado, o código do
+    formulário, o número da aba e a mesma sugestão em Minhas sugestões. Aqui, o que ele precisa achar nessa página."""
+    adm = _admin(app)
+    _mandar(adm, "Ideia do próprio administrador", "s00000000001")
+    _mandar(_cliente(app, usuario=OUTRA), "Ideia da outra", "s00000000002")
+    antes = adm.get(URL).get_data(as_text=True)
+    assert "/static/sugestoes-recebidas.js" in antes and "data-sug-aviso-status" not in antes
+    assert 'data-sug-minha="s00000000001"' in antes and 'data-sug-minha="s00000000002"' not in antes
+    for acao, extra, frase in (("responder", {"resposta": "Já está no ar.", "novo_id": "r00000000001"}, "Resposta gravada"),
+                               ("status", {"status": "concluida"}, "Status mudado para Concluída")):
+        r = adm.post(f"{URL}&acao={acao}", data={"codigo": _codigo(adm), "sugestao": "s00000000001", **extra},
+                     headers={"Sec-Fetch-Site": "same-origin"}, follow_redirects=True)
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200
+        aviso = html.split("data-sug-aviso-status", 1)
+        assert "sug-aviso--ok" in aviso[0].rsplit("<p", 1)[1] and frase in aviso[1].split("</p>", 1)[0]
+        linha = html.split('id="sug-s00000000001"', 1)[1].split("</details></li>", 1)[0]
+        assert "Já está no ar." in linha and 'name="codigo" value="' in linha and 'name="novo_id" value="r' in linha
+        assert 'class="sug-responder"' in linha and 'class="sug-status"' in linha
+    assert 'gc-status">' not in linha and "Concluída" in linha.split("</summary>", 1)[0]
+    # a recusa também volta marcada, como erro: o texto digitado fica no campo
+    r = adm.post(f"{URL}&acao=responder", data={"codigo": _codigo(adm), "sugestao": "s00000000002", "resposta": "  "},
+                 follow_redirects=True)
+    assert "sug-aviso--erro" in r.get_data(as_text=True).split("data-sug-aviso-status", 1)[0].rsplit("<p", 1)[1]
+    # quem não é administrador não recebe o script nem a lista
+    assert "/static/sugestoes-recebidas.js" not in _cliente(app, usuario=OUTRA).get(URL).get_data(as_text=True)
+
+
+def test_o_envio_sem_sair_da_pagina_guarda_o_filtro_e_o_que_foi_escrito():
+    """O filtro lê as linhas a cada vez (a trocada no lugar entra na conta), e o script segura o formulário, leva o rascunho
+    e a chave da pessoa do filtro, e nunca recarrega a página."""
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1] / "nexus"
+    html = (raiz / "templates" / "sugestoes.html").read_text(encoding="utf-8")
+    assert "function linhas()" in html and "linhas().forEach" in html and "itens.forEach" not in html
+    js = (raiz / "static" / "sugestoes-recebidas.js").read_text(encoding="utf-8")
+    for trecho in ("e.preventDefault();", "li.replaceWith(novo)", "novo.hidden = li.hidden", '"data-sug-quem"',
+                   "levarRascunho(li, novo, form, ok, mandado)", "data-enviando", "[name=novo_id]"):
+        assert trecho in js, trecho
+    assert "location" not in js

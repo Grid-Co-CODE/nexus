@@ -1460,10 +1460,19 @@ server".
     `POST /?aba=sugestoes&acao=responder`, só administrador. O id vem do formulário (`r` + 11 hexadecimais): o 2º envio
     não grava outra. A pessoa lê a resposta em **Minhas sugestões**. A aba só entra na gravação depois da 1ª resposta;
     dali em diante as três vão juntas;
+  - **responder e concluir não recarregam a página** (29/12/2026, Levi: "Sempre que vou colocar algum comentário atualiza a
+    página e perco o filtro [...] Quero poder comentar, concluir e mesmo assim não perder o filtro"): o filtro mora só na
+    página aberta, e o envio do formulário a trazia inteira de volta. O `static/sugestoes-recebidas.js` manda o MESMO
+    formulário por trás (o servidor não mudou) e, da página devolvida, troca só a sugestão mexida: a linha pelo `id`, o
+    aviso (`data-sug-aviso-status`) embaixo do botão, o número da aba e a mesma em Minhas (`data-sug-minha`). Ficam o
+    filtro, a rolagem, as abertas e o que está digitado nas outras. O que não gravou (sem rede, sessão vencida, recusa)
+    fica no campo com o mesmo `novo_id`: mandar de novo não grava outra. A concluída fica no lugar até a página abrir de
+    novo. Vale também para o relato do App de Campo. Sem o script, o formulário segue como era;
   - o **contador** ao lado de "Sugestões" nas três abas do Início = as não concluídas: de todos para o administrador, as
     da pessoa para ela. Sai da cópia de 1 minuto; velha ou ausente, a releitura vai **por trás** (`contador`) e a aba
     sai sem número: o Início é a primeira página de todos e nunca espera o banco por causa dele.
-- **Prova**: `tests/test_casca_sugestoes_24_10.py`.
+- **Prova**: `tests/test_casca_sugestoes_24_10.py` (e, em 29/12/2026, o antes e o depois num Edge sem janela:
+  filtrar, responder, concluir, sem rede, sessão vencida e gente nova chegando com a página aberta).
 
 ## Relatos do App de Campo nas Sugestões (21/11/2026)
 
