@@ -362,7 +362,7 @@ ali individualmente [...] algo que não fuja do padrão do Nexus". No mesmo dia:
 duas visões do mural. Mural visão dashboard e visão Kanban [...] mais minimalista [...] numa visão só". É a aba que abre
 nas Rondas, no mesmo miolo. O Dashboard veio de um painel de rondas que o Levi mandou (artifact).
 - **Quem entra:** a usina de ronda COBRADA (a E1 fora) sem ronda há `DIAS_SEM_RONDA_ALERTA` dias ou mais (7, a régua do
-  resto do Nexus), ou que nunca teve. As faixas são nunca, 30 ou mais, 14 a 29 e 7 a 13 (`FAIXAS`), e a cor é a da tabela
+  resto do Nexus), ou que nunca teve. As faixas são nunca, 7 a 13, 14 a 29 e 30 ou mais, e a cor é a da tabela
   "Usinas sem ronda": vermelho de 14 dias em diante, amarelo antes. Nenhuma conta nova: sai de `visao.rondas()["cobertura"]`.
 - **De quem é:** supervisor de campo = o Responsável O&M da ficha (`responsavel_om_id`); supervisor de contrato = o Gestor
   de contrato (`gestor_contrato_id`), como no Almoxarifado. O Supervisor de Campo da REGIÃO não serve: em 28/12 estava vago
@@ -381,7 +381,10 @@ nas Rondas, no mesmo miolo. O Dashboard veio de um painel de rondas que o Levi m
 - **Os clientes ao lado dos Filtros** (`mural.clientes`): quantas pendentes em cada um; o clique filtra e o de novo tira. O
   número não olha o cliente escolhido (senão os outros sumiriam), mas segue os demais filtros. A matriz faz o mesmo com os
   níveis. O escolhido não ganha etiqueta embaixo (`data-fo-sem-etiqueta`, `filtros-os.js`): já está aceso ali.
-- Os números (`faixa=`) e os Filtros valem nas duas visões, e o Baixar planilha leva a lista à vista (no Dashboard, todas as
+- **Os KPIs fecham com o filtro** (28/12/2026; Levi filtrou 16 usinas, viu 7, 4 e 3 e não achou o resto: "os números têm que
+  bater de acordo com os filtros"): Em dia + Nunca tiveram ronda + Atrasadas = as usinas à vista, e 7 a 13 + 14 a 29 + 30 ou
+  mais, nessa ordem, = as Atrasadas. A busca por texto é do navegador e não refaz os números.
+- Os números (`faixa=`: `dia`, `nunca`, `atr`, `7`, `14`, `30`) e os Filtros valem nas duas visões, e o Baixar planilha leva a lista à vista (no Dashboard, todas as
   cobradas; no Kanban, as pendentes).
 - **Copiar cobrança:** a mensagem pronta com as usinas à vista na coluna. Só copia: o Nexus não envia nada nem grava que
   cobrou. Sem telefone nem e-mail. A mensagem nunca mostra um pedaço como se fosse tudo: com filtro, ganha a linha
