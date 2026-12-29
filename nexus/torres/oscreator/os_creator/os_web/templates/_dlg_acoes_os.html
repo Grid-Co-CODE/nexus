@@ -48,10 +48,12 @@
     {# a TRAVA de 07/12/2026 (Levi: "só deixa se tiver um início e fim da tarefa"): tarefa sem o registro de execução não
        fecha; o diálogo diz qual e leva ao "Fazer a tarefa", que lança o início e o fim. O servidor confere de novo. #}
     {% if sem_registro %}
-    <div class="acoes-dt acoes-trava" data-trava-concluir>{{ icone('alert', '#e05454', 19) }}<p><b>Não dá para concluir ainda:</b>
+    {# a administrativa que ainda pede a APR (29/12/2026): o JS pergunta ao servidor ao abrir e, confirmada, troca o aviso #}
+    <div class="acoes-warn" data-apr-livre hidden>{{ icone('alert', '#eb8b57', 19) }}<p>O Fracttal pede a APR para registrar o início e o fim desta OS. Como ela é administrativa, pode ser concluída <b>sem esse registro</b>.</p></div>
+    <div class="acoes-dt acoes-trava" data-trava-concluir{% if acoes_confere_apr is defined and acoes_confere_apr(d) %} data-confere-apr{% endif %}>{{ icone('alert', '#e05454', 19) }}<p><b>Não dá para concluir ainda:</b>
       {% if sem_registro|length == 1 %}a tarefa está{% else %}{{ sem_registro|length }} tarefas estão{% endif %} sem o registro de
       execução. Registre o início e o fim da tarefa e conclua depois.<br>{% for t in sem_registro[:3] %}{{ t.nome }}: sem {{ t.falta }}{% if not loop.last %}; {% endif %}{% endfor %}{% if sem_registro|length > 3 %} e mais {{ sem_registro|length - 3 }}{% endif %}</p></div>
-    <div class="acoes-pend-fazer">
+    <div class="acoes-pend-fazer" data-trava-fazer>
       {% for t in sem_registro[:3] %}{% if t.id is not none %}
       <button type="button" class="det-b" data-fazer="{{ t.id }}" data-fazer-titulo="{{ t.nome }}">Registrar execução{% if sem_registro|length > 1 %} · {{ t.nome }}{% endif %}</button>
       {% endif %}{% endfor %}

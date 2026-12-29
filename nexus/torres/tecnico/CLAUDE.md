@@ -3,8 +3,8 @@
 Levi (25/12/2026): o técnico de campo entra no Nexus pelo computador e vê só o que é dele: "receber caixa de entrada vindo do
 supervisor", "ver a programação semanal dele, da equipe dele", "ver as usinas, ver a localização das usinas no mapa. Elas não
 podem ver a própria localização", as rondas, a APR e a PT ("podem ver, mas não podem autorizar nenhuma"), os pontos e "um IA do
-Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** (aprovada com "Pode construir"). Executar a OS é a
-2ª etapa: espera as travas no servidor do App, o Nexus Field novo e o termo de LGPD. Desenho:
+Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: consulta** (aprovada com "Pode construir"); o que
+ele grava é a resposta da demanda e, desde 29/12/2026, o motivo de a tarefa não ter sido feita. Executar a OS é a 2ª etapa: espera as travas no servidor do App, o Nexus Field novo e o termo de LGPD. Desenho:
 `docs/superpowers/specs/2026-12-25-visao-do-tecnico-design.md`.
 
 ## Quem entra
@@ -22,7 +22,7 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
   e-mail com que ele entra, só dele: a conta Microsoft é a da Grid; o e-mail de parceiro entra pela conta do Fracttal, e um
   e-mail de duas pessoas não abre para nenhuma. Até então as telas dele se marcavam em Base › Acessos (Técnicos sem setor, 901).
 - **Modo técnico:** o administrador escolhe um técnico no menu da conta e vê o Nexus dele, com todas as telas, marcadas ou
-  não. A demanda e a sugestão não se enviam nesse modo. O assistente responde (é como se confere a resposta), e o registro e o
+  não. A demanda, a sugestão e o Justificar não se enviam nesse modo. O assistente responde (é como se confere a resposta), e o registro e o
   gasto ficam com o código do administrador, não com o do técnico.
 
 ## O recorte (a regra que não pode falhar)
@@ -40,10 +40,13 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
   APR e PT. O App escreve a nota também no texto da OS ("· qualidade 95%", na resposta da subtarefa): `sem_a_nota` tira.
 - **O PDF da APR é só o dele:** o anexo do Fracttal não diz de quem é; vale o que tem a hora da APR no nome (`apr_pdf`, `exata`).
   Com a dele ainda na fila do App, a tela diz isso em vez de baixar a de um colega na mesma OS.
-- **A exceção é a semana da equipe** (Levi, 25/12/2026: "já mostra a equipe dele inteira"): a Programação e o bloco Minha equipe
-  do Início valem para as usinas do mesmo Responsável UFV das usinas dele (`dados.equipe`), com a tarefa, a usina, o técnico e a
-  situação, como o PCM publica. Só isso: a OS por dentro continua abrindo só na usina que é dele, e a equipe não compara
-  ninguém (sem nota, ponto nem quantas cada um fez). A `equipe_id` da ficha não serve: 54 dos 77 técnicos ficavam sozinhos nela.
+- **A exceção é a equipe**, a da ficha do cadastro (`tecnicos.da_equipe`, o `equipe_id`): Início, Programação e Minhas OS valem
+  para as usinas de qualquer um dela e para a tarefa que a programação deu a um deles noutra usina. Até 29/12/2026 a equipe eram
+  as usinas do mesmo Responsável UFV, e chegava a dezenas de pessoas (Levi: "a equipe do técnico nunca seria tão grande assim,
+  costuma ser de 1 a 3 pessoas"). Medido nesse dia nos 102 técnicos: 55 sozinhos, 44 em dupla e 3 num trio. Se alguém
+  trabalha em dupla e aparece sozinho, o conserto é a equipe na ficha dele, não aqui.
+  A OS por dentro continua abrindo só na usina que é dele, e a equipe não compara ninguém (sem nota, ponto nem quantas cada um fez).
+- **A OS em verificação não aparece** (Levi, 29/12/2026): já foi feita e espera o supervisor.
 - **A posição da pessoa não existe aqui:** o mapa é só das usinas, desenhado no servidor (a coordenada não vai em texto).
 - **Nenhuma rota decide PT.** A decisão é do supervisor, em `/t/campo/pt`, que o portão barra.
 
@@ -53,10 +56,10 @@ Haiku que pode tirar as dúvidas dele sobre pontos". **1ª etapa: só leitura** 
 |---|---|
 | Início | as outras telas; o que falta fazer vem antes do que já foi feito |
 | Caixa de entrada | `comando/demandas.py`, só as demandas para a pessoa (`caixa.py`) |
-| Programação | o arquivo da semana do PCM (`pcm/fonte.py`), no MESMO kanban do Quadro do PCM (`pcm.quadro.montar` e `pcm/_quadro_kanban.html` com `so_leitura`), um cartão por tarefa; abre na equipe, e `?ver=minha` é só a dele |
-| Minhas OS | a Manutenção da Visão do responsável (`campo/responsaveis.manutencao_fonte`, o retrato do Fracttal no banco); o título e o técnico, da lista central do OS Creator e, sem ela, da programação. A OS por dentro é o card do cliente (`campo/_os_card.html`, com `rota_os`) |
+| Programação | as tarefas da equipe no arquivo da semana do PCM (`pcm/fonte.py`), no MESMO kanban do Quadro do PCM (`pcm.quadro.montar` e `pcm/_quadro_kanban.html` com `so_leitura`), um cartão por tarefa; abre na equipe, e `?ver=minha` é só a dele. O número da OS é o link, e vale no cartão inteiro |
+| Minhas OS | as abertas da equipe (`?de=minha`: só as em nome dele), da Manutenção da Visão do responsável (`campo/responsaveis.manutencao_fonte`, o retrato do Fracttal no banco); o título e o técnico, da lista central do OS Creator e, sem ela, da programação. A OS por dentro é o card do cliente (`campo/_os_card.html`, com `rota_os`) |
 | Minhas usinas | a lista "Minhas usinas" do App (`campo/perf_campo.py`), com a cor da Sala de controle (vermelho e laranja pelo `grau`; a regra está no `campo/CLAUDE.md`), e o mapa do responsável (`campo/mapa_responsaveis.py`) |
-| Rondas | `campo/visao.rondas`; as fotos, `campo/ronda_fotos.py`, pelo endereço desta torre |
+| Rondas | `campo/visao.rondas`; as fotos, `campo/ronda_fotos.py`, pelo endereço desta torre. As últimas da usina, na tela dela, abrem a mesma barra lateral |
 | APR e PT | `campo/visao.pts` e o livro da APR do App: as que ele pediu e fez |
 | Meus pontos | o placar do App (`campo/visao.ranking_pontos`): o Nexus não recalcula |
 
@@ -66,6 +69,15 @@ controle (a leitura do Nexus não dispara a montagem).
 
 Cada fonte é isolada (`dados.Fontes`): a que falha vira "Não carregou agora: ..." na tela, sem derrubar as outras.
 "Em meu nome" = atribuída no Fracttal ou na programação. Devolvida é a que o App diz; atrasada, a régua do PCM (mais de 10 dias).
+
+## O Justificar (`justificar.py`, 29/12/2026)
+
+Levi: "Deve ser possível o técnico justificar o motivo de não ter feito certa tarefa que nem fazem no nexus field". No cartão da
+Programação (menos o da finalizada) e na linha de Minhas OS. É a mesma justificativa do Field: o livro dos motivos do PCM
+(`pcm/motivos.py`), a origem `app` e o código da pessoa; o motivo que tira a tarefa da programação tira. Só da OS da equipe (a de
+outra é 404). Vale em todos os ativos da OS; a marca que o Field pôs num ativo é trocada junto, porque a do ativo vence a da OS.
+O que ainda não faz: escrever a nota da OS no Fracttal (no Field quem a escreve é o App, com o login do técnico).
+O cartão da programação é o do Quadro do PCM: `k.just` e a macro `just` só existem aqui.
 
 ## O assistente dos pontos (`assistente.py`)
 
@@ -92,4 +104,4 @@ informação e responder; o número vermelho do menu é o das que esperam por el
   1,2 s: antes de dizer que "não anima", olhe essa opção (era o caso do PC em que foi pedida).
 - `tecnico.css` só entra nesta torre; Rondas soma o `campo.css` e a Programação, o `pcm.css`. Tela nova `do_tecnico` já fica fora da pré-carga.
 
-Prova: `tests/test_tecnico_visao_25_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).
+Prova: `tests/test_tecnico_visao_25_12.py`, `tests/test_tecnico_equipe_29_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).

@@ -3,6 +3,9 @@
 {% macro status(rotulo, cor) %}<span class="gc-status gc-status--{{ cor }}">{{ rotulo }}</span>{% endmacro %}
 {# o número da OS abre o card por cima da tela (static/cliente-os.js); sem a tela Minhas OS marcada, só o número #}
 {% macro os(n, abre, volta='') %}{% if n and abre %}<a class="vc-os" href="{{ url_for('torre_tecnico.os_card', numero=n, volta=volta or none) }}">{{ n }}</a>{% elif n %}{{ n }}{% else %}<span class="mudo">–</span>{% endif %}{% endmacro %}
+{# o motivo de não ter sido feita: abre por cima da tela (tecnico.js); sem o JavaScript, a página dele #}
+{% macro just(n, tarefa='', tem=false) %}<a class="vt-just" data-vt-just href="{{ url_for('torre_tecnico.os_justificar', numero=n, volta=request.full_path.rstrip('?'), tarefa=tarefa or none) }}">{{ 'Trocar o motivo' if tem else 'Justificar' }}</a>{% endmacro %}
+{% macro aviso(a) %}{% if a %}<p class="vt-aviso{{ ' erro' if a[0] == 'erro' }}" role="status" data-vt-aviso><i class="ph ph-{{ 'warning-circle' if a[0] == 'erro' else 'check-circle' }}" aria-hidden="true"></i>{{ a[1] }}</p>{% endif %}{% endmacro %}
 {% macro dia(d) %}{% if d %}{{ d[8:10] }}/{{ d[5:7] }}{% else %}–{% endif %}{% endmacro %}
 {% macro falta(faltou) %}{% if faltou %}<p class="vt-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>Não carregou agora: {{ faltou|join(', ') }}. Recarregue a página em instantes.</p>{% endif %}{% endmacro %}
 {% macro vazio(texto) %}<p class="vt-vazio">{{ texto }}</p>{% endmacro %}

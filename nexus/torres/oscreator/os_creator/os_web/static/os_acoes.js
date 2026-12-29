@@ -194,6 +194,22 @@
   }, true);
   const hint = (dlg, texto) => { const h = q(dlg.caixa, '[data-hint]'); if (h) h.textContent = texto || ''; };
   const trava = (btn, on, texto) => { btn.disabled = !!on; if (texto !== undefined) btn.textContent = texto; };
+  // A administrativa de antes de 14/10/2026 ainda pede a APR no Fracttal, e sem ela o registro é recusado (29/12/2026): o
+  // diálogo do Concluir pergunta ao servidor e só então libera o botão. Sem a confirmação a trava fica como está.
+  async function conferirApr(d, dlg, ok) {
+    hint(dlg, 'Conferindo no Fracttal se esta OS precisa do registro…');
+    let livre = false;
+    try { livre = (await pedir('/os/api/os/' + d.dataset.wid + '/registro-dispensado', undefined, 'Conferindo…')).dispensa === true; }
+    catch (e) { livre = false; }
+    hint(dlg, '');
+    if (!livre) return;
+    q(dlg.caixa, '[data-trava-concluir]').hidden = true;
+    // o botão que registrava a execução serve agora só para responder o que ficou pendente
+    const fazer = q(dlg.caixa, '[data-trava-fazer]'); fazer.hidden = !q(dlg.caixa, '.acoes-pend');
+    fazer.querySelectorAll('button').forEach((b) => { b.textContent = b.textContent.replace('Registrar execução', 'Fazer a tarefa'); });
+    q(dlg.caixa, '[data-apr-livre]').hidden = false;
+    ok.disabled = false; ok.removeAttribute('title');
+  }
   const numero = (v) => /^\d+$/.test(String(v)) ? Number(v) : v;
 
   function modoNota(d, editando) {                    // leitura ↔ edição no MESMO espaço: só um dos dois fica visível
@@ -290,6 +306,7 @@
     concluir(d) {
       const dlg = dialogo(d, 'concluir'); if (!dlg) return;
       const ok = q(dlg.caixa, '[data-conf="concluir"]');
+      if (q(dlg.caixa, '[data-confere-apr]')) conferirApr(d, dlg, ok);
       // fazer a tarefa ANTES de fechar: o dialogo de concluir sai de cena e o da execucao entra
       dlg.caixa.querySelectorAll('[data-fazer]').forEach((b) => {
         b.addEventListener('click', () => { dlg.fechar(); ACOES.executar(d, b.dataset.fazer, b.dataset.fazerTitulo); });

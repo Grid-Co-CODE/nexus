@@ -1,6 +1,7 @@
 {% extends "tecnico/_base.html" %}
 {% import "tecnico/_pecas.html" as p %}
 {% from "_kpis.html" import faixa, kpi %}
+{% block cabeca %}{{ super() }}<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">{% endblock %}
 {% block titulo %}{{ nome }}{% endblock %}
 {% block cab %}<p class="vt-volta"><a href="{{ url_for('torre_tecnico.usinas') }}"><i class="ph ph-arrow-left" aria-hidden="true"></i>Minhas usinas</a></p><h1 class="titulo-pagina">{{ nome }}</h1>{% endblock %}
 {% block cab_lado %}{% if u %}{{ p.status(u.usina.rotulo, u.usina.cor) }}{% if u.usina.lido %}<span>Leitura de {{ u.usina.lido }}</span>{% endif %}{% endif %}{% endblock %}
@@ -34,12 +35,21 @@
     {% if r %}
     <section class="vt-card" aria-labelledby="vt-uro">
       <div class="vt-card-cab"><h2 id="vt-uro">Últimas rondas</h2><a href="{{ url_for('torre_tecnico.rondas') }}">Ver todas</a></div>
-      {% for x in r.feitas[:5] %}
-      <div class="vt-pend"><i class="ph ph-footprints" aria-hidden="true"></i><span>{{ p.dia(x.data) }} · ronda {{ x.tipo }}<small>{{ 'Você' if x.minha else x.tecnico }}{% if x.os %} · OS {{ p.os(x.os, os_abre) }}{% endif %}</small></span></div>
-      {% else %}{{ p.vazio('Nenhuma ronda registrada nos últimos 90 dias.') }}{% endfor %}
+      {% if r.feitas %}
+      <table class="vt-tab"><thead><tr><th>Data</th><th>Ronda</th><th>Técnico</th><th>OS</th></tr></thead><tbody>
+      {% for x in r.feitas[:5] %}<tr class="rd-linha" tabindex="0" title="Ver a ronda" data-detalhe="{{ url_for('torre_tecnico.ronda', usina_id=x.usina_id, chave=x.chave) }}"><td><b>{{ p.dia(x.data) }}</b></td><td data-rot="Ronda">{{ x.tipo|capitalize or '–' }}</td><td data-rot="Técnico">{{ 'Você' if x.minha else (x.tecnico or '–') }}</td><td data-rot="OS">{{ p.os(x.os, os_abre) }}</td></tr>
+      {% endfor %}</tbody></table>
+      {% else %}{{ p.vazio('Nenhuma ronda registrada nos últimos 90 dias.') }}{% endif %}
     </section>
     {% endif %}
   </div>
 </div>
 {% endblock %}
-{% block fim %}<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>{% endblock %}
+{% block fim %}
+<script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+<script src="{{ url_for('static', filename='tecnico.js') }}"></script>
+{# a barra lateral da ronda, a mesma da tela Rondas (Levi, 29/12/2026: "as rondas não são clicáveis, deixe clicável") #}
+{% if r and r.feitas %}{% set do_cliente = true %}
+{% include 'campo/_ronda_fotos_caixa.html' %}
+{% include 'campo/_ronda_gaveta.html' %}{% endif %}
+{% endblock %}

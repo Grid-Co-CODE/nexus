@@ -629,25 +629,15 @@ def _no_painel(u: dict, responsavel: str, cliente: str, q: str) -> bool:
 
 def _verificacao_das(nomes: set) -> dict:
     """As OSs em verificação das usinas `nomes` (nexus/campo/verificacao.py) e o que a tela diz junto: {"r" (a lista e
-    as que ficaram de fora), "lida", "pronta" (a fila já foi lida neste servidor), "cos", "erro_cos"}. A fila é a que a
-    Aprovação de OS relê em segundo plano e guarda: nada aqui lê o Fracttal (o COS usa o pessoal do Fracttal já guardado
-    por 1 h)."""
-    from ...cadastro import fracttal_pessoal
+    quantas são de chamado), "lida", "pronta" (a fila já foi lida neste servidor)}. A fila é a que a Aprovação de OS relê
+    em segundo plano e guarda: nada aqui lê o Fracttal."""
     por_nome = (visao.usinas_do_fracttal().dados or {}).get("por_nome") or {}
     alvo = {k: cad for k, cad in por_nome.items() if cad.get("usina") in nomes}
     campo_aprovacao._pedir_releitura()      # a fila velha (mais de 10 min) é relida em segundo plano, como na Aprovação
     linhas = regras_app._FILA_CACHE.get("linhas")
     lida = campo_aprovacao._lida_em()
-    cos, erro_cos = None, ""
-    try:
-        cos = campo_verif.criadores_cos(visao._base(), visao._sessao(), fracttal_pessoal.ler_pessoal)
-        erro_cos = cos.get("erro") or ""
-    except Exception as e:      # noqa: BLE001 — sem o setor COS agora: a lista sai sem esse filtro, e diz
-        _log_campo.exception("Visão do responsável: quem é do COS não veio")
-        erro_cos = f"{type(e).__name__}: {str(e)[:120]}"
-    return {"r": campo_verif.oss(linhas or [], alvo, cos, datetime.now(timezone.utc)), "pronta": linhas is not None,
-            "lida": datetime.fromtimestamp(lida, _BRT).strftime("%d/%m %H:%M") if lida else "", "cos": cos,
-            "erro_cos": erro_cos}
+    return {"r": campo_verif.oss(linhas or [], alvo, datetime.now(timezone.utc)), "pronta": linhas is not None,
+            "lida": datetime.fromtimestamp(lida, _BRT).strftime("%d/%m %H:%M") if lida else ""}
 
 
 @bp.route("/responsaveis/verificacao")

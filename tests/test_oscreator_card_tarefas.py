@@ -59,6 +59,8 @@ class Fracttal:
             return {"data": [{"id": WID, "labels": [], "created_by": "Pessoa Teste"}]}
         if metodo == api.RPC_REQ_LIST:
             return {"data": []}
+        if metodo == api.RPC_APR_DA_TAREFA:             # só o Concluir pergunta (29/12/2026); aqui nenhuma tarefa pede a APR
+            return {"success": True, "data": None}
         raise AssertionError("pedido que o card não faz: " + metodo)
 
 

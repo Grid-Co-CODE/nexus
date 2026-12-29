@@ -3,7 +3,8 @@ usinas dele.
 
 Quem entra e o que cada um vê é do portão (`nexus/auth/setor_telas.py`, "a visão do técnico"); aqui, toda rota recorta de
 novo pela pessoa da sessão (`_eu`) e pelas usinas em que ela executa (`_uids`). O que é de outro responde 404, sem dizer que
-existe. Nada daqui grava no Fracttal nem no App: a única gravação é a resposta da demanda, pela porta da Caixa de entrada.
+existe. Nada daqui grava no Fracttal nem no App: as gravações são a resposta da demanda, pela porta da Caixa de entrada, e o
+motivo de a tarefa não ter sido feita (`justificar.py`).
 Leia o `CLAUDE.md` desta pasta."""
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from flask import Response, abort, current_app, jsonify, redirect, render_templa
 from ...auth import setor_telas
 from ...cadastro.ligacao_campo import codigo_da_pessoa
 from ...campo import tecnicos, visao
+from ...pcm import motivos as M
 from ...prefixo import na_raiz
 from ..modelo import Tela, Torre
 
@@ -30,7 +32,7 @@ TORRE = Torre("tecnico", "Técnico de campo", ordem=90, icone="hard-hat",
                        do_tecnico=True),
                   Tela("programacao", "Programação", "Qual é a minha semana, e a da equipe?", "A programação publicada pelo PCM",
                        do_tecnico=True),
-                  Tela("os", "Minhas OS", "Quais OS estão abertas nas minhas usinas?", "O Fracttal", do_tecnico=True),
+                  Tela("os", "Minhas OS", "Quais OS a minha equipe tem abertas?", "O Fracttal", do_tecnico=True),
                   Tela("usinas", "Minhas usinas", "Como as minhas usinas estão agora?", "O tempo real e os chamados de garantia",
                        do_tecnico=True),
                   Tela("rondas", "Rondas", "Quais rondas eu fiz e quais faltam?", "O livro de rondas do App", do_tecnico=True),
@@ -39,7 +41,7 @@ TORRE = Torre("tecnico", "Técnico de campo", ordem=90, icone="hard-hat",
               ])
 bp = TORRE.criar_blueprint(__name__)
 
-from . import assistente, caixa, dados  # noqa: E402 — o `dados` importa a torre Campo, que já está carregada aqui
+from . import assistente, caixa, dados, justificar  # noqa: E402 — o `dados` importa a torre Campo, que já está carregada aqui
 
 SITUACOES = tuple(dados.SITUACAO_OS)
 
@@ -64,6 +66,12 @@ def _eu() -> dict:
     return request._vt_eu
 
 
+def _ordens(b, dev) -> dict:
+    """As OS abertas da equipe dele (Levi, 29/12/2026: "deveria ser OSs da minha equipe")."""
+    eq = dados.equipe(b, _eu()["pessoa_id"], _uids())
+    return dados.ordens(b, _eu()["pessoa_id"], eq["usinas"], dev, eq["pessoas"])
+
+
 def _uids() -> set[int]:
     if not hasattr(request, "_vt_uids"):
         request._vt_uids = setor_telas.usinas_do_tecnico()
@@ -75,12 +83,13 @@ def _tem(tela: str) -> bool:
 
 
 def _pagina(tela: str, f: dados.Fontes, **ctx):
-    ctx = {"os_abre": _tem("os"), "eu": _eu(), "faltou": f.faltou, "n_usinas": len(_uids()), "tem": _tem, **ctx}
+    ctx = {"os_abre": _tem("os"), "eu": _eu(), "faltou": f.faltou, "n_usinas": len(_uids()), "tem": _tem, "minhas_us": _uids(),
+           "justificou": session.pop("vt_just", None) if tela in ("os", "programacao") else None, **ctx}
     return render_template(f"tecnico/{tela}.html", torre=TORRE, tela=TORRE.tela(tela), **ctx)
 
 
 def _volta(padrao: str) -> str:
-    v = request.args.get("volta") or ""
+    v = request.values.get("volta") or ""
     return v if v.startswith("/t/tecnico/") and "//" not in v and "\\" not in v else padrao
 
 
@@ -97,13 +106,12 @@ def inicio():
             ctx["hoje"] = sorted((ctx["sem"] or {}).get("hoje") or [], key=lambda g: g["feita"])      # o que falta, antes do que foi feito
         if _tem("os"):
             dev = f.ler("as OS devolvidas", lambda: dados.devolvidas(eu["cod"]), {})
-            o = f.ler("as OS do Fracttal", lambda: dados.ordens(b, eu["pessoa_id"], uids, dev), None)
+            o = f.ler("as OS do Fracttal", lambda: _ordens(b, dev), None)
             if o:
-                minhas = [x for x in o["linhas"] if x["minha"]]
-                ctx["contas"] = {s: sum(1 for x in minhas if x["sit"] == s) for s in SITUACOES}
+                ctx["contas"] = {s: sum(1 for x in o["linhas"] if x["sit"] == s) for s in SITUACOES}
                 # a pausada que já está na lista de hoje não aparece duas vezes
                 de_hoje = {g["os"] for g in ctx["hoje"]}
-                ctx["resolver"] = [x for x in minhas if x["sit"] in ("devolvida", "atrasada")
+                ctx["resolver"] = [x for x in o["linhas"] if x["sit"] in ("devolvida", "atrasada")
                                    or (x["sit"] == "pausada" and x["os"] not in de_hoje)]
         if _tem("seguranca"):
             ctx["seg"] = f.ler("as APR e PT", lambda: dados.seguranca(b, eu["pessoa_id"], eu["cod"], uids)["contagens"], None)
@@ -139,12 +147,12 @@ def ordens():
     eu, f = _eu(), dados.Fontes()
     b = f.ler("o cadastro", visao._Base, None)
     dev = f.ler("as OS devolvidas", lambda: dados.devolvidas(eu["cod"]), {})
-    o = f.ler("as OS do Fracttal", lambda: dados.ordens(b, eu["pessoa_id"], _uids(), dev), None) if b else None
-    todas = request.args.get("de") == "todas"
-    linhas = [x for x in (o or {}).get("linhas", ()) if todas or x["minha"]]
+    o = f.ler("as OS do Fracttal", lambda: _ordens(b, dev), None) if b else None
+    so_eu = request.args.get("de") == "minha"           # abre nas da equipe (Levi, 29/12/2026)
+    linhas = [x for x in (o or {}).get("linhas", ()) if x["minha"] or not so_eu]
     contas = {s: sum(1 for x in linhas if x["sit"] == s) for s in SITUACOES}
     sit = request.args.get("sit") if request.args.get("sit") in SITUACOES else ""
-    return _pagina("os", f, o=o, linhas=[x for x in linhas if not sit or x["sit"] == sit], contas=contas, sit=sit, todas=todas,
+    return _pagina("os", f, o=o, linhas=[x for x in linhas if not sit or x["sit"] == sit], contas=contas, sit=sit, so_eu=so_eu,
                    total=len(linhas), usinas=sorted({x["usina"] for x in linhas}, key=str.lower),
                    tipos=sorted({x["tipo"] for x in linhas if x["tipo"]}))
 
@@ -175,6 +183,35 @@ def os_card(numero):
         return render_template("campo/_os_card.html", c=c, parcial=True, rota_os=rota) if c else ("", 404)
     return render_template("campo/cliente_os.html", torre=TORRE, tela=TORRE.tela("os"), c=c, numero=numero, rota_os=rota,
                            volta=_volta(rota), falhou=falhou), (200 if c else 404)
+
+
+@bp.route("/os/<int:numero>/justificar", methods=["GET", "POST"])
+def os_justificar(numero):
+    """Por que a tarefa não foi feita, como no Nexus Field (`justificar.py`): a janela por cima da tela (?parcial=1) ou a página do
+    link direto. O administrador no Modo técnico só vê: não justifica no lugar da pessoa."""
+    from ...casca import _form_da_casca_ok
+    eu, so_ve, volta = _eu(), setor_telas.em_modo_tecnico(), _volta("/t/tecnico/os")
+    if request.method == "POST":
+        if so_ve:
+            abort(403)
+        if not _form_da_casca_ok():
+            session["vt_just"] = ("erro", "O formulário venceu: abra o Justificar de novo. Nada foi gravado.")
+        else:
+            aviso = justificar.gravar(visao._Base(), eu, _uids(), numero, request.form)
+            if aviso is None:
+                abort(404)
+            session["vt_just"] = aviso
+        return redirect(na_raiz(volta), code=303)
+    j = justificar.abrir(visao._Base(), eu["pessoa_id"], _uids(), numero)
+    if j is None:
+        if request.args.get("parcial") == "1":
+            return render_template("tecnico/_justificar.html", j=None, numero=numero), 404
+        abort(404)
+    so = M.norm(request.args.get("tarefa"))
+    escolhidas = [t["nome"] for t in j["tarefas"] if M.norm(t["nome"]) == so] or [t["nome"] for t in j["tarefas"]]
+    parcial = request.args.get("parcial") == "1"
+    return render_template("tecnico/_justificar.html" if parcial else "tecnico/justificar.html", torre=TORRE, tela=TORRE.tela("os"),
+                           j=j, numero=numero, escolhidas=escolhidas, so_ve=so_ve, volta=volta)
 
 
 @bp.route("/os/<int:numero>/pdf")

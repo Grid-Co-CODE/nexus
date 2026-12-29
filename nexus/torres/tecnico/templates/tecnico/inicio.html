@@ -5,8 +5,8 @@
 {% block cab %}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">{{ saudacao }}, {{ eu.nome.split(' ')[0] }}</h1>
 {% call explica('Entenda esta tela') %}
-<p>Os números são das OS em seu nome: as da programação do PCM e as que estão atribuídas a você no Fracttal.</p>
-<p>A equipe são os técnicos das usinas do seu supervisor, com a usina em que cada um está hoje pela programação do PCM.</p>
+<p>Os números são das OS da sua equipe: as abertas nas usinas de vocês e as que a programação do PCM deu a um de vocês.</p>
+<p>A equipe é a do cadastro, com a usina em que cada um está hoje pela programação do PCM.</p>
 {{ p.t('Atrasada', 'programada há mais de 10 dias e ainda não feita, a régua do PCM') }}
 {{ p.t('Devolvida', 'voltou para correção; o motivo está na linha') }}
 {{ p.t('Usinas abaixo', 'paradas, com inversor parado ou com string abaixo do esperado agora') }}
@@ -19,7 +19,7 @@
 {% if us and us.aviso %}<p class="vt-aviso" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>{{ us.aviso }}</p>{% endif %}
 {% set L = url_for('torre_tecnico.ordens') %}
 {% call faixa('O seu dia', 5) %}
-{{ kpi('Para hoje', hoje|length if sem or not tem('programacao') else (none if 'a programação da semana' in faltou else 0), (hoje|selectattr('feita')|list|length ~ ' feitas') if hoje else '', href=url_for('torre_tecnico.programacao', ver='minha') if tem('programacao') else '') }}
+{{ kpi('Para hoje', hoje|length if sem or not tem('programacao') else (none if 'a programação da semana' in faltou else 0), (hoje|selectattr('feita')|list|length ~ ' feitas') if hoje else '', href=url_for('torre_tecnico.programacao') if tem('programacao') else '') }}
 {{ kpi('Atrasadas', contas.atrasada if contas else none, href=L ~ '?sit=atrasada' if contas else '', tom='critico') }}
 {{ kpi('Devolvidas', contas.devolvida if contas else none, href=L ~ '?sit=devolvida' if contas else '', tom='alerta') }}
 {{ kpi('Pausadas', contas.pausada if contas else none, href=L ~ '?sit=pausada' if contas else '') }}
@@ -27,7 +27,7 @@
 {% endcall %}
 {% if sem %}
 <section class="vt-card" aria-labelledby="vt-eq">
-  <div class="vt-card-cab"><h2 id="vt-eq">Minha equipe{% if sem.responsaveis %} <small>Supervisão de {{ sem.responsaveis }}</small>{% endif %}</h2><a href="{{ url_for('torre_tecnico.programacao') }}">Ver a semana</a></div>
+  <div class="vt-card-cab"><h2 id="vt-eq">Minha equipe{% if sem.equipe %} <small>{{ sem.equipe }}</small>{% endif %}</h2><a href="{{ url_for('torre_tecnico.programacao') }}">Ver a semana</a></div>
   <div class="vt-eq">
     {% for g in sem.pessoas %}{% set nm = (eu.nome if g.eu else g.nome).split(' ') %}
     <{{ 'a' if g.n else 'div' }} class="vt-eq-p{% if g.hoje %} hoje{% endif %}"{% if g.n %} href="{{ url_for('torre_tecnico.programacao', ver='minha' if g.eu else none, tecnico=none if g.eu else g.nome) }}"{% endif %}>
@@ -44,24 +44,26 @@
     {% if resolver %}
     <p class="vt-dia">Resolver primeiro</p>
     {% for x in resolver[:5] %}
-    <{{ 'a' if os_abre else 'div' }} class="vt-l{% if os_abre %} vc-os{% endif %}"{% if os_abre %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
+    {% set abre = os_abre and x.usina_id in minhas_us %}
+    <{{ 'a' if abre else 'div' }} class="vt-l{% if abre %} vc-os{% endif %}"{% if abre %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
       <span class="vt-l-h">{{ x.os }}<small>{{ x.prog_txt }}</small></span>
       <span class="vt-l-c"><span class="vt-l-t">{{ x.titulo }}</span><span class="vt-l-m">{{ x.usina }}{% if x.nota %} · {{ x.nota }}{% endif %}</span></span>
       {{ p.status(x.rotulo, x.cor) }}
-    </{{ 'a' if os_abre else 'div' }}>
+    </{{ 'a' if abre else 'div' }}>
     {% endfor %}
     {% if resolver|length > 5 %}<p class="vt-pe"><a href="{{ L|na_raiz }}">Ver as {{ resolver|length }}</a></p>{% endif %}
     {% endif %}
     {% if tem('programacao') %}
     <p class="vt-dia">Hoje</p>
     {% for x in hoje %}
-    <{{ 'a' if os_abre and x.os else 'div' }} class="vt-l{% if os_abre and x.os %} vc-os{% endif %}"{% if os_abre and x.os %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
+    {% set abre = os_abre and x.os and x.usina_id in minhas_us %}
+    <{{ 'a' if abre else 'div' }} class="vt-l{% if abre %} vc-os{% endif %}"{% if abre %} href="{{ url_for('torre_tecnico.os_card', numero=x.os) }}"{% endif %}>
       <span class="vt-l-h">{{ x.ini or '–' }}<small>{{ x.fim }}</small></span>
-      <span class="vt-l-c"><span class="vt-l-t">{{ x.titulo }}</span><span class="vt-l-m">{{ x.usina }}{% if x.os %} · OS {{ x.os }}{% endif %}</span></span>
+      <span class="vt-l-c"><span class="vt-l-t">{{ x.titulo }}</span><span class="vt-l-m">{{ x.usina }}{% if x.os %} · OS {{ x.os }}{% endif %}{% if x.quem != ["Você"] %} · {{ x.quem|join(" e ") }}{% endif %}</span></span>
       {{ p.status(x.situacao, x.cor) }}
-    </{{ 'a' if os_abre and x.os else 'div' }}>
+    </{{ 'a' if abre else 'div' }}>
     {% else %}{% if 'a programação da semana' not in faltou %}{{ p.vazio('Nada programado para hoje.' if sem else 'A programação desta semana ainda não foi publicada.') }}{% endif %}{% endfor %}
-    {% elif not resolver %}{{ p.vazio('Nenhuma OS pendente em seu nome.') }}{% endif %}
+    {% elif not resolver %}{{ p.vazio('Nenhuma OS pendente da sua equipe.') }}{% endif %}
   </section>
   <div class="vt-col">
     {% if us %}

@@ -1,5 +1,5 @@
-/* static/tecnico.js — as telas do técnico (25/12/2026): o filtro da lista na própria página, a linha que abre a usina, a
-   resposta da demanda e o assistente de Meus pontos. */
+/* static/tecnico.js — as telas do técnico (25/12/2026): o filtro da lista na própria página, a linha que abre a usina, o
+   Justificar, a resposta da demanda e o assistente de Meus pontos. */
 (function () {
   'use strict';
   function sem(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -23,9 +23,11 @@
       d.col.querySelector('[data-vt-dia-vazio]').hidden = d.n > 0;
     });
   }
+  var filtrar = function () {};
   if (form && (tab || quadro)) {
-    var vazio = document.querySelector('[data-vt-vazio]'), itens = tab ? tab.tBodies[0].rows : quadro.querySelectorAll('.q-cartao');
-    var filtrar = function () {
+    var vazio = document.querySelector('[data-vt-vazio]');
+    filtrar = function () {
+      var itens = tab ? tab.tBodies[0].rows : quadro.querySelectorAll('.q-cartao');
       var busca = form.querySelector('input[name="q"]'), q = sem(busca && busca.value).split(/\s+/).filter(Boolean), n = 0;
       var listas = Array.prototype.map.call(form.querySelectorAll('select'), function (s) {
         return [s.name, Array.prototype.filter.call(s.options, function (o) { return o.selected; }).map(function (o) { return o.value; })];
@@ -54,6 +56,65 @@
   document.addEventListener('click', function (ev) {
     var tr = ev.target.closest && ev.target.closest('tr[data-vt-ir]');
     if (tr && !ev.target.closest('a, button') && !String(window.getSelection())) window.location.href = tr.getAttribute('data-vt-ir');
+  });
+
+  // o Justificar abre por cima da tela; o clique fora, o × e o Esc fecham. Salvo, só a lista ou o quadro é trocado: o filtro
+  // e a rolagem ficam. Sem conseguir a janela, vale a página do link
+  var jan = null;
+  function janela(a) {
+    if (!jan) {
+      jan = document.createElement('dialog');
+      jan.className = 'vt-jan';
+      jan.setAttribute('aria-labelledby', 'vt-just-t');
+      document.body.appendChild(jan);
+      jan.addEventListener('click', function (ev) { if (ev.target === jan) jan.close(); });
+      jan.addEventListener('submit', salvar);
+    }
+    fetch(a.href + (a.search ? '&' : '?') + 'parcial=1', { credentials: 'same-origin' }).then(function (r) {
+      if (r.redirected || (!r.ok && r.status !== 404)) throw new Error('sem a janela');
+      return r.text();
+    }).then(function (html) {
+      jan.innerHTML = html;
+      if (!jan.open) jan.showModal();
+    }).catch(function () { window.location.href = a.href; });
+  }
+  function salvar(ev) {
+    var f = ev.target, b = ev.submitter, dados = new FormData(f), marcadas = dados.getAll('tarefa').length;
+    ev.preventDefault();
+    if (f.dataset.enviando) return;
+    var caixa = f.querySelector('input[type="checkbox"]');
+    if (!marcadas && caixa) {
+      caixa.setCustomValidity('Escolha a tarefa.');
+      caixa.reportValidity();
+      f.addEventListener('change', function () { caixa.setCustomValidity(''); }, { once: true });
+      return;
+    }
+    if (b && b.name) dados.append(b.name, b.value);
+    f.dataset.enviando = '1';
+    if (b) b.textContent = 'Salvando…';
+    fetch(f.action, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(dados) }).then(function (r) {
+      if (!r.ok) throw new Error('não gravou');
+      return r.text();
+    }).then(function (html) {
+      var nova = new DOMParser().parseFromString(html, 'text/html'), aviso = nova.querySelector('[data-vt-aviso]');
+      var de = nova.querySelector(quadro ? '.vt-kanban' : '[data-vt-lista] tbody'), para = quadro || (tab && tab.tBodies[0]);
+      if (!aviso || !de || !para) throw new Error('outra página');
+      var rolo = quadro && quadro.querySelector('.q-rolo').scrollLeft;
+      para.innerHTML = de.innerHTML;
+      if (quadro) quadro.querySelector('.q-rolo').scrollLeft = rolo;
+      filtrar(true);
+      jan.close();
+      Array.prototype.forEach.call(document.querySelectorAll('[data-vt-aviso]'), function (x) { x.remove(); });
+      aviso.classList.add('vt-aviso--solto');
+      document.querySelector('.vt').appendChild(aviso);
+      setTimeout(function () { aviso.remove(); }, 6000);
+    }).catch(function () { window.location.reload(); });
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[data-vt-just]');
+    if (!a || !window.HTMLDialogElement || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault();
+    janela(a);
   });
 
   // responder e pedir informação pedem o texto; colocar em análise, não. O 2º clique não envia de novo

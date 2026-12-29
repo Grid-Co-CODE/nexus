@@ -11,7 +11,7 @@
 {% if not pronta %}
 <div class="cn-erro cn-aviso" role="status"><b>A fila de verificação do Fracttal ainda não foi lida neste servidor.</b> O Nexus lê em segundo plano; abra de novo em alguns minutos.{% if fila.erro %} Última tentativa: {{ fila.erro[:120] }}.{% endif %}</div>
 {% else %}
-<p class="cr-jan-nota">Fora da lista: as OS com etiqueta PERFORMANCE, CHAMADOS ou ENGENHARIA ({{ r.fora.etiqueta }}) e as criadas por alguém do COS ({{ r.fora.cos }}).{% if erro_cos %} <span class="cn-t-alerta">Quem é do COS não abriu agora ({{ erro_cos[:90] }}): as criadas pelo COS podem aparecer.</span>{% endif %} Concluir é irreversível: a OS sai da verificação no Fracttal.</p>
+<p class="cr-jan-nota">{% if r.chamados %}Fora da lista: {{ r.chamados }} OS de chamado. {% endif %}Concluir é irreversível: a OS sai da verificação no Fracttal.</p>
 <p class="pv-msg" role="status" hidden></p>
 <div class="cr-rk-j-mat pv-tab-caixa"><table class="pv-tab">
   <thead><tr><th scope="col">OS</th><th scope="col">Criação</th><th scope="col">Título</th><th scope="col">Ativos</th><th scope="col">Técnico</th><th scope="col">Cliente</th><th scope="col">Usina</th><th scope="col">Sem conclusão</th><th scope="col"><span class="pv-oculto">Ações</span></th></tr></thead>

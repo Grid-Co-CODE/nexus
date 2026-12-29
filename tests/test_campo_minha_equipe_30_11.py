@@ -96,8 +96,8 @@ def pagina(app, tela, tmp_path, monkeypatch):
     # a fila da rota do Painel (`responsaveis_verificacao`), que a página pede DEPOIS de abrir
     monkeypatch.setattr(T, "_verificacao_das", lambda nomes: {
         "r": {"lista": [{"os": "777", "id_wo": 9777, "usina": "Altair", "espera_d": 2, "espera": "2 d", "titulo": "T"}]
-              if "Altair" in nomes else [], "fora": {"etiqueta": 0, "cos": 0}},
-        "pronta": True, "lida": "07/10 09:00", "cos": None, "erro_cos": ""})
+              if "Altair" in nomes else [], "chamados": 0},
+        "pronta": True, "lida": "07/10 09:00"})
     return pedidos
 
 

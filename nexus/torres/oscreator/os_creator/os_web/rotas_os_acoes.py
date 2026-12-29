@@ -51,6 +51,15 @@ def _tg_sem_registro(d):
     return regra.tarefas_sem_registro((d or {}).get("tarefas"))
 
 
+@bp.app_template_global("acoes_confere_apr")
+def _tg_confere_apr(d):
+    """O diálogo do Concluir pergunta ao servidor se a OS dispensa o registro (`os_estado.dispensa_registro`, 29/12/2026): só
+    quando tudo o que falta é de tarefa administrativa que nem começou. Nas outras a trava é definitiva, sem pedido a mais."""
+    tipos = {t.get("id"): t.get("tipo") for t in (d or {}).get("tarefas") or [] if isinstance(t, dict)}
+    faltam = regra.tarefas_sem_registro((d or {}).get("tarefas"))
+    return bool(faltam) and all(t["falta"] == "início e fim" and api.tarefa_administrativa(tipos.get(t["id"])) for t in faltam)
+
+
 @bp.app_template_global("acoes_atividade")
 def _tg_atividade(d):
     """A duração da atividade do card (21/12/2026): do primeiro início ao último fim da execução das tarefas."""
@@ -644,9 +653,18 @@ def api_concluir(wid):
     if isinstance(res, dict) and res.get("ok") is False:
         return _erro(res.get("msg") or "Não foi possível concluir.")
     lista_central.mudou(wid)                                         # o status que o Fracttal deu (verificação ou concluída)
-    texto, aviso = regra.mensagem_concluida(folio, (res or {}).get("data_fim") if isinstance(res, dict) else None)
+    texto, aviso = regra.mensagem_concluida(folio, (res or {}).get("data_fim") if isinstance(res, dict) else None,
+                                            sem_apr=bool((res or {}).get("sem_apr")))
     return jsonify({"ok": True, "mensagem": texto, "aviso": aviso,
                     "data_fim": (res or {}).get("data_fim") if isinstance(res, dict) else None})
+
+
+@bp.route("/api/os/<int:wid>/registro-dispensado")
+@exige_sessao
+def api_registro_dispensado(wid):
+    """O diálogo do Concluir pergunta, na administrativa sem registro, se o Fracttal pede a APR (29/12/2026). Só leitura; o
+    Concluir confere de novo."""
+    return jsonify({"ok": True, "dispensa": api.dispensa_registro(api.checar_inicio_e_fim(wid))})
 
 
 @bp.route("/api/os/<int:wid>/tarefa/<int:tid>/checklist")
@@ -656,6 +674,14 @@ def api_checklist(wid, tid):
     campos = api.subtarefas_da_tarefa(tid)
     return jsonify({"id_tarefa": tid, "id_work_order": wid, "campos": campos,
                     "pendentes": len([c for c in campos if not str(c.get("valor") or "").strip()])})
+
+
+def _recado_da_apr(wid, o_que_houve) -> tuple:
+    """(administrativa, texto) quando o Fracttal recusa o registro por falta da APR (29/12/2026): a administrativa conclui sem
+    ele (`os_estado.dispensa_registro`); a de campo precisa da APR."""
+    ts = api.checar_inicio_e_fim(wid).get("tarefas") or []
+    adm = bool(ts) and all(api.tarefa_administrativa(t.get("tipo")) for t in ts)
+    return adm, (regra.APR_ADMINISTRATIVA if adm else regra.APR_DE_CAMPO) % o_que_houve
 
 
 @bp.route("/api/os/<int:wid>/tarefa/<int:tid>/executar", methods=["POST"])
@@ -694,7 +720,16 @@ def api_executar(wid, tid):
     n = 0
     if a_gravar:
         n = (api.salvar_subtarefas(wid, tid, a_gravar) or {}).get("n") or 0
-    res = api.registrar_execucao(tid, ini, fim, note=str(c.get("nota") or "").strip())
+    try:
+        res = api.registrar_execucao(tid, ini, fim, note=str(c.get("nota") or "").strip())
+    except api.FracttalError as e:
+        if not api.recusa_por_apr(e):
+            raise
+        # as subtarefas JÁ foram gravadas (a ordem acima): o recado diz isso, e o que fazer (29/12/2026)
+        adm, texto = _recado_da_apr(wid, regra.subtarefas_salvas(n))
+        if not adm:
+            return _erro(texto)
+        return jsonify({"ok": True, "mensagem": texto, "aviso": True, "n": n, "confirmado": False})
     if (res or {}).get("confirmado"):
         lista_central.mudou(wid)
     else:
@@ -802,6 +837,8 @@ def api_cronometro(wid, tid):
         if isinstance(res, dict) and res.get("ok"):
             res = api.finalizar_execucao(tid)
     if not (isinstance(res, dict) and res.get("ok")):
+        if acao == "iniciar" and api.recusa_por_apr((res or {}).get("erro")):
+            return _erro(_recado_da_apr(wid, "A atividade não começou")[1])
         return _erro((res or {}).get("erro") or "O Fracttal não fez.", 502)
     lista_central.mudou(wid)
     agora = api.execucao_atual(tid) or {}
@@ -1045,7 +1082,12 @@ def api_fazer_os(wid):
             if not (isinstance(res, dict) and res.get("ok")):
                 return _erro((res or {}).get("erro") or "O Fracttal não gravou as datas da execução.", 502)
         else:
-            res = api.registrar_execucao(t, ini, fim, note="")
+            try:
+                res = api.registrar_execucao(t, ini, fim, note="")
+            except api.FracttalError as e:
+                if not api.recusa_por_apr(e):
+                    raise
+                return _erro(_recado_da_apr(wid, "As respostas estão salvas, mas a OS não foi enviada")[1])
             # sem o "confirmado" na resposta, vale o registro lido de volta com estas datas (na OS de teste 19259 o
             # Fracttal gravou a execução certa e a resposta não confirmou)
             if not (res or {}).get("confirmado") and not _execucao_com(t, ini, fim):

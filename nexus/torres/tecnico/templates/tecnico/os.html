@@ -2,20 +2,21 @@
 {% import "tecnico/_pecas.html" as p %}
 {% from "_kpis.html" import faixa, kpi %}
 {% from "_explica.html" import explica %}
-{% macro url(s) %}{{ url_for('torre_tecnico.ordens', de='todas' if todas else none, sit=s or none) }}{% endmacro %}
+{% macro url(s) %}{{ url_for('torre_tecnico.ordens', de='minha' if so_eu else none, sit=s or none) }}{% endmacro %}
 {% block cab %}
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Minhas OS</h1>
 {% call explica('Como se conta') %}
-<p>São as OS abertas no Fracttal. Em seu nome: a que está atribuída a você no Fracttal ou na programação do PCM. Das usinas: todas as abertas nas usinas em que você executa.</p>
+<p>São as OS abertas no Fracttal. Da equipe: todas as das usinas de vocês e as que a programação do PCM deu a um de vocês em outra usina. Em meu nome: a que está atribuída a você no Fracttal ou na programação.</p>
 {{ p.t('Atrasada', 'programada há mais de 10 dias e ainda não feita, a régua do PCM') }}
 {{ p.t('Pausada', 'nenhuma tarefa em execução e ao menos uma pausada') }}
 {{ p.t('Devolvida', 'voltou para correção; o motivo está na coluna Observação') }}
-<p>Nesta tela a OS é só para consulta. A execução é pelo Nexus Field.</p>
+{{ p.t('Justificar', 'diz ao PCM por que a tarefa não foi feita, como no Nexus Field') }}
+<p>A OS que espera a verificação do supervisor não aparece. A execução é pelo Nexus Field.</p>
 {% endcall %}</div>
 {% endblock %}
-{% block cab_lado %}{% if o and o.foto.quando %}<span{% if o.foto.velha %} class="vt-velha"{% endif %}>OS do Fracttal {{ o.foto.quando }}</span>{% endif %}{{ p.troca('Quais OS', [('Em meu nome', url_for('torre_tecnico.ordens', sit=sit or none), not todas), ('Das minhas usinas', url_for('torre_tecnico.ordens', de='todas', sit=sit or none), todas)]) }}{% endblock %}
+{% block cab_lado %}{% if o and o.foto.quando %}<span{% if o.foto.velha %} class="vt-velha"{% endif %}>OS do Fracttal {{ o.foto.quando }}</span>{% endif %}{{ p.troca('Quais OS', [('Da equipe', url_for('torre_tecnico.ordens', sit=sit or none), not so_eu), ('Em meu nome', url_for('torre_tecnico.ordens', de='minha', sit=sit or none), so_eu)]) }}{% endblock %}
 {% block corpo %}
-{{ p.falta(faltou) }}
+{{ p.aviso(justificou) }}{{ p.falta(faltou) }}
 {% if o %}
 {% call faixa('As OS por situação', 5) %}
 {% for s, rot, tom in (('devolvida', 'Devolvidas', 'alerta'), ('atrasada', 'Atrasadas', 'critico'), ('nao_iniciada', 'A fazer', ''), ('pausada', 'Pausadas', ''), ('em_execucao', 'Em execução', '')) %}{{ kpi(rot, contas[s], href=url('' if sit == s else s), ativo=sit == s, tom=tom) }}{% endfor %}
@@ -27,9 +28,9 @@
     <label><span class="gc-rotulo">Tipo</span><select class="gc-campo" name="tipo" multiple data-todos="Todos">{% for t in tipos %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select></label>
   </form>
   <table class="vt-tab" data-paginas data-vt-lista>
-    <thead><tr><th>OS</th><th>Tarefa</th><th>Usina</th><th>Tipo</th><th>Programada</th>{% if todas %}<th>Técnico</th>{% endif %}<th>Situação</th><th>Observação</th></tr></thead>
+    <thead><tr><th>OS</th><th>Tarefa</th><th>Usina</th><th>Tipo</th><th>Programada</th>{% if not so_eu %}<th>Técnico</th>{% endif %}<th>Situação</th><th>Observação</th>{% if os_abre %}<th aria-label="Justificar"></th>{% endif %}</tr></thead>
     <tbody>{% for x in linhas %}
-    <tr data-usina="{{ x.usina }}" data-tipo="{{ x.tipo }}" data-busca="{{ x.os }} {{ x.titulo }} {{ x.usina }} {{ x.tecnico }}"><td>{{ p.os(x.os, os_abre) }}</td><td data-rot="Tarefa">{{ x.titulo }}</td><td data-rot="Usina">{{ x.usina }}</td><td data-rot="Tipo">{{ x.tipo or '–' }}</td><td data-rot="Programada">{{ x.prog_txt or '–' }}</td>{% if todas %}<td data-rot="Técnico">{{ x.tecnico or '–' }}</td>{% endif %}<td data-rot="Situação">{{ p.status(x.rotulo, x.cor) }}</td><td data-rot="Observação">{{ x.nota or '–' }}</td></tr>
+    <tr data-usina="{{ x.usina }}" data-tipo="{{ x.tipo }}" data-busca="{{ x.os }} {{ x.titulo }} {{ x.usina }} {{ x.tecnico }}"><td>{{ p.os(x.os, os_abre and x.usina_id in minhas_us) }}</td><td data-rot="Tarefa">{{ x.titulo }}</td><td data-rot="Usina">{{ x.usina }}</td><td data-rot="Tipo">{{ x.tipo or '–' }}</td><td data-rot="Programada">{{ x.prog_txt or '–' }}</td>{% if not so_eu %}<td data-rot="Técnico">{{ 'Você' if x.minha else (x.tecnico or '–') }}</td>{% endif %}<td data-rot="Situação">{{ p.status(x.rotulo, x.cor) }}</td><td data-rot="Observação">{{ x.nota or '–' }}</td>{% if os_abre %}<td>{{ p.just(x.os, tem=x.motivo) }}</td>{% endif %}</tr>
     {% endfor %}</tbody>
   </table>
   <p class="vt-vazio" data-vt-vazio{% if linhas %} hidden{% endif %}>{% if linhas %}Nenhuma OS com estes filtros.{% elif sit %}Nenhuma OS nesta situação.{% else %}Nenhuma OS aberta.{% endif %}</p>

@@ -16,10 +16,12 @@ aparece o card da os do os creator."
 - **A usina** é a do cadastro pelo nome do Fracttal (Classificação 1, `groups_1_description`), a MESMA ligação da
   Aprovação (`visao.usinas_do_fracttal`, de-para "Fracttal · Classificação 1"): o número do responsável bate com o da
   Aprovação dele, menos as que ficam de fora.
-- **Ficam de fora** a OS com a etiqueta PERFORMANCE, CHAMADOS ou ENGENHARIA (o `labels` da linha; os nomes conferidos na
-  fila de 29/10: 934 tarefas com ENGENHARIA, 592 com PERFORMANCE, 12 com CHAMADOS) e a criada por alguém do setor COS
-  (Base > Acessos > Pessoas e setores, livro `nexus_setores`), pelo código da pessoa no Fracttal (`code_create_by`) ou
-  pelo nome (`created_by`): o código casa 8 das 9 pessoas do COS, o nome 7.
+- **Fica de fora só a OS de chamado**, pela etiqueta CHAMADOS (o `labels` da linha). Levi, 29/12/2026: "tem que mostrar
+  todas as OSs em aberto exceto chamados!". A regra de cima, de 29/10, também tirava PERFORMANCE, ENGENHARIA e as criadas
+  pelo COS: nesse dia eram 436 das 939 da fila, e um responsável não achava as OS mais antigas das usinas dele.
+- **Quem é do COS** (Base > Acessos > Pessoas e setores, livro `nexus_setores`) segue aqui para o pré-filtro e para o
+  "Criado por (setor)" da Aprovação de OS: pelo código da pessoa no Fracttal (`code_create_by`) ou pelo nome
+  (`created_by`); o código casa 8 das 9 pessoas do COS, o nome 7.
 """
 import time
 import unicodedata
@@ -29,7 +31,7 @@ from . import regras_app
 from ..cadastro import setor_ids as SID
 
 _BRT = timezone(timedelta(hours=-3))
-ETIQUETAS_FORA = ("PERFORMANCE", "CHAMADOS", "CHAMADO", "ENGENHARIA")
+ETIQUETAS_DE_CHAMADO = ("CHAMADOS", "CHAMADO")
 SETOR_COS = SID.COS                  # o setor_id (pelo ID desde 04/11/2026)
 TTL_COS_S = 600              # quem é do COS muda pouco: 10 min de cópia (o pessoal do Fracttal já fica 1 h)
 _COS: dict = {"t": 0.0, "v": None}
@@ -41,13 +43,10 @@ def _norm(s) -> str:
     return " ".join(t.split())
 
 
-def etiqueta_fora(linha: dict) -> str:
-    """A etiqueta que tira a OS da lista (PERFORMANCE, CHAMADOS, ENGENHARIA) ou ""."""
-    for x in linha.get("labels") or ():
-        d = _norm(x.get("description") if isinstance(x, dict) else x)
-        if d in ETIQUETAS_FORA:
-            return d
-    return ""
+def de_chamado(linha: dict) -> bool:
+    """A OS tem a etiqueta CHAMADOS?"""
+    return any(_norm(x.get("description") if isinstance(x, dict) else x) in ETIQUETAS_DE_CHAMADO
+               for x in linha.get("labels") or ())
 
 
 def criada_pelo_cos(linha: dict, cos: dict | None) -> bool:
@@ -76,8 +75,8 @@ def espera_txt(horas: float) -> str:
     return f"{max(m, 0)} min"
 
 
-def oss(linhas: list[dict], usinas: dict, cos: dict | None, agora: datetime) -> dict:
-    """{"lista": as OS (a que espera há mais tempo primeiro), "fora": quantas OS das usinas ficaram de fora e por quê}.
+def oss(linhas: list[dict], usinas: dict, agora: datetime) -> dict:
+    """{"lista": as OS (a que espera há mais tempo primeiro), "chamados": quantas OS das usinas são de chamado e ficam fora}.
     `linhas` = a fila guardada (as tarefas em revisão); `usinas` = {nome do Fracttal normalizado (`regras_app._norm`): a
     usina do cadastro ({"usina", "cliente", ...})}, só as do responsável (e do cliente e da busca da tela)."""
     por: dict = {}
@@ -92,20 +91,15 @@ def oss(linhas: list[dict], usinas: dict, cos: dict | None, agora: datetime) -> 
                            "titulo": " ".join(str(w.get("description") or "").split()),
                            "tecnico": " ".join(str(w.get("personnel_description") or "").split()),
                            "usina": u.get("usina") or "", "cliente": u.get("cliente") or "", "_itens": set(),
-                           "_fim": None, "etiqueta": "", "cos": False}
+                           "_fim": None, "_chamado": False}
         o["_itens"].add(w.get("id_item") or w.get("code") or w.get("id_work_orders_tasks"))
         fim = _quando(w.get("final_date"))
         if fim and (o["_fim"] is None or fim < o["_fim"]):
             o["_fim"] = fim
-        o["etiqueta"] = o["etiqueta"] or etiqueta_fora(w)
-        o["cos"] = o["cos"] or criada_pelo_cos(w, cos)
-    lista, fora = [], {"etiqueta": 0, "cos": 0}
+        o["_chamado"] = o["_chamado"] or de_chamado(w)
+    lista = []
     for o in por.values():
-        if o["etiqueta"]:
-            fora["etiqueta"] += 1
-            continue
-        if o["cos"]:
-            fora["cos"] += 1
+        if o["_chamado"]:
             continue
         fim = o.pop("_fim")
         horas = (agora - fim).total_seconds() / 3600 if fim else None
@@ -114,7 +108,7 @@ def oss(linhas: list[dict], usinas: dict, cos: dict | None, agora: datetime) -> 
                       "espera_h": horas, "espera": espera_txt(horas) if horas is not None else "—",
                       "espera_d": int(horas // 24) if horas is not None else None})
     lista.sort(key=lambda x: (-(x["espera_h"] if x["espera_h"] is not None else -1), x["os"]))
-    return {"lista": lista, "fora": fora}
+    return {"lista": lista, "chamados": len(por) - len(lista)}
 
 
 def criadores_cos(base: str, sessao, ler_pessoal) -> dict:
@@ -166,7 +160,7 @@ def setor_do_criador(linha: dict, cos: dict | None) -> str:
 
 
 def cos_guardado() -> dict | None:
-    """Quem é do COS pela última conta (a da leitura de fundo do pré-filtro ou a do Painel), sem ler nada: a Aprovação de
+    """Quem é do COS pela última conta (a da leitura de fundo do pré-filtro), sem ler nada: a Aprovação de
     OS não espera o banco nem o Fracttal na visita (05/11/2026). None antes da 1ª conta: até lá nada sai por COS."""
     return _COS["v"]
 
