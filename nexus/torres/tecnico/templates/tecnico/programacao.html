@@ -2,6 +2,7 @@
 {% import "tecnico/_pecas.html" as p %}
 {% from "_explica.html" import explica %}
 {% macro url(semana, so_eu) %}{{ url_for('torre_tecnico.programacao', semana='proxima' if semana else none, ver='minha' if so_eu else none) }}{% endmacro %}
+{% macro just(k) %}{{ p.just(k.os, k.t, k.mp) }}{% endmacro %}
 {% macro os_url(n) %}{{ url_for('torre_tecnico.os_card', numero=n, volta='/t/tecnico/programacao') }}{% endmacro %}
 {# o kanban é o do Quadro do PCM (pcm/_quadro_kanban.html e o pcm.css), só leitura; o tecnico.css vem depois, com o que é daqui #}
 {% block cabeca %}<link rel="stylesheet" href="{{ url_for('static', filename='pcm.css') }}">{{ super() }}{% endblock %}
@@ -9,19 +10,19 @@
 <div class="gc-titulo-explica"><h1 class="titulo-pagina">Programação</h1>
 {% call explica('De onde vem') %}
 <p>É a programação semanal que o PCM publica, com a situação de cada tarefa no Fracttal. Um cartão por tarefa, como no quadro do PCM.</p>
-<p>A equipe são as usinas do seu supervisor e quem trabalha nelas. A OS das suas usinas abre no clique, só para consulta.</p>
+<p>São as tarefas nas usinas da sua equipe e as de cada um de vocês em outras usinas. A OS das suas usinas abre no clique, só para consulta.</p>
+{{ p.t('Justificar', 'diz ao PCM por que a tarefa não foi feita, como no Nexus Field') }}
 {{ p.t('1ª sem, 2ª sem', 'em quantas semanas a tarefa já foi programada') }}
 {% endcall %}</div>
-{% if sem %}<p class="vt-sub">Semana {{ sem.num }}, {{ sem.de }} a {{ sem.ate }}{% if sem.responsaveis %} · Equipe de {{ sem.responsaveis }}{% endif %} · {% if sem.n %}{% if qual %}{{ sem.n }} OS suas{% else %}{{ sem.feitas }} de {{ sem.n }} OS suas feitas{% endif %}{% else %}nenhuma OS sua{% endif %}</p>{% endif %}
+{% if sem %}<p class="vt-sub">Semana {{ sem.num }}, {{ sem.de }} a {{ sem.ate }}{% if sem.equipe %} · Equipe {{ sem.equipe }}{% endif %}{% set n, feitas, de = (sem.meu_n, sem.minhas_feitas, 'suas') if so_eu else (sem.n, sem.feitas, 'da equipe') %} · {% if n %}{% if qual %}{{ n }} OS {{ de }}{% else %}{{ feitas }} de {{ n }} OS {{ de }} feitas{% endif %}{% else %}nenhuma OS {{ 'sua' if so_eu else de }}{% endif %}</p>{% endif %}
 {% endblock %}
 {% block cab_lado %}
 {{ p.troca('Semana', [('Esta semana', url(0, so_eu), not qual), ('Próxima', url(1, so_eu), qual)]) }}
 {{ p.troca('De quem', [('Da equipe', url(qual, false), not so_eu), ('Minha', url(qual, true), so_eu)]) }}
 {% endblock %}
 {% block corpo %}
-{{ p.falta(faltou) }}
+{{ p.aviso(justificou) }}{{ p.falta(faltou) }}
 {% if sem %}
-{% if sem.fora %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>{{ sem.fora }} OS sua{{ 's' if sem.fora != 1 }} nesta semana {{ 'são' if sem.fora != 1 else 'é' }} de usina que ainda não está ligada a você. Fale com o seu supervisor.</p>{% endif %}
 {% if not so_eu and q.usinas %}
 <form class="vt-filtros vt-filtros--solto" data-fo="local" data-vt-quadro onsubmit="return false">
   <input type="search" class="gc-campo" name="q" placeholder="OS, tarefa ou usina" aria-label="Buscar OS, tarefa ou usina" autocomplete="off">

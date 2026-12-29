@@ -17,7 +17,7 @@ JANELA_DIAS = 90            # a janela dos livros do App (rondas, PT e APR)
 DIAS_PT = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
 SITUACAO_OS = {"devolvida": ("Devolvida", "alerta"), "atrasada": ("Atrasada", "critico"),
                "nao_iniciada": ("A fazer", "neutro"), "pausada": ("Pausada", "alerta"),
-               "em_execucao": ("Em execução", "ok"), "em_verificacao": ("Em verificação", "info")}
+               "em_execucao": ("Em execução", "ok")}       # a em verificação já foi feita: fica fora (Levi, 29/12/2026)
 ORDEM_OS = {k: i for i, k in enumerate(SITUACAO_OS)}
 TIPOS_OS = {"corretiva": "Corretiva", "preventiva": "Preventiva", "preditiva": "Preditiva", "inspecao": "Inspeção",
             "ronda": "Ronda", "melhoria": "Melhoria", "religamento": "Religamento", "handover": "Handover"}
@@ -41,6 +41,11 @@ class Fontes:
             return vazio
 
 
+def usina_curta(nome) -> str:
+    from ...pcm import quadro
+    return quadro.usina_curta(nome)
+
+
 def _dados(leitura) -> dict:
     """O conteúdo de uma conta do Campo; a leitura que falhou e não tem cópia vira erro (a tela diz que não carregou)."""
     if leitura.erro and not leitura.dados:
@@ -54,21 +59,21 @@ def _pessoas(b) -> dict:
 
 
 # ── a semana do PCM ──────────────────────────────────────────────────────────────────────────────────────────────────
-def equipe(b, uids: set[int]) -> dict:
-    """A equipe do técnico: as usinas dos mesmos Responsáveis UFV das usinas dele e quem executa nelas (Levi, 25/12/2026: "já
-    mostra a equipe dele inteira"). A `equipe_id` da ficha não serve: medida nesse dia, 54 dos 77 técnicos estavam sozinhos
-    nela. {"usinas": {usina_id}, "pessoas": {pessoa_id: nome}, "responsaveis": "Fulano e Sicrano"}."""
-    resp = {visao.D._id((b.por_id.get(u) or {}).get("responsavel_om_id")) for u in uids} - {None}
-    us = set(uids) | {u for u, x in b.por_id.items() if visao.D._id(x.get("responsavel_om_id")) in resp}
-    nomes = sorted((visao.nome_curto(b.nome_da_pessoa(r, "Responsável")) for r in resp), key=str.lower)
-    return {"usinas": us, "pessoas": tecnicos.das_usinas(current_app, us), "responsaveis": " e ".join(nomes)}
+def equipe(b, pid: int, uids: set[int]) -> dict:
+    """A equipe do técnico é a da ficha (`tecnicos.da_equipe`): {"usinas": {usina_id}, "pessoas": {pessoa_id: nome}, "nome"}. Até
+    29/12/2026 eram as usinas do mesmo Responsável UFV, e a "equipe" de um técnico chegava a dezenas de pessoas.
+    Sem usina nenhuma (as dele não foram lidas) não há equipe: fecha, nunca abre pela dos colegas."""
+    if not uids:
+        return {"usinas": set(), "pessoas": {}, "nome": ""}
+    e = tecnicos.da_equipe(current_app, pid)
+    return {"usinas": set(uids) | e["usinas"], "pessoas": e["pessoas"], "nome": b.nome_equipe.get(e["equipe_id"]) or ""}
 
 
 def semana(b, pid: int, uids: set[int], qual: int = 0) -> dict | None:
-    """A semana corrente (0) ou a próxima (1) da programação do PCM nas usinas da equipe: {"week", "num", "de", "ate", "dias":
-    [{"id", "data", "hoje"}], "rows": as linhas do arquivo, com `_uid`, `_tid` e `_quem`, "pessoas": uma por pessoa, "hoje": as
-    OS dele hoje, "n", "feitas", "fora"}. `fora` = as OS dele em usina que não é da equipe: a tela só diz quantas são. None = a
-    semana ainda não foi publicada."""
+    """A semana corrente (0) ou a próxima (1) da programação do PCM para a equipe: {"week", "num", "de", "ate", "dias": [{"id",
+    "data", "hoje"}], "rows": as linhas do arquivo, com `_uid`, `_tid` e `_quem`, "pessoas": uma por pessoa, "hoje": as OS da
+    equipe hoje, "n" e "feitas" da equipe, "meu_n" e "minhas_feitas" dele}. Entra a tarefa nas usinas da equipe e a de alguém dela
+    em qualquer usina: com a equipe do tamanho certo, o apoio na usina de outra é comum. None = a semana ainda não foi publicada."""
     from ...dados.programacao import _pessoa
     from ...pcm import fonte, historico_banco, quadro
     from ...pcm import semana as S
@@ -81,28 +86,28 @@ def semana(b, pid: int, uids: set[int], qual: int = 0) -> dict | None:
     sem = S.achar(lei.dados, week)
     if not sem:
         return None
-    ids, eq = _pessoas(b), equipe(b, uids)
+    ids, eq = _pessoas(b), equipe(b, pid, uids)
     seg = historico_banco.segunda(week)
     dia_da = {d: seg + timedelta(days=i) for i, d in enumerate(quadro.DIAS)}
-    rows, fora = [], set()
+    rows = []
     for r in sem.get("rows") or ():
         d, quem = quadro.dia_de(r.get("dia")), str(r.get("resp_os") or "").strip()
         tid = _pessoa(ids, quem)
         uid = b.lig.usina(r.get("usina") or "", r.get("codigo") or "")[0] if d else None
-        if uid in eq["usinas"]:
+        if d and (uid in eq["usinas"] or tid in eq["pessoas"]):
             rows.append({**r, "_uid": uid, "_tid": tid, "_dia": d,
                          "_quem": "Você" if tid == pid else eq["pessoas"].get(tid) or visao.nome_curto(quem) or "Sem técnico"})
-        elif tid == pid and d:
-            fora.add(str(r.get("os_id") or ""))
-    minhas = _por_os([r for r in rows if r["_tid"] == pid], b, dia_da, dia_hoje)
+    da_equipe = _por_os([r for r in rows if r["_tid"] in eq["pessoas"]], b, dia_da, dia_hoje)
+    minhas = [g for g in da_equipe if "Você" in g["quem"]]
     # o sábado e o domingo só quando há tarefa neles: a semana de cinco dias não ganha duas colunas vazias
     com = {r["_dia"] for r in rows}
     dias = [d for i, d in enumerate(quadro.DIAS) if i < 5 or d in com]
     return {"week": week, "num": num, "de": f"{seg:%d/%m}", "ate": f"{dia_da[dias[-1]]:%d/%m}",
             "dias": [{"id": d, "data": f"{dia_da[d]:%d/%m}", "hoje": dia_da[d] == dia_hoje} for d in dias],
             "rows": rows, "pessoas": _resumo_da_equipe(rows, eq["pessoas"], pid, b, dia_da, dia_hoje),
-            "responsaveis": eq["responsaveis"], "hoje": [g for g in minhas if g["hoje"]],
-            "n": len(minhas), "feitas": sum(1 for g in minhas if g["feita"]), "fora": len(fora)}
+            "equipe": eq["nome"], "hoje": [g for g in da_equipe if g["hoje"]],
+            "n": len(da_equipe), "feitas": sum(1 for g in da_equipe if g["feita"]),
+            "meu_n": len(minhas), "minhas_feitas": sum(1 for g in minhas if g["feita"])}
 
 
 def _por_os(rows: list[dict], b, dia_da: dict, dia_hoje: date) -> list[dict]:
@@ -112,10 +117,13 @@ def _por_os(rows: list[dict], b, dia_da: dict, dia_hoje: date) -> list[dict]:
     for r in rows:
         os_ = visao.D._id(r.get("os_id"))
         g = grupos.setdefault((r["_dia"], os_), {"os": os_, "dia": r["_dia"], "tarefas": [], "estados": [], "ini": "", "fim": "",
+                                                 "quem": [], "usina_id": r["_uid"],
                                                  "usina": (b.por_id.get(r["_uid"]) or {}).get("nome") or quadro.usina_curta(r.get("usina"))})
         t = quadro.nome_da_tarefa(r.get("tarefa")) or str(r.get("tarefa") or "")
         if t and t not in g["tarefas"]:
             g["tarefas"].append(t)
+        if r["_quem"] not in g["quem"]:
+            g["quem"].append(r["_quem"])
         g["estados"].append(quadro.estado(r))
         ini, fim = str(r.get("h_ini") or "")[:5], str(r.get("h_fim") or "")[:5]
         g["ini"] = min(x for x in (g["ini"], ini) if x) if g["ini"] or ini else ""
@@ -129,13 +137,13 @@ def _por_os(rows: list[dict], b, dia_da: dict, dia_hoje: date) -> list[dict]:
 
 
 def _resumo_da_equipe(rows: list[dict], pessoas: dict[int, str], pid: int, b, dia_da: dict, dia_hoje: date) -> list[dict]:
-    """[{"nome", "eu", "hoje": as usinas de hoje, "n": as OS da semana}]: ele primeiro, depois quem tem OS hoje. Quem está na
-    programação sem ser técnico no Nexus também entra, pelo nome do arquivo. Nada que compare um com o outro: nem nota, nem
-    ponto, nem quantas cada um fez."""
+    """[{"nome", "eu", "hoje": as usinas de hoje, "n": as OS da semana}]: ele primeiro, depois quem tem OS hoje. Só a equipe: quem
+    veio de fora ajudar numa usina dela aparece no cartão da tarefa. Nada que compare um com o outro: nem nota, nem ponto, nem
+    quantas cada um fez."""
     de: dict[str, list] = {"Você": [], **{n: [] for p, n in pessoas.items() if p != pid}}
     for r in rows:
-        if r["_quem"] != "Sem técnico":
-            de.setdefault(r["_quem"], []).append(r)
+        if r["_tid"] in pessoas:
+            de[r["_quem"]].append(r)
     out = []
     for nome, rs in de.items():
         oss = _por_os(rs, b, dia_da, dia_hoje)
@@ -146,16 +154,19 @@ def _resumo_da_equipe(rows: list[dict], pessoas: dict[int, str], pid: int, b, di
 
 def kanban(sem: dict, uids: set[int], so_minhas: bool, os_abre: bool) -> dict:
     """O quadro da semana, pelo motor do Quadro do PCM (`pcm.quadro.montar`), para o mesmo `pcm/_quadro_kanban.html`, só
-    leitura. A OS abre (`abre`) só na usina que é dele; a dos colegas em outra usina da equipe fica no cartão."""
+    leitura. A OS abre (`abre`) só na usina que é dele; a tarefa que não foi feita se justifica (`just`), a da equipe inteira."""
     from ...pcm import quadro
+    from ...pcm import telas as PT
     rows = [r for r in sem["rows"] if not so_minhas or r["_quem"] == "Você"]
     q = quadro.montar({"week": sem["week"], "rows": rows, "pendentes": []}, [], {}, todos=True)
+    PT._motivos_no_quadro(current_app.config, q)            # o motivo de cada tarefa, como no Quadro do PCM
     por = {c["id"]: c for c in q["colunas"]}
     q["colunas"] = []
     for d in sem["dias"]:
         c = por.get(d["id"]) or {"id": d["id"], "nome": quadro.NOMES_DIA[d["id"]], "n": 0, "horas": "0 h", "carga": 0, "cartoes": []}
         for k in c["cartoes"]:
-            k.update(abre=os_abre and k["os"].isdigit() and k["uid"] in uids, eq="", tec=k["_r"]["_quem"], frep=False)
+            k.update(abre=os_abre and k["os"].isdigit() and k["uid"] in uids, eq="", tec=k["_r"]["_quem"], frep=False,
+                     just=os_abre and k["os"].isdigit() and k["st"] != "Finalizada")
         c.update(data=d["data"], hoje=d["hoje"], novas=None)            # "criada após o plano" é assunto do PCM
         q["colunas"].append(c)
     q["tecnicos"] = sorted({r["_quem"] for r in rows}, key=lambda n: (n != "Você", n.lower()))
@@ -188,35 +199,42 @@ def _manutencao() -> dict:
     return _dados(visao._ler(("tecnico_manutencao",), calcular))
 
 
-def ordens(b, pid: int, uids: set[int], devolvidas: dict[str, str] | None = None) -> dict:
-    """{"linhas", "foto"}: as OS abertas das usinas dele, uma por linha, com a situação, o técnico e `minha`. Quem é o
-    técnico: o atribuído no Fracttal (a lista central do servidor) e, sem ela, o da programação do PCM. A devolvida é a que o
-    App diz (o extrato dos pontos); a atrasada, a régua do PCM (programada há mais de 10 dias)."""
+def ordens(b, pid: int, uids: set[int], devolvidas: dict[str, str] | None = None, pessoas=()) -> dict:
+    """{"linhas", "foto"}: as OS abertas das usinas `uids`, uma por linha, com a situação, o técnico e `minha`; com `pessoas` (a
+    equipe), também as que a programação deu a alguém dela noutra usina: o que a Programação mostra aberto está aqui (29/12/2026,
+    Levi: "só aparece duas mas quando vou na programação tem várias"). Quem é o técnico: o atribuído no Fracttal (a lista central
+    do servidor) e, sem ela, o da programação do PCM. A devolvida é a que o App diz (o extrato dos pontos); a atrasada, a régua do
+    PCM (programada há mais de 10 dias). A em verificação já foi feita e espera o supervisor: não aparece (Levi, 29/12/2026)."""
     from ...campo import responsaveis as R
     from ...dados.programacao import _pessoa
     from ..comando.prontuario_dados import da_lista_central
     m = _manutencao()
     devolvidas = devolvidas or {}
-    da_prog = _tecnico_da_programacao(b)
+    da_prog, motivo = _tecnico_da_programacao(b), motivos_das_os()
     linhas = []
-    for uid in uids:
-        r = m["por"].get(uid) or {}
+    for uid, r in m["por"].items():
+        if uid not in uids and not pessoas:
+            continue
         atr = {x["os"]: x["dias"] for x in r.get("todas_atrasadas") or ()}
-        for chave, sit in (("os_nao_iniciadas", "nao_iniciada"), ("os_pausadas", "pausada"),
-                           ("os_em_execucao", "em_execucao"), ("os_verificacao", "em_verificacao")):
+        for chave, sit in (("os_nao_iniciadas", "nao_iniciada"), ("os_pausadas", "pausada"), ("os_em_execucao", "em_execucao")):
             for x in r.get(chave) or ():
                 n, s = x["os"], sit
-                if str(n) in devolvidas and sit != "em_verificacao":
+                if uid not in uids and da_prog.get(n, ("", None, ""))[1] not in pessoas:
+                    continue
+                if str(n) in devolvidas:
                     s = "devolvida"
                 elif sit == "nao_iniciada" and n in atr:
                     s = "atrasada"
                 prog = x.get("programada")
+                mot = motivo.get(n) or ""           # o do livro do PCM, lido agora: o do retrato do Fracttal chega depois
                 nota = (devolvidas[str(n)] if s == "devolvida" else f"há {atr[n]} dias" if s == "atrasada"
-                        else str(x.get("motivo") or "Sem motivo registrado") if s == "pausada" else "")
+                        else mot or str(x.get("motivo") or "Sem motivo registrado") if s == "pausada" else mot)
+                if mot and mot != nota:
+                    nota = f"{nota} · {mot}"
                 linhas.append({"os": n, "usina_id": uid, "usina": (b.por_id.get(uid) or {}).get("nome") or f"Usina {uid}",
                                "tipo": ", ".join(TIPOS_OS.get(t, t.replace("_", " ").capitalize()) for t in x.get("tipos") or ()),
                                "programada": prog, "prog_txt": f"{prog:%d/%m}" if prog else "", "sit": s,
-                               "rotulo": SITUACAO_OS[s][0], "cor": SITUACAO_OS[s][1], "nota": nota})
+                               "rotulo": SITUACAO_OS[s][0], "cor": SITUACAO_OS[s][1], "nota": nota, "motivo": mot})
     central = da_lista_central([x["os"] for x in linhas])
     pessoas = _pessoas(b)
     for x in linhas:
@@ -228,6 +246,17 @@ def ordens(b, pid: int, uids: set[int], devolvidas: dict[str, str] | None = None
         x["minha"] = pid in (tid, tid_prog)
     linhas.sort(key=lambda x: (ORDEM_OS[x["sit"]], x["programada"] or date.max, x["os"]))
     return {"linhas": linhas, "foto": R.foto_das_os(m["gerado_em"], visao._agora())}
+
+
+def motivos_das_os() -> dict[int, str]:
+    """{nº da OS: o motivo de não ter sido feita}, do livro do PCM. Sem o livro, vazio: a lista sai sem o motivo."""
+    from ...pcm import motivos as M
+    try:
+        vig = M.vigentes(current_app.config, M.ler(current_app.config))
+    except Exception as e:      # noqa: BLE001 — o motivo é um a mais: sem ele, a OS aparece do mesmo jeito
+        _log.warning("visão do técnico: os motivos não carregaram (%s)", type(e).__name__)
+        return {}
+    return {int(m["os"]): m["motivo"] for k, m in vig.items() if not k.startswith("_") and str(m["os"]).isdigit()}
 
 
 def _tecnico_da_programacao(b) -> dict[int, tuple[str, int | None, str]]:

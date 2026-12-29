@@ -51,7 +51,7 @@ def _prog(os_, usina, codigo, quem, dia=None, status="Não Iniciada", **kw):
 @pytest.fixture
 def campo(app, banco, tmp_path, monkeypatch):          # noqa: F811
     """O técnico 1 na Altair; o colega da mesma equipe na Altair e na Brodowski 1; o técnico de outra equipe na Coração 1. A
-    equipe é a do Responsável UFV: a Altair e a Brodowski 1 são do 90; a Coração 1, do 91."""
+    equipe é a da ficha (`equipe_id`): o 1 e o 2 são da 10; o 4, da 20."""
     _aba(banco, "cadastro_nexus", "usinas", [dict(u, responsavel_om_id={1: 90, 2: 90, 3: 91}.get(u["usina_id"])) for u in USINAS])
     cofre = Cofre(CHAVE_CADASTRO)
     email = {1: EU, 2: COLEGA, 4: OUTRO}
@@ -273,16 +273,16 @@ def test_as_telas_mostram_o_dele_e_nada_de_outro(eu):
 
 def test_a_semana_abre_na_equipe_inteira_no_kanban_do_pcm(eu):
     """Levi, 25/12/2026: "o cara entra pelo e-mail dele e já mostra a equipe dele inteira" e "a programação eu quero no mesmo
-    estilo que a gente tem na programação semanal". A equipe = as usinas do mesmo Responsável UFV."""
+    estilo que a gente tem na programação semanal". A equipe é a da ficha (29/12/2026)."""
     html = _html(eu, "/t/tecnico/programacao")
     texto = _txt(eu, "/t/tecnico/programacao")
     cartoes = re.findall(r'<(a|div) class="q-cartao([^"]*)"(.*?)</\1>\s*(?=<|$)', html, re.S)
     assert html.count('class="q-cartao ') == 5                                # um por tarefa, como no Quadro do PCM: 901 (2), 911, 912, 913
     assert "Tarefa do colega noutra usina" in texto and "Minha em usina que não é minha" in texto
-    assert "OS 903" not in texto and "Tarefa de outra equipe" not in texto     # o Responsável UFV é outro
+    assert "OS 903" not in texto and "Tarefa de outra equipe" not in texto     # a equipe é outra
     assert cartoes and "draggable" not in html and "data-cartao" not in html   # só leitura: sem arrastar nem reprogramar
-    assert "/t/tecnico/os/911" in html                                         # a OS da usina dele abre
-    assert "/t/tecnico/os/912" not in html and "/t/tecnico/os/913" not in html  # a de usina que não é dele, não
+    assert "/t/tecnico/os/911?" in html                                        # a OS da usina dele abre
+    assert "/t/tecnico/os/912?" not in html and "/t/tecnico/os/913?" not in html  # a de usina que não é dele, não
     for dia in ("Segunda", "Terça", "Quarta", "Quinta", "Sexta"):
         assert f"{dia} " in texto                                              # os cinco dias, com ou sem tarefa
     assert html.count("q-col--hoje") == 1
@@ -294,14 +294,6 @@ def test_a_semana_so_a_minha(eu):
     assert "ainda não foi publicada" in _txt(eu, "/t/tecnico/programacao?semana=proxima")
 
 
-def test_a_minha_os_fora_das_usinas_da_equipe_so_e_contada(eu, banco):          # noqa: F811
-    _aba(banco, "cadastro_nexus", "usinas", [dict(u, responsavel_om_id={1: 90, 2: 91, 3: 91}.get(u["usina_id"])) for u in USINAS])
-    visao.limpar()
-    texto = _txt(eu, "/t/tecnico/programacao")
-    assert "1 OS sua nesta semana é de usina que ainda não está ligada a você" in texto
-    assert "OS 913" not in texto and "OS 912" not in texto
-
-
 def test_o_inicio_ja_mostra_a_equipe(eu):
     html = _html(eu, "/t/tecnico/inicio")
     bloco = html[html.index('id="vt-eq"'):]
@@ -311,7 +303,7 @@ def test_o_inicio_ja_mostra_a_equipe(eu):
     assert not re.search(r"\bpontos?\b|\bnota\b|qualidade", bloco)             # nada que avalie o colega
 
 
-def test_as_os_a_em_meu_nome_e_as_das_usinas(eu):
+def test_as_os_abertas_com_a_situacao_e_o_titulo(eu):
     t = _txt(eu, "/t/tecnico/os")
     assert "901" in t and "Atrasada" in t and "há 31 dias" in t
     # vistos na prova do navegador: sem a lista central o título é a tarefa da programação, e a hora da foto por extenso

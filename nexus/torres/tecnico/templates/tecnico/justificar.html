@@ -1,0 +1,4 @@
+{% extends "tecnico/_base.html" %}
+{% block titulo %}Justificar a OS {{ numero }}{% endblock %}
+{% block cab %}<p class="vt-volta"><a href="{{ volta|na_raiz }}"><i class="ph ph-arrow-left" aria-hidden="true"></i>Voltar</a></p>{% endblock %}
+{% block corpo %}<section class="vt-card vt-just-p">{% include "tecnico/_justificar.html" %}</section>{% endblock %}

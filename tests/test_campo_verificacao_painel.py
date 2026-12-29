@@ -31,26 +31,27 @@ FILA = [_linha(1, "9001", "Thopen - Altair 1 - SP", 30, 11), _linha(1, "9001", "
         _linha(4, "9004", "Thopen - Altair 1 - SP", 3, 41, criador="Fulana  Prado ", codigo=""),   # COS pelo nome
         _linha(5, "9005", "Thopen - Altair 1 - SP", 3, 51, criador="Outro Nome", codigo="ciclanoa"),  # COS pelo código
         _linha(6, "9006", "Thopen - Altair 1 - SP", 900, 61, etiquetas=("Aguardando Garantia",)),   # etiqueta que fica
-        _linha(7, "9007", "UFV de outro responsável", 3, 71)]
+        _linha(7, "9007", "UFV de outro responsável", 3, 71),
+        _linha(8, "9008", "Thopen - Altair 1 - SP", 3, 81, etiquetas=("Chamados",))]
 
 
-def test_as_os_da_fila_juntam_as_tarefas_e_tiram_etiqueta_e_cos():
-    r = V.oss(FILA, USINAS, COS, AGORA)
-    assert [o["os"] for o in r["lista"]] == ["9006", "9001"]          # a que espera há mais tempo primeiro
+def test_as_os_da_fila_juntam_as_tarefas_e_so_os_chamados_ficam_fora():
+    """Levi, 29/12/2026: "tem que mostrar todas as OSs em aberto exceto chamados!". Até aqui PERFORMANCE, ENGENHARIA e as
+    criadas pelo COS também saíam (436 das 939 da fila desse dia), e um responsável perguntou por que as OS mais antigas
+    das usinas dele não apareciam."""
+    r = V.oss(FILA, USINAS, AGORA)
+    assert [o["os"] for o in r["lista"]] == ["9006", "9001", "9002", "9003", "9004", "9005"]   # a que espera há mais tempo primeiro
     o = r["lista"][1]
     # a OS 9001: 3 tarefas, 2 ativos; a espera é a da tarefa terminada há mais tempo (a mesma conta da Aprovação)
     assert o["ativos"] == 2 and o["espera_d"] == 8 and o["espera"] == "8 d 8 h"
     assert (o["titulo"], o["tecnico"], o["usina"], o["cliente"], o["criada_txt"]) == (
         "Inspeção do inversor", "Técnico Silva", "Altair", "Thopen", "01/10/2026")
-    # de fora: PERFORMANCE e ENGENHARIA (sem diferença de caixa), e as do COS pelo nome e pelo código
-    assert r["fora"] == {"etiqueta": 2, "cos": 2}
-    # sem saber quem é do COS, só as etiquetas tiram
-    assert [o["os"] for o in V.oss(FILA, USINAS, None, AGORA)["lista"]] == ["9006", "9001", "9004", "9005"]
+    assert r["chamados"] == 1                      # a 9008; a de outro responsável não conta nem como fora
 
 
 def test_as_regras_pequenas():
-    assert V.etiqueta_fora({"labels": [{"description": "chamados"}]}) == "CHAMADOS"
-    assert V.etiqueta_fora({"labels": [{"description": "Aguardando Equipamento"}]}) == ""
+    assert V.de_chamado({"labels": [{"description": "chamados"}]}) and V.de_chamado({"labels": ["CHAMADO"]})
+    assert not V.de_chamado({"labels": [{"description": "Aguardando Equipamento"}, {"description": "PERFORMANCE"}]})
     assert V.criada_pelo_cos({"created_by": "FULANA PRADO"}, COS) and not V.criada_pelo_cos({"created_by": "X"}, COS)
     assert (V.espera_txt(0.5), V.espera_txt(5.2), V.espera_txt(50)) == ("30 min", "5 h", "2 d 2 h")
 
@@ -76,7 +77,6 @@ def fila(monkeypatch):
     monkeypatch.setitem(regras_app._FILA_CACHE, "linhas", FILA)
     monkeypatch.setattr(aprovacao, "_pedir_releitura", lambda: None)
     monkeypatch.setattr(aprovacao, "_lida_em", lambda: AGORA.timestamp())
-    monkeypatch.setattr(V, "criadores_cos", lambda base, sessao, ler: COS)
 
 
 def test_o_numero_chega_depois_e_a_lista_abre_na_janela(tela, logado, fila):
@@ -85,13 +85,13 @@ def test_o_numero_chega_depois_e_a_lista_abre_na_janela(tela, logado, fila):
     # ao lado das PT, o número vazio até a página pedir ("sem pesar todo carregamento")
     assert topo.index("data-pn-pts") < topo.index("data-pn-verif") and "<b data-pn-verif-num>…</b>" in topo
     n_url = re.search(r'data-pn-verif-n="([^"]+)"', topo).group(1).replace("&amp;", "&")
-    assert logado.get(n_url).get_json() == {"n": 2, "lida": "29/10 15:00", "pronta": True}
+    assert logado.get(n_url).get_json() == {"n": 6, "lida": "29/10 15:00", "pronta": True}
     lista = re.search(r'data-pn-verif data-cr-painel="([^"]+)"', topo).group(1).replace("&amp;", "&")
     jan = logado.get(lista).get_data(as_text=True)
-    assert "2 esperando concluir" in jan and "PERFORMANCE, CHAMADOS ou ENGENHARIA (2)" in jan and "COS (2)" in jan
+    assert "6 esperando concluir" in jan and "Fora da lista: 1 OS de chamado." in jan and "COS" not in jan
     cab = re.findall(r'<th scope="col">([^<]*)</th>', jan)
     assert cab[:8] == ["OS", "Criação", "Título", "Ativos", "Técnico", "Cliente", "Usina", "Sem conclusão"]
-    assert jan.count("data-pv-wo=") == 2 and "data-pv-concluir" in jan and "data-pv-pdf" in jan and "data-pv-os" in jan
+    assert jan.count("data-pv-wo=") == 6 and "data-pv-concluir" in jan and "data-pv-pdf" in jan and "data-pv-os" in jan
     # o script da Visão conclui e baixa pelo OS Creator, e confere a saída da OS na fila da Aprovação
     for t in ("nexusRota('/os/api/os/') + wo + '/concluir'", "nexusRota('/os/api/os/pdf')",
               "'/t/campo/aprovacao/') + wo + '/conferir'",
@@ -162,7 +162,7 @@ def test_os_temas_escolhidos_tiram_do_resumo_e_das_frases():
     assert painel_relatorio.temas_do_pedido(["lixo"]) == painel_relatorio.CHAVES_TEMAS
     p = _painel_falso()
     faixa = [({"usina": "Altair"}, {"escopo": "Inversor 1", "os": "500", "inicio": "28/10 10:00"})]
-    verif = V.oss(FILA, USINAS, COS, AGORA)
+    verif = V.oss(FILA, USINAS, AGORA)
     temas = ("pts", "rondas")
     assert [n["tema"] for n in painel_relatorio.resumo(p, faixa, verif, temas)] == ["pts", "rondas"]
     fr = painel_relatorio.frases(p, faixa, verif, temas)
@@ -199,14 +199,14 @@ def _painel_falso():
 def test_o_resumo_e_o_que_cobrar_primeiro_do_pdf():
     p = _painel_falso()
     faixa = [({"usina": "Altair"}, {"escopo": "Inversor 1", "os": "500", "inicio": "28/10 10:00"})]
-    verif = V.oss(FILA, USINAS, COS, AGORA)
+    verif = V.oss(FILA, USINAS, AGORA)
     nums = {n["rot"]: n["num"] for n in painel_relatorio.resumo(p, faixa, verif)}
-    assert nums["Usinas abaixo da meta"] == 1 and nums["OSs em verificação"] == 2 and nums["Parada agora"] == 1
+    assert nums["Usinas abaixo da meta"] == 1 and nums["OSs em verificação"] == 6 and nums["Parada agora"] == 1
     fr = painel_relatorio.frases(p, faixa, verif)
     # o parado primeiro, depois o vencido, depois o que falta
     assert "1 parada agora" in fr[0] and "Altair (Inversor 1, desde 28/10 10:00)" in fr[0]
     assert "1 PT parada" in fr[1] and "abaixo de 90% da meta" in fr[2] and "sem nenhuma ronda" in fr[3]
-    assert any("2 OSs em verificação" in f and "OS 9006" in f for f in fr)
+    assert any("6 OSs em verificação" in f and "OS 9006" in f for f in fr)
     assert any("1 OS pendente" in f and "OS 702 (Altair, atrasada: programada há 40 dias" in f for f in fr)
     assert nums["OS pendentes"] == 1 and "Equipes (Outubro)" not in nums
     pdf = painel_relatorio.gerar(p, faixa, verif, filtros=["cliente Thopen"], gerado_em="29/10/2026 18:00")

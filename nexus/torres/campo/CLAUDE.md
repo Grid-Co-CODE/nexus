@@ -1266,11 +1266,10 @@ no responsável)"): `/t/campo/responsaveis?r=<número da pessoa>&modo=painel`. O
     - **A usina:** a do cadastro, pelo nome do Fracttal, a MESMA ligação da Aprovação (`visao.usinas_do_fracttal`).
     - **A OS:** junta as tarefas dela. O título, a criação e o técnico são da OS; os ativos são os `id_item` distintos.
     - **A espera:** é a da tarefa terminada há mais tempo, como a Aprovação conta (a cor é a régua dela, 7 e 30 dias).
-    - **Ficam de fora:**
-      - as etiquetas PERFORMANCE, CHAMADOS e ENGENHARIA (o `labels`; nomes conferidos na fila de 29/10);
-      - as criadas por alguém do setor COS (`nexus_setores`), pelo código da pessoa no Fracttal (`code_create_by`) ou
-        pelo nome (`created_by`): o código casa 8 de 9, o nome 7.
-    - **O código da pessoa:** vem do `ler_pessoal`, guardado à parte em `codigos`, fora da linha da tela de Pessoas.
+    - **Fica de fora só a de chamado** (a etiqueta CHAMADOS no `labels`). Levi, 29/12/2026: "tem que mostrar todas as OSs em
+      aberto exceto chamados!". Até aí saíam também PERFORMANCE, ENGENHARIA e as criadas pelo COS: 436 das 939 da fila
+      desse dia, e um responsável perguntou pelas OS mais antigas das usinas dele. Não recolocar esses filtros.
+    - **Quem é do COS** (`criadores_cos`) segue no pré-filtro e no "Criado por (setor)" da Aprovação de OS.
   - **Sem pesar o Painel:**
     - O número chega por `fetch` depois da página: `/t/campo/responsaveis/verificacao?so=n`, em JSON.
     - A lista é o pedaço da mesma rota (`_resp_verificacao.html`), aberto pelo `data-cr-painel` de sempre.

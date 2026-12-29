@@ -64,9 +64,10 @@ def test_so_a_torre_dele_abre_em_toda_rota_do_nexus(app, setor):
     assert not fora, sorted(fora)
     da_torre = {x for x in abertas if x[1].startswith("/t/tecnico/")}
     assert {f"/t/tecnico/{t}" for t in TELAS} <= {x[1] for x in da_torre}
-    # as três de gravar: a pergunta e a sugestão dos pontos, e a resposta da demanda dele
+    # as quatro de gravar: a pergunta e a sugestão dos pontos, a resposta da demanda dele e o motivo da tarefa não feita
     assert {x[1] for x in da_torre if x[0] != "GET"} == {"/t/tecnico/pontos/perguntar", "/t/tecnico/pontos/sugerir",
-                                                         "/t/tecnico/caixa/<demanda_id>/passo"}
+                                                         "/t/tecnico/caixa/<demanda_id>/passo",
+                                                         "/t/tecnico/os/<int:numero>/justificar"}
 
 
 def test_ele_entra_no_inicio_do_tecnico_com_as_oito_telas_e_sem_marca_nenhuma(app, setor):

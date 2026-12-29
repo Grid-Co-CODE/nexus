@@ -1,0 +1,19 @@
+{# Por que a tarefa não foi feita (29/12/2026), como no Nexus Field: as tarefas abertas da OS, o motivo e a observação. É a
+   janela que o tecnico.js abre por cima da Programação e de Minhas OS, e o miolo da página do link direto (justificar.html). #}
+{% if not j %}<p class="vt-vazio">A OS {{ numero }} não tem tarefa aberta na programação.</p>{% else %}
+<form class="vt-just-f" method="post" action="{{ url_for('torre_tecnico.os_justificar', numero=numero) }}" data-vt-just-f>
+  <input type="hidden" name="codigo" value="{{ codigo_casca }}"><input type="hidden" name="volta" value="{{ volta }}">
+  <header><h2 id="vt-just-t">Por que não foi feita?</h2><p>OS {{ numero }} · {{ j.usina }}</p></header>
+  {% set tem_motivo = j.tarefas|selectattr('motivo')|list %}
+  <div class="vt-just-ts" role="group" aria-label="Tarefas">{% for t in j.tarefas %}
+    <label{% if j.tarefas|length == 1 %} class="so"{% endif %}>{% if j.tarefas|length == 1 %}<input type="hidden" name="tarefa" value="{{ t.nome }}">{% else %}<input type="checkbox" name="tarefa" value="{{ t.nome }}"{% if t.nome in escolhidas %} checked{% endif %}{% if so_ve %} disabled{% endif %}>{% endif %}<span>{{ t.nome }}{% if t.motivo %}<small>{{ t.motivo }}{% if t.desde %}, desde {{ t.desde[:5] }}{% endif %}{% if t.obs %} · {{ t.obs }}{% endif %}</small>{% endif %}</span></label>{% endfor %}
+  </div>
+  {% if j.erro %}<p class="vt-aviso erro" role="status"><i class="ph ph-warning-circle" aria-hidden="true"></i>Os motivos não carregaram agora. Tente de novo em instantes.</p>
+  {% elif so_ve %}<p class="vt-aviso" role="status"><i class="ph ph-info" aria-hidden="true"></i>No modo técnico nada é enviado.</p>
+  {% else %}
+  <label class="vt-just-c"><span class="gc-rotulo">Motivo</span><select class="gc-campo" name="motivo_id" required><option value="">Escolha</option>{% for id, nome in j.motivos %}<option value="{{ id }}">{{ nome }}</option>{% endfor %}</select></label>
+  <label class="vt-just-c"><span class="gc-rotulo">Observação</span><textarea class="gc-campo" name="obs" rows="3" maxlength="{{ j.obs_max }}"></textarea></label>
+  <footer>{% if tem_motivo %}<button class="gc-btn gc-btn--contorno" name="acao" value="tirar" formnovalidate>Tirar o motivo</button>{% endif %}<button class="gc-btn gc-btn--primario" name="acao" value="marcar">Salvar</button></footer>
+  {% endif %}
+</form>
+{% endif %}

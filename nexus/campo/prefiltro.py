@@ -38,9 +38,8 @@ Em dúvida.
   nome os 80 primeiros caracteres do campo). 2 devolvidas e 2 aprovadas: sinal fraco, por isso só Em dúvida. Só nas
   tarefas do App: a foto anexada pelo Fracttal não diz o campo.
 - **Fora do pré-filtro** (Levi, 04/11: "religamento remoto ou religamento real não entra, nem OSs com etiqueta de
-  performance!"): religamento e a etiqueta PERFORMANCE; e, como nas "OSs em verificação" do Painel (Levi, 29/10), a
-  etiqueta CHAMADOS e as OS criadas pelo COS. A ENGENHARIA entra (Levi, 05/11/2026: "Engenharia entra no pré filtro");
-  no Painel ela segue de fora (`verificacao.etiqueta_fora`, a regra dele de 29/10).
+  performance!"): religamento e a etiqueta PERFORMANCE; e (Levi, 29/10) a etiqueta CHAMADOS e as OS criadas pelo COS. A ENGENHARIA entra (Levi, 05/11/2026: "Engenharia entra no pré filtro");
+  no Painel, desde 29/12/2026, só a de chamado fica de fora (`verificacao.oss`).
 """
 import math
 import re
