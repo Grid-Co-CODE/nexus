@@ -1340,6 +1340,7 @@ from os_anexos import (  # noqa: E402,F401
 from os_execucao import (  # noqa: E402,F401
     ACAO_PAUSADA, ACAO_RODANDO, EXEC_ENCERRADA, LABEL_EM_EXECUCAO, RPC_EXEC_FINISH, RPC_EXEC_GET, RPC_EXEC_INSERT,
     RPC_EXEC_LIST, RPC_EXEC_PAUSE, RPC_EXEC_RESUME, RPC_EXEC_TYPES, RPC_EXEC_UPDATE, RPC_WO_EXEC_GET, RPC_WO_EXEC_INSERT,
+    RPC_APR_DA_TAREFA, apr_pendente, recusa_por_apr,
     RPC_WO_EXEC_LIST, RPC_WO_FORMIT_VALUES, RPC_WO_SEC_VALIDATE, RPC_WO_TASKS_NEW, SIMNAO_OPCOES, TIPO_CAMPO,
     VERIF_OPCOES, _CHECKLIST_SEM_PERMISSAO, _PAUSA_CACHE, _dono_execucao, execucao_atual, execucoes_abertas,
     editar_execucao, execucoes_da_tarefa, fechar_execucoes_abertas, finalizar_execucao, finalizar_execucao_os,
@@ -1367,7 +1368,7 @@ from os_estado import (  # noqa: E402,F401
     RPC_WO_CANCEL, RPC_WO_CHANGE_STATUS, RPC_WO_DETAILS, RPC_WO_LIST, RPC_WO_RECALCULATE, RPC_WO_STATUS_CUSTOM,
     RPC_WO_UPDATE, STATUS_FECHADOS, WO_STATUS, _ERRO_WO_FECHADA, _filhos_da_os, _ordem_os, _os_por_folio_leve,
     _wo_id_por_folio, _wo_resumo, cancel_os, cancelamento_da_os, checar_data_fim, checar_inicio_e_fim, concluir_os,
-    concluir_os_checado, recusa_sem_registro,
+    concluir_os_checado, dispensa_registro, recusa_sem_registro, tarefa_administrativa,
     editar_nota_os, fluxo_da_os, get_cancel_motivos, mudar_responsavel, mudar_status_os, os_por_folio, status_da_os)
 from os_detalhe import (  # noqa: E402,F401
     RPC_WO_PARENTS, _ATRIB_NOME_KEYS, _FORM_RESP_KEYS, _VERIF_MAP, _cabecalho_os, _campo_de_nota, _folio_da_os_pai,

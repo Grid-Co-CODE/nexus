@@ -18,6 +18,12 @@ NOTA_MOTIVO_VARIAS = ("Esta OS tem %d tarefas, e cada uma tem a sua observação
 CONCLUIDA = "A OS %s foi concluída."
 CONCLUIDA_SEM_FIM = ("A OS %s foi concluída, mas %s ficou SEM data de fim.\n\nO campo não é preenchido depois: para registrar a "
                      "data seria preciso ter usado o cronômetro de execução antes de fechar.")
+# a administrativa de antes de 14/10/2026, em que o Fracttal pede a APR para lançar o início e o fim (29/12/2026)
+CONCLUIDA_SEM_APR = "A OS %s foi concluída sem o registro de início e fim, porque o Fracttal pede a APR para esse registro."
+APR_ADMINISTRATIVA = ("%s: o Fracttal pede a APR para registrar o início e o fim das OS criadas até 13/10/2026. Como esta é "
+                      "administrativa, use Concluir OS: ela fecha sem o registro.")
+APR_DE_CAMPO = ("%s: o Fracttal pede a APR desta tarefa. Ela é preenchida no App de Campo ou no Fracttal; depois, registre a "
+                "execução.")
 # cor por status do fluxo — semáforo, não a paleta da marca (steps/os_fluxo.py::COR_STATUS)
 COR_STATUS = {"Concluída": "#3fb27f", "Em Processo": "#4a9eff", "Em Verificação": "#eb8b57", "Cancelada": "#e05454"}
 COR_STATUS_PADRAO = "#8A93A8"                     # MUTED do steps/ui.py (= --f-muted do os.css)
@@ -81,9 +87,17 @@ def tarefas_sem_registro(tarefas) -> list:
     return out
 
 
-def mensagem_concluida(folio, chk) -> tuple:
+def subtarefas_salvas(n) -> str:
+    """O que o "Fazer a tarefa" gravou quando o Fracttal recusou o registro por causa da APR (as respostas vão antes)."""
+    salvas = "" if not n else ("1 subtarefa salva. " if n == 1 else "%d subtarefas salvas. " % n)
+    return salvas + "O início, o fim e a nota não foram gravados"
+
+
+def mensagem_concluida(folio, chk, sem_apr=False) -> tuple:
     """(texto, aviso) depois do `concluir_os_checado` — `_concluiu`. `aviso=True` quando fechou sem data de fim: é o 2º
     lado do double check, o que ninguém percebeu na 10509."""
+    if sem_apr:
+        return CONCLUIDA_SEM_APR % folio, False
     chk = chk if isinstance(chk, dict) else {}
     n = len(chk.get("sem_fim") or [])
     if n:

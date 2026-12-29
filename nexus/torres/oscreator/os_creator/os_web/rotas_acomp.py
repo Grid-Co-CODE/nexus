@@ -1694,7 +1694,7 @@ def _encerrar_atividade(folio, tid) -> dict:
             # o Finalizar parava aí, sem concluir nunca. Recusado no 1º passo, nada foi iniciado: conclui sem o registro
             # da atividade, como o chamado sem comentário, e diz isso. Recusa no 2º passo segue erro (o cronômetro ficou
             # ligado e só quem o ligou o encerra).
-            if n == 0 and "SECURITY_VALIDATIONS" in erro.upper().replace(" ", "_"):
+            if n == 0 and api.recusa_por_apr(erro):
                 return {"aviso": "O Fracttal pede as validações de segurança para registrar a atividade desta OS (tarefa "
                                  "antiga): o chamado foi concluído sem o registro da atividade."}
             return {"erro": "O Fracttal não registrou a atividade do chamado: %s"

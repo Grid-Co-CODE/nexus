@@ -33,6 +33,7 @@ RPC_WO_EXEC_LIST     = "tasks.wo_tasks_execution_list"
 RPC_WO_EXEC_INSERT   = "tasks.wo_tasks_execution_insert"
 RPC_WO_EXEC_GET      = "tasks.wo_task_get_execution"
 RPC_WO_SEC_VALIDATE  = "tasks.wo_tasks_security_validations_validate"
+RPC_APR_DA_TAREFA    = "tasks.work_order_offline_ptw_download"     # os formulários de segurança da tarefa (só leitura)
 
 # id_task_form_item_type → como o campo se comporta. Os quatro primeiros saem do `solic_spec.TIPO_ID`,
 # que foi sondado ao vivo nesta conta. O 4 (Verificação) manda o valor como "1"/"2"/"3" — a ordem
@@ -236,6 +237,32 @@ def validar_seguranca_tarefa(id_work_order_task) -> dict:
     except FracttalError as e:
         return {"ok": False, "erro": str(e)}
     return {"ok": True, "raw": res}
+
+
+def recusa_por_apr(erro) -> bool:
+    """O Fracttal recusou por falta da APR (`MUST_COMPLETE_SECURITY_VALIDATIONS`, com "_" ou com espaço)."""
+    return "SECURITY_VALIDATIONS" in str(erro or "").upper().replace(" ", "_")
+
+
+def apr_pendente(id_work_order_task) -> bool:
+    """O Fracttal pede a APR (o formulário obrigatório de antes da execução) desta tarefa, e ela não foi respondida. A regra
+    saiu do Fracttal em 13/10/2026, mas a tarefa criada até lá carrega a cópia dela e segue recusando o registro. Feito = os
+    campos obrigatórios respondidos e alguma gravação, a conta do App de Campo (`_apr_formularios`). Sem conseguir ler, False:
+    quem pergunta é a trava da conclusão, e na dúvida ela segura."""
+    if not id_work_order_task:
+        return False
+    try:
+        r = api._rpc_call(RPC_APR_DA_TAREFA, {"id_work_order_task": int(id_work_order_task)})
+    except FracttalError:
+        return False
+    d = r.get("data") if isinstance(r, dict) else None
+    for f in ((d.get("pre") or []) if isinstance(d, dict) else []):
+        if not isinstance(f, dict) or not f.get("required"):
+            continue
+        vals = f.get("values") or {}
+        if not vals or any(vals.get(k) in (None, "") for k in (f.get("json_schema") or {}).get("required") or []):
+            return True
+    return False
 
 
 def execucoes_da_tarefa(id_work_order_task) -> list:

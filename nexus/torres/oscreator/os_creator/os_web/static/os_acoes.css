@@ -60,6 +60,7 @@
 .acoes-dt{background:rgba(224,84,84,.11);border:1px solid rgba(224,84,84,.42);color:#f0b4b4}                    /* dtBox */
 /* a pausa do técnico no card da OS (10/12/2026): o aviso laranja do pendente, acima do banner */
 .det-pausa{margin:0 0 12px}.det-pausa small{display:block;margin-top:4px;font-size:12px;opacity:.85}
+.acoes-warn[hidden],.acoes-dt[hidden],.acoes-pend-fazer[hidden]{display:none}
 .acoes-warn p,.acoes-dt p{margin:0}.acoes-warn svg,.acoes-dt svg{flex:none}.acoes-warn b,.acoes-dt b{color:inherit}
 /* QUAIS subtarefas ficam pendentes ao concluir (Levi, 21/09) — o numero nao dizia o que falta */
 .acoes-pend{margin-top:9px;border-radius:11px;padding:11px 14px;font-size:13px;

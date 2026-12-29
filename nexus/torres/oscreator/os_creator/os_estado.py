@@ -435,7 +435,8 @@ SEM_TAREFA = ("A OS não pode ser concluída: ela não tem tarefa no Fracttal, e
 
 def checar_inicio_e_fim(id_work_order) -> dict:
     """As tarefas da OS sem o início ou sem o fim do registro de execução, lidas agora no Fracttal.
-    → {'ok': bool, 'total': n, 'faltam': [(título, 'início' | 'fim' | 'início e fim'), …], 'lido': bool}.
+    → {'ok': bool, 'total': n, 'faltam': [(título, 'início' | 'fim' | 'início e fim'), …], 'lido': bool,
+       'tarefas': [{'id', 'tipo', 'falta'}, …]} (as mesmas de `faltam`, para o `dispensa_registro`).
     `lido=False` quando o Fracttal não respondeu: aqui é um PORTÃO (ao contrário do `checar_data_fim`, que é aviso), e
     quem chama não conclui sem a conferência."""
     if not id_work_order:
@@ -452,13 +453,33 @@ def checar_inicio_e_fim(id_work_order) -> dict:
 
     def vazio(v):
         return v in (None, "") or str(v).strip().lower() in ("none", "null")
-    faltam = []
+    faltam, tarefas = [], []
     for t in tasks:
         sem_ini, sem_fim = vazio(t.get("initial_date")), vazio(t.get("final_date"))
         if sem_ini or sem_fim:
             falta = "início e fim" if sem_ini and sem_fim else ("início" if sem_ini else "fim")
             faltam.append((str(t.get("tasks_description") or "").strip() or "(tarefa sem título)", falta))
-    return {"ok": not faltam, "total": len(tasks), "faltam": faltam, "lido": True}
+            tarefas.append({"id": t.get("id"), "tipo": str(t.get("tasks_types_main_description") or "").strip(), "falta": falta})
+    return {"ok": not faltam, "total": len(tasks), "faltam": faltam, "lido": True, "tarefas": tarefas}
+
+
+# A EXCEÇÃO DA TRAVA (29/12/2026, a analista de chamados na OS 12875, de 03/09: "Ela quer fazer e concluir"): a OS criada até
+# 13/10/2026 carrega a regra da APR, e o Fracttal recusa o registro sem ela (MUST_COMPLETE_SECURITY_VALIDATIONS). A tarefa
+# administrativa é feita na mesa, não tem APR, e com a trava de 07/12 não registrava nem concluía. Preencher uma APR só para
+# passar seria um registro de segurança falso.
+TIPO_ADMINISTRATIVA = "administrativa"
+
+
+def tarefa_administrativa(tipo) -> bool:
+    return str(tipo or "").strip().lower() == TIPO_ADMINISTRATIVA
+
+
+def dispensa_registro(chk: dict) -> bool:
+    """A OS pode fechar sem o registro de execução: TODAS as tarefas que faltam são administrativas, nenhuma começou, e o
+    Fracttal confirma (lido agora) que cada uma pede a APR. Uma de campo na lista, ou a leitura que falhou, e a trava fica."""
+    ts = (chk or {}).get("tarefas") or []
+    return (bool(ts) and all(api.tarefa_administrativa(t["tipo"]) and t["falta"] == "início e fim" for t in ts)
+            and all(api.apr_pendente(t["id"]) for t in ts))
 
 
 def recusa_sem_registro(chk: dict) -> str:
@@ -487,12 +508,14 @@ def concluir_os_checado(id_work_order) -> dict:
     O segundo lado do double check: o primeiro avisa ANTES (a tela lê o que já carregou), este
     confere DEPOIS, contra o servidor. Sem ele o app anunciaria "OS concluída" para uma OS que
     fechou sem data de fim — que é exatamente o que ninguém percebeu na 10509.
-    → {'ok': True, 'data_fim': {…}} — ver `checar_data_fim`; recusada: {'ok': False, 'msg', 'sem_registro': True}."""
+    → {'ok': True, 'data_fim': {…}} — ver `checar_data_fim`; recusada: {'ok': False, 'msg', 'sem_registro': True}; a
+    administrativa que fechou sem o registro por causa da APR leva também 'sem_apr': True (`dispensa_registro`)."""
     chk = api.checar_inicio_e_fim(id_work_order)
-    if not chk.get("ok"):
+    sem_apr = not chk.get("ok") and api.dispensa_registro(chk)
+    if not chk.get("ok") and not sem_apr:
         return {"ok": False, "msg": api.recusa_sem_registro(chk), "sem_registro": True}
     r = api.concluir_os(id_work_order)
-    return {**r, "data_fim": api.checar_data_fim(id_work_order)}
+    return {**r, "data_fim": api.checar_data_fim(id_work_order), **({"sem_apr": True} if sem_apr else {})}
 
 
 # ── Clonar OS: lê a OS de referência (ativo + tipo + descrição + subtarefas + etiquetas) ──

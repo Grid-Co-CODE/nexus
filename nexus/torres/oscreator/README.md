@@ -3862,6 +3862,16 @@ Engenharia, o Raio X, o card por cima das telas do Nexus.
   conferência); o teste `test_nenhum_caminho_do_nexus_conclui_sem_a_trava` pega o caminho novo que pular a trava.
 - **O App de Campo tem a mesma trava** desde a v408 (08/12/2026): a aprovação de uma OS, a do lote e o destravar do
   site de gestão, com o mesmo recado; o balde "Evidência completa" deixa de fora a OS sem o registro.
+- **A exceção: a administrativa que ainda pede a APR (29/12/2026).** A regra da APR saiu do Fracttal em 13/10/2026, mas a OS
+  criada até lá carrega a cópia dela e o Fracttal recusa o registro (`MUST_COMPLETE_SECURITY_VALIDATIONS`). A OS 12875, de
+  acompanhamento de chamado (03/09), não registrava nem concluía: "Ela quer fazer e concluir". Tarefa de mesa não tem APR, e
+  preencher uma só para passar seria registro de segurança falso. O `dispensa_registro` libera a conclusão sem o registro
+  quando TODAS as tarefas que faltam são administrativas, nenhuma começou e o Fracttal confirma na hora a APR pendente
+  (`os_execucao.apr_pendente`, só leitura). Uma de campo, ou a leitura que falhou, e a trava fica. O diálogo do Concluir
+  pergunta ao abrir (`/registro-dispensado`); o "Fazer a tarefa", o "Fazer OS" e o cronômetro dizem para usar
+  o Concluir OS (as respostas já gravadas ficam); na de campo, o recado
+  diz que falta a APR. O Finalizar de Garantias, que a trava tinha voltado a barrar nessas OS, passa pela mesma exceção. Em
+  29/12 eram 12 OS em processo assim, 9 de chamado (`tests/test_oscreator_administrativa_com_apr_29_12.py`).
 - **O que fica de fora:** a OS já realizada (Criar do zero) nasce com o início e o fim declarados pela pessoa; e o que se
   conclui direto no site do Fracttal, que o Nexus não alcança (só a permissão de finalizar, no próprio Fracttal).
 - **Como provar:** `tests/test_oscreator_concluir_so_com_registro_07_12.py`.
