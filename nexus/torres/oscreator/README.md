@@ -1208,6 +1208,20 @@ cada tarefa da OS agrupada, nasce com esse tempo, e a janela da programação te
 confirmação diz o tempo; a OS seguinte volta ao de sempre. Fora de 00:01 a 23:59, o servidor recusa
 (`ERRO_TEMPO`). No celular, cada campo numa linha. Prova: `tests/test_oscreator_criar_os_tempo_02_12.py`.
 
+## Clonagem de OS: a observação apagada e as duas datas (29/12/2026)
+
+Levi: "Clonagem de OS do PCM está vindo a nota da tarefa clonada mesmo apagando a nota"; "Quero que mostre a data de evento e
+a data de programação".
+- **A observação:** o que está na caixa é o que vai, inclusive nada. A tela mandava a observação vazia, e o `clonar_os` lia o
+  vazio como "não informado" e voltava à nota da tarefa de origem. Agora só o `note=None` (quem não manda) usa a de cada tarefa:
+  é o caso de várias SS numa OS, em que cada uma leva a sua.
+- **As datas:** duas colunas, "Data do evento" e "Data programada", já com as da OS original. A coluna única dizia "programada",
+  mas gravava a do evento, com a programada igual a ela. Os botões em massa valem para as duas (o que faziam antes) ou só para a
+  escolhida em "Alterar". Sem uma das datas, a tela não cria.
+- **Prova:** `tests/test_oscreator_clonar_nota_e_datas_29_12.py` confere o pedido que sai para o Fracttal. No Fracttal de
+  verdade, a OS 23700 (TESTE - PA, cancelada), clonada da 21561 com a observação apagada: nasceu sem nota, com o evento em
+  28/12 às 09:15 e a programada em 30/12 às 07:00.
+
 ## Clonagem de planos: a Noite (17:00) na programação em massa (28/10/2026)
 
 Levi: "Em OS Creator > PCM > Clonagem de Planos > Em 'Plano de tarefas' quero a opção Noite 17:00". Na "Programação em

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Clonar OS{% endblock %}
 {% block body_class %}os-form{% endblock %}
-{% block head %}<link rel="stylesheet" href="/os/static/clonar.css">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ estatico('clonar.css') }}">{% endblock %}
 {% block conteudo %}
 {# ClonarOSDialog (steps/clonar.py): Card 1 OS de referência (resumo + tabela + data em massa), Card 2 Tarefa selecionada
    (ativo/descrição + subtarefas), Card 3 Detalhes | Card 4 Responsável, ações no fim; a barra "Clonar OS nº" do app.py #}
@@ -22,11 +22,13 @@
     <div class="os-tbl-wrap">
       <table class="os-tbl cl-tbl" id="tbl">
         {# o Tempo de cada tarefa (30/10/2026): o da tarefa de origem; o "Atualizar do modelo" traz o cadastrado no modelo #}
-        <thead><tr><th class="c-ativo">Clonar ativo</th><th>Tarefa</th><th class="c-subt">Subt.</th><th class="c-subt">Tempo</th><th class="c-data">Data/hora programada</th></tr></thead>
-        <tbody id="tbody"><tr class="vazio"><td colspan="5">Nenhuma OS carregada.</td></tr></tbody>
+        <thead><tr><th class="c-ativo">Clonar ativo</th><th>Tarefa</th><th class="c-subt">Subt.</th><th class="c-subt">Tempo</th><th class="c-data">Data do evento</th><th class="c-data">Data programada</th></tr></thead>
+        <tbody id="tbody"><tr class="vazio"><td colspan="6">Nenhuma OS carregada.</td></tr></tbody>
       </table>
     </div>
     <div class="cl-datas">
+      <label class="cl-bulk"><span class="os-lbl">Alterar</span>
+        <select id="bulk_campo"><option value="">as duas datas</option><option value="event_date">só a data do evento</option><option value="prog_date">só a data programada</option></select></label>
       <input id="bulk_date" type="date">
       <button type="button" class="os-btn secondary mini" id="b_data" title="Define a DATA (dia/mês/ano) de todas as tarefas; mantém o horário de cada uma">Aplicar data</button>
       <button type="button" class="os-btn secondary mini" id="b_manha" title="Define o horário de TODAS as tarefas para 07:00">Manhã (07:00)</button>
@@ -53,7 +55,7 @@
 
   <div class="os-linha2 cl-baixo">
     <div class="os-cardf"><div class="os-cardf-h">{{ icone('file', '#A6E22E', 18) }}<span class="os-cardf-t">Detalhes</span></div>
-      <label class="os-campo"><span class="os-lbl">Observação <small>(opcional — vale para todas as tarefas)</small></span>
+      <label class="os-campo"><span class="os-lbl">Observação <small>(vale para todas as tarefas; vazia, a OS nasce sem nota)</small></span>
         <textarea id="obs" rows="4"></textarea></label>
       <label class="cl-chk"><input type="checkbox" id="chk_etiq" disabled> <span id="chk_etiq_txt">Clonar etiquetas</span></label>
       <label class="cl-chk" id="lbl_pai" hidden><input type="checkbox" id="chk_pai"> <span id="chk_pai_txt">Manter a OS pai</span></label>
@@ -75,4 +77,4 @@
   <div class="os-resultado" id="resultado" hidden></div>
 </section>
 {% endblock %}
-{% block scripts %}<script src="/os/static/clonar.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ estatico('clonar.js') }}"></script>{% endblock %}

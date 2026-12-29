@@ -103,7 +103,7 @@ def test_a_os_da_fila_leva_o_tempo_da_decisao(fracttal, monkeypatch):
 def test_a_tela_do_clone_mostra_e_aplica_o_tempo():
     js = open(WEB + "/static/clonar.js", encoding="utf-8").read()
     html = open(WEB + "/templates/clonar.html", encoding="utf-8").read()
-    assert ">Tempo<" in html and 'colspan="5"' in html
+    assert ">Tempo<" in html
     assert "t.duracao = j.duracao" in js and "t.duracao = res.duracao" in js and "hhmm(" in js
 
 

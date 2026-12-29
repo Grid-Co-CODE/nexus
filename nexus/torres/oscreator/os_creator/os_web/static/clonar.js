@@ -46,6 +46,10 @@
     if (D.tarefas.length) selecionar(0);
   }
 
+  // as duas datas da tarefa (Levi, 29/12/2026): quando aconteceu e quando o técnico vai. A coluna única dizia "programada" e
+  // gravava a do evento, com a programada igual a ela
+  const celData = (t, campo, nome) => '<td class="c-data"><input type="datetime-local" class="dt" data-campo="' + campo + '" aria-label="' + nome + ' de ' + esc(nomeDe(t)) +
+    '" value="' + esc(t[campo] || hoje0800()) + '"' + (t._skip ? ' disabled' : '') + '></td>';
   function renderTabela() {
     const tb = $('tbody'); tb.innerHTML = '';
     (D.tarefas || []).forEach((t, i) => {
@@ -57,15 +61,14 @@
         '<td class="' + (tem ? '' : 'sem') + '">' + esc((t.tipo || 'Corretiva') + ' · ' + (t.descricao || '—')) + '</td>' +
         '<td class="c-subt">' + nSub + '</td>' +
         '<td class="c-subt c-tempo" title="Tempo estimado da tarefa">' + hhmm(t.duracao) + '</td>' +
-        '<td>' + (tem ? '<input type="datetime-local" class="dt" value="' + esc(t.event_date || hoje0800()) + '"' + (t._skip ? ' disabled' : '') + '>' : '<span class="sem">ignorada</span>') + '</td>';
+        (tem ? celData(t, 'event_date', 'Data do evento') + celData(t, 'prog_date', 'Data programada') : '<td colspan="2"><span class="sem">ignorada</span></td>');
       tr.addEventListener('click', e => { if (e.target.closest('input')) return; selecionar(i); });
       const chk = tr.querySelector('.chk-ativo');
-      if (chk) chk.addEventListener('change', () => { t._skip = !chk.checked; tr.querySelector('.dt').disabled = t._skip; atualizaResumo(); });
-      const dt = tr.querySelector('.dt');
-      if (dt) dt.addEventListener('change', () => { t.event_date = dt.value; });
+      if (chk) chk.addEventListener('change', () => { t._skip = !chk.checked; tr.querySelectorAll('.dt').forEach(d => { d.disabled = t._skip; }); atualizaResumo(); });
+      tr.querySelectorAll('.dt').forEach(dt => dt.addEventListener('change', () => { t[dt.dataset.campo] = dt.value; }));
       tb.appendChild(tr);
     });
-    if (!(D.tarefas || []).length) tb.innerHTML = '<tr class="vazio"><td colspan="5">Esta OS não tem tarefas.</td></tr>';
+    if (!(D.tarefas || []).length) tb.innerHTML = '<tr class="vazio"><td colspan="6">Esta OS não tem tarefas.</td></tr>';
   }
 
   function atualizaResumo() {
@@ -128,9 +131,10 @@
     const tr = $('tbody').querySelector('tr[data-i="' + sel + '"]'); if (tr) tr.children[1].textContent = (t.tipo || 'Corretiva') + ' · ' + (t.descricao || '—');
   });
 
-  // ── data em massa ──
-  const dts = () => [...$('tbody').querySelectorAll('input.dt')];
-  const grava = () => dts().forEach(inp => { const t = D.tarefas[+inp.closest('tr').dataset.i]; if (t) t.event_date = inp.value; });
+  // ── data em massa, na data escolhida em "Alterar" (as duas, de saída: era o que os botões faziam com a coluna única) ──
+  const todas = () => [...$('tbody').querySelectorAll('input.dt')];
+  const dts = () => { const c = $('bulk_campo').value; return todas().filter(inp => !c || inp.dataset.campo === c); };
+  const grava = () => todas().forEach(inp => { const t = D.tarefas[+inp.closest('tr').dataset.i]; if (t) t[inp.dataset.campo] = inp.value; });
   $('b_data').addEventListener('click', () => { const d = $('bulk_date').value; if (!d) return; dts().forEach(inp => { inp.value = d + 'T' + ((inp.value || hoje0800()).slice(11, 16) || '08:00'); }); grava(); });
   const setHora = hm => { dts().forEach(inp => { inp.value = (inp.value || hoje0800()).slice(0, 10) + 'T' + hm; }); grava(); };
   $('b_manha').addEventListener('click', () => setHora('07:00'));
@@ -182,6 +186,7 @@
     grava();
     const clonar = (D.tarefas || []).filter(t => !t._skip);
     if (!clonar.filter(temAtivo).length) { resultado('Nenhum ativo marcado para clonar.', false); return; }
+    if (clonar.some(t => temAtivo(t) && (!t.event_date || !t.prog_date))) { resultado('Preencha a data do evento e a data programada das tarefas marcadas.', false); return; }
     const cb = $('cb_resp'); const idp = cb.value;
     if (!idp) { resultado('Escolha o responsável.', false); return; }
     const n = clonar.filter(temAtivo).length;

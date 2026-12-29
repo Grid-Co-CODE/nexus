@@ -2,7 +2,7 @@
 .cl-busca{display:flex;align-items:center;gap:8px}
 .cl-busca .os-lbl{margin:0;white-space:nowrap}
 .cl-busca input{width:120px}
-.cl-tbl .c-ativo{width:34%}.cl-tbl .c-subt{width:56px;text-align:center}.cl-tbl .c-data{width:210px}
+.cl-tbl .c-ativo{width:26%}.cl-tbl .c-subt{width:56px;text-align:center}.cl-tbl .c-data{width:196px}
 .cl-tbl td.c-subt{text-align:center}
 .cl-tbl tr.sel td{background:rgba(166,226,46,.08)}
 .cl-tbl tr.tem{cursor:pointer}
@@ -11,6 +11,9 @@
 .cl-tbl input[type=datetime-local]{height:34px;padding:0 8px;font-size:12.5px}
 .cl-datas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
 .cl-datas input[type=date]{height:34px}
+.cl-bulk{display:inline-flex;align-items:center;gap:8px}
+.cl-bulk .os-lbl{margin:0}
+.cl-bulk select{height:34px;width:auto}
 .cl-sub-h{display:flex;align-items:center;gap:8px;margin:10px 0 6px}
 .cl-sub-h .os-lbl{margin:0}
 .cl-subs{display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:var(--f-border) transparent}
@@ -20,6 +23,7 @@
 .cl-sub .os-btn.mini{width:70px;justify-content:center}
 .cl-baixo{align-items:stretch}
 .cl-chk{display:inline-flex;align-items:center;gap:8px;color:var(--f-muted);font-size:13px;margin-top:6px}
+.cl-chk[hidden]{display:none} /* o inline-flex vencia o hidden: "Manter a OS pai" aparecia na OS sem pai (29/12/2026) */
 .cl-chk input{accent-color:var(--f-green)}
 #resultado.ok{border-color:rgba(166,226,46,.5)}
 #resultado.erro{border-color:rgba(245,118,107,.6);color:#f5a49c}

@@ -444,7 +444,9 @@ def get_os_para_clonar(id_work_order) -> dict:
             "descricao": str(t.get("tasks_description") or "").strip(),
             "ativo_nome": (str(t.get("items_description") or "").split("{")[0]).strip()[:60] or code,
             "subtarefas": subt, "notas": "\n".join(notas_t),
-            "event_date_orig": t.get("event_date"),        # data programada original (ISO UTC), p/ prefill
+            # as duas datas da original (ISO UTC), p/ a tela já abrir com elas (29/12/2026)
+            "event_date_orig": t.get("event_date"),
+            "prog_date_orig": api._primeiro(t, "date_maintenance", "cal_date_maintenance"),
             # o tempo da tarefa de origem (o PCM, 30/10/2026: o clone nascia com os 10 min do `create_os_rpc`)
             "duracao": api._segundos(t.get("duration")),
         })

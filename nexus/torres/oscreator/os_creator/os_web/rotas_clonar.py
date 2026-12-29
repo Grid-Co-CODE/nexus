@@ -52,6 +52,7 @@ def api_os():
     for t in (d.get("tarefas") or []):
         t = dict(t)
         t["event_date"] = clonar_web.data_local(t.get("event_date_orig"))
+        t["prog_date"] = clonar_web.data_local(t.get("prog_date_orig")) or t["event_date"]
         t["candidatos"] = clonar_web.candidatos(t.get("asset"), catalogo)
         for s in (t.get("subtarefas") or []):
             if isinstance(s, dict):
@@ -103,7 +104,7 @@ def api_criar():
         return jsonify({"erro": "Escolha o responsável."}), 400
     nome = (corpo.get("responsible_name") or "").strip()
     eids = (corpo.get("etiqueta_ids") or None) if corpo.get("clonar_etiquetas") else None
-    note = (corpo.get("note") or "").strip()
+    note = (corpo.get("note") or "").strip()              # sempre texto: a observação apagada vai vazia, e não a da original
     # "Manter a OS pai" (16/11/2026): o clone nasce filho da mesma OS pai da original
     try:
         pai = int(corpo.get("id_parent") or 0) if corpo.get("manter_pai") else 0

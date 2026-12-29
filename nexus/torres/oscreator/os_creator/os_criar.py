@@ -569,12 +569,13 @@ def create_planned_os_one_wo(assets: list, plan: dict, id_responsible, responsib
 
 
 def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
-              etiqueta_ids: list = None, note: str = "", scheduled_date: datetime = None,
+              etiqueta_ids: list = None, note: str = None, scheduled_date: datetime = None,
               id_parent=None, id_request=None) -> dict:
     """Cria UMA OS nova com TODAS as 'tarefas' dadas (cada uma: asset, tipo, descricao,
     subtarefas — formato de get_os_para_clonar). Fase 1: cria N tarefas pendentes. Fase 2:
     1 work_order_insert com as N → 1 OS multi-tarefa + responsável. Fase 3: etiquetas.
-    'note' (se preenchido) sobrescreve a observação de TODAS as tarefas; senão usa a de cada uma. Cada tarefa pode trazer o
+    'note' é a observação de TODAS as tarefas, e a vazia também vale: a OS nasce sem nota (29/12/2026, a Clonagem levava a
+    nota da original com a observação apagada). Só o None (quem não mandou) usa a de cada tarefa ('notas'). Cada tarefa pode trazer o
     seu 'id_request' (a SS dela: várias SS numa OS, 30/11/2026) e o 'registro' do kanban da tarefa que JÁ existe (não cria outra).
     Data programada: cada tarefa pode trazer seu próprio 'event_date' (datetime); 'scheduled_date'
     é o fallback p/ as que não tiverem (default de ambos = agora). 'prog_date' (datetime) separa a data PROGRAMADA da
@@ -586,7 +587,6 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
         return {"ok": False, "erro": "Nenhuma tarefa com ativo resolvido no catálogo — "
                 "recarregue os ativos no Criar OS e tente de novo.",
                 "n_tarefas": len(tarefas or []), "n_criadas": 0}
-    note = (note or "").strip()
     # Fase 1 — cria as tarefas pendentes (uma por tarefa da OS de referência)
     id_tasks, erros = [], []
     dur_tarefa = {}                    # id da tarefa → o tempo dela (a OS leva a soma)
@@ -616,7 +616,7 @@ def clonar_os(tarefas: list, id_responsible, responsible_name: str = "",
             os_ = api.create_os_rpc(t["asset"], t.get("descricao") or "", t.get("tipo") or "Corretiva",
                                 t.get("subtarefas") or [], requested_by=responsible_name,
                                 tipo=_tipo or None,
-                                note=(note or t.get("notas") or ""),
+                                note=(t.get("notas") if note is None else note) or "",
                                 event_date=(t.get("event_date") or scheduled_date),
                                 prog_date=t.get("prog_date"), duracao=t.get("duracao"),
                                 id_parent=id_parent,

@@ -30,7 +30,7 @@ def completar_asset(t: dict, catalogo_por_id: dict) -> dict:
 
 
 def preparar_tarefas(tarefas: list, catalogo_por_id: dict) -> tuple[list, str]:
-    """O que o `_criar` do app faz antes de chamar `api.clonar_os`: data de cada tarefa em Brasília, só as subtarefas
+    """O que o `_criar` do app faz antes de chamar `api.clonar_os`: as duas datas de cada tarefa em Brasília, só as subtarefas
     marcadas (com o texto editado), só os ativos marcados (não-_skip). A tarefa SEM ativo vai junto — é o `api.clonar_os`
     quem a ignora, como no app. → (tarefas, erro)."""
     out = []
@@ -38,13 +38,15 @@ def preparar_tarefas(tarefas: list, catalogo_por_id: dict) -> tuple[list, str]:
         if not isinstance(t, dict) or t.get("_skip"):
             continue
         t = completar_asset(dict(t), catalogo_por_id)
-        if t.get("event_date"):
-            try:
-                t["event_date"] = data_brt(str(t["event_date"]))
-            except ValueError:
-                return [], "Data inválida."
-        else:
-            t.pop("event_date", None)
+        # a do evento e a programada (29/12/2026); sem a programada, a programação é o próprio evento, como sempre
+        for campo in ("event_date", "prog_date"):
+            if t.get(campo):
+                try:
+                    t[campo] = data_brt(str(t[campo]))
+                except ValueError:
+                    return [], "Data inválida."
+            else:
+                t.pop(campo, None)
         t["subtarefas"] = [s for s in (t.get("subtarefas") or []) if isinstance(s, dict) and s.get("_keep", True)]
         # o tempo da tarefa (30/10/2026): o da tarefa de origem ou o do modelo; o que não for um número de segundos de
         # 1 min a 24 h sai, e a tarefa fica com os 10 min de sempre
