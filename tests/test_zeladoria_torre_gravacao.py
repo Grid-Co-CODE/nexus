@@ -141,8 +141,10 @@ def test_as_colunas_novas_do_gasto_da_equipe_gravam_e_voltam(logado, gravando, a
     assert r.status_code == 200, r.get_json()
     gravacao.do_app(app.config).persistir()
     est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
-    assert list(est["tipos"]["gastos_equipe"])[-5:] == ["incerto", "data_previsto_pagamento", "data_realizado_pagamento",
-                                                        "numero_parcelas", "parcela"]
+    # as 2 colunas de pagamento parcial (29/12/2026) vêm depois destas 5 (28/12/2026) — ver o teste de pagamento
+    # parcial abaixo
+    assert list(est["tipos"]["gastos_equipe"])[-7:-2] == ["incerto", "data_previsto_pagamento", "data_realizado_pagamento",
+                                                           "numero_parcelas", "parcela"]
     assert est["tipos"]["gastos_equipe"]["incerto"] == "boolean"
     assert est["tipos"]["gastos_equipe"]["data_previsto_pagamento"] == "date"
     assert est["tipos"]["gastos_equipe"]["numero_parcelas"] == "numeric"
@@ -153,6 +155,29 @@ def test_as_colunas_novas_do_gasto_da_equipe_gravam_e_voltam(logado, gravando, a
               "linhas": [{"id": "GJ-0002", "incerto": False, "data_previsto_pagamento": None,
                           "data_realizado_pagamento": None, "numero_parcelas": None, "parcela": None}]}]
     assert _salvar(logado, vazio, versao=1).status_code == 200
+
+
+def test_pagamento_parcial_do_gasto_da_equipe_grava_e_volta(logado, gravando, app):
+    """29/12/2026, pedido do HEAD da zeladoria: o mesmo "pagamento parcial" que já existia no financeiro
+    Terceirizado (`valor_pago_parcial`/`pagamentos_parciais`, 22/12/2026) agora também no gasto da Equipe — cada
+    pedaço pago com sua própria data, pra contar certo no mês em que de fato saiu do caixa."""
+    from nexus.zeladoria import tabelas as T
+    GJ = [{"op": "upsert", "view": "rf_gastos_equipe",
+           "linhas": [{"id": "GJ-0003", "incerto": True, "data_previsto_pagamento": "2026-12-31",
+                       "data_realizado_pagamento": None, "numero_parcelas": None, "parcela": None,
+                       "valor_pago_parcial": "2000", "pagamentos_parciais": [{"data": "2026-12-29", "valor": 2000}]}]}]
+    r = _salvar(logado, GJ)
+    assert r.status_code == 200, r.get_json()
+    gravacao.do_app(app.config).persistir()
+    est = leitura.ler_banco("http://pg.falso", gravando, Cofre(CHAVE))
+    assert list(est["tipos"]["gastos_equipe"])[-2:] == ["valor_pago_parcial", "pagamentos_parciais"]
+    assert est["tipos"]["gastos_equipe"]["valor_pago_parcial"] == "numeric"
+    assert est["tipos"]["gastos_equipe"]["pagamentos_parciais"] == "jsonb"
+    g = next(l for l in est["abas"]["gastos_equipe"] if l["id"] == "GJ-0003")
+    assert (g["valor_pago_parcial"], g["pagamentos_parciais"]) == (2000, [{"data": "2026-12-29", "valor": 2000}])
+    # jsonb/lista vai cifrado por padrão, igual o financeiro_parcelas (22/12/2026); o número continua em claro
+    assert T.coluna_cifrada("gastos_equipe", "pagamentos_parciais", "jsonb")
+    assert not T.coluna_cifrada("gastos_equipe", "valor_pago_parcial", "numeric")
 
 
 def test_tabela_nova_nasce_vazia_grava_e_volta_sem_mexer_no_banco(logado, gravando, app, monkeypatch):

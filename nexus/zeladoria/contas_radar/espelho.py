@@ -159,7 +159,7 @@ MARCAS = {
     "linhaParaDocumento": "0393f98c3213",
     "linhaParaFinanceiro": "9dc085da8a0d",
     "linhaParaFornecedor": "ba6c701b4efa",
-    "linhaParaGastoEquipe": "97e0cbc3dcd9",
+    "linhaParaGastoEquipe": "1324a9c2b624",
     "linhaParaPeriodo": "a5d091869f8d",
     "linhaParaPrioridade": "59890681df61",
     "linhaParaRegraCliente": "204435a947b5",

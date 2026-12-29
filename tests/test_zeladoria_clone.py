@@ -853,7 +853,7 @@ def test_gasto_da_equipe_tem_busca_situacao_e_parcelamento(html, tmp_path):
     por mês, a 1ª na data escolhida e as seguintes um mês depois da outra."""
     extras = ("statusPagamento", "statusPagamentoClasse", "colaboradorById", "semAcentoLower", "mesAnoKey",
               "somarMeses", "statusGastoEquipe", "gastoEhProvisao", "marcarGastoEquipeComoPago", "buscaGastoEquipe",
-              "parcelasGastoEquipe", "menuMaisHtml", "itemMais", "linhaGastoEquipeHtml")
+              "parcelasGastoEquipe", "menuMaisHtml", "itemMais", "linhaGastoEquipeHtml", "somaPagamentosParciais", "r2")
     saida = _rodar_no_node(html, tmp_path, r"""
 var _semAcentoCache = new Map();
 state = { colaboradores: [{id: 'COL1', nome: 'Colaborador Um'}], fornecedores: [{id: 'EQ1', empresa: 'Equipe Um'}] };
@@ -1076,7 +1076,8 @@ def test_filtro_cliente_do_resumo_usa_a_usina_nao_so_o_texto_digitado(html, tmp_
     extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
               "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
               "finClientesDoItem", "finPesoUsinaMwp", "somaPagamentosParciais", "pagamentosRealizadosDaParcela",
-              "finEventosPcm", "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
+              "finEventosPcm", "pagamentosRealizadosDoGastoEquipe", "finEventosGastoEquipe",
+              "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
               "finConciliar", "finCtx", "finValorRateado", "finChaveFornecedor", "finTextosFornecedor",
               "finNomeFornecedor", "finRegistroLanc", "finRegistroItem", "finRegistroProvisao", "finPassaFiltro",
               "finFiltrosNorm", "metaMensalZeladoria", "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao", "finMesInfo")
@@ -1165,6 +1166,144 @@ console.log(JSON.stringify({ nov: { realizado: nov.realizado, aPagar: nov.aPagar
     # (paga de fato em dezembro); FIN-C continua 100% a pagar; FIN-D continua simples, pago no mesmo mês
     assert d["dez"]["realizado"] == 70000 + 5000 + 100000
     assert d["dez"]["aPagar"] == 20000 + 8000
+
+
+# ── pagamento parcial do gasto da Equipe, igual já existe no Terceirizado (29/12/2026) ──
+def test_gasto_da_equipe_pagamento_parcial_cada_pedaco_com_sua_data(html, tmp_path):
+    """Mesmo mecanismo do financeiro (pagamentosRealizadosDaParcela/finEventosPcm, 22 e 28/12/2026), agora para um
+    gasto `incerto` da Equipe (pedido do HEAD, 29/12/2026): "valor total" aqui é `g.valor` (gastoEquipe não tem
+    `valorParcela`). Um gasto comum (não incerto) continua 1 evento só, no dia de sempre — já é tratado como pago,
+    não precisa de pagamento parcial."""
+    extras = ("somaPagamentosParciais", "pagamentosRealizadosDoGastoEquipe", "finEventosGastoEquipe", "mesAnoKey", "r2")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var comum = { incerto: false, valor: 3000, data: '2026-12-10' };
+var semParcial = { incerto: true, valor: 4000, dataPrevistoPagamento: '2026-12-31', dataRealizadoPagamento: null, pagamentosParciais: [] };
+var comParcial = { incerto: true, valor: 4000, dataPrevistoPagamento: '2026-12-31', dataRealizadoPagamento: null, pagamentosParciais: [{data: '2026-12-29', valor: 2000}] };
+var fechada = { incerto: true, valor: 5000, dataPrevistoPagamento: '2026-11-15', dataRealizadoPagamento: '2026-12-03', pagamentosParciais: [] };
+console.log(JSON.stringify({
+  eventosComum: finEventosGastoEquipe(comum), eventosSemParcial: finEventosGastoEquipe(semParcial),
+  eventosComParcial: finEventosGastoEquipe(comParcial), eventosFechada: finEventosGastoEquipe(fechada),
+  somaComParcial: somaPagamentosParciais(comParcial),
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["eventosComum"] == [{"mes": "2026-12", "data": "2026-12-10", "valor": 3000, "pago": True}]
+    assert r["eventosSemParcial"] == [{"mes": "2026-12", "data": "2026-12-31", "valor": 4000, "pago": False}]
+    assert r["eventosComParcial"] == [
+        {"mes": "2026-12", "data": "2026-12-29", "valor": 2000, "pago": True},
+        {"mes": "2026-12", "data": "2026-12-31", "valor": 2000, "pago": False},
+    ]
+    assert r["eventosFechada"] == [{"mes": "2026-12", "data": "2026-12-03", "valor": 5000, "pago": True}]
+    assert r["somaComParcial"] == 2000
+
+
+def test_visao_executiva_do_primarizado_conta_o_parcial_pela_data_real(html, tmp_path):
+    """Pedido do HEAD da zeladoria (29/12/2026), de ponta a ponta: finCtx/finMesInfo (Resumo, gráfico) e
+    finPagamentosMes (Pagamentos do mês por semana) contam cada pedaço de um gasto `incerto` no dia em que de fato
+    foi pago, e o que falta no dia previsto — exemplo real do pedido: gasto de R$ 4.000 (locação de equipamento),
+    pagou R$ 2.000 em 29/12, os outros R$ 2.000 continuam em aberto para 31/12."""
+    extras = ("mesAnoKey", "r2", "tsMs", "semAcentoLower", "usinaPorNomeCalc", "usinaPorNome", "usinasAtivas",
+              "usinaDoFinanceiro", "usinasCadastroDoFinanceiro", "finNomeNorm", "finClientesDoRegistro",
+              "finClientesDoItem", "finPesoUsinaMwp", "somaPagamentosParciais", "pagamentosRealizadosDaParcela",
+              "finEventosPcm", "pagamentosRealizadosDoGastoEquipe", "finEventosGastoEquipe",
+              "financeiroAtivos", "gastosEquipeAtivos", "finProvisoesAtivas",
+              "finConciliar", "finCtx", "finValorRateado", "finChaveFornecedor", "finTextosFornecedor",
+              "finNomeFornecedor", "finRegistroLanc", "finRegistroItem", "finRegistroProvisao", "finPassaFiltro",
+              "finFiltrosNorm", "metaMensalZeladoria", "metaDoMes", "finOrcamentoDoMes", "finSaldoProvisao",
+              "finMesInfo", "finPagamentosMes")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _cacheRender = null, _semAcentoCache = new Map(), _finCtxCache = null, FIN_ORCAMENTO_PADRAO = 357902;
+state = {
+  usinas: [], financeiro: [],
+  gastosEquipe: [
+    {id:'GJ-A', fornecedorId:'EQ1', tipoGasto:'Locação Equipamento', valor:4000, data:'2026-12-31',
+     incerto:true, dataPrevistoPagamento:'2026-12-31', dataRealizadoPagamento:null,
+     pagamentosParciais:[{data:'2026-12-29', valor:2000}], excluido:false},
+    {id:'GJ-B', fornecedorId:'EQ2', tipoGasto:'Locação Equipamento', valor:5000, data:'2026-12-03',
+     incerto:true, dataPrevistoPagamento:'2026-11-15', dataRealizadoPagamento:'2026-12-03', pagamentosParciais:[], excluido:false},
+    {id:'GJ-C', fornecedorId:'EQ3', tipoGasto:'Roçagem', valor:3000, data:'2026-12-10', excluido:false},
+    {id:'GJ-D', fornecedorId:'EQ4', tipoGasto:'Locação Equipamento', valor:1500, data:'2026-12-20',
+     incerto:true, dataPrevistoPagamento:'2026-12-20', dataRealizadoPagamento:null, pagamentosParciais:[], excluido:false}
+  ],
+  finProvisoes: [], finVinculos: [], finItens: [], fornecedores: [], finAlias: []
+};
+var nov = finMesInfo('2026-11', { escopo: 'P' });
+var dez = finMesInfo('2026-12', { escopo: 'P' });
+var pagDez = finPagamentosMes('2026-12', { escopo: 'P' });
+var porData = {};
+pagDez.linhas.forEach(function(l){ porData[l.data] = { valor: l.valor, pago: l.pago }; });
+console.log(JSON.stringify({
+  nov: { realizado: nov.realizado, aPagar: nov.aPagar }, dez: { realizado: dez.realizado, aPagar: dez.aPagar },
+  qtdLinhasDez: pagDez.linhas.length, porData: porData,
+}));
+""", extras=extras)
+    d = json.loads(saida)
+    assert d["nov"] == {"realizado": 0, "aPagar": 0}
+    assert d["dez"]["realizado"] == 2000 + 5000 + 3000
+    assert d["dez"]["aPagar"] == 2000 + 1500
+    assert d["qtdLinhasDez"] == 5
+    assert d["porData"]["2026-12-29"] == {"valor": 2000, "pago": True}
+    assert d["porData"]["2026-12-31"] == {"valor": 2000, "pago": False}
+    assert d["porData"]["2026-12-03"] == {"valor": 5000, "pago": True}
+    assert d["porData"]["2026-12-10"] == {"valor": 3000, "pago": True}
+    assert d["porData"]["2026-12-20"] == {"valor": 1500, "pago": False}
+
+
+def test_modal_de_pagamentos_parciais_serve_financeiro_e_gasto_da_equipe(html, tmp_path):
+    """O modal "Pagamentos parciais" já existia só para o financeiro Terceirizado; agora `editingPagParcialEscopo`
+    ('financeiro' ou 'equipe') decide de qual lista vem o registro (registroPagParcial) e qual campo é o valor
+    total (valorTotalPagParcial) — sem misturar as duas listas."""
+    extras = ("registroPagParcial", "valorTotalPagParcial", "openPagamentosParciais", "onAdicionarPagamentoParcial",
+              "onExcluirPagamentoParcial", "somaPagamentosParciais", "r2")
+    saida = _rodar_no_node(html, tmp_path, r"""
+function render(){}
+var editingPagParcialId = null, editingPagParcialEscopo = 'financeiro';
+state = {
+  financeiro: [{id:'FIN-X', fornecedor:'Fornecedor Um', ufv:'Usina X', valorParcela:9000, pagamentosParciais:[]}],
+  gastosEquipe: [{id:'GJ-X', fornecedorId:'EQ1', usina:'Usina Y', valor:4000, pagamentosParciais:[]}],
+  log: [],
+};
+var campos = {};
+global.document = { getElementById: function(id){ return campos[id]; } };
+function setCampos(data, valor){ campos = { 'pagparc-data': {value: data}, 'pagparc-valor': {value: String(valor)} }; }
+
+function clone(x){ return JSON.parse(JSON.stringify(x)); }
+
+openPagamentosParciais('GJ-X', 'equipe');
+setCampos('2026-12-29', '2000');
+onAdicionarPagamentoParcial();
+var gastoDepois = clone(state.gastosEquipe[0]);
+
+openPagamentosParciais('FIN-X', 'financeiro');
+setCampos('2026-12-20', '3000');
+onAdicionarPagamentoParcial();
+var financeiroDepois = clone(state.financeiro[0]);
+
+openPagamentosParciais('GJ-X', 'equipe');
+onExcluirPagamentoParcial(0);
+var gastoApagado = clone(state.gastosEquipe[0]);
+
+console.log(JSON.stringify({
+  gastoDepois: { pagamentosParciais: gastoDepois.pagamentosParciais, valorPagoParcial: gastoDepois.valorPagoParcial },
+  financeiroDepois: { pagamentosParciais: financeiroDepois.pagamentosParciais, valorPagoParcial: financeiroDepois.valorPagoParcial },
+  gastoApagado: { pagamentosParciais: gastoApagado.pagamentosParciais, valorPagoParcial: gastoApagado.valorPagoParcial },
+  valorTotalEquipe: valorTotalPagParcial(state.gastosEquipe[0]),
+  logAcoes: state.log.map(function(l){ return l.acao; }),
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["gastoDepois"] == {"pagamentosParciais": [{"data": "2026-12-29", "valor": 2000}], "valorPagoParcial": 2000}
+    assert r["financeiroDepois"] == {"pagamentosParciais": [{"data": "2026-12-20", "valor": 3000}], "valorPagoParcial": 3000}
+    assert r["gastoApagado"] == {"pagamentosParciais": [], "valorPagoParcial": 0}
+    assert r["valorTotalEquipe"] == 4000   # g.valor, não valorParcela — gastoEquipe não tem esse campo
+    assert r["logAcoes"] == ["pagamento-parcial", "pagamento-parcial", "pagamento-parcial-excluido"]
+
+
+def test_tabelas_e_linha_do_gasto_da_equipe_ganham_a_coluna_pago_parcial(html):
+    """A coluna "Pago (parcial)" aparece nas duas tabelas de gastos da Equipe (Acompanhamento e Mês a mês, colspan
+    sobe de 11 para 12) e o botão só existe para um gasto `incerto` — comum continua sem essa pendência."""
+    assert html.count('<th title="Soma do que já foi pago, quando o pagamento é feito aos poucos">Pago (parcial)</th>') >= 2
+    assert html.count('<td colspan="12"><div class="empty-note">Nenhum gasto encontrado com esses filtros.</div></td>') == 2
+    linha = _funcao(html, "linhaGastoEquipeHtml")
+    assert 'data-pagparc-abrir' in linha and 'data-pagparc-escopo="equipe"' in linha
 
 
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──

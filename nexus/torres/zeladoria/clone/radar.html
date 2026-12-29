@@ -6939,6 +6939,8 @@ function linhaGastoEquipeHtml(g, comAcoes){
   html += '<td class="mono">' + fmtDate(g.data) + (gastoEhProvisao(g) ? ' <span class="pill pill-info" style="font-size:9.5px;padding:1px 6px;" title="Data no futuro — ainda não confirmado. Mude a data ou exclua se não for mais acontecer.">Provisionado</span>' : '') +
     (g.parcela != null ? ' <span class="cell-muted" style="font-size:10px;">(' + g.parcela + '/' + (g.numeroParcelas||'') + ')</span>' : '') + '</td>';
   html += '<td>' + (g.incerto ? '<span class="pill ' + statusPagamentoClasse(statusGastoEquipe(g)) + '">' + esc(statusGastoEquipe(g)) + '</span>' : '<span class="cell-muted">—</span>') + '</td>';
+  html += '<td>' + (g.incerto ? '<button type="button" class="btn btn-ghost btn-sm mono" data-pagparc-abrir="' + esc(g.id) + '" data-pagparc-escopo="equipe" title="Ver ou lançar pagamentos parciais, cada um com sua data">' + fmtMoney(somaPagamentosParciais(g)) +
+    ((g.pagamentosParciais || []).length ? ' <span class="cell-muted" style="font-size:10.5px;">(' + g.pagamentosParciais.length + ')</span>' : '') + '</button>' : '<span class="cell-muted">—</span>') + '</td>';
   html += '<td><span class="pill pill-neutral">' + esc(g.formaPagamento||'—') + '</span></td>';
   /* cada texto numa linha só, inteiro no passar do mouse (a linha quebrava em três e ia a 63 px) */
   [g.tipoGasto, g.fornecedorId ? nomeFornecedor(g.fornecedorId) : '', col ? col.nome : '', g.usina].forEach(function(v){
@@ -7057,8 +7059,8 @@ function renderGastosEquipe(){
   }).sort(function(a,b){ return (b.data||'').localeCompare(a.data||''); });
 
   html += '<div class="table-wrap"><div class="table-toolbar"><span class="count">' + filtrados.length + ' <span class="n">de ' + todos.length + ' gasto(s)</span></span></div>';
-  html += '<table class="zel-fin-gastos"><thead><tr><th>Data</th><th>Situação</th><th>Forma</th><th>Tipo</th><th>Equipe</th><th>Colaborador</th><th>Usina</th><th>Serviço(s)</th><th>Valor</th><th>Descrição</th><th></th></tr></thead><tbody>';
-  if (filtrados.length === 0) html += '<tr><td colspan="11"><div class="empty-note">Nenhum gasto encontrado com esses filtros.</div></td></tr>';
+  html += '<table class="zel-fin-gastos"><thead><tr><th>Data</th><th>Situação</th><th title="Soma do que já foi pago, quando o pagamento é feito aos poucos">Pago (parcial)</th><th>Forma</th><th>Tipo</th><th>Equipe</th><th>Colaborador</th><th>Usina</th><th>Serviço(s)</th><th>Valor</th><th>Descrição</th><th></th></tr></thead><tbody>';
+  if (filtrados.length === 0) html += '<tr><td colspan="12"><div class="empty-note">Nenhum gasto encontrado com esses filtros.</div></td></tr>';
   var pag = finPagina('gastos', filtrados, 'gastos');
   pag.itens.forEach(function(g){ html += linhaGastoEquipeHtml(g, true); });
   html += '</tbody></table></div>' + pag.html;
@@ -7165,8 +7167,8 @@ function renderMesAMesEquipe(){
   var linhasTabela = gastosEscopo.filter(function(g){ return !ui.gjMaMBusca || buscaGastoEquipe(g, ui.gjMaMBusca); })
     .sort(function(a,b){ return (b.data||'').localeCompare(a.data||''); });
   html += '<div class="table-wrap"><div class="table-toolbar"><span class="count">' + linhasTabela.length + ' <span class="n">de ' + todos.length + ' gasto(s)</span></span></div>';
-  html += '<table class="zel-fin-gastos"><thead><tr><th>Data</th><th>Situação</th><th>Forma</th><th>Tipo</th><th>Equipe</th><th>Colaborador</th><th>Usina</th><th>Serviço(s)</th><th>Valor</th><th>Descrição</th><th></th></tr></thead><tbody>';
-  if (linhasTabela.length === 0) html += '<tr><td colspan="11"><div class="empty-note">Nenhum gasto encontrado com esses filtros.</div></td></tr>';
+  html += '<table class="zel-fin-gastos"><thead><tr><th>Data</th><th>Situação</th><th title="Soma do que já foi pago, quando o pagamento é feito aos poucos">Pago (parcial)</th><th>Forma</th><th>Tipo</th><th>Equipe</th><th>Colaborador</th><th>Usina</th><th>Serviço(s)</th><th>Valor</th><th>Descrição</th><th></th></tr></thead><tbody>';
+  if (linhasTabela.length === 0) html += '<tr><td colspan="12"><div class="empty-note">Nenhum gasto encontrado com esses filtros.</div></td></tr>';
   var pag = finPagina('gastosMes', linhasTabela, 'gastos');
   pag.itens.forEach(function(g){ html += linhaGastoEquipeHtml(g, false); });
   html += '</tbody></table></div>' + pag.html;
@@ -11387,11 +11389,16 @@ function finCtx(){
   });
   gastosEquipeAtivos().forEach(function(g){
     var m = mesAnoKey(g.data); if (!m) return;
-    /* Primarizado (equipe própria) não tem campo `cliente`; o cliente vem do cadastro da usina do gasto. */
+    /* Primarizado (equipe própria) não tem campo `cliente`; o cliente vem do cadastro da usina do gasto. `pago` e
+       `eventos` seguem a mesma regra do pcm acima (29/12/2026, pedido do HEAD): um gasto comum é sempre pago (como
+       sempre foi); um `incerto` só conta como pago quando tiver Data realizada — finMesInfo/finPagamentosMes leem
+       de `eventos` pra saber EM QUE MÊS cada pedaço (pagamento parcial ou o que falta) de fato conta. */
     var uEquipe = g.usina ? usinaPorNome(g.usina) : null, clientesEquipe = (uEquipe && uEquipe.cliente) ? [uEquipe.cliente] : [];
-    lanc.push({ chave: 'equipe:' + g.id, origem: 'equipe', id: g.id, tipo: 'P', mes: m, valor: Number(g.valor) || 0, pago: true,
+    lanc.push({ chave: 'equipe:' + g.id, origem: 'equipe', id: g.id, tipo: 'P', mes: m, valor: Number(g.valor) || 0,
+      pago: !g.incerto || !!g.dataRealizadoPagamento,
       fornecedorId: g.fornecedorId || null, fornecedorNome: null, via: 'Grid', criadoMs: tsMs(g.criadoEm),
-      servico: [g.tipoGasto, g.usina].filter(Boolean).join(' · '), usina: g.usina || null, cliente: null, clientes: clientesEquipe, investimento: g.tipoGasto || null });
+      servico: [g.tipoGasto, g.usina].filter(Boolean).join(' · '), usina: g.usina || null, cliente: null, clientes: clientesEquipe,
+      investimento: g.tipoGasto || null, eventos: finEventosGastoEquipe(g) });
   });
   var aliasPorForn = {};   /* fornecedorId → nomes de planilha dos apelidos (a busca por texto acha pelo apelido) */
   (state.finAlias || []).forEach(function(a){ if (a.fornecedorId) (aliasPorForn[a.fornecedorId] = aliasPorForn[a.fornecedorId] || []).push(a.nomePlanilha || a.nomeNorm); });
@@ -11639,27 +11646,20 @@ function finMesInfo(m, opcoes){
   function soma(tipo, k, v, L, servico){ R[k] += v; R.porTipo[tipo][k] += v; L[k] += v; if (servico && L.servicos.indexOf(servico) === -1) L.servicos.push(servico); }
   ctx.lanc.forEach(function(l){
     if (!ok(l.tipo)) return;
-    /* pcm: cada evento (finEventosPcm) conta no mês em que de fato aconteceu, não no previsto da parcela inteira
-       (28/12/2026) — ver finCtx. O status pro filtro também é por evento: uma parcela aberta com parcial já pago
-       passa como "realizado" no mês do parcial e "a pagar" no mês previsto do que falta, nunca as duas coisas juntas
-       no mesmo registro. */
-    if (l.origem === 'pcm') {
-      var regBase = finRegistroLanc(l, ctx);
-      (l.eventos || []).forEach(function(ev){
-        if (ev.mes !== m) return;
-        var reg = Object.assign({}, regBase, { status: ev.pago ? 'realizado' : 'aPagar' });
-        if (F && !finPassaFiltro(reg, F)) return;
-        var v = clienteUnico ? finValorRateado({ valor: ev.valor, pesoTotal: l.pesoTotal, pesoPorCliente: l.pesoPorCliente }, clienteUnico) : ev.valor;
-        if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
-        soma(l.tipo, ev.pago ? 'realizado' : 'aPagar', v, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
-      });
-      return;
-    }
-    if (l.mes !== m) return;
-    if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
-    var v = clienteUnico ? finValorRateado(l, clienteUnico) : l.valor;
-    if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
-    soma(l.tipo, l.pago ? 'realizado' : 'aPagar', v, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
+    /* pcm/equipe: cada evento (finEventosPcm/finEventosGastoEquipe) conta no mês em que de fato aconteceu, não no
+       previsto do registro inteiro (28/12/2026 pcm, 29/12/2026 equipe) — ver finCtx. O status pro filtro também é
+       por evento: um registro em aberto com parcial já pago passa como "realizado" no mês do parcial e "a pagar" no
+       mês previsto do que falta, nunca as duas coisas juntas no mesmo registro. Um gasto da Equipe comum (não
+       incerto) ou uma parcela já fechada vira 1 evento só, então aqui não muda nada pra eles. */
+    var regBase = finRegistroLanc(l, ctx);
+    (l.eventos || []).forEach(function(ev){
+      if (ev.mes !== m) return;
+      var reg = Object.assign({}, regBase, { status: ev.pago ? 'realizado' : 'aPagar' });
+      if (F && !finPassaFiltro(reg, F)) return;
+      var v = clienteUnico ? finValorRateado({ valor: ev.valor, pesoTotal: l.pesoTotal, pesoPorCliente: l.pesoPorCliente }, clienteUnico) : ev.valor;
+      if (l.via === 'Zlcliente01') { R.foraMetaZlcliente01 += v; return; }
+      soma(l.tipo, ev.pago ? 'realizado' : 'aPagar', v, linha(l.tipo, l.fornecedorId, l.fornecedorNome), l.servico);
+    });
   });
   finProvisoesAtivas().forEach(function(pv){
     if (pv.mes !== m || !ok(pv.tipo)) return;
@@ -12190,9 +12190,8 @@ function finDetalheClienteHtml(meses){
    Zlcliente01 entra na lista (é pagamento) mas fica marcado, porque não conta na meta. */
 function finPagamentosMes(m, op){
   op = op || {};
-  var escopo = op.escopo || 'G', ctx = finCtx(), F = finFiltrosNorm(op.filtros), linhas = [], equipe = {}, semData = [], fin = {}, gj = {};
+  var escopo = op.escopo || 'G', ctx = finCtx(), F = finFiltrosNorm(op.filtros), linhas = [], equipe = {}, semData = [], fin = {};
   financeiroAtivos().forEach(function(x){ fin[x.id] = x; });
-  gastosEquipeAtivos().forEach(function(x){ gj[x.id] = x; });
   function ok(t){ return escopo === 'G' || escopo === t; }
   ctx.lanc.forEach(function(l){
     if (!ok(l.tipo)) return;
@@ -12209,13 +12208,21 @@ function finPagamentosMes(m, op){
       });
       return;
     }
-    if (l.mes !== m) return;
-    if (F && !finPassaFiltro(finRegistroLanc(l, ctx), F)) return;
-    var g = gj[l.id] || {}, d = String(g.data || '').slice(0, 10), k = d + '|' + (l.fornecedorId || '');
-    var o = equipe[k] || (equipe[k] = { data: d, usinas: [], forn: finNomeFornecedor(l.fornecedorId, null, 'P'), servicos: [], n: 0, valor: 0, pago: true, tipo: 'P' });
-    o.n++; o.valor = r2(o.valor + l.valor);
-    if (l.usina && o.usinas.indexOf(l.usina) === -1) o.usinas.push(l.usina);
-    if (l.investimento && o.servicos.indexOf(l.investimento) === -1) o.servicos.push(l.investimento);
+    /* equipe: cada evento (finEventosGastoEquipe) junta num dia+equipe+status, igual já juntava por l.mes/l.valor
+       direto antes — só que agora um gasto incerto com pagamento parcial aparece no dia de cada parcial (realizado)
+       e, se ainda falta algo, no dia previsto (a pagar), ao invés de tudo no dia do lançamento (29/12/2026). Um
+       gasto comum vira 1 evento só, no dia de sempre — não muda nada pra ele. */
+    var regBaseEquipe = finRegistroLanc(l, ctx);
+    (l.eventos || []).forEach(function(ev){
+      if (ev.mes !== m) return;
+      var reg = Object.assign({}, regBaseEquipe, { status: ev.pago ? 'realizado' : 'aPagar' });
+      if (F && !finPassaFiltro(reg, F)) return;
+      var d = String(ev.data || '').slice(0, 10), k = d + '|' + (l.fornecedorId || '') + '|' + (ev.pago ? 'r' : 'p');
+      var o = equipe[k] || (equipe[k] = { data: d, usinas: [], forn: finNomeFornecedor(l.fornecedorId, null, 'P'), servicos: [], n: 0, valor: 0, pago: ev.pago, tipo: 'P' });
+      o.n++; o.valor = r2(o.valor + ev.valor);
+      if (l.usina && o.usinas.indexOf(l.usina) === -1) o.usinas.push(l.usina);
+      if (l.investimento && o.servicos.indexOf(l.investimento) === -1) o.servicos.push(l.investimento);
+    });
   });
   Object.keys(equipe).forEach(function(k){ var o = equipe[k]; o.usina = o.usinas.join(' + '); o.servico = o.servicos.join(' · '); o.parc = o.n > 1 ? o.n + ' gastos' : ''; linhas.push(o); });
   finProvisoesAtivas().forEach(function(pv){
@@ -17103,6 +17110,15 @@ function historicoSimulacoesRepasseEquipeHtml(historico){
    fecha (Data realizada preenchida), o que falta pra bater o valor total conta como um último "pagamento" na data
    realizada — o total sobe só até o valor da parcela, nunca a parte já paga mais a parcela inteira. */
 var editingPagParcialId = null;
+/* 'financeiro' (Terceirizado, padrão de sempre) ou 'equipe' (Primarizado, pedido do HEAD, 29/12/2026) — o mesmo
+   modal serve os dois, só muda de onde vem o registro e qual campo é o "valor total" (ver registroPagParcial/
+   valorTotalPagParcial). */
+var editingPagParcialEscopo = 'financeiro';
+function registroPagParcial(){
+  var lista = editingPagParcialEscopo === 'equipe' ? (state.gastosEquipe || []) : (state.financeiro || []);
+  return lista.find(function(x){ return x.id === editingPagParcialId; });
+}
+function valorTotalPagParcial(obj){ return editingPagParcialEscopo === 'equipe' ? (Number(obj.valor) || 0) : (Number(obj.valorParcela) || 0); }
 function somaPagamentosParciais(f){ return r2((f.pagamentosParciais || []).reduce(function(s, p){ return s + (Number(p.valor) || 0); }, 0)); }
 /* Todo pagamento de fato recebido desta parcela, cada um com sua data — para somar por mês de verdade. */
 function pagamentosRealizadosDaParcela(f){
@@ -17129,12 +17145,37 @@ function finEventosPcm(f){
   }
   return eventos;
 }
+/* O mesmo de pagamentosRealizadosDaParcela/finEventosPcm (acima), só que para um gasto da Equipe (pedido do HEAD da
+   zeladoria, 29/12/2026) — "valor total" aqui é `g.valor` (não `valorParcela`, campo que gastosEquipe não tem).
+   Um gasto comum (não incerto) já é tratado como pago de sempre: 1 evento só, no dia do próprio `data`. Só um
+   gasto `incerto` (ex.: um aluguel lançado sem certeza se já saiu do caixa) ganha pagamento parcial de verdade. */
+function pagamentosRealizadosDoGastoEquipe(g){
+  var lista = (g.pagamentosParciais || []).map(function(p){ return { data: p.data, valor: Number(p.valor) || 0 }; });
+  if (g.dataRealizadoPagamento) {
+    var resto = r2((Number(g.valor) || 0) - somaPagamentosParciais(g));
+    if (resto) lista = lista.concat([{ data: g.dataRealizadoPagamento, valor: resto }]);
+  }
+  return lista;
+}
+function finEventosGastoEquipe(g){
+  if (!g.incerto) return [{ mes: mesAnoKey(g.data), data: g.data, valor: Number(g.valor) || 0, pago: true }];
+  var eventos = pagamentosRealizadosDoGastoEquipe(g).map(function(p){ return { mes: mesAnoKey(p.data), data: p.data, valor: Number(p.valor) || 0, pago: true }; }).filter(function(e){ return e.mes && e.valor > 0.004; });
+  if (!g.dataRealizadoPagamento) {
+    var falta = r2((Number(g.valor) || 0) - somaPagamentosParciais(g)), mPrevisto = mesAnoKey(g.dataPrevistoPagamento);
+    if (mPrevisto && falta > 0.004) eventos.push({ mes: mPrevisto, data: g.dataPrevistoPagamento, valor: falta, pago: false });
+  }
+  return eventos;
+}
 function modalPagamentosParciais(){
-  var f = editingPagParcialId ? (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }) : null;
+  var f = editingPagParcialId ? registroPagParcial() : null;
   if (!f) return '';
+  var valorTotal = valorTotalPagParcial(f);
+  var titulo = editingPagParcialEscopo === 'equipe'
+    ? (nomeFornecedor(f.fornecedorId) || '—') + ' · ' + (f.usina || '—') + ' · valor total do gasto ' + fmtMoney(valorTotal)
+    : (f.fornecedor || '—') + ' · ' + (f.ufv || '') + ' · valor total da parcela ' + fmtMoney(valorTotal);
   var lista = (f.pagamentosParciais || []).map(function(p, i){ return Object.assign({ i: i }, p); })
     .sort(function(a, b){ return (a.data || '').localeCompare(b.data || ''); });
-  var soma = somaPagamentosParciais(f), falta = r2((f.valorParcela || 0) - soma);
+  var soma = somaPagamentosParciais(f), falta = r2(valorTotal - soma);
   var linhas = lista.length ? lista.map(function(p){
     return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);">' +
       '<span class="mono" style="width:90px;">' + esc(fmtDate(p.data)) + '</span>' +
@@ -17144,7 +17185,7 @@ function modalPagamentosParciais(){
   return '<div class="overlay" id="overlay-pagparcial"><div class="modal">' +
     '<div class="modal-head"><h3>Pagamentos parciais</h3><button class="modal-close" data-close="overlay-pagparcial">&times;</button></div>' +
     '<div class="modal-body">' +
-      '<p class="cell-muted" style="font-size:12px;margin:0 0 8px;">' + esc(f.fornecedor || '—') + ' · ' + esc(f.ufv || '') + ' · valor total da parcela ' + fmtMoney(f.valorParcela) + '</p>' +
+      '<p class="cell-muted" style="font-size:12px;margin:0 0 8px;">' + esc(titulo) + '</p>' +
       linhas +
       '<div class="field-row" style="margin-top:10px;align-items:flex-end;">' +
         '<div class="field"><label for="pagparc-data">Data do pagamento</label><input type="date" id="pagparc-data"></div>' +
@@ -17152,16 +17193,16 @@ function modalPagamentosParciais(){
         '<div class="field"><button type="button" class="btn btn-ghost btn-sm" id="btn-add-pagparc">+ Adicionar</button></div>' +
       '</div>' +
       '<p style="font-size:12.5px;margin:10px 0 0;">Pago até agora: <b>' + fmtMoney(soma) + '</b>' +
-        (falta > 0 ? ' · falta <b>' + fmtMoney(falta) + '</b> para o valor total' : (falta < 0 ? ' · <b>' + fmtMoney(-falta) + '</b> a mais que o valor total' : ' · cobre o valor total da parcela')) + '</p>' +
+        (falta > 0 ? ' · falta <b>' + fmtMoney(falta) + '</b> para o valor total' : (falta < 0 ? ' · <b>' + fmtMoney(-falta) + '</b> a mais que o valor total' : ' · cobre o valor total')) + '</p>' +
       '<div class="modal-actions"><button class="btn btn-primary" data-close="overlay-pagparcial">Fechar</button></div>' +
     '</div></div></div>';
 }
-function openPagamentosParciais(id){
-  editingPagParcialId = id; render();
+function openPagamentosParciais(id, escopo){
+  editingPagParcialId = id; editingPagParcialEscopo = escopo || 'financeiro'; render();
   var ov = document.getElementById('overlay-pagparcial'); if (ov) ov.classList.add('open');
 }
 function onAdicionarPagamentoParcial(){
-  var f = (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }); if (!f) return;
+  var f = registroPagParcial(); if (!f) return;
   var data = document.getElementById('pagparc-data').value;
   var valor = parseFloat(document.getElementById('pagparc-valor').value);
   if (!data) { showToast('Informe a data do pagamento.'); return; }
@@ -17169,17 +17210,17 @@ function onAdicionarPagamentoParcial(){
   f.pagamentosParciais = (f.pagamentosParciais || []).concat([{ data: data, valor: r2(valor) }]);
   f.valorPagoParcial = somaPagamentosParciais(f);
   state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial', alvo: f.id + ' + ' + fmtMoney(valor) + ' em ' + fmtDate(data) });
-  persist(); openPagamentosParciais(f.id);
+  persist(); openPagamentosParciais(f.id, editingPagParcialEscopo);
 }
 function onExcluirPagamentoParcial(idx){
-  var f = (state.financeiro || []).find(function(x){ return x.id === editingPagParcialId; }); if (!f) return;
+  var f = registroPagParcial(); if (!f) return;
   var lista = (f.pagamentosParciais || []).slice();
   var removido = lista.splice(idx, 1)[0];
   if (!removido) return;
   f.pagamentosParciais = lista;
   f.valorPagoParcial = somaPagamentosParciais(f);
   state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial-excluido', alvo: f.id + ' - ' + fmtMoney(removido.valor) + ' de ' + fmtDate(removido.data) });
-  persist(); openPagamentosParciais(f.id);
+  persist(); openPagamentosParciais(f.id, editingPagParcialEscopo);
 }
 var editingFinUsinasId = null;
 function parcelasDoMesmoContrato(f){ return f.grupoOrcamentoId ? financeiroAtivos().filter(function(x){ return x.grupoOrcamentoId === f.grupoOrcamentoId; }) : [f]; }
@@ -17616,7 +17657,9 @@ function linhaParaGastoEquipe(r){
     excluido: !!r.excluido, excluidoEm:r.excluido_em, excluidoPor:r.excluido_por,
     usina: r.usina||null, servicos: r.servicos || [],
     incerto: !!r.incerto, dataPrevistoPagamento: r.data_previsto_pagamento||null, dataRealizadoPagamento: r.data_realizado_pagamento||null,
-    numeroParcelas: r.numero_parcelas==null?null:Number(r.numero_parcelas), parcela: r.parcela==null?null:Number(r.parcela) };
+    numeroParcelas: r.numero_parcelas==null?null:Number(r.numero_parcelas), parcela: r.parcela==null?null:Number(r.parcela),
+    valorPagoParcial: r.valor_pago_parcial==null?null:Number(r.valor_pago_parcial),
+    pagamentosParciais: Array.isArray(r.pagamentos_parciais) ? r.pagamentos_parciais : [] };
 }
 function gastoEquipeParaLinha(g){
   return { id:g.id, data:g.data||null, forma_pagamento:g.formaPagamento, tipo_gasto:g.tipoGasto||null, fornecedor_id:g.fornecedorId||null,
@@ -17624,7 +17667,8 @@ function gastoEquipeParaLinha(g){
     excluido: !!g.excluido, excluido_em:g.excluidoEm||null, excluido_por:g.excluidoPor||null,
     usina: g.usina||null, servicos: g.servicos || [],
     incerto: !!g.incerto, data_previsto_pagamento: g.dataPrevistoPagamento||null, data_realizado_pagamento: g.dataRealizadoPagamento||null,
-    numero_parcelas: g.numeroParcelas==null?null:g.numeroParcelas, parcela: g.parcela==null?null:g.parcela };
+    numero_parcelas: g.numeroParcelas==null?null:g.numeroParcelas, parcela: g.parcela==null?null:g.parcela,
+    valor_pago_parcial: g.valorPagoParcial==null?null:g.valorPagoParcial, pagamentos_parciais: g.pagamentosParciais || [] };
 }
 /* Planejamento mensal da Equipe (pedido pontual, 2026-09) — um valor previsto por mês, total e
    opcionalmente por forma de pagamento (jsonb, só entram as formas que o Analista preencher; as
@@ -18860,7 +18904,7 @@ function bindEvents(){
   app.querySelectorAll('[data-excluir-rotaequipe]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-excluir-rotaequipe'); pedirConfirmacao('Excluir esta parada da rota? Ela vai para a lixeira e pode ser restaurada depois.', function(){ excluirItem('rotaequipe', id); }); }); });
   app.querySelectorAll('[data-fin-usinas-editar]').forEach(function(b){ b.addEventListener('click', function(){ openFinUsinas(b.getAttribute('data-fin-usinas-editar')); }); });
   var btnSalvarFinUsinas = document.getElementById('btn-salvar-fin-usinas'); if (btnSalvarFinUsinas) btnSalvarFinUsinas.addEventListener('click', onSalvarFinUsinas);
-  app.querySelectorAll('[data-pagparc-abrir]').forEach(function(b){ b.addEventListener('click', function(){ openPagamentosParciais(b.getAttribute('data-pagparc-abrir')); }); });
+  app.querySelectorAll('[data-pagparc-abrir]').forEach(function(b){ b.addEventListener('click', function(){ openPagamentosParciais(b.getAttribute('data-pagparc-abrir'), b.getAttribute('data-pagparc-escopo')); }); });
   var btnAddPagParc = document.getElementById('btn-add-pagparc'); if (btnAddPagParc) btnAddPagParc.addEventListener('click', onAdicionarPagamentoParcial);
   app.querySelectorAll('[data-pagparc-excluir]').forEach(function(b){ b.addEventListener('click', function(){ onExcluirPagamentoParcial(parseInt(b.getAttribute('data-pagparc-excluir'), 10)); }); });
   var btnNovoOrcamento = document.getElementById('btn-novo-orcamento'); if (btnNovoOrcamento) btnNovoOrcamento.addEventListener('click', openNovoOrcamento);
