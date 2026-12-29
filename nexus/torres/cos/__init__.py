@@ -154,7 +154,7 @@ TORRE = Torre(
 # Ronda, Parede), a consulta (Ocorrências) e os indicadores (Mesa, Desempenho, Prazos da R04, Religamentos, Acionamentos).
 # O Acompanhamento segue o 1º: o cartão do COS no Início leva à 1ª tela pronta, e é ele (`test_casca_inicio`).
 _ORDEM_DO_MENU = ("acompanhamento", "console", "monitoramento", "conferencia-os", "validacao", "turno", "ronda", "eventos",
-                  "normalizacoes", "fechamento", "mesa", "desempenho", "ocorrencias", "religamentos", "acionamentos", "os-abertas")
+                  "fechamento", "normalizacoes", "mesa", "desempenho", "ocorrencias", "religamentos", "acionamentos", "os-abertas")
 TORRE.telas.sort(key=lambda t: _ORDEM_DO_MENU.index(t.id) if t.id in _ORDEM_DO_MENU else len(_ORDEM_DO_MENU))
 
 bp = TORRE.criar_blueprint(__name__)

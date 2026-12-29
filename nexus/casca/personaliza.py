@@ -79,7 +79,7 @@ GRUPOS = {
               ("Consulta", ("ranking", "clima", "guia-app"))],
     "cos": [("Agora", ("console", "monitoramento", "mesa", "eventos")),
             ("Turno", ("turno", "ronda", "religamentos", "acionamentos")),
-            ("Conferir", ("normalizacoes", "conferencia-os", "validacao")),
+            ("Conferir", ("normalizacoes", "fechamento", "conferencia-os", "validacao")),
             ("Resultado", ("acompanhamento", "desempenho", "ocorrencias"))],
     "pcm": [("Semana", ("quadro", "fora-da-programacao", "tecnicos-por-usina", "gerar")),
             ("Acompanhar", ("insights", "tarefas", "acompanhamento", "os-fora-do-app", "gestao", "52-semanas",
