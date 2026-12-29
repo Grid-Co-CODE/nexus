@@ -129,16 +129,16 @@ def test_sem_posicao_nenhuma_o_inicio_abre_com_os_nomes(cliente_tela, entrar, mo
 # ── os Chamados ─────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_o_historico_do_chamado_vai_do_mais_antigo_ao_mais_novo(cliente_tela, entrar, quadro):  # noqa: F811
     html = _html(entrar(), "/t/campo/chamados")
-    hist = html.split('id="cli-ch-9101"', 1)[1].split("</tr>", 1)[0]
+    hist = html.split('id="cli-ch-9101"', 1)[1].split("</template>", 1)[0]
     assert hist.index("Abertura do chamado.") < hist.index("O fabricante confirmou o envio da placa.")
 
 
 def test_o_numero_da_os_do_chamado_abre_o_card(cliente_tela, entrar, quadro):  # noqa: F811
     html = _html(entrar(), "/t/campo/chamados")
-    linha = html.split('data-ch="9101"', 1)[1].split("</tr>", 1)[0]
+    linha = re.search(r'<tr [^>]*data-ch="9101".*?</tr>', html, re.S).group(0)
     assert 'href="/t/campo/cliente/os/9101?volta=/t/campo/chamados"' in linha and ">OS 9101</a>" in linha
-    # a linha inteira abre os comentários; o botão da seta fica para o teclado, com o nome do chamado
-    assert 'aria-controls="cli-ch-9101"' in linha and 'aria-label="Comentários do chamado 9101"' in linha
+    # a linha inteira abre a barra lateral do chamado, também pelo teclado (29/12/2026)
+    assert 'data-detalhe="#cli-ch-9101"' in linha and 'tabindex="0"' in linha
 
 
 # ── as Rondas: a barra lateral com as fotos, e as luvas ─────────────────────────────────────────────────────────────

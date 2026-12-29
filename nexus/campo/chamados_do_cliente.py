@@ -27,6 +27,12 @@ from __future__ import annotations
 from ..dados import fatos as D
 
 ABERTAS = ("chegou", "ticket")          # as colunas em andamento do quadro; "fim" = os concluídos (90 dias)
+# com quem está o chamado, na ordem da tela: (o valor no endereço, o do quadro, o nome do número, o da linha)
+QUEM = (("fabricante", "Fabricante", "Com o fabricante", "Fabricante"), ("grid", "Grid", "Com a Grid", "Grid"),
+        ("voce", "Cliente", "Com você", "Você"), ("espera", "Standby", "Em espera", "Em espera"),
+        ("recebido", "Sem status", "Recebidos", "Recebido"))
+# o tempo em aberto. Medido em 29/12/2026 nos chamados de verdade: a metade tem até uns 60 dias e um em cada quatro passa de 90
+FAIXAS = (("30", "até 30", 30), ("60", "31 a 60", 60), ("90", "61 a 90", 90), ("mais", "mais de 90", None))
 
 
 def _clone(app):
@@ -159,6 +165,51 @@ def numeros(cartoes: list[dict]) -> dict:
     Levi: "essa parte de concluída, eu não vejo necessidade de aparecer")."""
     abertos = [c for c in cartoes if c.get("col") in ABERTAS]
     return {"n": len(abertos), "fabricante": sum(1 for c in abertos if c.get("geral") == "Fabricante")}
+
+
+def _faixa(dias) -> str:
+    """A faixa do tempo em aberto; "" sem a data de abertura (o chamado fica na lista e fora do quadro das faixas)."""
+    if not isinstance(dias, int):
+        return ""
+    return next(f for f, _nome, ate in FAIXAS if ate is None or dias <= ate)
+
+
+def mural(d: dict, *, ver: str = "", com: str = "", faixa: str = "", aberta: str = "") -> dict:
+    """O dashboard dos Chamados do cliente (29/12/2026, Levi: "Quero uma visão de chamados parecido com o de rondas"), sobre
+    o que o `relatorio` devolveu. Nada é contado de novo: os números, a lista e o quadro saem dos mesmos chamados.
+    - os números do alto olham todos os chamados, e nunca o filtro: são eles que filtram. Os "com quem" somam o em andamento;
+      os que não têm chamado somem, menos os três de sempre (fabricante, Grid e você);
+    - `linhas`: o em andamento do filtro, o mais antigo primeiro, ou os concluídos (`ver` = "fim"), o mais novo primeiro;
+    - `matriz`: com quem × há quanto tempo está em aberto; também não olha o filtro, porque a casa é o filtro;
+    - `ultimas`: a última atualização de cada chamado do filtro, a mais nova primeiro;
+    - `aberta`: o chamado que o endereço pede (`?os=`, do Comando). Ele vence os filtros: a lista mostra a situação dele.
+    Valor fora da lista cai no padrão."""
+    abertos, fim = d["abertos"], d["concluidos"]
+    slug = {quadro: s for s, quadro, _n, _l in QUEM}
+    com = com if com in slug.values() else ""
+    faixa = faixa if faixa in {f for f, _n, _a in FAIXAS} else ""
+    if aberta and any(x["os"] == aberta for x in abertos + fim):
+        com, faixa, ver = "", "", "fim" if any(x["os"] == aberta for x in fim) else ""
+    ver = "fim" if ver == "fim" else ""
+    if ver:
+        com = faixa = ""
+    na_linha = {quadro: nome for _s, quadro, _n, nome in QUEM}
+
+    def linha(x):
+        return dict(x, quem=slug.get(x["com"], "recebido"), com_nome=na_linha.get(x["com"], "Recebido"), faixa=_faixa(x["dias"]))
+    todos = [linha(x) for x in abertos]
+    do_filtro = [x for x in todos if (not com or x["quem"] == com) and (not faixa or x["faixa"] == faixa)]
+    do_filtro.sort(key=lambda x: (-(x["dias"] if isinstance(x["dias"], int) else -1), x["usina"], x["os"]))
+    conta = {s: sum(1 for x in todos if x["quem"] == s) for s in slug.values()}
+    casas = [{"quem": s, "nome": nome, "casas": [(f, sum(1 for x in todos if x["quem"] == s and x["faixa"] == f)) for f, _n, _a in FAIXAS]}
+             for s, _q, _n, nome in QUEM if conta[s]]
+    return {"ver": ver, "com": com, "faixa": faixa, "n": len(todos), "concluidos": len(fim),
+            "usinas": len({x.get("uid") or x["usina"] for x in todos}),
+            "quem": [{"quem": s, "nome": nome, "n": conta[s]} for s, _q, nome, _l in QUEM if conta[s] or s in ("fabricante", "grid", "voce")],
+            "linhas": sorted((linha(x) for x in fim), key=lambda x: x.get("fechado") or "", reverse=True) if ver else do_filtro,
+            "maior": max((x["dias"] for x in todos if isinstance(x["dias"], int)), default=0) or 1,
+            "matriz": {"linhas": casas, "maior": max((n for c in casas for _f, n in c["casas"]), default=0) or 1},
+            "ultimas": sorted((x for x in do_filtro if x["cm"]), key=lambda x: x.get("cdi") or "", reverse=True)}
 
 
 def relatorio(app, cartoes: list[dict], leitura: dict, nome_de=None) -> dict:

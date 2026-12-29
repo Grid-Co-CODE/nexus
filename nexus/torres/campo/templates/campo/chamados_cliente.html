@@ -1,126 +1,122 @@
 {% extends "base.html" %}
+{% from "_explica.html" import explica, termo %}
+{% from "_kpis.html" import kpi %}
 {% block titulo %}Chamados{% endblock %}
 {% block conteudo %}
 <link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
-{# Os Chamados do cliente (16/12/2026, Levi: "eu quero também uma parte só de chamados para o cliente, para ele acompanhar
-   [...] ao clicar na usina já aparece todo o histórico de status, comentários. Tenta trazer um pouco dessa visão para o
-   cliente"): o conteúdo do relatório das Garantias (relatorio_chamados.dados, o mesmo do e-mail) no desenho das telas do
-   cliente. Em andamento e Concluídos, com quem está, e o clique na linha abre o histórico. Sem responsável interno,
-   sem observação apagada, sem ação. #}
-{% macro linhas(lista, aba) %}
-  {% set com_nome = {'Fabricante': 'com o fabricante', 'Grid': 'com a Grid', 'Cliente': 'com você', 'Standby': 'em espera', 'Sem status': 'recebido'} %}
-  {% for x in lista %}
-  <tbody class="cli-ch-u" data-aba="{{ aba }}" data-busca="{{ (x.os ~ ' ' ~ x.usina ~ ' ' ~ x.ativo ~ ' ' ~ x.forn ~ ' ' ~ x.st ~ ' ' ~ x.tipo)|lower }}">
-    {# o clique em qualquer lugar da linha abre os comentários, e o número abre o card da OS (22/12/2026, Levi: "só de
-       clicar na linha já expande os comentários"; "o número da OS seja clicável e abra o card da OS da mesma forma que
-       abre em rondas"); a seta fica para o teclado #}
-    <tr class="cli-ch-l" data-ch="{{ x.os }}">
-      <td><span class="cli-ch-os"><button type="button" class="cli-ronda-abre" aria-expanded="false" aria-controls="cli-ch-{{ x.os }}" aria-label="Comentários do chamado {{ x.os }}"><i class="ph ph-caret-right" aria-hidden="true"></i></button><a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.os }}?volta=/t/campo/chamados">OS {{ x.os }}</a></span></td>
-      <td>{{ x.usina }}</td>
-      <td>{{ x.ativo or '—' }}{% if x.tipo %}<span class="det">{{ x.tipo }}</span>{% endif %}</td>
-      <td>{{ x.forn }}</td>
-      <td>{{ x.st }}</td>
-      <td>{% if aba == 'fim' %}<span class="mudo">—</span>{% else %}<span class="cn-pill cn-{{ 'alerta' if x.com == 'Cliente' else 'neutro' }}">{{ com_nome.get(x.com, x.com) }}</span>{% endif %}</td>
-      <td>{% if aba == 'fim' %}{% if x.fechado %}{{ x.fechado[8:10] }}/{{ x.fechado[5:7] }}/{{ x.fechado[:4] }}{% else %}<span class="mudo">—</span>{% endif %}{% elif x.dias is not none %}há {{ x.dias }} {{ 'dia' if x.dias == 1 else 'dias' }}{% else %}<span class="mudo">—</span>{% endif %}</td>
-      <td class="cli-ch-ult">{% if x.cm %}<span class="det">{{ x.cd }}</span>{{ x.cm|truncate(90, true, '…') }}{% else %}<span class="mudo">sem atualização ainda</span>{% endif %}</td>
-    </tr>
-    <tr class="cli-ronda-hist" id="cli-ch-{{ x.os }}" hidden><td colspan="8">
-      {% if x.ticket or x.osc or x.insp %}<p class="cli-ch-cadeia">{% if x.ticket %}<span>Ticket do fornecedor <b>{{ x.ticket }}</b></span>{% endif %}{% if x.osc %}<span>OS de campo <a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.osc }}?volta=/t/campo/chamados">{{ x.osc }}</a></span>{% endif %}{% if x.insp %}<span>Inspeção <a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ x.insp }}?volta=/t/campo/chamados">{{ x.insp }}</a></span>{% endif %}</p>{% endif %}
-      {# do mais antigo ao mais novo (22/12/2026, Levi: "Os comentários quero em ordem crescente"); o `relatorio_chamados`
-         os dá do mais novo ao mais antigo, a ordem do e-mail das Garantias #}
-      <ol class="cli-ch-hist">{% for h in x.hist|reverse %}<li><span class="cli-ch-d">{{ h.d or '—' }}</span><span>{{ h.t }}</span></li>{% endfor %}</ol>
-    </td></tr>
-  </tbody>
-  {% endfor %}
-{% endmacro %}
-<div class="campo-nativa">
-  <div class="cn-cab"><div><p class="gc-eyebrow">Chamados</p>
-    <h1 class="cn-titulo">Chamados de equipamento</h1>
-    <p class="cn-pergunta">Os chamados de garantia das suas usinas, com quem está cada um e tudo o que já aconteceu. Clique na linha para ver os comentários, e no número para abrir a OS.</p></div></div>
-  {% if erro or d is none %}<div class="cn-erro cn-aviso" role="status">Os chamados não carregaram agora. Tente de novo em instantes.</div>
-  {% else %}{% set c = d.com_quem %}
-  <div class="vc-numeros">
-    <section class="vc-num"><p class="vc-num-t">Em andamento</p><p class="vc-num-v"><b>{{ d.abertos|length }}</b></p>
-      <p class="vc-num-d">{% set out = [] %}{% for k, rot in (('Cliente', 'com você'), ('Standby', 'em espera'), ('Sem status', 'recém-recebido')) %}{% if c.get(k) %}{% set _ = out.append(c[k] ~ ' ' ~ rot ~ ('s' if k == 'Sem status' and c[k] != 1 else '')) %}{% endif %}{% endfor %}{{ out|join(' · ') if out else 'nas suas usinas' }}</p></section>
-    <section class="vc-num"><p class="vc-num-t">Com o fabricante</p><p class="vc-num-v"><b>{{ c.get('Fabricante', 0) }}</b></p><p class="vc-num-d">aguardando o fornecedor</p></section>
-    <section class="vc-num"><p class="vc-num-t">Com a Grid</p><p class="vc-num-v"><b>{{ c.get('Grid', 0) }}</b></p><p class="vc-num-d">a Grid está tratando</p></section>
-    <section class="vc-num"><p class="vc-num-t">Concluídos</p><p class="vc-num-v"><b>{{ d.concluidos|length }}</b></p><p class="vc-num-d">nos últimos 90 dias</p></section>
+{# Os Chamados do cliente são um dashboard no molde das Rondas dele (29/12/2026, Levi: "Quero uma visão de chamados parecido com o
+   de rondas"): os números que fecham e filtram, a lista do mais antigo ao mais novo, com quem × há quanto tempo e as últimas
+   atualizações. A linha abre a barra lateral com tudo do chamado e o histórico em ordem crescente (22/12/2026: "Os comentários
+   quero em ordem crescente"); o número abre o card da OS. O conteúdo é o do relatório das Garantias (chamados_do_cliente.py):
+   sem responsável interno, sem observação apagada, sem ação. A troca no lugar, a busca e as páginas são do campo-rondas.js. #}
+{% macro dmy(iso) %}{{ iso[8:10] }}/{{ iso[5:7] }}/{{ iso[:4] }}{% endmacro %}
+{% macro os_(n) %}<a class="vc-os" href="{{ raiz }}/t/campo/cliente/os/{{ n }}?volta=/t/campo/chamados">OS {{ n }}</a>{% endmacro %}
+{% macro quem(x) %}<span class="cn-pill cn-{{ 'alerta' if x.quem == 'voce' else 'neutro' }}">{{ x.com_nome }}</span>{% endmacro %}
+{% macro ha(dias) %}{{ 'hoje' if dias == 0 else dias ~ (' dia' if dias == 1 else ' dias') }}{% endmacro %}
+{% macro alvo_de(x) %}{{ [x.os, x.usina, x.ativo, x.forn, x.st, x.tipo, x.ticket]|select|join(' ') }}{% endmacro %}
+<div class="campo-nativa rd-tela cli-rd cli-ch">
+<div data-rd-vivo class="rm-tela">
+  {% set filtrado = m and (m.com or m.faixa) %}
+  {% set com_lado = m and not m.ver and m.n > 3 %}
+  <div class="rd-cab">
+    <div><p class="gc-eyebrow">Chamados</p>
+      <div class="gc-titulo-explica"><h1 class="cn-titulo">Chamados de equipamento</h1>
+      {% call explica('Como ler os chamados', termos=True) %}
+        {{ termo('O chamado') }}<dd>O pedido de garantia ou de reparo de um equipamento das suas usinas, do registro até a conclusão.</dd>
+        {{ termo('Com o fabricante, com a Grid e com você') }}<dd>Quem precisa dar o próximo passo. Os números somam os chamados em andamento, e clicar
+          num deles mostra só os chamados dele.</dd>
+        {{ termo('Concluídos') }}<dd>Os chamados concluídos nos últimos 90 dias.</dd>
+        {% if com_lado %}{{ termo('Com quem × dias em aberto') }}<dd>Quantos chamados estão com cada um, pelo tempo desde a abertura. Clicar num número filtra a
+          lista.</dd>{% endif %}
+        {{ termo('O histórico') }}<dd>Clique no chamado para ver o ticket do fornecedor, as OS ligadas e tudo o que já aconteceu.</dd>
+      {% endcall %}
+      {% if d and d.lidoEm %}<span class="cli-rd-mes">Atualizado em {{ d.lidoEm }}</span>{% endif %}</div></div>
+    {% if m and m.n + m.concluidos > 1 %}<form class="rd-direita cli-rd-busca" method="get" action="{{ url_for('torre_campo.chamados_cliente') }}" role="search" data-rd-form>
+      {% for nome in ('ver', 'com', 'faixa') if m[nome] %}<input type="hidden" name="{{ nome }}" value="{{ m[nome] }}">{% endfor %}
+      {% if filtrado %}<a class="fo-btn cli-rd-limpa" href="{{ url(com=None, faixa=None) }}" data-troca><i class="ph ph-x" aria-hidden="true"></i>Limpar filtros</a>{% endif %}
+      <label class="fo-campo fo-busca"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ request.args.get('q', '') }}" list="cli-ch-usinas" placeholder="Usina, equipamento ou OS" aria-label="Buscar usina, equipamento ou OS" autocomplete="off"></label>
+      <datalist id="cli-ch-usinas">{% for u in m.linhas|map(attribute='usina')|unique|sort %}<option value="{{ u }}">{% endfor %}</datalist>
+    </form>{% endif %}
   </div>
-  <div class="cli-kb-barra">
-    <div class="cli-ch-abas" role="tablist" aria-label="Situação dos chamados">
-      <button type="button" role="tab" class="cli-ch-aba" data-aba="ab" aria-selected="true">Em andamento <span>{{ d.abertos|length }}</span></button>
-      <button type="button" role="tab" class="cli-ch-aba" data-aba="fim" aria-selected="false">Concluídos <span>{{ d.concluidos|length }}</span></button>
+  {% if erro or m is none %}<div class="cn-erro cn-aviso" role="status">Os chamados não carregaram agora. Tente de novo em instantes.</div>
+  {% elif not m.n and not m.concluidos %}<div class="rd-lista"><p class="rd-vazio"><b>Nenhum chamado de equipamento nas suas usinas nos últimos 90 dias.</b></p></div>
+  {% else %}
+  <nav class="kb-kpis rm-kpis cli-ch-kpis" aria-label="Situação dos chamados">
+    {{ kpi('Em andamento', m.n, 'em ' ~ m.usinas ~ (' usina' if m.usinas == 1 else ' usinas') if m.n else '', href=url(ver=None, com=None, faixa=None), ativo=not m.ver and not filtrado, dica='Ver todos os chamados em andamento') }}
+    <div class="rm-kpis-faixas cli-ch-quem" style="--n:{{ m.quem|length }}" role="group" aria-label="Os em andamento, por quem está com eles">
+    {% for q in m.quem %}{{ kpi(q.nome, q.n, tom='alerta' if q.quem == 'voce' else '', href=url(ver=None, faixa=None, com=None if m.com == q.quem else q.quem), ativo=m.com == q.quem, dica='Ver todos' if m.com == q.quem else 'Ver só estes') }}{% endfor %}
     </div>
-    <label class="cli-kb-filtro"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Filtrar os chamados</span>
-      <input id="cli-ch-f" type="search" list="cli-ch-usinas" placeholder="Usina, equipamento ou OS" autocomplete="off"></label>
-    <datalist id="cli-ch-usinas">{% for u in ((d.abertos + d.concluidos)|map(attribute='usina')|unique|sort) %}<option value="{{ u }}">{% endfor %}</datalist>
+    {{ kpi('Concluídos', m.concluidos, 'em 90 dias', href=url(com=None, faixa=None, ver=None if m.ver else 'fim'), ativo=m.ver == 'fim', dica='Voltar aos em andamento' if m.ver else 'Ver os concluídos nos últimos 90 dias') }}
+  </nav>
+  {% if com_lado %}<div class="rm-painel">{% endif %}
+    <section class="rd-lista rm-atacar" data-paginas-caixa aria-labelledby="cli-ch-t">
+      <header class="rm-tit"><h2 id="cli-ch-t">{{ 'Chamados concluídos' if m.ver else 'Chamados em andamento' }}</h2><span>{{ 'Os mais recentes primeiro' if m.ver else 'Os mais antigos primeiro' }}</span></header>
+      {% if d.resumido %}<p class="rm-recado" role="status">Parte dos comentários antigos não carregou agora.</p>{% endif %}
+      <div class="rd-rola">
+      <table class="rd-t rm-t cli-ch-t cn-ordenavel" data-paginas>
+        <thead><tr><th>Usina</th><th>Equipamento</th><th>Fornecedor</th><th>Status</th>{% if m.ver %}<th data-primeiro="desc" aria-sort="descending">Concluído em</th>{% else %}<th>Com quem</th><th data-primeiro="desc" aria-sort="descending">Em aberto há</th>{% endif %}<th>OS</th></tr></thead>
+        <tbody>
+        {% for x in m.linhas %}
+          <tr class="rd-linha" tabindex="0" title="Ver o chamado" data-ch="{{ x.os }}" data-busca="{{ alvo_de(x) }}" data-detalhe="#cli-ch-{{ x.os }}"{% if x.os == aberta %} data-rg-abrir{% endif %}>
+            <td class="rd-us c1" title="{{ x.usina }}">{{ x.usina }}</td>
+            <td data-rot="Equipamento" title="{{ x.ativo }}{% if x.tipo %} ({{ x.tipo }}){% endif %}">{{ x.ativo or '—' }}</td>
+            <td data-rot="Fornecedor" title="{{ x.forn }}">{{ x.forn }}</td>
+            <td data-rot="Status" title="{{ x.st }}">{{ x.st }}</td>
+            {% if m.ver %}<td class="c2" data-ordem="{{ x.fechado or '' }}">{{ dmy(x.fechado) if x.fechado else '—' }}</td>
+            {% else %}<td data-rot="Com quem">{{ quem(x) }}</td>
+            <td class="c2" data-ordem="{{ x.dias if x.dias is not none else '' }}">{% if x.dias is not none %}<span class="rm-atraso"><i style="--q:{{ (x.dias / m.maior * 30)|round(1) }}"></i><span>{{ ha(x.dias) }}</span></span>{% else %}—{% endif %}</td>{% endif %}
+            <td data-rot="OS">{{ os_(x.os) }}</td></tr>
+        {% endfor %}
+        </tbody></table>
+      <p class="rd-vazio" data-rd-vazio{% if m.linhas %} hidden{% endif %}><b>{{ 'Nenhum chamado encontrado' if filtrado or m.linhas else ('Nenhum chamado concluído em 90 dias' if m.ver else 'Nenhum chamado em andamento') }}</b><span>{% if filtrado or m.linhas %}Tire um filtro ou procure por outro nome.{% endif %}</span></p>
+      </div>
+    </section>
+  {% if com_lado %}
+    <div class="rm-lado">
+      <section class="rm-bloco" aria-labelledby="cli-ch-mt">
+        <header class="rm-tit"><h2 id="cli-ch-mt">Com quem × dias em aberto</h2></header>
+        <table class="rm-mat cli-ch-mat"><caption class="sr-only">Quantos chamados estão com cada um, por tempo em aberto</caption>
+          <colgroup><col class="cli-ch-mc"><col span="{{ faixas|length }}"></colgroup>
+          <tbody>
+          {% for f in m.matriz.linhas %}<tr><th scope="row">{{ f.nome }}</th>{% for fx, n in f.casas %}{% set aqui = m.com == f.quem and m.faixa == fx %}<td>{% if n %}<a class="rm-casa{% if f.quem == 'voce' %} rm-casa--acao{% endif %}" style="--q:{{ (n / m.matriz.maior)|round(2) }}" href="{{ url(com=None if aqui else f.quem, faixa=None if aqui else fx) }}" data-troca{% if aqui %} aria-current="true"{% endif %} title="{{ f.nome }}, {{ faixas[loop.index0][1] }} dias: {{ n }}{{ ' chamado' if n == 1 else ' chamados' }}. {{ 'Tirar o filtro' if aqui else 'Ver só este' if n == 1 else 'Ver só estes' }}">{{ n }}</a>{% else %}<span class="rm-casa rm-casa--zero">0</span>{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}</tbody>
+          <tfoot><tr><td></td>{% for _f, nome, _a in faixas %}<th scope="col"{% if loop.last %} title="{{ nome }}"{% endif %}>{{ '+90' if loop.last else nome }}</th>{% endfor %}</tr></tfoot>
+        </table>
+        <p class="rm-eixos" aria-hidden="true"><span>Dias desde a abertura</span>{% if m.quem|selectattr('quem', 'equalto', 'voce')|sum(attribute='n') %}<span class="rm-chave">espera você</span>{% endif %}</p>
+      </section>
+      <section class="rm-bloco rm-sem30" aria-labelledby="cli-ch-ut">
+        <header class="rm-tit"><h2 id="cli-ch-ut">Últimas atualizações</h2><span data-rm-conta>{{ m.ultimas|length }}</span></header>
+        <div class="rm-sem30-rola">{% if m.ultimas %}<ul class="cli-ch-ults">{% for x in m.ultimas %}<li tabindex="0" data-busca="{{ alvo_de(x) }}" data-detalhe="#cli-ch-{{ x.os }}" title="Ver o chamado"><span class="cli-ch-ud">{{ x.cd[:5] }}</span><span><b>{{ x.usina }}</b>{% if x.ativo %}, {{ x.ativo }}{% endif %}<span class="cli-ch-ux">{{ x.cm }}</span></span></li>{% endfor %}</ul>
+          {% else %}<p class="rd-vazio">Nenhuma atualização{% if filtrado %} neste filtro{% endif %}.</p>{% endif %}</div>
+      </section></div>
   </div>
-  <section class="vc-q cli-tab" aria-label="Chamados">
-    {% if d.abertos or d.concluidos %}
-    <div class="cn-tab vc-tab"><table class="cli-cartoes cli-ronda-tb cli-ch-tb">
-      <thead><tr><th>Chamado</th><th>Usina</th><th>Equipamento</th><th>Fornecedor</th><th>Status</th><th>Com quem</th><th class="cli-ch-qd">Aberto</th><th>Última atualização</th></tr></thead>
-      {{ linhas(d.abertos, 'ab') }}
-      {{ linhas(d.concluidos, 'fim') }}
-    </table></div>
-    <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno cli-mais" data-cli-mais hidden></button>
-    <p class="mudo vc-vazio" id="cli-ch-nada" hidden>Nenhum chamado com esse filtro.</p>
-    {% else %}<p class="mudo vc-vazio">Nenhum chamado de equipamento nas suas usinas nos últimos 90 dias.</p>{% endif %}
-    {% if d.lidoEm %}<p class="mudo cli-ch-lido">Lista atualizada em {{ d.lidoEm }}.</p>{% endif %}
-    {% if d.resumido %}<p class="mudo cli-ch-lido">Parte dos comentários antigos não carregou agora.</p>{% endif %}
-  </section>
+  {% endif %}
+  {# a barra de cada chamado já vem na página: abre na hora, sem pedir nada ao servidor #}
+  {% for x in m.linhas %}<template id="cli-ch-{{ x.os }}">
+    <header class="rg-cab"><p class="gc-eyebrow">Chamado{% if x.fechado %} concluído em {{ dmy(x.fechado) }}{% elif x.dias is not none %} em aberto {{ 'desde hoje' if x.dias == 0 else 'há ' ~ ha(x.dias) }}{% endif %}</p><h2 id="rg-titulo">{{ x.usina }}</h2></header>
+    <dl class="rg-grade">
+      <div class="rg-larga"><dt>Equipamento</dt><dd>{{ x.ativo or '—' }}{% if x.tipo and x.tipo not in x.ativo %} <span class="mudo">({{ x.tipo }})</span>{% endif %}</dd></div>
+      <div><dt>Fornecedor</dt><dd>{{ x.forn }}</dd></div>
+      <div class="rg-larga"><dt>Status</dt><dd>{{ x.st }}</dd></div>
+      <div>{% if m.ver %}<dt>Concluído em</dt><dd>{{ dmy(x.fechado) if x.fechado else '—' }}</dd>{% else %}<dt>Com quem</dt><dd>{{ quem(x) }}</dd>{% endif %}</div>
+      {% if x.ticket %}<div class="rg-larga"><dt>Ticket do fornecedor</dt><dd>{{ x.ticket }}</dd></div>{% endif %}
+      <div><dt>Chamado</dt><dd>{{ os_(x.os) }}</dd></div>
+      {% if x.osc %}<div><dt>OS de campo</dt><dd>{{ os_(x.osc) }}</dd></div>{% endif %}
+      {% if x.insp %}<div><dt>Inspeção</dt><dd>{{ os_(x.insp) }}</dd></div>{% endif %}
+    </dl>
+    <h3 class="cli-ch-ht">Histórico</h3>
+    {# do mais antigo ao mais novo; o `relatorio_chamados` os dá do mais novo ao mais antigo, a ordem do e-mail das Garantias #}
+    <ol class="cli-ch-hist">{% for h in x.hist|reverse %}<li><span class="cli-ch-d">{{ h.d or '—' }}</span><span>{{ h.t }}</span></li>{% endfor %}</ol>
+  </template>{% endfor %}
   {% endif %}
 </div>
-<script src="{{ url_for('static', filename='cliente-celular.js') }}"></script>
-<script>
-/* abas, filtro digitável e o histórico na própria linha (16/12/2026) */
-(function () {
-  var aba = 'ab', f = document.getElementById('cli-ch-f'), nada = document.getElementById('cli-ch-nada');
-  var qd = document.querySelector('.cli-ch-qd');
-  var tab = document.querySelector('.cli-ch-tb'), mais = document.querySelector('[data-cli-mais]');
-  var partes = mais ? CliCelular.partes(mais, function () { return Array.prototype.filter.call(document.querySelectorAll('.cli-ch-u'), function (u) { return !u.hidden; }); }) : null;
-  function norm(s) { return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function aplica() {
-    var q = norm(f ? f.value : ''), n = 0;
-    document.querySelectorAll('.cli-ch-u').forEach(function (u) {
-      var ve = u.dataset.aba === aba && (!q || norm(u.dataset.busca).indexOf(q) >= 0);
-      u.hidden = !ve; if (ve) n++;
-    });
-    if (nada) nada.hidden = n > 0;
-    if (qd) { qd.textContent = aba === 'fim' ? 'Concluído em' : 'Aberto'; CliCelular.rotular(tab); }
-    if (partes) partes.aplicar(true);
-  }
-  document.querySelectorAll('.cli-ch-aba').forEach(function (b) {
-    b.addEventListener('click', function () {
-      aba = b.dataset.aba;
-      document.querySelectorAll('.cli-ch-aba').forEach(function (o) { o.setAttribute('aria-selected', o === b ? 'true' : 'false'); });
-      aplica();
-    });
-  });
-  if (f) f.addEventListener('input', aplica);
-  function abre(b, sim) {
-    var h = document.getElementById(b.getAttribute('aria-controls'));
-    if (!h) return;
-    h.hidden = !sim;
-    b.setAttribute('aria-expanded', sim ? 'true' : 'false');
-  }
-  document.querySelectorAll('.cli-ch-l').forEach(function (tr) {
-    var b = tr.querySelector('.cli-ronda-abre');
-    tr.addEventListener('click', function (ev) {
-      if (ev.target.closest('a') || String(window.getSelection())) return;      // o link da OS, e quem está copiando um texto
-      abre(b, b.getAttribute('aria-expanded') !== 'true');
-    });
-  });
-  /* vindo do Comando (?os=): a aba do chamado, com o histórico aberto */
-  var alvo = {{ aberta|tojson }};
-  var b = alvo && document.querySelector('.cli-ronda-abre[aria-controls="cli-ch-' + alvo.replace(/"/g, '') + '"]');
-  if (b) {
-    var u = b.closest('.cli-ch-u');
-    if (u && u.dataset.aba === 'fim') { var t = document.querySelector('.cli-ch-aba[data-aba="fim"]'); if (t) t.click(); }
-    aplica();
-    partes.ate(u);
-    abre(b, true);
-    b.scrollIntoView({block: 'center'});
-  } else aplica();
-})();
-</script>
+  {% if m and (m.n or m.concluidos) %}
+  <div class="cn-dica-flut" role="tooltip" id="cn-dica-flut" hidden></div>
+  {% set do_cliente, gaveta_de = true, 'o chamado' %}
+  {% include 'campo/_ronda_gaveta.html' %}
+  {% include 'campo/_ordenar.html' %}
+  <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+  <script src="{{ url_for('static', filename='campo-rondas.js') }}"></script>
+  {% endif %}
+</div>
 {% endblock %}

@@ -357,6 +357,29 @@ def rondas(pid: int, uids: set[int]) -> dict:
     return {"feitas": feitas, "pendentes": pend, "cobradas": len(cob)}
 
 
+def mural_das_rondas(uids: set[int], faixa: str = "", sujidade: int = 0, vegetacao: int = 0) -> dict:
+    """O dashboard das Rondas nas usinas dele (29/12/2026, Levi: "na visão do técnico na parte de rondas quero uma visão
+    parecida com as rondas do cliente"): {"leitura", "r", "mural", "sem_limpeza"}, a MESMA conta das Rondas do cliente
+    (`versao_cliente.rondas` e `.mural`, que são a do Mural da Grid), só com as usinas dele e o mês de hoje. Ela não traz
+    supervisor, técnico, equipe nem nota. A usina a que o App pede a ronda longa diz isso nas Observações: é o que o técnico
+    precisa saber antes de ir, e a faixa do atraso não mostra."""
+    from ...campo import ronda_checklist
+    from ...campo import versao_cliente as VCL
+    from ..campo import _limpeza_das_usinas, luvas_por_ronda
+    leitura = visao.rondas()
+    d, hoje = _dados(leitura), visao._agora().date()
+    cob = [c for c in d.get("cobertura") or () if c.get("usina_id") in uids]
+    leituras, sem_limpeza = _limpeza_das_usinas()
+    r = VCL.rondas({**d, "cobertura": cob}, uids, hoje.replace(day=1), respostas=ronda_checklist.respostas(), hoje=hoje,
+                   luvas=luvas_por_ronda())
+    m = VCL.mural(r, cob, leituras, faixa=faixa, sujidade=sujidade, vegetacao=vegetacao)
+    longas = {c["usina_id"] for c in cob if visao.LONGA_PENDENTE in str(c.get("falhas") or "").lower()}
+    for x in m["linhas"]:
+        if x["usina_id"] in longas:
+            x["obs"] = ["pede a ronda longa", *x["obs"]]
+    return {"leitura": leitura, "r": r, "mural": m, "sem_limpeza": sem_limpeza}
+
+
 def ronda(uid: int, chave: str) -> dict | None:
     """A ronda do livro pela chave opaca do endereço, só na usina pedida."""
     from ...campo.versao_cliente import chave_da_ronda

@@ -40,7 +40,7 @@
     </section>
     {% if r %}
     <section class="vt-card" aria-labelledby="vt-uro">
-      <div class="vt-card-cab"><h2 id="vt-uro">Últimas rondas</h2><a href="{{ url_for('torre_tecnico.rondas') }}">Ver todas</a></div>
+      <div class="vt-card-cab"><h2 id="vt-uro">Últimas rondas</h2><a href="{{ url_for('torre_tecnico.rondas', ver='feitas') }}">Ver todas</a></div>
       {% if r.feitas %}
       <table class="vt-tab"><thead><tr><th>Data</th><th>Ronda</th><th>Técnico</th><th>OS</th></tr></thead><tbody>
       {% for x in r.feitas[:5] %}<tr class="rd-linha" tabindex="0" title="Ver a ronda" data-detalhe="{{ url_for('torre_tecnico.ronda', usina_id=x.usina_id, chave=x.chave) }}"><td><b>{{ p.dia(x.data) }}</b></td><td data-rot="Ronda">{{ x.tipo|capitalize or '–' }}</td><td data-rot="Técnico">{{ 'Você' if x.minha else (x.tecnico or '–') }}</td><td data-rot="OS">{{ p.os(x.os, os_abre) }}</td></tr>

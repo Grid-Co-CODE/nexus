@@ -62,7 +62,7 @@ def test_sem_o_catalogo_de_ativos_o_comando_conta_o_mesmo(cliente_tela, entrar, 
     c = entrar()
     assert "<b>1</b> em andamento" in _numeros(_html(c, "/t/campo/cliente"))
     html = _html(c, "/t/campo/chamados")
-    assert "OS 9101" in html and "<td>Altair</td>" in html.replace(' data-rot="Usina"', "") and "9102" not in html
+    assert "OS 9101" in html and 'title="Altair">Altair</td>' in html and "9102" not in html
 
 
 def test_sem_a_copia_do_quadro_os_chamados_vem_do_banco(cliente_tela, entrar, quadro):  # noqa: F811
@@ -75,9 +75,9 @@ def test_sem_a_copia_do_quadro_os_chamados_vem_do_banco(cliente_tela, entrar, qu
     det = html.split('id="vc-det-1"', 1)[1].split("</section>", 1)[0]
     assert "/t/campo/chamados?os=16034" in det and "Tracker 1" in det
     html = _html(c, "/t/campo/chamados")
-    assert "OS 16034" in html and "OS 15000" in html and 'data-aba="fim"' in html
+    assert "OS 16034" in html and "OS 15000" in _html(c, "/t/campo/chamados?ver=fim")
     assert "16050" not in html and "16060" not in html and "Coração" not in html    # de outro cliente, e sem usina
-    assert "Abertura do chamado." in html.split('id="cli-ch-16034"', 1)[1].split("</tr>", 1)[0]
+    assert "Abertura do chamado." in html.split('id="cli-ch-16034"', 1)[1].split("</template>", 1)[0]
     assert "Parte dos comentários antigos não carregou agora." in html
 
 
@@ -195,8 +195,8 @@ def test_a_legenda_usa_as_mesmas_bolinhas_do_mapa(cliente_tela, entrar, monkeypa
 
 
 # ── o celular ───────────────────────────────────────────────────────────────────────────────────────────────────────
-# as Rondas saíram daqui em 29/12/2026: são o Dashboard do Mural, e o cartão no celular é o das Rondas da Grid (.rd-t)
-TABELAS = {"/t/campo/cliente": ["cli-cmd-tb"], "/t/campo/chamados": ["cli-ch-tb"]}
+# as Rondas e os Chamados saíram daqui em 29/12/2026: são dashboards, e o cartão no celular é o das Rondas da Grid (.rd-t)
+TABELAS = {"/t/campo/cliente": ["cli-cmd-tb"]}
 
 
 def test_as_tabelas_do_cliente_viram_cartoes_no_celular(cliente_tela, entrar, quadro):  # noqa: F811
@@ -210,7 +210,7 @@ def test_as_tabelas_do_cliente_viram_cartoes_no_celular(cliente_tela, entrar, qu
     # toda tabela das telas do cliente, também as que só aparecem com dado (extintores, almoxarifado, ocorrências)
     for p in (*(RAIZ / "nexus").rglob("*_cliente.html"), RAIZ / "nexus/torres/campo/templates/campo/cliente.html"):
         t = p.read_text(encoding="utf-8")
-        assert t.count("<table") == t.count('<table class="cli-cartoes') + t.count('<table class="rd-t '), p.name
+        assert t.count("<table") == len(re.findall(r'<table class="(?:cli-cartoes|rd-t |rm-mat )', t)), p.name
 
 
 NODE_CELULAR = r"""

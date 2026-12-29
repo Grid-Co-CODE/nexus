@@ -313,3 +313,16 @@ a.vt-eq-p:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
   .vt-ia{inset:0;width:auto;height:auto;border:0;border-radius:0;z-index:60}
   .vt-ia-sug button{min-height:42px}
 }
+/* as Rondas dele (29/12/2026): o dashboard das Rondas do cliente (.rd-*, .rm-* e .cli-rd-* do campo.css); daqui, só a escolha entre
+   as usinas e as rondas feitas, ao lado da busca, e as colunas da lista das feitas */
+.vt-rd-lado{display:flex;align-items:center;gap:10px}
+.vt-rd .kb-kpis--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vt-rd-t th:nth-child(1){width:24%}.vt-rd-t th:nth-child(2){width:14%}.vt-rd-t th:nth-child(3){width:10%}.vt-rd-t th:nth-child(4){width:22%}
+/* "Pede a ronda longa, vala limpa" cabe em duas linhas; cortado, o técnico perderia o que importa */
+@media (min-width:901px){.vt-rd .cli-rd-t td[data-rot="Observações"]{white-space:normal;line-height:15px}}
+.vt-rd-t th:nth-child(5),.vt-rd-t th:nth-child(6),.vt-rd-t th:nth-child(7){width:10%}
+@media (max-width:900px){
+  .vt-rd .vt-rd-lado{display:contents}.vt-rd .vt-rd-lado .rd-seg{flex:1 1 100%}
+  .vt-rd .vt-rd-t td.c2{white-space:nowrap}
+  .cli-rd.vt-rd .kb-kpis--2{grid-template-columns:repeat(2,minmax(0,1fr))}.cli-rd.vt-rd .kb-kpis--2 .kb-kpi{grid-column:auto}
+}

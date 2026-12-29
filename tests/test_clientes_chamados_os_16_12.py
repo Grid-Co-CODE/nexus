@@ -5,6 +5,7 @@ OS Creator, sem as ações), lido do Fracttal pelo Nexus com a conferência da u
 Banco falso do test_campo_responsaveis (Thopen = cliente 1: Altair e Brodowski 1; Outro Cliente: Coração 1). Nomes,
 números e respostas de mentira: o repositório é público."""
 import datetime as dt
+import re
 import sys
 import time
 
@@ -84,15 +85,17 @@ def test_a_tela_chamados_mostra_so_os_do_cliente_com_o_historico(cliente_tela, m
     html = modo_cliente.get("/t/campo/chamados").get_data(as_text=True)
     assert "Chamados de equipamento" in html
     # a usina pelo catálogo de ativos ("Altair 1" no Fracttal) e com o nome do cadastro, o que o cliente conhece
-    assert "OS 9101" in html and "<td>Altair</td>" in html and "Altair 1" not in html
+    assert "OS 9101" in html and 'title="Altair">Altair</td>' in html and "Altair 1" not in html
     assert "9102" not in html and "Coração" not in html                  # o chamado de outro cliente não aparece
-    assert "OS 9103" in html and 'data-aba="fim"' in html                # o concluído, na aba dele
+    fim = modo_cliente.get("/t/campo/chamados?ver=fim").get_data(as_text=True)
+    assert "OS 9103" in fim and "OS 9103" not in html and "OS 9101" not in fim      # o concluído, no número dele
     # o histórico de status e comentários na linha, com a abertura no fim
-    hist = html.split('id="cli-ch-9101"', 1)[1].split("</tr>", 1)[0]
+    hist = html.split('id="cli-ch-9101"', 1)[1].split("</template>", 1)[0]
     assert "O fabricante confirmou o envio da placa." in hist and "Abertura do chamado." in hist
-    assert "Ticket do fornecedor <b>SR 1</b>" in hist
-    numeros = html.split('class="vc-numeros"', 1)[1].split("cli-kb-barra", 1)[0]
-    assert "Em andamento</p><p class=\"vc-num-v\"><b>1</b>" in numeros and "Concluídos</p><p class=\"vc-num-v\"><b>1</b>" in numeros
+    assert "<dt>Ticket do fornecedor</dt><dd>SR 1</dd>" in hist
+    numeros = html.split("cli-ch-kpis", 1)[1].split("</nav>", 1)[0]
+    assert dict(re.findall(r'kb-kpi-rot">([^<]+)</span>\s*<span class="kb-kpi-linha"><b class="[^"]*">(\d+)</b>', numeros)) == {
+        "Em andamento": "1", "Com o fabricante": "0", "Com a Grid": "0", "Com você": "0", "Recebidos": "1", "Concluídos": "1"}
     assert "Pessoa Teste" not in html                                    # o responsável interno não vai ao cliente
     menu = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
     assert "/t/campo/chamados" in menu and "ph-headset" in menu

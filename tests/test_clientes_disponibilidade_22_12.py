@@ -440,8 +440,8 @@ def test_o_numero_da_os_e_verde_e_sem_sublinhado():
 
 def test_as_tabelas_do_cliente_sao_centralizadas_menos_a_usina_das_ocorrencias():
     css = _css()
-    assert not re.search(r"\.(cli-ch-tb|cli-oc-tb) th,[^{]*\{text-align:left\}", css)
+    assert not re.search(r"\.(cli-ch-t|cli-oc-tb) th,[^{]*\{text-align:left\}", css)
     # o resumo de cada usina no Almoxarifado e nos Extintores é uma grade, não uma tabela: segue a mesma regra
     assert re.search(r"\.cli-us > summary > \*,\.cli-us-cab > \*\{text-align:center", css)
-    assert not re.search(r"\.cli-ronda-tb th:first-child[^{]*\{text-align:left\}", css) and ".vc-esq" not in css
+    assert ".vc-esq" not in css
     assert ".cli-oc-tb th.cli-oc-onde,.cli-oc-tb td.cli-oc-onde{text-align:left}" in css

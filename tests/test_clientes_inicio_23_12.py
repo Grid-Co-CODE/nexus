@@ -160,6 +160,9 @@ def test_a_usina_sem_posicao_conta_e_e_dita_pelo_nome(cliente_tela, entrar, cada
 
 # ── os cartões: o mesmo número da tela que eles abrem ───────────────────────────────────────────────────────────────
 def _numero(html, titulo):
+    faixa = re.search(rf'kb-kpi-rot">{titulo}</span>\s*<span class="kb-kpi-linha"><b[^>]*>([^<]+)</b>', html)
+    if faixa:                                                             # a faixa de números de _kpis.html (os Chamados)
+        return faixa.group(1)
     q = next(x for x in re.findall(r'<section class="vc-num".*?</section>', html, re.S) if titulo in x)
     return re.search(r"<b[^>]*>([^<]+)</b>", q).group(1)
 

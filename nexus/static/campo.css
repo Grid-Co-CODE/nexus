@@ -2119,18 +2119,6 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
   .cli-rd .cli-rd-t td[data-rot="Observações"]{order:1;grid-column:span 3}.cli-rd .cli-rd-t td[data-rot="OS"]{order:1}
   .cli-rd-30 li{font-size:14px;line-height:36px}
 }
-/* as Rondas do cliente por usina (16/12/2026): a linha da usina abre o histórico dela logo abaixo */
-.cli-ronda-tb td .det{display:block;margin-top:2px;font-size:12px;color:var(--mudo)}
-.cli-ronda-abre{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--tinta);font:inherit;cursor:pointer;text-align:left}
-.cli-ronda-abre:disabled{cursor:default}
-.cli-ronda-abre .ph{font-size:13px;color:var(--mudo);transition:transform .15s}
-.cli-ronda-abre:disabled .ph{visibility:hidden}
-.cli-ronda-abre[aria-expanded="true"] .ph{transform:rotate(90deg)}
-.cli-ronda-abre:focus-visible{outline:2px solid var(--verde-texto);outline-offset:3px;border-radius:4px}
-.cli-ronda-hist>td{text-align:left;padding:4px 14px 14px 34px;background:var(--superficie-2)}
-.cli-ronda-hist table{width:100%;font-size:12.5px}
-.cli-ronda-hist th{font-size:10.5px}
-@media (prefers-reduced-motion:reduce){.cli-ronda-abre .ph{transition:none}}
 /* o Kanban do Quadro do cliente (16/12/2026): a semana e o filtro da usina numa linha; o resto é o do PCM (pcm.css) */
 .cli-kb-barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 12px}
 .cli-kb-sem{display:flex;align-items:center;gap:10px}
@@ -2142,28 +2130,37 @@ a.cli-kb-c{display:block;color:inherit;text-decoration:none}
 a.cli-kb-c[hidden]{display:none}
 .cli-kb-hoje{border-color:var(--verde-texto)}
 .cli-kb-vazio{margin:6px 4px;font-size:12px}
-/* os Chamados do cliente (16/12/2026): as abas Em andamento e Concluídos, a tabela e o histórico de status e comentários
-   na própria linha (o conteúdo do relatório das Garantias, `campo/chamados_do_cliente.py`) */
-.cli-ch-abas{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--linha);border-radius:var(--raio-md);background:var(--superficie)}
-.cli-ch-aba{padding:6px 14px;border:0;border-radius:calc(var(--raio-md) - 3px);background:none;color:var(--mudo);font:500 13px/20px var(--font-sans);cursor:pointer}
-.cli-ch-aba span{margin-left:6px;font-variant-numeric:tabular-nums}
-.cli-ch-aba[aria-selected="true"]{background:var(--superficie-2);color:var(--tinta)}
-.cli-ch-aba:focus-visible{outline:2px solid var(--verde-texto);outline-offset:2px}
-.cli-ch-u[hidden]{display:none}
-.cli-ch-abas ~ .cli-kb-filtro{min-width:280px}
-.cli-ch-ult{max-width:340px;margin-inline:auto}
-.cli-ch-l{cursor:pointer}
-.cli-ch-l:hover>td{background:var(--superficie-2)}
-.cli-ch-os{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.cli-ch-os .cli-ronda-abre{padding:4px;margin:-4px}
-.cli-ch-os .vc-os{font-weight:600}
-.cli-ch-cadeia{display:flex;flex-wrap:wrap;gap:6px 22px;margin:8px 0 10px;font-size:12.5px;color:var(--mudo)}
-.cli-ch-cadeia b{color:var(--tinta);font-weight:600}
+/* os Chamados do cliente (29/12/2026, chamados_cliente.html): o dashboard no molde das Rondas dele (.rd-*, .rm-*, .cli-rd*), com
+   as colunas daqui, o quadro com quem × dias em aberto, as últimas atualizações e o histórico na barra lateral */
+.rd-tela .cli-ch-kpis{grid-template-columns:minmax(0,1.1fr) minmax(0,3.4fr) minmax(0,1.1fr)}
+.cli-ch-quem{grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.cli-ch-t th:nth-child(1){width:17%}.cli-ch-t th:nth-child(2){width:15%}.cli-ch-t th:nth-child(3){width:11.5%}.cli-ch-t th:nth-child(4){width:19.5%}
+.cli-ch-t th:nth-child(5){width:12.5%}.cli-ch-t th:nth-child(6){width:14%}.cli-ch-t th:nth-child(7){width:10.5%}
+/* o status é uma frase ("Aguardando retorno do Fabricante"): cortada, todas as linhas diriam o mesmo. Nada aqui é cortado */
+@media (min-width:901px){.cli-ch .cli-ch-t td{height:42px;padding:0 6px;line-height:16px}.cli-ch-t td:nth-child(-n+4){white-space:normal;overflow-wrap:anywhere}.cli-ch .cli-rd-busca .fo-busca{width:272px}}
+.cli-ch-mc{width:78px}.cli-ch-mat th[scope=row]{width:auto;font-weight:500;text-align:left;white-space:nowrap}
+.cli-ch-mat tfoot th{font-weight:500;font-size:11.5px;white-space:nowrap}
+.cli-ch-ults{margin:0 -8px;padding:0;list-style:none}
+.cli-ch-ults li{display:grid;grid-template-columns:38px minmax(0,1fr);gap:0 8px;padding:7px 8px;border-radius:var(--raio-controle);font-size:12.5px;line-height:18px;color:var(--tinta-2);cursor:pointer}
+.cli-ch-ults li[hidden]{display:none}
+.cli-ch-ults li:hover{background:var(--superficie-2)}
+.cli-ch-ults li:focus-visible{outline:2px solid var(--foco);outline-offset:-2px}
+.cli-ch-ults b{font-weight:600;color:var(--tinta)}
+.cli-ch-ud{color:var(--mudo);font-variant-numeric:tabular-nums}
+.cli-ch-ux{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--mudo)}
+.cli-ch-ht{margin:20px 0 8px;font:700 14px/20px var(--font-sans);color:var(--tinta)}
 .cli-ch-hist{margin:0;padding:0;list-style:none;border-left:2px solid var(--linha)}
-.cli-ch-hist li{display:grid;grid-template-columns:92px 1fr;gap:12px;padding:6px 0 6px 14px;font-size:13px;line-height:1.45;color:var(--tinta)}
-.cli-ch-hist li:last-child{color:var(--mudo)}
+.cli-ch-hist li{display:grid;grid-template-columns:80px minmax(0,1fr);gap:12px;padding:6px 0 6px 14px;font-size:13px;line-height:1.45;color:var(--tinta);overflow-wrap:anywhere}
 .cli-ch-d{color:var(--mudo);font-variant-numeric:tabular-nums}
-.cli-ch-lido{margin:10px 2px 0;font-size:12px}
+@media (max-width:900px){
+  .rd-tela .cli-ch-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cli-ch-quem{order:1;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));row-gap:12px}.cli-ch-quem .kb-kpi:nth-child(odd){border-left:0}.rd-tela .cli-ch-kpis>.kb-kpi:last-child{grid-column:auto}
+  .cli-ch .cli-ch-t tr{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+  .cli-ch .cli-ch-t td.c1{grid-area:1/1/auto/5}.cli-ch .cli-ch-t td.c2{grid-area:1/5/auto/7}
+  .cli-ch .cli-ch-t td[data-rot]{display:block;grid-column:span 3}
+  .cli-ch .cli-ch-t td[data-rot]::before{content:attr(data-rot);display:block;margin-bottom:3px;font:400 12px/16px var(--font-sans);color:var(--mudo)}
+  .cli-ch .cli-ch-t td[data-rot="Status"]{grid-column:1/-1}
+  .cli-ch-ults li{font-size:14px;line-height:20px;padding:10px 8px}.cli-ch-mc{width:90px}
+}
 .vc-q{margin-top:16px;padding:14px 18px 16px;background:var(--superficie);border:1px solid var(--linha);border-radius:var(--raio-md)}
 .vc-q-cab{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px}
 .vc-q-cab h2{margin:0;font:600 15px/22px var(--font-sans);color:var(--tinta)}
@@ -3534,23 +3531,22 @@ button.vg-al[aria-expanded="true"] .ph{transform:rotate(180deg)}
   .campo-nativa .cli-cartoes--ok td[colspan],.campo-nativa .cli-oc-tb td:nth-child(6){grid-column:1 / -1}
   .campo-nativa .cli-cartoes--ok:not(.cli-cmd-tb) td[data-vazio]{display:none}
   /* o nome da linha e o que vai no canto direito, sem rótulo; `order` porque a ordem das colunas é a do computador */
-  .cli-cmd-tb td:nth-child(1),.cli-ch-tb .cli-ch-l td:nth-child(2),.cli-oc-tb td:nth-child(5),.cli-ext-tb td:nth-child(1),.cli-alm-tb td:nth-child(2),.cli-sai-tb td:nth-child(4){order:-2;font-size:15px;font-weight:600}
-  .cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2){order:-1}
-  .campo-nativa :is(.cli-cmd-tb td:nth-child(2),.cli-ch-tb .cli-ch-l td:nth-child(1),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2)){text-align:right}
-  :is(.cli-cmd-tb,.cli-ext-tb) td:nth-child(1)::before,:is(.cli-cmd-tb,.cli-ch-tb,.cli-alm-tb,.cli-sai-tb) td:nth-child(2)::before,:is(.cli-ch-tb,.cli-oc-tb) td:nth-child(1)::before,.cli-oc-tb td:nth-child(5)::before,.cli-ext-tb td:nth-child(8)::before,.cli-alm-tb td:nth-child(6)::before,.cli-sai-tb td:nth-child(4)::before{display:none}
+  .cli-cmd-tb td:nth-child(1),.cli-oc-tb td:nth-child(5),.cli-ext-tb td:nth-child(1),.cli-alm-tb td:nth-child(2),.cli-sai-tb td:nth-child(4){order:-2;font-size:15px;font-weight:600}
+  .cli-cmd-tb td:nth-child(2),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2){order:-1}
+  .campo-nativa :is(.cli-cmd-tb td:nth-child(2),.cli-oc-tb td:nth-child(1),.cli-ext-tb td:nth-child(8),.cli-alm-tb td:nth-child(6),.cli-sai-tb td:nth-child(2)){text-align:right}
+  :is(.cli-cmd-tb,.cli-ext-tb) td:nth-child(1)::before,:is(.cli-cmd-tb,.cli-alm-tb,.cli-sai-tb) td:nth-child(2)::before,.cli-oc-tb td:nth-child(1)::before,.cli-oc-tb td:nth-child(5)::before,.cli-ext-tb td:nth-child(8)::before,.cli-alm-tb td:nth-child(6)::before,.cli-sai-tb td:nth-child(4)::before{display:none}
   /* os campos curtos, três por linha */
   .campo-nativa :is(.cli-cmd-tb td:nth-child(3),.cli-cmd-tb td:nth-child(4),.cli-cmd-tb td:nth-child(6),.cli-sai-tb td:nth-child(1),.cli-sai-tb td:nth-child(3),.cli-sai-tb td:nth-child(5)){grid-column:span 2}
   .cli-cmd-tb td:is(:nth-child(5),:nth-child(7)){order:1}
   .cli-cmd-tb .vc-barra{margin-left:0}
   .campo-nativa .cli-cartoes--ok .vc-sel td{box-shadow:none}
-  .campo-nativa :is(.cli-ch-tb .cli-ch-l td:nth-child(8),.cli-ext-tb td:nth-child(2)){grid-column:1 / -1}
+  .campo-nativa .cli-ext-tb td:nth-child(2){grid-column:1 / -1}
   .cli-mais:not([hidden]){display:flex;width:100%;justify-content:center;margin-top:12px}
 }
 @media (max-width:640px){
   /* a faixa de números: o status e a performance com a largura toda; a lista de nomes não empurra a tela */
   #vc-numeros .vc-num:nth-child(-n+2){grid-column:1 / -1;padding-left:0;border-left:0}
-  .cli-kb-filtro,.cli-ch-abas{width:100%}
-  .cli-ch-aba{flex:1}
+  .cli-kb-filtro{width:100%}
   /* o quadro da semana: um dia por vez, e o dedo passa ao seguinte */
   .cli-kb-rolo{scroll-snap-type:x mandatory;scrollbar-width:none}
   .cli-kb-rolo .q-quadro{grid-template-columns:repeat(var(--cols),calc(100vw - 64px));min-width:0;width:max-content}

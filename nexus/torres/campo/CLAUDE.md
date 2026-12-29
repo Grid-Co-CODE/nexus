@@ -2492,11 +2492,19 @@ Poço, aí embaixo tem Capitão Poço /PA". O esboço aprovado é local (`docs/m
     daquele chamado aberto (`/t/campo/chamados?os=`). Os chamados na distribuidora saíram do Comando do cliente (o
     `chamados` vazio; a conta do Andamento segue no código, para a Grid);
   - **a tela Chamados** (`/t/campo/chamados`, `campo/chamados_cliente.html`, só do cliente): o conteúdo do relatório que
-    a analista manda por e-mail (`relatorio_chamados.dados`), no desenho das telas do cliente: os números (em andamento,
-    com o fabricante, com a Grid, concluídos), as abas Em andamento e Concluídos, o filtro digitável e a tabela; o
-    clique no chamado abre na linha o ticket do fornecedor, a OS de campo e a inspeção (que abrem o card da OS) e o
-    histórico de status e comentários, com a abertura no fim. Sem o responsável interno. A usina sai com o nome do
-    cadastro. **Abre junto com o Comando** (Levi, 16/12/2026: "Também não incluiu a parte de chamados. Tem que
+    a analista manda por e-mail (`relatorio_chamados.dados`). **Desde 29/12/2026 é um dashboard no molde das Rondas dele**
+    (Levi: "Quero uma visão de chamados parecido com o de rondas"), montado por `chamados_do_cliente.mural`:
+    - os números: em andamento, que se abre em quem está com o chamado (`QUEM`; os três de sempre aparecem com 0, "Em
+      espera" e "Recebidos" só com chamado), e os concluídos em 90 dias. Eles fecham com a lista e **nunca olham o
+      filtro**, porque são o filtro (`?ver=fim`, `?com=`, `?faixa=`, no próprio endereço: o portão do cliente só abre ele);
+    - a lista, do mais antigo ao mais novo (nos concluídos, do mais novo ao mais antigo); o quadro "Com quem × dias em
+      aberto" (`FAIXAS`, até 30, 60, 90 e mais), com o contorno no que espera o cliente; e as últimas atualizações. Com até
+      três chamados o lado some: a lista já diz tudo;
+    - o clique abre a **barra lateral das Rondas** com o ticket do fornecedor, a OS de campo e a inspeção (que abrem o card
+      da OS) e o histórico **em ordem crescente**. O conteúdo já vem na página, num `<template id="cli-ch-<os>">`
+      (`data-detalhe="#..."` no `_ronda_gaveta.html`): abre na hora e não pede nada ao servidor;
+    - `?os=` (do Comando) vence os filtros e abre a barra daquele chamado, na chegada só (`data-rg-abrir`).
+    Sem o responsável interno. A usina sai com o nome do cadastro. Prova: `tests/test_clientes_chamados_mural_29_12.py`. **Abre junto com o Comando** (Levi, 16/12/2026: "Também não incluiu a parte de chamados. Tem que
     incluir"): `setor_telas.JUNTO_DE_NO_CLIENTE` dá `campo/chamados` ao setor Clientes quando `campo/cliente` está
     liberado e ninguém decidiu a tela dos Chamados; desmarcar em Base › Acessos grava a decisão, e ela vale.
 - **O card inteiro da OS** (16/12/2026, Levi: "ao clicar na OS deveria aparecer o card da OS, de acordo com o OS Creator
@@ -2568,7 +2576,7 @@ todas**; as telas sensíveis (Mapa de equipe, FMEA, Incidentes) ganham **versão
     o número que o cliente vê é o que a Grid vê no Mural filtrado por ele. `versao_cliente.mural` devolve uma lista FECHADA
     de campos: o Mural traz supervisor, técnico, equipe e última OS, e nada disso é do cliente. Campo novo na tela dele
     entra ali, de propósito.
-  - **Os números e a matriz são as macros do `_rondas_mural.html`**; a lista é do `rondas_cliente.html`, porque a da Grid
+  - **Os números e a matriz são as macros do `_rondas_mural.html`**; a lista é do `_rondas_usinas.html` (a das Rondas do técnico, desde 29/12), porque a da Grid
     leva à página da usina (`/t/campo/rondas/usina/...`, 403 para ele). Mudou o Mural da Grid, abra a tela do cliente.
   - **A linha** traz as luvas isolantes, as observações (vala e sensores sujos) e a OS da última ronda, e abre a barra
     lateral dela (22/12/2026, ver "Os nove pedidos"), em `/t/campo/cliente/ronda/...`, que o portão só abre com as Rondas

@@ -363,7 +363,7 @@ def test_sem_o_tempo_real_a_tela_diz_por_que(eu, monkeypatch, estado, aviso):
 
 
 def test_a_qualidade_da_ronda_so_na_propria(eu):
-    t = _txt(eu, "/t/tecnico/rondas")
+    t = _txt(eu, "/t/tecnico/rondas?ver=feitas")
     assert "90%" in t and "71%" not in t and "Você" in t
     assert "501" not in _txt(eu, "/t/tecnico/rondas?ver=minhas")
 

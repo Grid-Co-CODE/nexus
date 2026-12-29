@@ -164,6 +164,7 @@ def chamados_cliente():
     Só do cliente: quem é da Grid tem a tela dona (Chamados › Garantias)."""
     from ...auth import setor_telas
     from ...campo import chamados_do_cliente as CDC
+    from . import _url
     if not (session.get("via") == "cliente" or setor_telas.em_modo_cliente()):
         return redirect(na_raiz("/os/chamados/acompanhamento"))
     usinas = setor_telas.usinas_do_cliente() or set()
@@ -181,8 +182,11 @@ def chamados_cliente():
     except Exception as e:      # noqa: BLE001 — a tela abre com o aviso, como as outras do cliente
         _log.warning("Chamados do cliente: não consegui montar (%s: %s)", type(e).__name__, str(e)[:160])
         erro = "Não consegui ler os chamados agora."
-    return render_template("campo/chamados_cliente.html", torre=TORRE, tela=TORRE.tela("chamados"), d=d, erro=erro,
-                           aberta=str(request.args.get("os") or "").strip())
+    aberta = str(request.args.get("os") or "").strip()
+    m = CDC.mural(d, aberta=aberta, **{k: request.args.get(k, "") for k in ("ver", "com", "faixa")}) if d else None
+    # os filtros moram neste endereço, o único que o portão do cliente abre; o `os` só vale na chegada
+    return render_template("campo/chamados_cliente.html", torre=TORRE, tela=TORRE.tela("chamados"), d=d, m=m, erro=erro, aberta=aberta,
+                           faixas=CDC.FAIXAS, url=lambda **mudar: _url(**{"os": None, **mudar}))
 
 
 def _saudacao() -> str:

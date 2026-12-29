@@ -3,6 +3,13 @@
 {% import "tecnico/_pecas.html" as p %}
 {% macro nivel(n) %}{% if n is none %}<span class="mudo">–</span>{% else %}<b class="cn-nivel-txt cn-nivel-txt--{{ n }}">{{ n }}</b>{% endif %}{% endmacro %}
 <header class="rg-cab"><p class="gc-eyebrow">Ronda {{ r.tipo }} · {{ r.data[8:10] }}/{{ r.data[5:7] }}/{{ r.data[:4] }}</p><h2 id="rg-titulo">{{ r.usina }}</h2></header>
+{% if outras|length > 1 %}{% set i = (outras|map(attribute='esta')|list).index(true) %}
+<div class="rg-outras">
+  <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno"{% if i + 1 < outras|length %} data-rg-ir="{{ outras[i + 1].url }}"{% else %} disabled{% endif %} aria-label="Ronda anterior" title="Ronda anterior"><i class="ph ph-caret-left" aria-hidden="true"></i></button>
+  <select class="gc-campo" data-rg-ir aria-label="Rondas desta usina">{% for h in outras %}<option value="{{ h.url }}"{% if h.esta %} selected{% endif %}>{{ h.data[8:10] }}/{{ h.data[5:7] }}/{{ h.data[:4] }}{% if h.ini %} às {{ h.ini }}{% endif %}</option>{% endfor %}</select>
+  <button type="button" class="gc-btn gc-btn--ui gc-btn--contorno"{% if i > 0 %} data-rg-ir="{{ outras[i - 1].url }}"{% else %} disabled{% endif %} aria-label="Ronda seguinte" title="Ronda seguinte"><i class="ph ph-caret-right" aria-hidden="true"></i></button>
+  <span class="mudo">{{ outras|length }} rondas em 90 dias</span>
+</div>{% endif %}
 <dl class="rg-grade">
   <div><dt>Técnico</dt><dd>{{ 'Você' if r.minha else (r.tecnico or '–') }}</dd></div>
   <div><dt>Quando</dt><dd>{{ r.ini or '–' }} a {{ r.fim or '–' }}</dd></div>

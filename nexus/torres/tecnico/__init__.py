@@ -300,9 +300,16 @@ def hoje_da_usina(usina_id):
 @bp.route("/rondas")
 def rondas():
     eu, f = _eu(), dados.Fontes()
-    r = f.ler("as rondas", lambda: dados.rondas(eu["pessoa_id"], _uids()), None)
-    ver = request.args.get("ver") if request.args.get("ver") in ("minhas", "faltam") else "todas"
-    return _pagina("rondas", f, r=r, ver=ver)
+    """O dashboard das usinas dele (o que abre) e, em `?ver=feitas` ou `minhas`, as rondas feitas, uma a uma. As duas moram
+    no mesmo endereço, e a troca é no lugar (campo-rondas.js)."""
+    from ..campo import _nivel_do_filtro, _url
+    ver = request.args.get("ver") if request.args.get("ver") in ("feitas", "minhas") else ""
+    if ver:
+        ctx = {"feitas": (f.ler("as rondas", lambda: dados.rondas(eu["pessoa_id"], _uids()), None) or {}).get("feitas")}
+    else:
+        ctx = f.ler("as rondas", lambda: dados.mural_das_rondas(
+            _uids(), request.args.get("faixa", ""), _nivel_do_filtro("sujidade"), _nivel_do_filtro("vegetacao")), None) or {}
+    return _pagina("rondas", f, ver=ver, url=_url, mes_nome=setor_telas.nome_do_mes(visao._agora().date().replace(day=1)), **ctx)
 
 
 def _ronda_ou_404(usina_id: int, chave: str) -> dict:
@@ -318,8 +325,11 @@ def _ronda_ou_404(usina_id: int, chave: str) -> dict:
 def ronda(usina_id, chave):
     """A ronda na barra lateral: quem fez, o checklist e as fotos. A nota só na ronda da própria pessoa."""
     from ..campo.cliente_tela import _fotos_da_ronda
-    crua = _ronda_ou_404(usina_id, chave)
-    return render_template("tecnico/_ronda.html", r=dados.ronda_detalhe(crua, _eu()["pessoa_id"]), os_abre=_tem("os"),
+    crua, pid = _ronda_ou_404(usina_id, chave), _eu()["pessoa_id"]
+    # as outras rondas da usina nos 90 dias, da mais nova à mais antiga, para passar de uma à outra na própria barra
+    outras = [{"url": url_for("torre_tecnico.ronda", usina_id=usina_id, chave=x["chave"]), "data": x["data"], "ini": x["ini"],
+               "esta": x["chave"] == chave} for x in dados.rondas(pid, {usina_id})["feitas"]]
+    return render_template("tecnico/_ronda.html", r=dados.ronda_detalhe(crua, pid), os_abre=_tem("os"), outras=outras,
                            fotos=url_for("torre_tecnico.ronda_fotos", usina_id=usina_id, chave=chave)
                            if _fotos_da_ronda(crua) is not None else "")
 

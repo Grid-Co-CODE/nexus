@@ -59,7 +59,7 @@ ele grava é a resposta da demanda e, desde 29/12/2026, o motivo de a tarefa nã
 | Programação | as tarefas da equipe no arquivo da semana do PCM (`pcm/fonte.py`), no MESMO kanban do Quadro do PCM (`pcm.quadro.montar` e `pcm/_quadro_kanban.html` com `so_leitura`), um cartão por tarefa; abre na equipe, e `?ver=minha` é só a dele. O número da OS é o link, e vale no cartão inteiro |
 | Minhas OS | as abertas da equipe (`?de=minha`: só as em nome dele), da Manutenção da Visão do responsável (`campo/responsaveis.manutencao_fonte`, o retrato do Fracttal no banco); o título e o técnico, da lista central do OS Creator e, sem ela, da programação. A OS por dentro é o card do cliente (`campo/_os_card.html`, com `rota_os`) |
 | Minhas usinas | a lista "Minhas usinas" do App (`campo/perf_campo.py`), com a cor da Sala de controle (vermelho e laranja pelo `grau`; a regra está no `campo/CLAUDE.md`), e o mapa do responsável (`campo/mapa_responsaveis.py`) |
-| Rondas | `campo/visao.rondas`; as fotos, `campo/ronda_fotos.py`, pelo endereço desta torre. As últimas da usina, na tela dela, abrem a mesma barra lateral |
+| Rondas | abre no dashboard das Rondas do cliente, só com as usinas dele (`dados.mural_das_rondas`: `versao_cliente.rondas` e `.mural`; as peças `campo/_rondas_mural.html` e `campo/_rondas_usinas.html`). `?ver=feitas` lista ronda por ronda, com quem fez e a qualidade só da própria; `?ver=minhas`, só as dele. As fotos, `campo/ronda_fotos.py`, pelo endereço desta torre. As últimas da usina, na tela dela, abrem a mesma barra lateral |
 | APR e PT | `campo/visao.pts` e o livro da APR do App: as que ele pediu e fez |
 | Meus pontos | o placar do App (`campo/visao.ranking_pontos`): o Nexus não recalcula |
 
@@ -118,6 +118,10 @@ informação e responder; o número vermelho do menu é o das que esperam por el
 - A abertura do Início (`_abertura.html`, as ferramentas que acendem o módulo) roda uma vez por aba e sai em 2,6 s ou no 1º clique
   ou tecla. **Com os efeitos de animação do Windows desligados o navegador pede menos movimento**, e ela vira uma cena parada de
   1,2 s: antes de dizer que "não anima", olhe essa opção (era o caso do PC em que foi pedida).
+- **As Rondas são as do cliente** (29/12/2026, Levi: "na visão do técnico na parte de rondas quero uma visão parecida com as
+  rondas do cliente"): mudou a lista ou os números lá, mudou aqui. De próprio, só três coisas: "pede a ronda longa" vem antes
+  nas Observações (`visao.LONGA_PENDENTE`; a tela antiga tinha um número só para isso), o número da OS abre a OS desta torre, e a
+  barra passa pelas outras rondas da usina em 90 dias. O dashboard não diz quem fez; quem fez fica nas Rondas feitas.
 - `tecnico.css` só entra nesta torre; Rondas soma o `campo.css` e a Programação, o `pcm.css`. Tela nova `do_tecnico` já fica fora da pré-carga.
 
-Prova: `tests/test_tecnico_visao_25_12.py`, `tests/test_tecnico_equipe_29_12.py`, `tests/test_tecnico_usina_hoje_29_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).
+Prova: `tests/test_tecnico_visao_25_12.py`, `tests/test_tecnico_equipe_29_12.py`, `tests/test_tecnico_usina_hoje_29_12.py`, `tests/test_tecnico_rondas_mural_29_12.py` e `tests/test_profissional_de_campo_28_12.py`. No navegador, pelo Modo técnico na cópia de prova (CLAUDE.md da raiz).
