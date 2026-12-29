@@ -73,7 +73,7 @@ def test_clicar_fora_fecha_a_barra_e_clicar_dentro_nao():
       const alvo = (em, mais) => Object.assign({closest: (s) => s.split(',').some((p) => em.includes(p.trim())) ? {} : null}, mais);
       let foco = 0;
       const linha = () => { const tr = {classList: classes, dataset: {detalhe: '/x'}, focus: () => { foco++; }};
-        return {closest: (s) => s === 'tr[data-detalhe]' ? tr : null}; };
+        return {closest: (s) => s.split(',').some((p) => p.trim() === 'tr[data-detalhe]') ? tr : null}; };
       const clica = (a, desce) => { ouve.pointerdown[0]({target: desce || a}); ouve.click[0]({target: a}); return !gaveta.hidden; };
       const abre = () => clica(linha()), fora = alvo([]), dentro = alvo(['.rd-gaveta']), out = {};
       out.abriu = abre();
@@ -91,3 +91,28 @@ def test_clicar_fora_fecha_a_barra_e_clicar_dentro_nao():
     assert r == {"abriu": True, "dentro": True, "foto": True, "os": True, "sumiu_no_clique": True, "selecionou_texto": True,
                  "outra_ronda": True, "fora": False, "foco_ficou_no_clique": True, "no_x": False, "foco_volta_no_x": True,
                  "fechada_e_fora": False}
+
+
+@precisa_node
+def test_o_detalhe_que_ja_esta_na_pagina_abre_sem_pedir_nada_ao_servidor():
+    """29/12/2026, os Chamados do cliente: o `data-detalhe` que começa com # é um <template> da página, e a linha do `?os=` já
+    chega aberta."""
+    script = re.search(r"<script>(.*?)</script>", (PEDACOS / "_ronda_gaveta.html").read_text(encoding="utf-8"), re.S).group(1)
+    r = _node(r"""
+      const nada = () => {}, classes = {add: nada, remove: nada}, ouve = {}, pedidos = [];
+      const corpo = {addEventListener: nada, querySelector: () => null, scrollTop: 9, innerHTML: ''};
+      const gaveta = {hidden: true, querySelector: (s) => s === '.rd-gaveta-corpo' ? corpo : {addEventListener: nada}};
+      const linha = (d) => ({classList: classes, dataset: {detalhe: d}, focus: nada});
+      let chegada = linha('#cli-ch-1');
+      global.document = {getElementById: (i) => i === 'rd-gaveta' ? gaveta : i === 'cli-ch-1' ? {innerHTML: 'UM'} : i === 'cli-ch-2' ? {innerHTML: 'DOIS'} : null,
+        addEventListener: (t, f) => (ouve[t] = ouve[t] || []).push(f), body: {classList: classes, contains: () => true}, contains: () => true,
+        querySelector: (s) => s === 'tr[data-rg-abrir]' ? chegada : null};
+      global.fetch = (u) => { pedidos.push(u); return new Promise(nada); }; global.clearInterval = nada;
+      new Function(process.argv[1])();
+      const out = {chegou: [!gaveta.hidden, corpo.innerHTML]};
+      const clica = (seletor, d) => { const a = {closest: (s) => s.split(',').some((p) => p.trim() === seletor) ? linha(d) : null};
+        ouve.pointerdown[0]({target: a}); ouve.click[0]({target: a}); };
+      clica('li[data-detalhe]', '#cli-ch-2'); out.item = [!gaveta.hidden, corpo.innerHTML, corpo.scrollTop, pedidos.length];
+      clica('tr[data-detalhe]', '/t/x'); out.servidor = pedidos;
+      console.log(JSON.stringify(out));""", script)
+    assert r == {"chegou": [True, "UM"], "item": [True, "DOIS", 0, 0], "servidor": ["/t/x"]}
