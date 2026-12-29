@@ -1,0 +1,24 @@
+{# A ficha da ocorrência na gaveta do Fechamento do mês (29/12/2026): o que falta e como se corrige primeiro, o link do
+   Console à mão, e o que a Ronda COS tem registrado. O texto do cliente é o `relato_cliente` da API, como ele lê. #}
+<header class="fm-cab"><div><p class="gc-eyebrow">{{ i.cliente }}</p><h2 id="fm-titulo">{{ i.usina }}</h2><p class="fm-sub">{{ i.equipamento }}</p></div>
+  <button type="button" class="fm-fechar" data-fm-fechar aria-label="Fechar"><i class="ph ph-x" aria-hidden="true"></i></button></header>
+{% if fazer %}<h3>O que falta</h3>
+<ul class="fm-fazer">{% for rot, como in fazer %}<li><b>{{ rot }}</b><span>{{ como }}</span></li>{% endfor %}</ul>{% endif %}
+{% for x in i.repetida_com %}<p class="fm-par"><b>{{ nome_da_os(x) }}</b> · {{ x.tipo_rotulo }} · {{ x.inicio.strftime('%d/%m %H:%M') }} a {{ 'agora, aberta' if x.aberta else x.ate.strftime('%d/%m %H:%M') }}{% if abrir(x.registro) %} · <a class="cn-link" href="{{ abrir(x.registro)|na_raiz }}" target="_blank" rel="noopener">abrir no Console</a>{% endif %}</p>{% endfor %}
+{% if abrir(i.registro) %}<a class="gc-btn gc-btn--primario fm-abrir" href="{{ abrir(i.registro)|na_raiz }}" target="_blank" rel="noopener">Abrir no Console</a>
+{% else %}<p class="fm-sub">Para corrigir, é preciso ter o Console do COS liberado em Base → Acessos.</p>{% endif %}
+<h3>O que está registrado</h3>
+<dl class="fm-dados">
+  <dt>Conta na disponibilidade</dt><dd>{{ conta_txt[i.conta] }}</dd>
+  <dt>Tipo</dt><dd>{{ i.tipo_rotulo }}</dd>
+  <dt>Início</dt><dd>{{ i.inicio.strftime('%d/%m/%Y %H:%M') }}</dd>
+  <dt>Volta</dt><dd>{% if i.aberta %}ainda aberta{% else %}{{ i.ate.strftime('%d/%m/%Y %H:%M') }}{% if i.conta == 'sem_volta' %} (não é a hora real){% elif i.fim_corrigido %} (já corrigida uma vez){% endif %}{% endif %}</dd>
+  <dt>Duração</dt><dd>{{ duracao(i.fora) }}</dd>
+  <dt>Causa</dt><dd>{{ i.causa or 'não definida' }}</dd>
+  <dt>Proteção</dt><dd>{{ i.protecao or 'não informada' }}</dd>
+  <dt>Situação</dt><dd>{{ i.estado or '—' }}{% if i.assistida %} · operação assistida{% endif %}</dd>
+  <dt>OS</dt><dd>{{ i.os or 'sem OS' }}{% if i.os_relacionadas %} (ligadas: {{ i.os_relacionadas|join(', ') }}){% endif %}</dd>
+  {% if i.mudou %}<dt>Última mudança</dt><dd>{{ i.mudou.strftime('%d/%m/%Y %H:%M') }}</dd>{% endif %}
+</dl>
+<h3>O que o cliente lê</h3>
+<p class="fm-relato">{{ i.relato or 'Sem texto para o cliente nesta ocorrência.' }}</p>

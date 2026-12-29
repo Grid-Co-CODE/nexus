@@ -27,6 +27,7 @@ from ...cadastro import setor_ids as SID
 from ...cos import acionamentos as AC
 from ...cos import andamento as AND
 from ...cos import desempenho as DE
+from ...cos import fechamento as FE
 from ...cos import ficha as FI
 from ...cos import mesa as ME
 from ...cos import mapa as MAPA
@@ -141,13 +142,19 @@ TORRE = Torre(
              # do_cliente (22/12/2026, Levi: "Pode seguir com as ocorrências"): o cliente vê a versão dele, no mesmo
              # formato de linha (campo/versao_cliente.ocorrencias, cos/ocorrencias_cliente.html)
              do_cliente=True),
+        # 29/12/2026 (Levi, cobrindo quem cuidava das correções): o que falta corrigir nas ocorrências antes de a
+        # disponibilidade do mês congelar. A conta era um script no PC de uma pessoa; as regras em nexus/cos/fechamento.py.
+        # SEM do_setor: nasce só da gestão (e de quem for marcado em Base → Acessos)
+        Tela("fechamento", "Fechamento do mês",
+             "O que falta corrigir nas ocorrências antes de o mês fechar?",
+             "Andamento da Ronda COS (as normalizações e as abertas, com a hora, a parada e a causa de cada uma)"),
     ],
 )
 # A ordem do menu (12/11/2026, a reorganização do COS pelo dono): o que se usa no turno (Monitoramento, Passagem de turno,
 # Ronda, Parede), a consulta (Ocorrências) e os indicadores (Mesa, Desempenho, Prazos da R04, Religamentos, Acionamentos).
 # O Acompanhamento segue o 1º: o cartão do COS no Início leva à 1ª tela pronta, e é ele (`test_casca_inicio`).
 _ORDEM_DO_MENU = ("acompanhamento", "console", "monitoramento", "conferencia-os", "validacao", "turno", "ronda", "eventos",
-                  "normalizacoes", "mesa", "desempenho", "ocorrencias", "religamentos", "acionamentos", "os-abertas")
+                  "normalizacoes", "fechamento", "mesa", "desempenho", "ocorrencias", "religamentos", "acionamentos", "os-abertas")
 TORRE.telas.sort(key=lambda t: _ORDEM_DO_MENU.index(t.id) if t.id in _ORDEM_DO_MENU else len(_ORDEM_DO_MENU))
 
 bp = TORRE.criar_blueprint(__name__)
@@ -678,6 +685,64 @@ def normalizacoes():
         operador=operador, tecnico=tecnico, falha=falha, situacao=situacao, situacao_filtro=NO.SITUACAO_FILTRO,
         erros_andamento=erros_andamento, status_filtro=NO.STATUS_FILTRO, lido=_lido([leitura, *lidas_andamento]),
         url=_url)
+
+
+# ── Fechamento do mês (29/12/2026) ───────────────────────────────────────────────────────────────────────────────────
+def _abrir_no_console(cfg):
+    """registro -> o endereço da ocorrência no Console (abre a de qualquer idade, mesmo sem OS); vazio sem o Console."""
+    base = _console_no_nexus(cfg)
+    return lambda registro: base + "?" + urlencode({"registro": registro}) if base else ""
+
+
+@bp.route("/fechamento")
+def fechamento():
+    """Fechamento do mês: as ocorrências do mês com algo a corrigir (aberta, sem a hora da volta, sem dizer se parou, sem
+    causa, horário a conferir), do que pesa mais. Lê a memória da tela Ocorrências (`NO.ler`); as regras em
+    nexus/cos/fechamento.py. Só lê: a correção é no Console. `?formato=csv` baixa a lista com os filtros."""
+    cfg, a = current_app.config, request.args
+    fonte, agora = AND.fonte(cfg), AND.agora()
+    leitura = NO.ler(cfg, agora) if fonte.ligada else AND.Leitura("", None)
+    mes = FE.mes_pedido(a.get("mes"), agora)
+    dia = FE.dia_pedido(a.get("dia"), mes)
+    cliente, usina = (a.get("cliente") or FE.CLIENTE_PADRAO).strip(), a.get("usina", "")
+    falta, todas = a.get("falta", "") if a.get("falta") in FE.LISTAS else "", a.get("ver") == "todas"
+    busca = " ".join((a.get("q") or "").split())[:FE.BUSCA_MAX]
+    p = FE.painel(leitura, agora, mes, cliente, usina, dia, falta, todas, busca)
+    if a.get("formato") == "csv":
+        if not p:
+            abort(404)
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(FE.CSV_COLUNAS)
+        w.writerows([[_celula_csv(v) for v in linha] for linha in FE.csv_linhas(p)])
+        resp = Response(BOM + buf.getvalue(), mimetype="text/csv; charset=utf-8")
+        resp.headers["Content-Disposition"] = f'attachment; filename="fechamento-{mes}.csv"'
+        resp.headers["Cache-Control"] = "private, no-store"
+        return resp
+    fecha = FE.fecha_em(mes) if FE.eh_thopen(cliente) else None
+    return render_template(
+        "cos/fechamento.html", torre=TORRE, tela=TORRE.tela("fechamento"), ligada=fonte.ligada, leitura=leitura, p=p,
+        mes=mes, opcoes_mes=[(m[0], m[1]) for m in NO.meses(agora)], dia=dia.isoformat() if dia else "",
+        dias=FE.dias_do_mes(mes, agora), cliente=cliente, opcoes_cliente=FE.opcoes_de_cliente(p, cliente), usina=usina,
+        opcoes_usina=[(u, u) for u in p.usinas] if p else [], falta=falta, todas=todas, busca=busca,
+        opcoes_falta=[(k, v[0]) for k, v in FE.LISTAS.items()],
+        cliente_padrao=FE.CLIENTE_PADRAO, mes_padrao=FE.mes_padrao(agora), motivos=FE.motivos, conta_txt=FE.CONTA_TXT,
+        fecha=fecha, ultimo_dia=fecha - timedelta(days=1) if fecha else None,
+        fechado=bool(fecha and agora.date() >= fecha), duracao=NO.duracao, lido=_lido([leitura]), url=_url)
+
+
+@bp.route("/fechamento/ficha")
+def fechamento_ficha():
+    """A ficha de uma ocorrência (`?registro=`), para a gaveta da tela: o que falta, como se corrige e o link do Console."""
+    cfg, agora = current_app.config, AND.agora()
+    leitura = NO.ler(cfg, agora) if AND.fonte(cfg).ligada else None
+    i = FE.ficha(leitura, agora, (request.args.get("registro") or "").strip()[:80])
+    if not i:
+        return jsonify(erro="Esta ocorrência não está mais na leitura da Ronda COS. Atualize a tela."), 404
+    resp = jsonify(html=render_template("cos/_fechamento_ficha.html", i=i, fazer=FE.o_que_fazer(i), duracao=NO.duracao,
+                                        conta_txt=FE.CONTA_TXT, nome_da_os=FE.nome_da_os, abrir=_abrir_no_console(cfg)))
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 # ── Nexus Pocket: as Ocorrências no celular (27/12/2026) ─────────────────────────────────────────────────────────────

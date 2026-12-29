@@ -1,0 +1,31 @@
+/* Fechamento do mês (nexus/torres/cos/templates/cos/fechamento.html, 29/12/2026). A lista é a `rd-t` das Rondas
+   (campo.css); aqui só as larguras das colunas, o prazo ao lado do título e a gaveta da ficha. */
+.conteudo:has(.fm-tela){padding-top:20px;padding-bottom:16px}
+.fm-tela .kb-kpis{margin-top:14px}
+.fm-tela .rd-cab .fo-btn{text-decoration:none}
+.fm-prazo{font-size:13px;font-weight:600;color:var(--alerta)}
+.fm-prazo--fechado{font-weight:400;color:var(--mudo)}
+.fm-t th:nth-child(1){width:17%}.fm-t th:nth-child(2){width:16%}.fm-t th:nth-child(3){width:15%}
+.fm-t th:nth-child(4),.fm-t th:nth-child(5){width:9%}.fm-t th:nth-child(6){width:8.5%}.fm-t th:nth-child(8){width:7%}
+.fm-t .rd-linha{cursor:pointer}
+.fm-t .rd-linha:hover td{background:var(--superficie-2)}
+.fm-t .rd-linha:focus-visible{outline:2px solid var(--verde-texto);outline-offset:-2px}
+.fm-t .cos-usina-link{color:inherit;text-decoration:none}.fm-t .cos-usina-link:hover{color:var(--verde-texto);text-decoration:underline}
+.fm-gaveta{position:fixed;inset:0 0 0 auto;margin:0;width:min(460px,100vw);max-width:none;height:100%;max-height:none;padding:0;border:0;
+  border-left:1px solid var(--linha);background:var(--superficie);color:var(--tinta)}
+.fm-gaveta::backdrop{background:var(--veu)}
+.fm-corpo{min-height:100%;box-sizing:border-box;padding:20px 22px 28px;font-size:13.5px;line-height:1.5}
+.fm-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fm-cab .gc-eyebrow{margin:0 0 2px}.fm-cab h2{margin:0;font-size:20px;line-height:26px}
+.fm-sub{margin:2px 0 0;color:var(--mudo)}
+.fm-fechar{display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid var(--linha);border-radius:8px;background:transparent;color:var(--tinta-2);cursor:pointer}
+.fm-fechar:hover{color:var(--tinta);background:var(--superficie-2)}
+.fm-corpo h3{margin:22px 0 8px;font:600 13px/18px var(--font-sans);color:var(--tinta-2)}
+.fm-fazer{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.fm-fazer li{padding:10px 12px;border:1px solid var(--linha);border-radius:8px}
+.fm-fazer b,.fm-fazer span{display:block}.fm-fazer b{color:var(--alerta)}
+.fm-par{margin:10px 0 0;color:var(--tinta-2)}
+.fm-abrir{display:flex;justify-content:center;margin-top:16px}
+.fm-dados{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0}
+.fm-dados dt{color:var(--mudo)}.fm-dados dd{margin:0;text-align:right}
+.fm-relato{margin:0;color:var(--tinta-2)}

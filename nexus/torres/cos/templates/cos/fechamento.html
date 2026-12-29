@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "_explica.html" import explica %}
+{% from "_kpis.html" import faixa, kpi %}
+{% from "cos/_usina.html" import usina_link with context %}
+{% block titulo %}{{ tela.nome }}{% endblock %}
+{% block conteudo %}
+<link rel="stylesheet" href="{{ url_for('static', filename='campo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='cos.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='cos/fechamento.css') }}">
+{# Fechamento do mês (29/12/2026), no padrão de tela do Nexus (DESIGN.md, seção 5): os cinco números que filtram, uma busca
+   e o botão Filtros, e a lista em páginas. As regras moram em nexus/cos/fechamento.py; a linha abre a ficha ao lado
+   (static/cos/fechamento.js), com o que falta, como se corrige e o link da ocorrência no Console. Só lê. #}
+{% macro lista(nome, rotulo, todos_rot, opcoes, valor, padrao='') %}<label class="fm-cel"><span class="gc-rotulo">{{ rotulo }}</span>
+      <select class="gc-campo" name="{{ nome }}" data-padrao="{{ padrao }}">{% if todos_rot %}<option value="">{{ todos_rot }}</option>{% endif %}{% for v, rot in opcoes %}<option value="{{ v }}"{% if v == valor %} selected{% endif %}>{{ rot }}</option>{% endfor %}</select></label>{% endmacro %}
+<div class="campo-nativa fm-tela">
+  <div class="rd-cab">
+    <div><p class="gc-eyebrow">{{ torre.nome }}</p>
+      <div class="gc-titulo-explica"><h1 class="cn-titulo">{{ tela.nome }}</h1>
+      {% call explica('Entenda esta tela') %}
+        <p><b>Para que serve.</b> Mostra as ocorrências da Ronda COS que tocam o mês e ainda têm algo a corrigir, da que pesa
+          mais para a que pesa menos. Aqui só se lê: a correção é no Console, e cada linha abre a ocorrência lá.</p>
+        <p><b>O que conta como parada.</b> Desligamento (usina, cabine, SKID, QGBT, inversor), atuação de proteção, inversor
+          offline e falha da concessionária. Falha de comunicação só conta se alguém respondeu que o ativo parou. A
+          encerrada sem a hora da volta não conta. Tracker, string, ventilador e manutenção programada não contam.</p>
+        <p><b>Horas de sol.</b> O tempo da parada dentro do horário da conta, no mês ou no dia filtrado: 07:30 às 17:30 na
+          Thopen, 06:00 às 18:00 nos outros clientes.</p>
+        <p><b>Quando fecha.</b> O mês da Thopen congela no dia 10 do mês seguinte; a última correção entra até o dia 9. Mês
+          fechado não se corrige.</p>
+        <p><b>Antes de corrigir.</b> Hora de volta e parada nova pedem duas provas. A perda de menos de 1 ponto no dia não se
+          registra: é saída pontual. A hora de início não tem tela que corrija. Prefira gravar entre o minuto 5 e o 50 da
+          hora: na hora cheia sai a fotografia aos clientes.</p>
+      {% endcall %}
+      {% if fecha %}<span class="fm-prazo{% if fechado %} fm-prazo--fechado{% endif %}">{% if fechado %}Fechado em {{ fecha.strftime('%d/%m') }}: não se corrige mais{% else %}Fecha em {{ fecha.strftime('%d/%m') }}; última correção até {{ ultimo_dia.strftime('%d/%m') }}{% endif %}</span>{% endif %}</div></div>
+    {% if p %}<a class="fo-btn" href="{{ url(formato='csv') }}" title="Baixar a lista de agora em planilha"><i class="ph ph-download-simple" aria-hidden="true"></i><span>Baixar planilha</span></a>{% endif %}
+  </div>
+
+  {% if not ligada %}<div class="cn-vazio cos-aviso">A fonte do Andamento ainda não está ligada neste servidor: faltam o endereço e
+    a chave, que um administrador grava em Base → Chaves do Nexus.</div>
+  {% elif not p %}<div class="cn-erro" role="alert"><b>Não consegui ler a Ronda COS agora.</b> {{ leitura.erro }}</div>
+  {% else %}
+  {% if leitura.erro %}<div class="cn-erro" role="alert"><b>A Ronda COS não respondeu.</b> A lista é a da última leitura boa, das {{ lido }}.</div>{% endif %}
+  {% if p.carregando %}<div class="cn-erro cn-aviso" role="status"><b>Ainda carregando as ocorrências.</b> Os números sobem até a
+    leitura terminar. Atualize em um minuto.</div>{% endif %}
+
+  {% macro ir(k) %}{{ url(falta=None if falta == k else k, ver=None) }}{% endmacro %}
+  {% call faixa('O que falta conferir no mês') %}
+    {{ kpi('Ainda abertas', p.resumo.aberta, 'contam todo dia', href=ir('aberta'), ativo=falta == 'aberta', tom='critico', dica='Paradas sem a volta registrada') }}
+    {{ kpi('Sem a hora da volta', p.resumo.sem_volta, 'não contam', href=ir('sem_volta'), ativo=falta == 'sem_volta', tom='critico', dica='Encerradas sem a hora real: a parada some da disponibilidade') }}
+    {{ kpi('Falta dizer se parou', p.resumo.sem_resposta, 'não contam', href=ir('sem_resposta'), ativo=falta == 'sem_resposta', tom='critico', dica='Falhas de comunicação sem a resposta do operador') }}
+    {{ kpi('Sem causa', p.resumo.sem_causa, 'comentário incompleto', href=ir('sem_causa'), ativo=falta == 'sem_causa', dica='A causa é o que o comentário do dia diz ao cliente') }}
+    {{ kpi('Horário a conferir', p.resumo.horario, 'longas ou repetidas', href=ir('horario'), ativo=falta == 'horario', dica='Paradas de mais de 24 h, ou o mesmo equipamento parado em duas ocorrências na mesma hora') }}
+  {% endcall %}
+
+  <div class="rd-barra">
+    <nav class="gc-subabas rd-abas" aria-label="O que mostrar">
+      <a href="{{ url(ver=None) }}"{% if not todas %} aria-current="page"{% endif %}>Falta conferir <b>{{ p.n_falta }}</b></a>
+      <a href="{{ url(ver='todas', falta=None) }}"{% if todas %} aria-current="page"{% endif %} title="{{ p.n_contam }} contam como parada">Todas <b>{{ p.n_todas }}</b></a>
+    </nav>
+    <form class="rd-filtros" method="get" action="{{ url_for('torre_cos.fechamento') }}" data-fo>
+      {% if todas %}<input type="hidden" name="ver" value="todas">{% endif %}
+      <input type="search" name="q" value="{{ busca }}" placeholder="Buscar usina, equipamento, causa ou nº da OS" aria-label="Buscar usina, equipamento, causa ou número da OS" autocomplete="off">
+      {{ lista('mes', 'Mês', '', opcoes_mes, mes, mes_padrao) }}
+      {{ lista('cliente', 'Cliente', '', opcoes_cliente, cliente, cliente_padrao) }}
+      {{ lista('usina', 'Usina', 'Todas', opcoes_usina, usina) }}
+      {{ lista('dia', 'Dia', 'O mês todo', dias, dia) }}
+      {% if not todas %}{{ lista('falta', 'O que falta', 'Tudo', opcoes_falta, falta) }}{% endif %}
+      <button type="submit" class="gc-btn gc-btn--primario" data-fo-some>Filtrar</button>
+    </form>
+  </div>
+
+  <section class="rd-lista" data-paginas-caixa aria-label="{{ 'Ocorrências do mês' if todas else 'Ocorrências com algo a conferir' }}">
+    <div class="rd-rola">
+    <table class="rd-t fm-t cn-ordenavel" data-paginas>
+      <thead><tr><th>Usina</th><th>Equipamento</th><th>Tipo</th><th data-primeiro="desc">Início</th><th data-primeiro="desc">Volta</th><th data-primeiro="desc" title="As horas dentro do horário de sol da conta, {{ 'no dia' if dia else 'no mês' }}">Horas de sol</th><th>{{ 'Conta?' if todas else 'O que falta' }}</th><th data-primeiro="desc">OS</th></tr></thead>
+      <tbody>
+      {% for i in p.itens %}{% set m = motivos(i) %}
+        <tr class="rd-linha" tabindex="0" data-registro="{{ i.registro }}">
+          <td class="rd-us c1" title="{{ i.usina }}">{{ usina_link(i.usina_codigo, i.usina) }}</td>
+          <td class="c3" title="{{ i.equipamento }}">{{ i.n_equipamentos ~ ' equipamentos' if i.n_equipamentos > 2 else i.equipamento }}</td>
+          <td class="rd-s" title="{{ i.tipo_rotulo }}">{{ i.tipo_rotulo }}</td>
+          <td class="c2" data-ordem="{{ i.inicio.isoformat() }}">{{ i.inicio.strftime('%d/%m %H:%M') }}</td>
+          <td data-ordem="{{ '9' if i.aberta else i.ate.isoformat() }}">{% if i.aberta %}<span class="rd-a">aberta</span>{% else %}{{ i.ate.strftime('%d/%m %H:%M') }}{% endif %}</td>
+          <td data-ordem="{{ i.sol }}">{{ duracao(i.sol) if i.sol else '—' }}</td>
+          {% if todas %}<td class="c5" title="{{ conta_txt[i.conta] }}">{% if i.conta in ('sem_volta', 'sem_resposta') %}<span class="rd-r">{{ conta_txt[i.conta] }}</span>{% else %}<span{% if i.conta != 'sim' %} class="rd-s"{% endif %}>{{ conta_txt[i.conta] }}</span>{% endif %}</td>
+          {% else %}<td class="c5" title="{{ m|join(' · ') }}">{{ m|join(' · ') }}</td>{% endif %}
+          <td class="c4 rd-s">{{ i.os or 'sem OS' }}</td></tr>
+      {% endfor %}
+      </tbody></table>
+    {% if not p.itens %}<p class="rd-vazio"><b>{{ 'Nenhuma ocorrência neste recorte' if todas or not p.n_todas else 'Nada a conferir neste recorte' }}</b><span>{% if not todas and p.n_todas %}Há {{ p.n_todas }} ocorrência{{ 's' if p.n_todas != 1 }} sem pendência: <a class="cn-link" href="{{ url(ver='todas', falta=None) }}">ver todas</a>.{% else %}Tire um filtro ou procure por outro nome.{% endif %}</span></p>{% endif %}
+    </div>
+  </section>
+
+  <dialog class="fm-gaveta" id="fm-gaveta" data-url="{{ url_for('torre_cos.fechamento_ficha') }}" aria-labelledby="fm-titulo"><div class="fm-corpo" data-fm-corpo></div></dialog>
+  <script src="{{ url_for('static', filename='filtros-os.js') }}"></script>
+  {% include 'campo/_ordenar.html' %}
+  <script src="{{ url_for('static', filename='paginas-lista.js') }}"></script>
+  <script src="{{ url_for('static', filename='cos/fechamento.js') }}"></script>
+  {% endif %}
+</div>
+{% include "cos/_fluido.html" %}
+{% endblock %}

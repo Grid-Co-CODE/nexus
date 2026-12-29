@@ -414,6 +414,39 @@ só é "nenhuma" na usina que o COS já registrou ou que está numa fotografia).
 que faltou a fotografia de algum cliente. `?usina=`
 que não é número responde 400. Mudou o item do `normalizacoes.painel`? Confira o `ocorrencias.py` junto. Prova: `tests/test_cos_pocket.py`.
 
+## Fechamento do mês: o que falta corrigir antes de a disponibilidade congelar (29/12/2026)
+
+**Para que serve.** O mês da Thopen congela no dia 10 do seguinte, e o número sai das ocorrências da Ronda COS. A tela junta as
+que ainda têm algo a corrigir, da que pesa mais para a que pesa menos. Nasceu para cobrir a licença de quem fazia isso com um
+script no próprio PC (`paradas.ps1`, da habilidade "demandas do COS"), que exigia a chave da Ronda COS na máquina: o Nexus já
+lê a mesma API, então ninguém mais precisa da chave.
+
+**Só lê.** Corrigir é no Console, com o login de quem corrige; a ficha (a linha aberta) diz o botão de cada caso e abre a
+ocorrência em `/t/cos/console?registro=`, que acha a de qualquer idade, mesmo sem OS.
+
+**De onde vem.** A memória da tela Ocorrências (`NO.ler`), sem leitura nova. As regras em `nexus/cos/fechamento.py`, as mesmas
+do script:
+
+- **conta como parada:** desligamento, atuação de proteção, inversor offline e falha da concessionária. Falha de comunicação só
+  com `geracao_parou: true`; sem resposta (`null`) não conta e vira pendência. `hora_real: false` não conta, de qualquer tipo; o
+  `null` não é isso;
+- **horário de sol:** 07:30 às 17:30 na Thopen, 06:00 às 18:00 nos outros;
+- **repetida:** a mesma usina e o mesmo conjunto de equipamentos, em duas paradas que contam e se cruzam. É achada no mês
+  inteiro, antes dos filtros: filtrar um dia não pode esconder o par;
+- **a ordem:** o que está errado com certeza (aberta, sem a volta, sem a resposta) antes do que é só conferir (mais de 24 h,
+  repetida, sem causa); dentro de cada um, usina inteira, cabine, inversor e as horas de sol;
+- **o mês que abre:** até o dia 9, o de antes (é ele que ainda aceita correção). O prazo só aparece na Thopen.
+
+**Quem vê.** Sem `do_setor`, de propósito: só a gestão e quem for marcado em Base → Acessos.
+
+**Como provar.** `tests/test_cos_fechamento_2912.py`. Em 29/12/2026 a conta foi comparada com a do script nas mesmas
+ocorrências reais (4.085 normalizadas e 78 abertas, do livro `nexus_cos_normalizacoes`): Thopen em novembro e dezembro, e mais
+três clientes em dezembro, com os totais, as seis listas e o "conta" de cada linha iguais. O livro não guarda a causa: a lista
+"Sem causa" só se confere com a API ligada, no servidor.
+
+**O que não tem tela.** A hora de INÍCIO não se corrige em lugar nenhum da Ronda COS. A lista de espera e o registro das
+correções seguem fora do Nexus: seriam dado novo no banco (catálogo primeiro, `nexus/dados/CLAUDE.md`).
+
 ## Mesa do operador e Desempenho da equipe: as mesas da R04 (05/11/2026)
 
 Spec R04: "cada operador tem uma carteira de clientes, e o líder enxerga todas" e "Desempenho por mesa: MTTA, informado no
