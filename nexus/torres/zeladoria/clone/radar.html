@@ -15599,6 +15599,11 @@ function htmlExportCronograma(opcoes){
       var top = 4 + fi * 19;
       itens.forEach(function(i){
         var rgb = TL_COR[i.servico] || [120,120,120], letra = i.servico === 'LIMPEZA DE MÓDULOS' ? 'L' : (i.servico === 'PODA QUÍMICA' ? 'P' : 'R');
+        /* Standby no PDF (29/12/2026, pedido do HEAD: "quero que se tenha standby, saia como
+           standby" — a barra saía com a cor normal do serviço, igual uma em andamento, e ninguém
+           percebia no PDF impresso). Mesma regra da tela (ehStandby, linha ~10773): barra sólida
+           laranja com "STANDBY" escrito, sem os trechos de planejado/real por baixo. */
+        var ehStandby = i.status === 'standby' && !!i.obs;
         var soPlano = i.partes && i.partes.length && !i.realIni;
         var trechos = soPlano ? i.partes : [[i.inicio, i.fim]];
         var ultB = 0, priA = null;
@@ -15607,13 +15612,17 @@ function htmlExportCronograma(opcoes){
           if (b <= 0 || a >= dias) return;
           a = Math.max(0, a); b = Math.min(dias, b); if (priA == null) priA = a; ultB = Math.max(ultB, b);
           var segs = soPlano ? [{ de: t[0], ate: t[1], tipo: 'plan' }] : i.segmentos;
-          var filhos = segs.map(function(sg){
+          var filhos = ehStandby ? '' : segs.map(function(sg){
             var sa = Math.max(a, analiseDiasEntre(ini, sg.de)), sb = Math.min(b, analiseDiasEntre(ini, sg.ate) + 1);
             if (sb <= sa) return '';
             return '<div class="seg" style="left:' + ((sa - a) / (b - a) * 100) + '%;width:' + ((sb - sa) / (b - a) * 100) + '%;' + estiloSegmentoTL(sg.tipo, rgb) + '"></div>';
           }).join('');
           var claro = i.status !== 'feito' || i.atrasado;
-          html += '<div class="bar" style="left:' + pct(a) + '%;width:calc(' + ((b - a) / dias * 100) + '% - 1px);top:' + top + 'px;border-color:rgba(' + rgb.join(',') + ',.55);">' + filhos + '<span class="letra" style="color:' + (claro && i.status !== 'execucao' ? 'rgb(' + rgb.join(',') + ')' : 'var(--zel-sobre-cor)') + ';">' + letra + '</span></div>';
+          if (ehStandby) {
+            html += '<div class="bar" style="left:' + pct(a) + '%;width:calc(' + ((b - a) / dias * 100) + '% - 1px);top:' + top + 'px;border-color:#ef9a1a;background:#ef9a1a;" title="' + esc(i.obs || '') + '"><span class="letra" style="color:#fff;">STANDBY</span></div>';
+          } else {
+            html += '<div class="bar" style="left:' + pct(a) + '%;width:calc(' + ((b - a) / dias * 100) + '% - 1px);top:' + top + 'px;border-color:rgba(' + rgb.join(',') + ',.55);">' + filhos + '<span class="letra" style="color:' + (claro && i.status !== 'execucao' ? 'rgb(' + rgb.join(',') + ')' : 'var(--zel-sobre-cor)') + ';">' + letra + '</span></div>';
+          }
         });
         if (priA == null) return;
         var datas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ var x = fmtDate(t[0]).slice(0, 5), y = fmtDate(t[1]).slice(0, 5); return x === y ? x : x + '–' + y; }).join(' · ');
@@ -15645,7 +15654,7 @@ function htmlExportCronograma(opcoes){
     '.letra{position:relative;font-size:9.5px;font-weight:700;padding:0 5px;line-height:13px}' +
     '.dt{position:absolute;font-size:9.5px;color:#6b7584;white-space:nowrap;line-height:15px}.dt.atr{color:#c43d30}' +
     '.leg{margin-top:8px;color:#6b7584;font-size:9.5px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}.leg i{display:inline-block;width:18px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(47,127,176,.5)}';
-  var leg = '<div class="leg"><span><i style="' + estiloSegmentoTL('plan', [47,127,176]) + '"></i>planejado</span><span><i style="' + estiloSegmentoTL('andamento', [47,127,176]) + '"></i>em andamento</span><span><i style="' + estiloSegmentoTL('feito', [47,127,176]) + '"></i>finalizado</span><span><i style="' + estiloSegmentoTL('atraso', [47,127,176]) + 'border-color:var(--critical)"></i>atrasado</span><span><b style="color:var(--good)">R</b> roçagem · <b style="color:var(--frozen)">L</b> lavagem · V/S = criticidade da ronda (vegetação/sujidade)</span><span style="margin-left:auto">Gerado em ' + fmtDate(hoje()) + '</span></div>';
+  var leg = '<div class="leg"><span><i style="' + estiloSegmentoTL('plan', [47,127,176]) + '"></i>planejado</span><span><i style="' + estiloSegmentoTL('andamento', [47,127,176]) + '"></i>em andamento</span><span><i style="' + estiloSegmentoTL('feito', [47,127,176]) + '"></i>finalizado</span><span><i style="' + estiloSegmentoTL('atraso', [47,127,176]) + 'border-color:var(--critical)"></i>atrasado</span><span><i style="background:#ef9a1a;border-color:#ef9a1a;"></i>standby (parado)</span><span><b style="color:var(--good)">R</b> roçagem · <b style="color:var(--frozen)">L</b> lavagem · V/S = criticidade da ronda (vegetação/sujidade)</span><span style="margin-left:auto">Gerado em ' + fmtDate(hoje()) + '</span></div>';
   var corpo = paginas.map(function(linhas, n){
     return '<div class="pag"><div class="topo"><h1>' + esc(titulo) + '</h1><span>Roçagem (R) e lavagem (L)' + (mesesTxt ? ' · ' + esc(mesesTxt) : '') + ' · página ' + (n + 1) + '/' + paginas.length + '</span></div>' + cab + (linhas.length ? linhas.join('') : '<div style="padding:18px;color:var(--ink-muted)">Nada programado nesse período com esses filtros.</div>') + '</div>' + leg + '</div>';
   }).join('');

@@ -464,6 +464,36 @@ console.log(JSON.stringify({ uma: uma, tabelasLarga: duas.split('<table').length
     assert h.count('data-tl-resumo-item="') == 10
 
 
+def test_pdf_do_cronograma_marca_standby(html, tmp_path):
+    """Pedido do HEAD (29/12/2026): "quero que se tenha standby, saia como standby" — a barra do item em Standby saía
+    no PDF do cronograma igual uma barra normal (a cor do serviço, com os trechos de planejado/atraso por baixo), sem
+    nenhuma marca; só na tela (o Gantt do app) é que aparecia "STANDBY" em laranja. Agora o PDF desenha a mesma barra
+    sólida laranja com "STANDBY" escrito (sem os trechos por baixo), e a legenda do rodapé ganha o item."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+var TL_COR = {'ROÇAGEM': [46, 158, 82]};
+var MESES_PT = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function usinaPorNome(){ return null; }
+function mapaCriticidadePorUsina(){ return {}; }
+function item(over){ return Object.assign({ usinaId: null, usinaNome: 'Usina A', servico: 'ROÇAGEM', fonteLabel: 'Empresa Um',
+  inicio: '2026-12-01', fim: '2026-12-10', planIni: '2026-12-01', planFim: '2026-12-10', realIni: null, realFim: null,
+  partes: null, status: 'confirmado', atrasado: false, segmentos: [{de: '2026-12-01', ate: '2026-12-10', tipo: 'plan'}] }, over || {}); }
+var normal = item({});
+var standby = item({ status: 'standby', obs: 'Fornecedor sem pagamento, avisou que ia parar',
+  segmentos: [{de: '2026-12-01', ate: '2026-12-10', tipo: 'atraso'}] });
+var ini = '2026-11-24', dias = 91;
+_tlExportDados = { ini: ini, fim: somarDias(ini, dias - 1), dias: dias, semanas: 13, itens: [normal, standby] };
+var r = htmlExportCronograma({});
+console.log(JSON.stringify({ html: r.html }));
+""", extras=("somarDias", "analiseDiasEntre", "estiloSegmentoTL", "htmlExportCronograma"))
+    r = json.loads(saida)
+    h = r["html"]
+    assert h.count(">STANDBY<") == 1
+    assert "Fornecedor sem pagamento, avisou que ia parar" in h
+    assert h.count("#ef9a1a") >= 3          # a barra (borda + fundo) e a legenda
+    assert "standby (parado)" in h
+    assert 'class="seg"' in h               # o item normal continua com os trechos de sempre
+
+
 # ── Esperando a escolha do Head: a barra que compara e o total ao lado (11/12/2026) ──
 _OFERTAS_HEAD = r"""
 var ui = { headAbertas: {'t:Usina A': true}, aprovSel: {} };
