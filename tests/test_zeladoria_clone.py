@@ -1306,6 +1306,128 @@ def test_tabelas_e_linha_do_gasto_da_equipe_ganham_a_coluna_pago_parcial(html):
     assert 'data-pagparc-abrir' in linha and 'data-pagparc-escopo="equipe"' in linha
 
 
+# ── "Desmarcar como pago" e editar pagamento parcial do Primarizado (29/12/2026) ──
+def test_desmarcar_gasto_da_equipe_como_pago(html, tmp_path):
+    """Pedido do HEAD (29/12/2026): "preciso que eu consiga editar tambem, caso eu tenha marcado como pago por
+    exemplo e nao foi". `desmarcarGastoEquipeComoPago` é o inverso exato de `marcarGastoEquipeComoPago` — volta
+    `dataRealizadoPagamento` pra null e `data` pra `dataPrevistoPagamento`. O menu "Desmarcar como pago" só aparece
+    num gasto `incerto` já marcado como pago. `dataExibidaGastoEquipe` corrige o campo Data do modal Editar: um
+    `incerto` mostra a Data prevista (não a Data realizada, que `g.data` passa a guardar depois de marcado como
+    pago) — sem isso, reabrir e salvar qualquer edição sobrescrevia `dataPrevistoPagamento` com a data realizada,
+    e o "Desmarcar" voltaria pra data errada."""
+    extras = ("statusPagamento", "statusGastoEquipe", "statusPagamentoClasse", "gastoEhProvisao",
+              "marcarGastoEquipeComoPago", "desmarcarGastoEquipeComoPago", "dataExibidaGastoEquipe",
+              "buscaGastoEquipe", "menuMaisHtml", "itemMais", "linhaGastoEquipeHtml", "somaPagamentosParciais",
+              "colaboradorById", "semAcentoLower", "r2")
+    saida = _rodar_no_node(html, tmp_path, r"""
+var _semAcentoCache = new Map();
+state = { colaboradores: [], fornecedores: [{id: 'EQ1', empresa: 'Equipe Um'}] };
+var base = {id: 'GJ-0001', data: '2026-12-09', formaPagamento: 'Pix', tipoGasto: 'Aluguel de equipamentos',
+  fornecedorId: 'EQ1', valor: 950, descricao: '', usina: 'Usina A', servicos: [], incerto: true,
+  dataPrevistoPagamento: '2026-12-09', dataRealizadoPagamento: null};
+var aberto = Object.assign({}, base);
+marcarGastoEquipeComoPago(aberto, '2026-12-07');
+var marcadoDataRealizadoPagamento = aberto.dataRealizadoPagamento, marcadoData = aberto.data;
+var linhaAntesDesmarcar = linhaGastoEquipeHtml(aberto, true);
+var dataExibidaPago = dataExibidaGastoEquipe(aberto);
+desmarcarGastoEquipeComoPago(aberto);
+var desmarcadoDataRealizadoPagamento = aberto.dataRealizadoPagamento, desmarcadoData = aberto.data;
+var linhaDepoisDesmarcar = linhaGastoEquipeHtml(aberto, true);
+var dataExibidaAberta = dataExibidaGastoEquipe(aberto);
+
+var comum = Object.assign({}, base, {incerto: false, data: '2026-12-05', dataPrevistoPagamento: null, dataRealizadoPagamento: null});
+var dataExibidaComum = dataExibidaGastoEquipe(comum);
+
+console.log(JSON.stringify({
+  marcado: { dataRealizadoPagamento: marcadoDataRealizadoPagamento, data: marcadoData },
+  linhaAntesTemDesmarcar: linhaAntesDesmarcar.indexOf('data-desmarcar-pago-gasto-equipe="GJ-0001"') !== -1,
+  dataExibidaPago: dataExibidaPago,
+  desmarcado: { dataRealizadoPagamento: desmarcadoDataRealizadoPagamento, data: desmarcadoData },
+  linhaDepoisSemDesmarcar: linhaDepoisDesmarcar.indexOf('data-desmarcar-pago-gasto-equipe') !== -1,
+  dataExibidaAberta: dataExibidaAberta,
+  dataExibidaComum: dataExibidaComum,
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["marcado"] == {"dataRealizadoPagamento": "2026-12-07", "data": "2026-12-07"}
+    assert r["linhaAntesTemDesmarcar"] is True
+    assert r["dataExibidaPago"] == "2026-12-09"   # Data prevista, não a realizada (07/12)
+    assert r["desmarcado"] == {"dataRealizadoPagamento": None, "data": "2026-12-09"}
+    assert r["linhaDepoisSemDesmarcar"] is False
+    assert r["dataExibidaAberta"] == "2026-12-09"
+    assert r["dataExibidaComum"] == "2026-12-05"   # gasto comum (não incerto): sempre g.data
+
+
+def test_editar_pagamento_parcial_do_gasto_da_equipe(html, tmp_path):
+    """Mesmo pedido (29/12/2026): dá para editar um pagamento parcial já lançado (não só adicionar/excluir), caso
+    tenha digitado a data ou o valor errado. `editingPagParcialIndex` guarda qual linha está sendo editada;
+    `onAdicionarPagamentoParcial` atualiza no lugar (em vez de concatenar) quando há um índice em edição, e
+    `onCancelarEdicaoPagamentoParcial` desiste sem mudar nada."""
+    extras = ("registroPagParcial", "valorTotalPagParcial", "openPagamentosParciais", "onAdicionarPagamentoParcial",
+              "onEditarPagamentoParcial", "onCancelarEdicaoPagamentoParcial", "onExcluirPagamentoParcial",
+              "modalPagamentosParciais", "somaPagamentosParciais", "nomeFornecedor", "r2")
+    saida = _rodar_no_node(html, tmp_path, r"""
+function render(){}
+var editingPagParcialId = null, editingPagParcialEscopo = 'financeiro', editingPagParcialIndex = null;
+state = {
+  financeiro: [],
+  gastosEquipe: [{id:'GJ-X', fornecedorId:'EQ1', usina:'Usina Y', valor:4000, pagamentosParciais:[]}],
+  fornecedores: [{id:'EQ1', empresa: 'Equipe Um'}],
+  log: [],
+};
+var campos = {};
+global.document = { getElementById: function(id){ return campos[id]; } };
+function setCampos(data, valor){ campos = { 'pagparc-data': {value: data}, 'pagparc-valor': {value: String(valor)} }; }
+function clone(x){ return JSON.parse(JSON.stringify(x)); }
+
+openPagamentosParciais('GJ-X', 'equipe');
+setCampos('2026-12-10', '1000');
+onAdicionarPagamentoParcial();
+setCampos('2026-12-20', '1500');
+onAdicionarPagamentoParcial();
+var apos2Lancamentos = clone(state.gastosEquipe[0].pagamentosParciais);
+
+onEditarPagamentoParcial(0);
+var modalEditando = modalPagamentosParciais();
+var indiceEmEdicaoAoAbrir = editingPagParcialIndex;
+
+setCampos('2026-12-11', '900');
+onAdicionarPagamentoParcial();
+var aposEditar = clone(state.gastosEquipe[0].pagamentosParciais);
+var indiceDepoisDeSalvar = editingPagParcialIndex;
+
+onEditarPagamentoParcial(1);
+onCancelarEdicaoPagamentoParcial();
+var aposCancelar = clone(state.gastosEquipe[0].pagamentosParciais);
+var indiceDepoisDeCancelar = editingPagParcialIndex;
+
+console.log(JSON.stringify({
+  apos2Lancamentos: apos2Lancamentos,
+  modalTemEditar: modalEditando.indexOf('data-pagparc-editar="0"') !== -1,
+  modalTemSalvarAlteracao: modalEditando.indexOf('Salvar alteração') !== -1,
+  modalTemCancelar: modalEditando.indexOf('btn-cancelar-edicao-pagparc') !== -1,
+  indiceEmEdicaoAoAbrir: indiceEmEdicaoAoAbrir,
+  aposEditar: aposEditar,
+  indiceDepoisDeSalvar: indiceDepoisDeSalvar,
+  aposCancelar: aposCancelar,
+  indiceDepoisDeCancelar: indiceDepoisDeCancelar,
+  valorPagoParcial: state.gastosEquipe[0].valorPagoParcial,
+  logAcoes: state.log.map(function(l){ return l.acao; }),
+}));""", extras=extras)
+    r = json.loads(saida)
+    assert r["apos2Lancamentos"] == [{"data": "2026-12-10", "valor": 1000}, {"data": "2026-12-20", "valor": 1500}]
+    assert r["modalTemEditar"] is True
+    assert r["modalTemSalvarAlteracao"] is True
+    assert r["modalTemCancelar"] is True
+    assert r["indiceEmEdicaoAoAbrir"] == 0
+    # edição no lugar: a 1ª linha muda de 1000/10-12 para 900/11-12, a 2ª continua igual — não concatena uma 3ª
+    assert r["aposEditar"] == [{"data": "2026-12-11", "valor": 900}, {"data": "2026-12-20", "valor": 1500}]
+    assert r["indiceDepoisDeSalvar"] is None   # volta a formulário em branco depois de salvar a edição
+    assert r["aposCancelar"] == r["aposEditar"]   # cancelar não muda os dados
+    assert r["indiceDepoisDeCancelar"] is None
+    assert r["valorPagoParcial"] == 2400
+    assert r["logAcoes"] == ["pagamento-parcial", "pagamento-parcial", "pagamento-parcial-editado"]
+
+
 # ── o serviço do App (S<n>) em Em andamento (16/12/2026) ──
 _APP = r"""
 state = { usinas: [{id: 'u1', usina: 'Usina Um'}], fornecedores: [] };

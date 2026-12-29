@@ -6920,6 +6920,10 @@ function statusGastoEquipe(g){ return g.incerto ? statusPagamento(g) : 'Pago'; }
 /* Marca um gasto incerto como pago de verdade: a Data (usada em toda conta por mês do app) passa a ser a data real
    do pagamento, não mais a prevista — para o gasto entrar no mês certo, igual o financeiro Terceirizado já faz. */
 function marcarGastoEquipeComoPago(g, dataPaga){ g.dataRealizadoPagamento = dataPaga; g.data = dataPaga; }
+/* Desfazer "Marcar como pago" (pedido do HEAD, 29/12/2026: "caso eu tenha marcado como pago e não foi") — o
+   inverso exato de marcarGastoEquipeComoPago: a Data volta a ser a prevista, e a Situação volta a ser calculada
+   por ela (Pago/Vence em breve/Atrasado), como antes de marcar. Pagamentos parciais já lançados continuam. */
+function desmarcarGastoEquipeComoPago(g){ g.dataRealizadoPagamento = null; g.data = g.dataPrevistoPagamento || g.data; }
 /* Texto livre da busca (pedido do HEAD, 28/12/2026) — mesmo padrão de `buscaParcelaAcomp`, pra achar rápido um gasto
    por equipe, tipo, usina, serviço, valor ou situação (ex.: "aluguel equipamentos" ou "atrasado"). */
 function buscaGastoEquipe(g, termo){
@@ -6952,6 +6956,7 @@ function linhaGastoEquipeHtml(g, comAcoes){
   if (comAcoes) {
     var acoes = [itemMais('Duplicar', 'data-duplicar-gasto-equipe', g.id, 'Útil quando só muda o colaborador'),
       itemMais('Excluir', 'data-excluir-gasto-equipe', g.id, 'Vai para a Lixeira; dá para restaurar depois', true)];
+    if (g.incerto && g.dataRealizadoPagamento) acoes.unshift(itemMais('Desmarcar como pago', 'data-desmarcar-pago-gasto-equipe', g.id, 'Volta para a Situação de antes — use se marcou sem querer'));
     if (g.incerto && !g.dataRealizadoPagamento) html += '<td class="zel-fin-acoes"><button class="btn btn-ghost btn-sm" data-marcar-pago-gasto-equipe="' + g.id + '" title="Marca como pago hoje">Marcar como pago</button><button class="btn btn-ghost btn-sm" data-editar-gasto-equipe="' + g.id + '">Editar</button>' + menuMaisHtml(acoes) + '</td>';
     else html += '<td class="zel-fin-acoes"><button class="btn btn-ghost btn-sm" data-editar-gasto-equipe="' + g.id + '">Editar</button>' + menuMaisHtml(acoes) + '</td>';
   } else {
@@ -17114,6 +17119,11 @@ var editingPagParcialId = null;
    modal serve os dois, só muda de onde vem o registro e qual campo é o "valor total" (ver registroPagParcial/
    valorTotalPagParcial). */
 var editingPagParcialEscopo = 'financeiro';
+/* Editar um pagamento parcial já lançado (pedido do HEAD, 29/12/2026): guarda o índice (dentro de
+   `pagamentosParciais`) sendo editado — o form de baixo some preenchido com a data/valor daquela linha, e
+   "+ Adicionar" vira "Salvar alteração" (ver modalPagamentosParciais/onEditarPagamentoParcial/
+   onAdicionarPagamentoParcial). null = formulário em branco, pronto pra um pagamento NOVO (de sempre). */
+var editingPagParcialIndex = null;
 function registroPagParcial(){
   var lista = editingPagParcialEscopo === 'equipe' ? (state.gastosEquipe || []) : (state.financeiro || []);
   return lista.find(function(x){ return x.id === editingPagParcialId; });
@@ -17176,10 +17186,13 @@ function modalPagamentosParciais(){
   var lista = (f.pagamentosParciais || []).map(function(p, i){ return Object.assign({ i: i }, p); })
     .sort(function(a, b){ return (a.data || '').localeCompare(b.data || ''); });
   var soma = somaPagamentosParciais(f), falta = r2(valorTotal - soma);
+  var editando = editingPagParcialIndex != null ? lista.find(function(p){ return p.i === editingPagParcialIndex; }) : null;
   var linhas = lista.length ? lista.map(function(p){
-    return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);">' +
+    var destacada = editando && p.i === editando.i;
+    return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);' + (destacada ? 'background:rgba(255,200,0,.12);' : '') + '">' +
       '<span class="mono" style="width:90px;">' + esc(fmtDate(p.data)) + '</span>' +
       '<span class="mono" style="flex:1;">' + esc(fmtMoney(p.valor)) + '</span>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-pagparc-editar="' + p.i + '" title="Editar este pagamento">Editar</button>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-pagparc-excluir="' + p.i + '" title="Excluir este pagamento">Excluir</button></div>';
   }).join('') : '<p class="cell-muted" style="font-size:12px;">Nenhum pagamento parcial lançado ainda.</p>';
   return '<div class="overlay" id="overlay-pagparcial"><div class="modal">' +
@@ -17188,9 +17201,10 @@ function modalPagamentosParciais(){
       '<p class="cell-muted" style="font-size:12px;margin:0 0 8px;">' + esc(titulo) + '</p>' +
       linhas +
       '<div class="field-row" style="margin-top:10px;align-items:flex-end;">' +
-        '<div class="field"><label for="pagparc-data">Data do pagamento</label><input type="date" id="pagparc-data"></div>' +
-        '<div class="field"><label for="pagparc-valor">Valor pago (R$)</label><input type="number" step="0.01" id="pagparc-valor"></div>' +
-        '<div class="field"><button type="button" class="btn btn-ghost btn-sm" id="btn-add-pagparc">+ Adicionar</button></div>' +
+        '<div class="field"><label for="pagparc-data">Data do pagamento</label><input type="date" id="pagparc-data" value="' + esc(editando ? (editando.data || '') : '') + '"></div>' +
+        '<div class="field"><label for="pagparc-valor">Valor pago (R$)</label><input type="number" step="0.01" id="pagparc-valor" value="' + (editando ? esc(String(editando.valor != null ? editando.valor : '')) : '') + '"></div>' +
+        '<div class="field"><button type="button" class="btn btn-primary btn-sm" id="btn-add-pagparc">' + (editando ? 'Salvar alteração' : '+ Adicionar') + '</button></div>' +
+        (editando ? '<div class="field"><button type="button" class="btn btn-ghost btn-sm" id="btn-cancelar-edicao-pagparc">Cancelar</button></div>' : '') +
       '</div>' +
       '<p style="font-size:12.5px;margin:10px 0 0;">Pago até agora: <b>' + fmtMoney(soma) + '</b>' +
         (falta > 0 ? ' · falta <b>' + fmtMoney(falta) + '</b> para o valor total' : (falta < 0 ? ' · <b>' + fmtMoney(-falta) + '</b> a mais que o valor total' : ' · cobre o valor total')) + '</p>' +
@@ -17198,8 +17212,14 @@ function modalPagamentosParciais(){
     '</div></div></div>';
 }
 function openPagamentosParciais(id, escopo){
-  editingPagParcialId = id; editingPagParcialEscopo = escopo || 'financeiro'; render();
+  editingPagParcialId = id; editingPagParcialEscopo = escopo || 'financeiro'; editingPagParcialIndex = null; render();
   var ov = document.getElementById('overlay-pagparcial'); if (ov) ov.classList.add('open');
+}
+function onEditarPagamentoParcial(idx){
+  editingPagParcialIndex = idx; render();
+}
+function onCancelarEdicaoPagamentoParcial(){
+  editingPagParcialIndex = null; render();
 }
 function onAdicionarPagamentoParcial(){
   var f = registroPagParcial(); if (!f) return;
@@ -17207,9 +17227,19 @@ function onAdicionarPagamentoParcial(){
   var valor = parseFloat(document.getElementById('pagparc-valor').value);
   if (!data) { showToast('Informe a data do pagamento.'); return; }
   if (isNaN(valor) || valor <= 0) { showToast('Informe o valor pago.'); return; }
-  f.pagamentosParciais = (f.pagamentosParciais || []).concat([{ data: data, valor: r2(valor) }]);
-  f.valorPagoParcial = somaPagamentosParciais(f);
-  state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial', alvo: f.id + ' + ' + fmtMoney(valor) + ' em ' + fmtDate(data) });
+  if (editingPagParcialIndex != null) {
+    var lista = (f.pagamentosParciais || []).slice();
+    if (!lista[editingPagParcialIndex]) return;
+    lista[editingPagParcialIndex] = { data: data, valor: r2(valor) };
+    f.pagamentosParciais = lista;
+    f.valorPagoParcial = somaPagamentosParciais(f);
+    state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial-editado', alvo: f.id + ' -> ' + fmtMoney(valor) + ' em ' + fmtDate(data) });
+    editingPagParcialIndex = null;
+  } else {
+    f.pagamentosParciais = (f.pagamentosParciais || []).concat([{ data: data, valor: r2(valor) }]);
+    f.valorPagoParcial = somaPagamentosParciais(f);
+    state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial', alvo: f.id + ' + ' + fmtMoney(valor) + ' em ' + fmtDate(data) });
+  }
   persist(); openPagamentosParciais(f.id, editingPagParcialEscopo);
 }
 function onExcluirPagamentoParcial(idx){
@@ -17220,6 +17250,7 @@ function onExcluirPagamentoParcial(idx){
   f.pagamentosParciais = lista;
   f.valorPagoParcial = somaPagamentosParciais(f);
   state.log.push({ em: hoje(), quem: whoami(), acao: 'pagamento-parcial-excluido', alvo: f.id + ' - ' + fmtMoney(removido.valor) + ' de ' + fmtDate(removido.data) });
+  if (editingPagParcialIndex === idx) editingPagParcialIndex = null;
   persist(); openPagamentosParciais(f.id, editingPagParcialEscopo);
 }
 var editingFinUsinasId = null;
@@ -18373,6 +18404,13 @@ function bindEvents(){
     showToast('Marcado como pago em ' + fmtDate(hoje()) + '.');
     persist();
   }); });
+  app.querySelectorAll('[data-desmarcar-pago-gasto-equipe]').forEach(function(b){ b.addEventListener('click', function(){
+    var g = (state.gastosEquipe||[]).find(function(x){ return x.id === b.getAttribute('data-desmarcar-pago-gasto-equipe'); });
+    if (!g) return;
+    desmarcarGastoEquipeComoPago(g);
+    showToast('Desmarcado — a Situação volta a ser calculada pela Data prevista.');
+    persist();
+  }); });
   var salvarGastoEquipe = document.getElementById('btn-salvar-gasto-equipe'); if (salvarGastoEquipe) salvarGastoEquipe.addEventListener('click', onSalvarGastoEquipe);
   var btnNovaSimulacaoGJ = document.getElementById('btn-nova-simulacao-gasto-equipe'); if (btnNovaSimulacaoGJ) btnNovaSimulacaoGJ.addEventListener('click', function(){ openNovaSimulacaoGastoEquipe(btnNovaSimulacaoGJ.getAttribute('data-simulacao-escopo')); });
   var salvarSimulacaoGJ = document.getElementById('btn-salvar-simulacao-gasto-equipe'); if (salvarSimulacaoGJ) salvarSimulacaoGJ.addEventListener('click', onSalvarCenarioSimulacao);
@@ -18907,6 +18945,8 @@ function bindEvents(){
   app.querySelectorAll('[data-pagparc-abrir]').forEach(function(b){ b.addEventListener('click', function(){ openPagamentosParciais(b.getAttribute('data-pagparc-abrir'), b.getAttribute('data-pagparc-escopo')); }); });
   var btnAddPagParc = document.getElementById('btn-add-pagparc'); if (btnAddPagParc) btnAddPagParc.addEventListener('click', onAdicionarPagamentoParcial);
   app.querySelectorAll('[data-pagparc-excluir]').forEach(function(b){ b.addEventListener('click', function(){ onExcluirPagamentoParcial(parseInt(b.getAttribute('data-pagparc-excluir'), 10)); }); });
+  app.querySelectorAll('[data-pagparc-editar]').forEach(function(b){ b.addEventListener('click', function(){ onEditarPagamentoParcial(parseInt(b.getAttribute('data-pagparc-editar'), 10)); }); });
+  var btnCancelarEdicaoPagParc = document.getElementById('btn-cancelar-edicao-pagparc'); if (btnCancelarEdicaoPagParc) btnCancelarEdicaoPagParc.addEventListener('click', onCancelarEdicaoPagamentoParcial);
   var btnNovoOrcamento = document.getElementById('btn-novo-orcamento'); if (btnNovoOrcamento) btnNovoOrcamento.addEventListener('click', openNovoOrcamento);
   var noForma = document.getElementById('no-forma'); if (noForma) noForma.addEventListener('change', onFormaOrcamentoChange);
   var btnAddParcelaOutra = document.getElementById('btn-add-parcela-outra'); if (btnAddParcelaOutra) btnAddParcelaOutra.addEventListener('click', onAddParcelaOutra);
@@ -19295,11 +19335,17 @@ function preencherServicosGastoEquipe(g){
   var servicos = g.servicos || [];
   document.querySelectorAll('.gj-servico-check').forEach(function(chk){ chk.checked = servicos.indexOf(chk.value) !== -1; });
 }
+/* O campo "Data" do modal edita a Data PREVISTA de um gasto incerto, não a `data` do lançamento (que
+   marcarGastoEquipeComoPago/desmarcarGastoEquipeComoPago já movem sozinhas entre previsto e realizado) — senão
+   reabrir um gasto já pago e salvar qualquer outra coisa reescrevia a Data prevista por cima com a data em que
+   foi pago (bug achado junto do "Desmarcar como pago", 29/12/2026). Um gasto comum não tem Data prevista: a
+   própria `data` é a de sempre. */
+function dataExibidaGastoEquipe(g){ return (g.incerto ? (g.dataPrevistoPagamento || g.data) : g.data) || ''; }
 function openEditarGastoEquipe(id){
   var g = (state.gastosEquipe||[]).find(function(x){ return x.id === id; }); if (!g) return;
   editingGastoEquipeId = id; render();
   document.getElementById('gj-datas-lista').innerHTML = '';
-  criarLinhaDataGastoEquipe(g.data || '');
+  criarLinhaDataGastoEquipe(dataExibidaGastoEquipe(g));
   document.getElementById('gj-forma').value = g.formaPagamento || FORMAS_PAGAMENTO_EQUIPE[0];
   document.getElementById('gj-tipo').value = g.tipoGasto || '';
   document.getElementById('gj-usinas-lista').innerHTML = '';
@@ -19320,7 +19366,7 @@ function openDuplicarGastoEquipe(id){
   var g = (state.gastosEquipe||[]).find(function(x){ return x.id === id; }); if (!g) return;
   editingGastoEquipeId = null; render();
   document.getElementById('gj-datas-lista').innerHTML = '';
-  criarLinhaDataGastoEquipe(g.data || hoje());
+  criarLinhaDataGastoEquipe(dataExibidaGastoEquipe(g) || hoje());
   document.getElementById('gj-forma').value = g.formaPagamento || FORMAS_PAGAMENTO_EQUIPE[0];
   document.getElementById('gj-tipo').value = g.tipoGasto || '';
   document.getElementById('gj-usinas-lista').innerHTML = '';
