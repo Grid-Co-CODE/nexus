@@ -16920,42 +16920,46 @@ function modalTiposGasto(){
 }
 /* Gastos da Equipe — lançamento individual. Campo Colaborador só aparece/é obrigatório quando a
    forma de pagamento é "Pix diária" (diária paga a uma pessoa específica); nas outras formas
-   o gasto é da equipe/usina como um todo (ver toggleColaboradorGastoEquipe).
+   o gasto é da equipe/usina como um todo (ver atualizarColaboradorLinhaUsina).
    Pedido pontual (2026-09): na CRIAÇÃO (não edição), a data virou uma lista — "diárias" e outros
-   gastos que se repetem em datas diferentes com tudo igual (forma/tipo/equipe/colaborador/
-   valor/descrição) geram um lançamento por data marcada, sem precisar repetir o cadastro
-   inteiro (ver criarLinhaDataGastoEquipe/onSalvarGastoEquipe). Editar um gasto já existente continua
-   sendo 1 data só — faz sentido, é sobre UM lançamento específico que já existe (mesmo
-   raciocínio já usado em Prioridades/Rodadas pra "editar 1 item vs. criar vários"). */
+   gastos que se repetem em datas diferentes com tudo igual (forma/tipo/valor/descrição e as
+   mesmas usina(s)/equipe(s)) geram um lançamento por data marcada, sem precisar repetir o
+   cadastro inteiro (ver criarLinhaDataGastoEquipe/onSalvarGastoEquipe). Editar um gasto já
+   existente continua sendo 1 data só — faz sentido, é sobre UM lançamento específico que já
+   existe (mesmo raciocínio já usado em Prioridades/Rodadas pra "editar 1 item vs. criar
+   vários"). */
 function modalGastoEquipe(){
   var editando = !!editingGastoEquipeId;
-  var equipes = fornecedoresAtivos().filter(function(f){ return tipoFornecedor(f) === 'Primarizado'; });
-  var opcoesEquipeGj = [['','— Selecione —']].concat(equipes.map(function(f){ return [f.id, f.empresa]; }));
   var tiposOpts = (state.tiposGasto||[]).filter(function(t){ return !t.excluido; }).map(function(t){ return t.nome; });
   var campoDatas = '<div class="field"><label>' + (editando ? 'Data *' : 'Data(s) *') + '</label>' +
     '<div id="gj-datas-lista"></div>' +
     (editando ? '' : '<button type="button" class="link-btn" id="btn-add-data-gasto-equipe" style="margin-top:2px;">+ Adicionar outra data</button>' +
-      '<div class="cell-muted" style="font-size:11px;margin-top:4px;">Marque mais de uma data se esse mesmo gasto (forma, tipo, equipe, colaborador, valor) se repete em datas diferentes — sai um lançamento por data.</div>') +
+      '<div class="cell-muted" style="font-size:11px;margin-top:4px;">Marque mais de uma data se esse mesmo gasto (forma, tipo, valor e as mesmas usina(s)/equipe(s) de baixo) se repete em datas diferentes — sai um lançamento por data.</div>') +
     '</div>';
-  /* Usina + serviço(s) do gasto (pedido pontual, 2026-09) — pra saber a que usina/serviço um
-     gasto se refere (ex.: "diária da Equipe na usina Rodrigues, período de Roçagem + Limpeza de
-     módulos"). Usina é única por gasto (mesmo padrão texto+datalist de rd-usina/pri-usina/
-     nc-usina); serviço(s) pode ser mais de um no mesmo gasto (checklist, mesmo padrão de
+  /* Usina(s)/Equipe(s) + serviço(s) do gasto (pedido pontual, 2026-09; virou lista no pedido do
+     HEAD de 29/12/2026 — equipamento compartilhado entre mais de uma usina, ex.: uma locação que
+     serve duas usinas ao mesmo tempo). Cada linha de "Usina / Equipe" tem sua própria usina
+     (mesmo padrão texto+datalist de rd-usina/pri-usina/nc-usina), equipe e colaborador; o Valor
+     acima é dividido em partes iguais entre as linhas (dividirValorIgual) — um lançamento por
+     linha, cada um com sua fatia, igual a lista de Data(s) já faz um lançamento por data (ver
+     criarLinhaUsinaGastoEquipe/onSalvarGastoEquipe). Só se adiciona linha na CRIAÇÃO — editar é
+     sempre sobre 1 lançamento específico que já existe (mesmo raciocínio da lista de datas).
+     Serviço(s) pode ser mais de um no mesmo gasto (checklist, mesmo padrão de
      rd-servico-check/pri-servico-check). */
+  var campoUsinasEquipes = '<div class="field"><label>Usina / Equipe</label>' +
+    '<div id="gj-usinas-lista"></div>' +
+    (editando ? '' : '<button type="button" class="link-btn" id="btn-add-usina-gasto-equipe" style="margin-top:2px;">+ Adicionar outra usina</button>' +
+      '<div class="cell-muted" style="font-size:11px;margin-top:4px;">Marque mais de uma usina se esse mesmo gasto (equipamento, por exemplo) é compartilhado entre lugares diferentes — o Valor é dividido automaticamente entre elas, uma equipe por usina.</div>') +
+    '</div>';
   var servicosOpts = SERVICOS.slice(0,3).map(function(s){ return '<label style="display:flex;align-items:center;gap:7px;font-weight:400;margin-bottom:4px;"><input type="checkbox" class="gj-servico-check" value="' + esc(s) + '"> ' + esc(s) + '</label>'; }).join('');
   return '<div class="overlay" id="overlay-gasto-equipe"><div class="modal">' +
     '<div class="modal-head"><h3>' + (editando ? 'Editar gasto' : 'Novo gasto da Equipe') + '</h3><button class="modal-close" data-close="overlay-gasto-equipe">&times;</button></div>' +
     '<div class="modal-body">' +
       '<div class="field-row">' + campoDatas + fieldSelect('gj-forma','Forma de pagamento *', FORMAS_PAGAMENTO_EQUIPE) + '</div>' +
-      '<div class="field-row">' +
-        '<div class="field"><label for="gj-tipo">Tipo de gasto</label><select id="gj-tipo"><option value="">— Selecione —</option>' + tiposOpts.map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div>' +
-        fieldSelectKV('gj-equipe','Equipe', opcoesEquipeGj) +
-      '</div>' +
+      '<div class="field"><label for="gj-tipo">Tipo de gasto</label><select id="gj-tipo"><option value="">— Selecione —</option>' + tiposOpts.map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('') + '</select></div>' +
       '<button type="button" class="link-btn" id="btn-gerenciar-tipos-gasto" style="margin:-6px 0 6px;">Gerenciar tipos de gasto</button>' +
-      '<div class="field" id="gj-colaborador-bloco" style="display:none;"><label for="gj-colaborador">Colaborador *</label><select id="gj-colaborador"><option value="">— Selecione —</option></select></div>' +
-      '<div class="field-row" id="gj-valor-row">' + field('gj-valor','Valor (R$) *','number') +
-        '<div class="field"><label for="gj-usina">Usina</label><input id="gj-usina" type="text" list="usinas-sugeridas" autocomplete="off"></div>' +
-      '</div>' +
+      campoUsinasEquipes +
+      '<div class="field-row" id="gj-valor-row">' + field('gj-valor','Valor (R$) *','number') + '</div>' +
       '<div class="field" style="display:flex;flex-direction:column;gap:7px;">' +
         '<label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input id="gj-incerto" type="checkbox"> Ainda não sei se isso foi pago (ex.: conta lançada mas não confirmada)</label>' +
         '<div class="cell-muted" style="font-size:11px;margin:-3px 0 0 24px;">A Data acima vira a data prevista de pagamento, e o gasto ganha a etiqueta Pago/Vence em breve/Atrasado até você confirmar.</div>' +
@@ -18341,8 +18345,8 @@ function bindEvents(){
   app.querySelectorAll('[data-sim-editar]').forEach(function(b){ b.addEventListener('click', function(){ openEditarCenarioSimulacao(b.getAttribute('data-sim-editar'), b.getAttribute('data-simulacao-escopo')); }); });
   app.querySelectorAll('[data-sim-excluir]').forEach(function(b){ b.addEventListener('click', function(){ var id = b.getAttribute('data-sim-excluir'), escopo = b.getAttribute('data-simulacao-escopo'); pedirConfirmacao('Excluir esta simulação inteira do histórico? Não é reversível pela Lixeira.', function(){ onExcluirCenarioSimulacao(id, escopo); }); }); });
   var btnAddDataGastoEquipe = document.getElementById('btn-add-data-gasto-equipe'); if (btnAddDataGastoEquipe) btnAddDataGastoEquipe.addEventListener('click', function(){ criarLinhaDataGastoEquipe(''); });
-  var gjForma = document.getElementById('gj-forma'); if (gjForma) gjForma.addEventListener('change', toggleColaboradorGastoEquipe);
-  var gjEquipe = document.getElementById('gj-equipe'); if (gjEquipe) gjEquipe.addEventListener('change', toggleColaboradorGastoEquipe);
+  var btnAddUsinaGastoEquipe = document.getElementById('btn-add-usina-gasto-equipe'); if (btnAddUsinaGastoEquipe) btnAddUsinaGastoEquipe.addEventListener('click', function(){ criarLinhaUsinaGastoEquipe(); });
+  var gjForma = document.getElementById('gj-forma'); if (gjForma) gjForma.addEventListener('change', atualizarColaboradorTodasLinhasUsina);
   var gjIncerto = document.getElementById('gj-incerto'); if (gjIncerto) gjIncerto.addEventListener('change', toggleIncertoGastoEquipe);
   var gjParcelado = document.getElementById('gj-parcelado'); if (gjParcelado) gjParcelado.addEventListener('change', toggleParceladoGastoEquipe);
   var btnGerenciarTiposGasto = document.getElementById('btn-gerenciar-tipos-gasto'); if (btnGerenciarTiposGasto) btnGerenciarTiposGasto.addEventListener('click', function(){ document.getElementById('overlay-tipos-gasto').classList.add('open'); });
@@ -19092,19 +19096,71 @@ function onSalvarColaborador(){
   persist();
 }
 /* Gastos da Equipe (Bloco 3, Lote C). */
-function toggleColaboradorGastoEquipe(){
+/* Usina(s)/Equipe(s) do gasto (pedido do HEAD, 29/12/2026) — uma linha por usina, cada uma com
+   sua própria Equipe e (se a forma for "Pix diária") Colaborador; mesmo padrão manual de
+   criação/remoção de linha já usado em Data(s) (criarLinhaDataGastoEquipe), só que aqui também
+   muda equipe/colaborador, não só a data. Sempre sobra pelo menos 1 linha. */
+function criarLinhaUsinaGastoEquipe(valores){
+  valores = valores || {};
+  var container = document.getElementById('gj-usinas-lista');
+  if (!container) return;
+  var equipes = fornecedoresAtivos().filter(function(f){ return tipoFornecedor(f) === 'Primarizado'; });
+  var opcoesEquipeGj = [['','— Selecione —']].concat(equipes.map(function(f){ return [f.id, f.empresa]; }));
+  var div = document.createElement('div');
+  div.className = 'gj-usina-row';
+  div.style.cssText = 'display:flex;flex-direction:column;gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border);';
+  div.innerHTML =
+    '<div style="display:flex;gap:8px;align-items:center;">' +
+      '<input type="text" class="gj-usina-input" list="usinas-sugeridas" autocomplete="off" placeholder="Usina" style="flex:1;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;" value="' + esc(valores.usina||'') + '">' +
+      '<select class="gj-equipe-row" style="flex:1;padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:12.5px;">' +
+        opcoesEquipeGj.map(function(o){ return '<option value="' + esc(o[0]) + '"' + (o[0]===valores.fornecedorId?' selected':'') + '>' + esc(o[1]) + '</option>'; }).join('') +
+      '</select>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-gj-usina-remover title="Remover">Excluir</button>' +
+    '</div>' +
+    '<div class="gj-colaborador-row-bloco" style="display:none;"><select class="gj-colaborador-row"><option value="">— Colaborador —</option></select></div>';
+  container.appendChild(div);
+  div.querySelector('.gj-equipe-row').addEventListener('change', function(){ atualizarColaboradorLinhaUsina(div); });
+  div.querySelector('[data-gj-usina-remover]').addEventListener('click', function(){
+    if (container.querySelectorAll('.gj-usina-row').length <= 1) return;
+    container.removeChild(div);
+    atualizarBotoesRemoverUsinaGastoEquipe();
+  });
+  atualizarColaboradorLinhaUsina(div, valores.colaboradorId || '');
+  atualizarBotoesRemoverUsinaGastoEquipe();
+}
+function atualizarColaboradorLinhaUsina(linhaDiv, colaboradorIdPreSelecionado){
   var formaEl = document.getElementById('gj-forma');
-  var equipeEl = document.getElementById('gj-equipe');
-  var bloco = document.getElementById('gj-colaborador-bloco');
-  var sel = document.getElementById('gj-colaborador');
+  var bloco = linhaDiv.querySelector('.gj-colaborador-row-bloco');
+  var sel = linhaDiv.querySelector('.gj-colaborador-row');
   if (!formaEl || !bloco || !sel) return;
-  var precisaColaborador = formaEl.value === 'Pix diária';
-  bloco.style.display = precisaColaborador ? '' : 'none';
-  var equipeId = equipeEl ? equipeEl.value : '';
+  bloco.style.display = formaEl.value === 'Pix diária' ? '' : 'none';
+  var equipeId = linhaDiv.querySelector('.gj-equipe-row').value;
   var membros = equipeId ? colaboradoresDaEquipe(equipeId) : [];
-  var valorAtual = sel.value;
+  var valorAtual = colaboradorIdPreSelecionado != null ? colaboradorIdPreSelecionado : sel.value;
   sel.innerHTML = '<option value="">— Selecione —</option>' + membros.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.nome) + '</option>'; }).join('');
   if (membros.some(function(c){ return c.id === valorAtual; })) sel.value = valorAtual;
+}
+function atualizarColaboradorTodasLinhasUsina(){
+  document.querySelectorAll('.gj-usina-row').forEach(function(linha){ atualizarColaboradorLinhaUsina(linha); });
+}
+function atualizarBotoesRemoverUsinaGastoEquipe(){
+  var container = document.getElementById('gj-usinas-lista');
+  if (!container) return;
+  var linhas = container.querySelectorAll('.gj-usina-row');
+  linhas.forEach(function(linha){
+    var btn = linha.querySelector('[data-gj-usina-remover]');
+    if (btn) btn.style.visibility = linhas.length <= 1 ? 'hidden' : 'visible';
+  });
+}
+/* Divide um valor total em N partes iguais (2 casas) sem perder centavo no arredondamento — a
+   última parte absorve a diferença (mesmo raciocínio do rateio por MWp dos contratos
+   compartilhados com mais de um cliente). */
+function dividirValorIgual(valorTotal, n){
+  if (n <= 1) return [r2(valorTotal)];
+  var parte = Math.floor((valorTotal / n) * 100) / 100, partes = [], somaParcial = 0;
+  for (var i = 0; i < n - 1; i++) { partes.push(parte); somaParcial = r2(somaParcial + parte); }
+  partes.push(r2(valorTotal - somaParcial));
+  return partes;
 }
 /* "Ainda não sei se foi pago" (pedido do HEAD, 28/12/2026) — só revela o campo de data real de
    pagamento; sem marcar, o gasto continua implicitamente "Pago" como sempre (statusGastoEquipe). */
@@ -19180,7 +19236,8 @@ function openNovoGastoEquipe(){
   editingGastoEquipeId = null; render();
   document.getElementById('gj-datas-lista').innerHTML = '';
   criarLinhaDataGastoEquipe(hoje());
-  toggleColaboradorGastoEquipe();
+  document.getElementById('gj-usinas-lista').innerHTML = '';
+  criarLinhaUsinaGastoEquipe();
   document.getElementById('gj-incerto').checked = false;
   document.getElementById('gj-data-pago').value = '';
   document.getElementById('gj-parcelado').checked = false;
@@ -19190,9 +19247,7 @@ function openNovoGastoEquipe(){
   toggleParceladoGastoEquipe();
   document.getElementById('overlay-gasto-equipe').classList.add('open');
 }
-function preencherUsinaServicosGastoEquipe(g){
-  var usinaEl = document.getElementById('gj-usina');
-  if (usinaEl) usinaEl.value = g.usina || '';
+function preencherServicosGastoEquipe(g){
   var servicos = g.servicos || [];
   document.querySelectorAll('.gj-servico-check').forEach(function(chk){ chk.checked = servicos.indexOf(chk.value) !== -1; });
 }
@@ -19203,12 +19258,11 @@ function openEditarGastoEquipe(id){
   criarLinhaDataGastoEquipe(g.data || '');
   document.getElementById('gj-forma').value = g.formaPagamento || FORMAS_PAGAMENTO_EQUIPE[0];
   document.getElementById('gj-tipo').value = g.tipoGasto || '';
-  document.getElementById('gj-equipe').value = g.fornecedorId || '';
-  toggleColaboradorGastoEquipe();
-  if (g.colaboradorId) document.getElementById('gj-colaborador').value = g.colaboradorId;
+  document.getElementById('gj-usinas-lista').innerHTML = '';
+  criarLinhaUsinaGastoEquipe({ usina: g.usina, fornecedorId: g.fornecedorId, colaboradorId: g.colaboradorId });
   document.getElementById('gj-valor').value = g.valor != null ? g.valor : '';
   document.getElementById('gj-descricao').value = g.descricao || '';
-  preencherUsinaServicosGastoEquipe(g);
+  preencherServicosGastoEquipe(g);
   document.getElementById('gj-incerto').checked = !!g.incerto;
   document.getElementById('gj-data-pago').value = g.dataRealizadoPagamento || '';
   toggleIncertoGastoEquipe();
@@ -19224,13 +19278,12 @@ function openDuplicarGastoEquipe(id){
   document.getElementById('gj-datas-lista').innerHTML = '';
   criarLinhaDataGastoEquipe(g.data || hoje());
   document.getElementById('gj-forma').value = g.formaPagamento || FORMAS_PAGAMENTO_EQUIPE[0];
-  document.getElementById('gj-equipe').value = g.fornecedorId || '';
-  toggleColaboradorGastoEquipe();
   document.getElementById('gj-tipo').value = g.tipoGasto || '';
-  if (g.colaboradorId) document.getElementById('gj-colaborador').value = g.colaboradorId;
+  document.getElementById('gj-usinas-lista').innerHTML = '';
+  criarLinhaUsinaGastoEquipe({ usina: g.usina, fornecedorId: g.fornecedorId, colaboradorId: g.colaboradorId });
   document.getElementById('gj-valor').value = g.valor != null ? g.valor : '';
   document.getElementById('gj-descricao').value = g.descricao || '';
-  preencherUsinaServicosGastoEquipe(g);
+  preencherServicosGastoEquipe(g);
   document.getElementById('gj-incerto').checked = !!g.incerto;
   document.getElementById('gj-data-pago').value = '';
   document.getElementById('gj-parcelado').checked = false;
@@ -19247,36 +19300,54 @@ function onSalvarGastoEquipe(){
   var incerto = parcelado || document.getElementById('gj-incerto').checked;
   var dataPago = document.getElementById('gj-data-pago').value || null;
   var valorRaw = parcelado ? document.getElementById('gj-parc-valor').value : document.getElementById('gj-valor').value;
-  var valor = valorRaw === '' ? null : parseFloat(valorRaw);
+  var valorTotal = valorRaw === '' ? null : parseFloat(valorRaw);
   var datas = Array.from(document.querySelectorAll('.gj-data-input')).map(function(inp){ return inp.value; }).filter(Boolean);
-  if (datas.length === 0 || !forma || valor == null || isNaN(valor)) { showToast('Preencha ao menos uma data, forma de pagamento e valor.'); return; }
+  if (datas.length === 0 || !forma || valorTotal == null || isNaN(valorTotal)) { showToast('Preencha ao menos uma data, forma de pagamento e valor.'); return; }
   var qtdMeses = parcelado ? parseInt(document.getElementById('gj-parc-qtd').value, 10) : null;
   if (parcelado && (!qtdMeses || qtdMeses < 1)) { showToast('Preencha a quantidade de meses do parcelamento.'); return; }
-  var fornecedorId = document.getElementById('gj-equipe').value || null;
-  var colaboradorId = document.getElementById('gj-colaborador').value || null;
-  if (forma === 'Pix diária' && !colaboradorId) { showToast('Selecione o colaborador que recebeu a diária.'); return; }
+  /* Uma linha por usina (pedido do HEAD, 29/12/2026) — equipamento/gasto compartilhado entre
+     usinas vira um lançamento por linha, cada um com sua fatia igual do Valor acima
+     (dividirValorIgual). Com 1 linha só (o caso de sempre) o valor não muda. */
+  var linhasUsinaEquipe = Array.from(document.querySelectorAll('.gj-usina-row')).map(function(linha){
+    return {
+      usina: linha.querySelector('.gj-usina-input').value.trim() || null,
+      fornecedorId: linha.querySelector('.gj-equipe-row').value || null,
+      colaboradorId: linha.querySelector('.gj-colaborador-row').value || null,
+    };
+  });
+  if (forma === 'Pix diária' && linhasUsinaEquipe.some(function(l){ return !l.colaboradorId; })) { showToast('Selecione o colaborador que recebeu a diária em cada usina/equipe.'); return; }
+  var valoresPorUsina = dividirValorIgual(valorTotal, linhasUsinaEquipe.length);
   var servicos = Array.from(document.querySelectorAll('.gj-servico-check:checked')).map(function(chk){ return chk.value; });
-  var base = {
+  var baseComum = {
     formaPagamento: forma,
     tipoGasto: document.getElementById('gj-tipo').value || null,
-    fornecedorId: fornecedorId, colaboradorId: colaboradorId,
-    valor: valor, descricao: document.getElementById('gj-descricao').value.trim() || null,
-    usina: document.getElementById('gj-usina').value.trim() || null,
+    descricao: document.getElementById('gj-descricao').value.trim() || null,
     servicos: servicos,
   };
   if (editingGastoEquipeId) {
     var g = (state.gastosEquipe||[]).find(function(x){ return x.id === editingGastoEquipeId; });
-    if (g) Object.assign(g, base, { data: incerto ? (dataPago || datas[0]) : datas[0], incerto: incerto,
+    if (g) Object.assign(g, baseComum, linhasUsinaEquipe[0], { valor: valoresPorUsina[0],
+      data: incerto ? (dataPago || datas[0]) : datas[0], incerto: incerto,
       dataPrevistoPagamento: incerto ? datas[0] : null, dataRealizadoPagamento: incerto ? dataPago : null });
     showToast('Gasto atualizado.');
     editingGastoEquipeId = null;
   } else {
     var nums = (state.gastosEquipe||[]).map(function(g){ return parseInt((g.id||'GJ-0').replace('GJ-',''),10) || 0; });
     var proximoNum = (nums.length?Math.max.apply(null,nums):0)+1;
-    var novos = parcelado ? parcelasGastoEquipe(base, datas[0], valor, qtdMeses) : datas.map(function(data){
-      return Object.assign({}, base, { data: incerto ? (dataPago || data) : data, incerto: incerto,
-        dataPrevistoPagamento: incerto ? data : null, dataRealizadoPagamento: incerto ? dataPago : null });
-    });
+    var novos = [];
+    if (parcelado) {
+      linhasUsinaEquipe.forEach(function(linha, i){
+        novos = novos.concat(parcelasGastoEquipe(Object.assign({}, baseComum, linha), datas[0], valoresPorUsina[i], qtdMeses));
+      });
+    } else {
+      datas.forEach(function(data){
+        linhasUsinaEquipe.forEach(function(linha, i){
+          novos.push(Object.assign({}, baseComum, linha, { valor: valoresPorUsina[i],
+            data: incerto ? (dataPago || data) : data, incerto: incerto,
+            dataPrevistoPagamento: incerto ? data : null, dataRealizadoPagamento: incerto ? dataPago : null }));
+        });
+      });
+    }
     novos.forEach(function(dados){
       dados.id = 'GJ-' + String(proximoNum).padStart(4,'0'); dados.excluido = false;
       state.gastosEquipe.push(dados);

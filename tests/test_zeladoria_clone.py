@@ -916,6 +916,87 @@ def test_modal_do_gasto_da_equipe_tem_incerto_e_parcelamento(html):
     assert "editando ? '' :" in modal and "lançar vários meses de uma vez" in modal
 
 
+def test_modal_do_gasto_da_equipe_permite_mais_de_uma_usina(html):
+    """Pedido do HEAD da zeladoria (29/12/2026): um gasto (ex.: locação de equipamento) pode ser compartilhado entre
+    mais de uma usina, cada uma com sua própria equipe/colaborador — "+ Adicionar outra usina" só na criação (mesmo
+    raciocínio de "+ Adicionar outra data"), e o container de linhas sempre existe (fica vazio até
+    criarLinhaUsinaGastoEquipe preencher)."""
+    modal = _funcao(html, "modalGastoEquipe")
+    assert "gj-usinas-lista" in modal and "btn-add-usina-gasto-equipe" in modal
+    assert "editando ? '' :" in modal
+    assert "é dividido automaticamente entre elas" in modal
+
+
+def test_gasto_da_equipe_divide_o_valor_entre_usinas_na_criacao_e_no_parcelamento(html, tmp_path):
+    """dividirValorIgual reparte o Valor total em partes iguais sem perder centavo (a última linha absorve o resto do
+    arredondamento). onSalvarGastoEquipe gera um lançamento por combinação de Data × linha de Usina/Equipe (cada
+    linha com sua própria usina/fornecedor/colaborador e sua fatia do valor); parcelado faz o mesmo por mês, uma
+    série de parcelas por linha."""
+    extras = ("dividirValorIgual", "somarMeses", "parcelasGastoEquipe", "onSalvarGastoEquipe", "r2")
+
+    def fake_linha(usina, fornecedor_id, colaborador_id=""):
+        return (
+            "{ querySelector: function(sel){ "
+            "if (sel === '.gj-usina-input') return {value: " + json.dumps(usina) + "}; "
+            "if (sel === '.gj-equipe-row') return {value: " + json.dumps(fornecedor_id) + "}; "
+            "if (sel === '.gj-colaborador-row') return {value: " + json.dumps(colaborador_id) + "}; } }"
+        )
+
+    cenario = r"""
+function persist(){}
+function showToast(){}
+var editingGastoEquipeId = null;
+state = { gastosEquipe: [] };
+var campos = {
+  'gj-forma': {value: 'Pix'}, 'gj-tipo': {value: 'Aluguel de equipamentos'}, 'gj-descricao': {value: ''},
+  'gj-parcelado': {checked: false}, 'gj-incerto': {checked: false}, 'gj-data-pago': {value: ''},
+  'gj-valor': {value: '1000'}, 'gj-parc-valor': {value: ''}, 'gj-parc-qtd': {value: ''},
+  'overlay-gasto-equipe': {classList: {remove: function(){}}},
+};
+var datas = ['2027-01-05', '2027-01-06'];
+var linhas = [""" + fake_linha("Usina A", "EQ1") + ", " + fake_linha("Usina B", "EQ2") + r"""];
+global.document = { getElementById: function(id){ return campos[id]; }, querySelectorAll: function(sel){
+  if (sel === '.gj-data-input') return datas.map(function(d){ return {value: d}; });
+  if (sel === '.gj-usina-row') return linhas;
+  return [];
+} };
+onSalvarGastoEquipe();
+var criados = state.gastosEquipe.map(function(g){ return {usina: g.usina, fornecedorId: g.fornecedorId, valor: g.valor, data: g.data}; });
+
+state.gastosEquipe = [];
+campos['gj-parcelado'] = {checked: true};
+campos['gj-parc-valor'] = {value: '1000'};
+campos['gj-parc-qtd'] = {value: '2'};
+datas = ['2027-02-01'];
+onSalvarGastoEquipe();
+var parcelados = state.gastosEquipe.map(function(g){ return {usina: g.usina, fornecedorId: g.fornecedorId, valor: g.valor,
+  data: g.data, parcela: g.parcela, numeroParcelas: g.numeroParcelas, incerto: g.incerto}; });
+
+console.log(JSON.stringify({
+  criados: criados, parcelados: parcelados,
+  divideExato: dividirValorIgual(1000, 2), divideComResto: dividirValorIgual(100, 3), divideUmaLinha: dividirValorIgual(950, 1),
+}));
+"""
+    saida = _rodar_no_node(html, tmp_path, cenario, extras=extras)
+    r = json.loads(saida)
+    assert r["divideExato"] == [500, 500]
+    assert r["divideComResto"] == [33.33, 33.33, 33.34]
+    assert sum(r["divideComResto"]) == 100
+    assert r["divideUmaLinha"] == [950]
+    assert r["criados"] == [
+        {"usina": "Usina A", "fornecedorId": "EQ1", "valor": 500, "data": "2027-01-05"},
+        {"usina": "Usina B", "fornecedorId": "EQ2", "valor": 500, "data": "2027-01-05"},
+        {"usina": "Usina A", "fornecedorId": "EQ1", "valor": 500, "data": "2027-01-06"},
+        {"usina": "Usina B", "fornecedorId": "EQ2", "valor": 500, "data": "2027-01-06"},
+    ]
+    assert r["parcelados"] == [
+        {"usina": "Usina A", "fornecedorId": "EQ1", "valor": 500, "data": "2027-02-01", "parcela": 1, "numeroParcelas": 2, "incerto": True},
+        {"usina": "Usina A", "fornecedorId": "EQ1", "valor": 500, "data": "2027-03-01", "parcela": 2, "numeroParcelas": 2, "incerto": True},
+        {"usina": "Usina B", "fornecedorId": "EQ2", "valor": 500, "data": "2027-02-01", "parcela": 1, "numeroParcelas": 2, "incerto": True},
+        {"usina": "Usina B", "fornecedorId": "EQ2", "valor": 500, "data": "2027-03-01", "parcela": 2, "numeroParcelas": 2, "incerto": True},
+    ]
+
+
 # ── Detalhe por cliente na Composição (22/12/2026) ──
 def test_detalhe_por_cliente_usa_a_usina_nao_o_campo_cliente_digitado(html, tmp_path):
     """Pedido do HEAD da zeladoria: ver o gasto de um cliente (ex.: Cliente A) em detalhe, porque o filtro "Cliente" de sempre só
