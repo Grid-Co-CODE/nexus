@@ -8279,7 +8279,7 @@ function servicosDaRota(r){ return (r.servicos && r.servicos.length) ? r.servico
 function objetoEtapaRota(r, sv){
   if (!r.etapas || typeof r.etapas !== 'object') r.etapas = {};
   var o = r.etapas[sv];
-  if (!o) o = r.etapas[sv] = { etapas: {}, dataExecucaoInicio: null, dataExecucaoFim: null, numeroOs: null };
+  if (!o) o = r.etapas[sv] = { etapas: {}, dataExecucaoInicio: null, dataExecucaoFim: null, numeroOs: null, planIni: null, planFim: null };
   if (!o.etapas) o.etapas = {};
   var u = usinaById(r.usinaId), eq = equipeDaParada(r);
   o.id = r.id + '~' + sv; o.rotaId = r.id; o.servico = sv; o.usina = u ? rotuloUsina(u) : '(usina removida)'; o.fornecedorId = eq ? eq.id : null;
@@ -8287,7 +8287,7 @@ function objetoEtapaRota(r, sv){
 }
 function etapasRotaParaLinha(m){
   var out = {};
-  Object.keys(m || {}).forEach(function(sv){ var o = m[sv] || {}; out[sv] = { etapas: o.etapas || {}, dataExecucaoInicio: o.dataExecucaoInicio || null, dataExecucaoFim: o.dataExecucaoFim || null, numeroOs: o.numeroOs || null }; });
+  Object.keys(m || {}).forEach(function(sv){ var o = m[sv] || {}; out[sv] = { etapas: o.etapas || {}, dataExecucaoInicio: o.dataExecucaoInicio || null, dataExecucaoFim: o.dataExecucaoFim || null, numeroOs: o.numeroOs || null, planIni: o.planIni || null, planFim: o.planFim || null }; });
   return out;
 }
 function andamentoDaRotaServico(r, sv){
@@ -10628,9 +10628,11 @@ function itensLinhaDoTempo(){
     var servs = (r.servicos && r.servicos.length) ? r.servicos : ['ROÇAGEM'];
     servs.forEach(function(sv){
       var ex = r.etapas && r.etapas[sv];
+      var planIni = (ex && ex.planIni) || r.dataInicio || null;
+      var planFim = (ex && ex.planFim) || r.dataFim || planIni;
       out.push(montarPlanoReal({ chave: 'rota:' + r.id + ':' + sv, fonte: 'rota', fonteChave: 'rota', fonteLabel: 'Rota da Equipe', usinaId: r.usinaId, usinaNome: u ? u.usina : '—',
         servico: sv, rotaId: r.id, ordem: r.ordem || 0, problema: r.problema ? (r.problemaObs || 'problema') : null, confirmado: !!r.dataInicio },
-        r.dataInicio || null, r.dataFim || r.dataInicio || null, ex ? ex.dataExecucaoInicio : null, ex ? ex.dataExecucaoFim : null, !!r.concluida || andamentoDaRotaServico(r, sv).concluido));
+        planIni, planFim, ex ? ex.dataExecucaoInicio : null, ex ? ex.dataExecucaoFim : null, !!r.concluida || andamentoDaRotaServico(r, sv).concluido));
     });
   });
   itensPlanejadosLinhaDoTempo().forEach(function(pl){ out.push(pl); });
@@ -10874,12 +10876,18 @@ var editingParadaRotaTL = null;
 function modalParadaRotaTL(){
   var r = editingParadaRotaTL ? itemById('rotaequipe', editingParadaRotaTL) : null;
   var u = r && r.usinaId ? usinaById(r.usinaId) : null;
-  var servs = SERVICOS.filter(function(x){ return x !== 'OUTRO'; }).map(function(sv){ return '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin:4px 0;"><input type="checkbox" class="rjtl-servico" value="' + esc(sv) + '" style="width:auto;"' + (r && (r.servicos || []).indexOf(sv) >= 0 ? ' checked' : '') + '> ' + esc(sv) + '</label>'; }).join('');
+  var servs = SERVICOS.filter(function(x){ return x !== 'OUTRO'; }).map(function(sv){
+    return '<div class="rjtl-sv-row" style="display:flex;align-items:center;gap:8px;margin:4px 0;flex-wrap:wrap;">' +
+      '<label style="display:flex;align-items:center;gap:6px;font-size:12.5px;min-width:170px;"><input type="checkbox" class="rjtl-servico" value="' + esc(sv) + '" style="width:auto;"' + (r && (r.servicos || []).indexOf(sv) >= 0 ? ' checked' : '') + '> ' + esc(sv) + '</label>' +
+      '<input type="date" class="rjtl-sv-ini" style="width:140px;" title="Início individual (vazio usa o período geral)">' +
+      '<input type="date" class="rjtl-sv-fim" style="width:140px;" title="Fim individual (vazio usa o período geral)">' +
+    '</div>';
+  }).join('');
   return '<div class="overlay" id="overlay-rota-tl"><div class="modal">' +
     '<div class="modal-head"><h3>Parada da rota' + (r ? ' — ' + (r.ordem || '?') + ' · ' + esc(u ? rotuloUsina(u) : '—') : '') + '</h3><button class="modal-close" data-close="overlay-rota-tl">&times;</button></div>' +
     '<div class="modal-body">' +
-      '<div class="field-row">' + field('rjtl-inicio', 'Início', 'date') + field('rjtl-fim', 'Fim', 'date') + '</div>' +
-      '<div class="field"><label>Serviços</label>' + servs + '</div>' +
+      '<div class="field-row">' + field('rjtl-inicio', 'Início (geral)', 'date') + field('rjtl-fim', 'Fim (geral)', 'date') + '</div>' +
+      '<div class="field"><label>Serviços — datas individuais opcionais, vazio usa o período geral</label>' + servs + '</div>' +
       '<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:4px 0 8px;"><input type="checkbox" id="rjtl-concluida" style="width:auto;"> Concluída</label>' +
       field('rjtl-obs', 'Observação', 'text') +
       (r && r.problema ? '<div class="banner banner-warn" style="margin:6px 0;">Problema aberto: ' + esc(r.problemaObs || '') + ' — resolva pelo card da parada.</div>' : '') +
@@ -10893,15 +10901,29 @@ function openEditarParadaRotaTL(id){
   document.getElementById('rjtl-fim').value = r.dataFim || '';
   document.getElementById('rjtl-concluida').checked = !!r.concluida;
   document.getElementById('rjtl-obs').value = r.observacao || '';
+  Array.prototype.slice.call(document.querySelectorAll('.rjtl-sv-row')).forEach(function(row){
+    var sv = row.querySelector('.rjtl-servico').value, o = r.etapas && r.etapas[sv];
+    row.querySelector('.rjtl-sv-ini').value = (o && o.planIni) || '';
+    row.querySelector('.rjtl-sv-fim').value = (o && o.planFim) || '';
+  });
   document.getElementById('overlay-rota-tl').classList.add('open');
 }
 function onSalvarParadaRotaTL(){
   var r = itemById('rotaequipe', editingParadaRotaTL); if (!r) return;
   var ini = document.getElementById('rjtl-inicio').value || null, fim = document.getElementById('rjtl-fim').value || null;
   if (ini && fim && fim < ini) { showToast('O fim não pode ser antes do início.'); return; }
-  var servs = Array.prototype.slice.call(document.querySelectorAll('.rjtl-servico:checked')).map(function(c){ return c.value; });
+  var linhas = Array.prototype.slice.call(document.querySelectorAll('.rjtl-sv-row'));
+  var servs = [], porSv = {};
+  for (var i = 0; i < linhas.length; i++) {
+    var chk = linhas[i].querySelector('.rjtl-servico');
+    if (!chk.checked) continue;
+    var sv = chk.value, pi = linhas[i].querySelector('.rjtl-sv-ini').value || null, pf = linhas[i].querySelector('.rjtl-sv-fim').value || null;
+    if (pi && pf && pf < pi) { showToast('Em ' + sv + ': o fim individual não pode ser antes do início.'); return; }
+    servs.push(sv); porSv[sv] = { pi: pi, pf: pf };
+  }
   if (!servs.length) { showToast('Marque pelo menos um serviço.'); return; }
   r.dataInicio = ini; r.dataFim = fim; r.servicos = servs; r.concluida = document.getElementById('rjtl-concluida').checked; r.observacao = document.getElementById('rjtl-obs').value.trim() || null;
+  servs.forEach(function(sv){ var o = objetoEtapaRota(r, sv); o.planIni = porSv[sv].pi; o.planFim = porSv[sv].pf; });
   editingParadaRotaTL = null;
   document.getElementById('overlay-rota-tl').classList.remove('open');
   showToast('Parada atualizada.');
@@ -14995,7 +15017,13 @@ function aplicarImportCrono(){
       criarOS(a);
     } else if (a.tipo === 'plan-criar' || a.tipo === 'plan-atualizar') salvarPlan(a);
     else if (a.tipo === 'rota-criar') { var nr = novasParadas[a.novaParadaChave] || (novasParadas[a.novaParadaChave] = { usina: a.usina, ini: a.uniao ? a.uniao.ini : a.ini, fim: a.uniao ? a.uniao.fim : a.fim, servicos: [], acoes: [] }); if (nr.servicos.indexOf(a.servico) < 0) nr.servicos.push(a.servico); nr.acoes.push(a); }
-    else if (a.tipo === 'rota-atualizar') { var ur = uniaoRota[a.parada.id] || (uniaoRota[a.parada.id] = { p: a.parada, ini: a.uniao ? a.uniao.ini : a.ini, fim: a.uniao ? a.uniao.fim : a.fim }); if (a.ini < ur.ini) ur.ini = a.ini; if (a.fim > ur.fim) ur.fim = a.fim; }
+    else if (a.tipo === 'rota-atualizar') {
+      var ur = uniaoRota[a.parada.id] || (uniaoRota[a.parada.id] = { p: a.parada, ini: a.uniao ? a.uniao.ini : a.ini, fim: a.uniao ? a.uniao.fim : a.fim });
+      if (a.ini < ur.ini) ur.ini = a.ini; if (a.fim > ur.fim) ur.fim = a.fim;
+      /* cada serviço guarda a SUA PRÓPRIA janela do arquivo (a.ini/a.fim), não a união da parada —
+         pedido do HEAD 31/12/2026: "roçagem e lavagem ficaram juntos numa data só" no import do Lafaete. */
+      var oPlan = objetoEtapaRota(a.parada, a.servico); oPlan.planIni = a.ini; oPlan.planFim = a.fim;
+    }
   });
   Object.keys(uniaoRota).forEach(function(k){ var ur = uniaoRota[k]; ur.p.dataInicio = ur.ini; ur.p.dataFim = ur.fim; n.rota++; });
   Object.keys(novasParadas).forEach(function(k){
@@ -15004,7 +15032,7 @@ function aplicarImportCrono(){
     var ordem = (ativas.map(function(r){ return r.ordem || 0; }).concat([0]).reduce(function(x, y){ return Math.max(x, y); })) + 1;
     var nova = { id: 'RJ-' + String((nums.length ? Math.max.apply(null, nums) : 0) + 1).padStart(3, '0'), usinaId: nr.usina.id, ordem: ordem, dataInicio: nr.ini, dataFim: nr.fim, servicos: nr.servicos, concluida: false, problema: false, problemaObs: null, observacao: 'Incluída pelo import do cronograma', excluido: false, equipeId: null, etapas: {} };
     state.rotaEquipe.push(nova);
-    nr.acoes.forEach(function(a){ if (a.x.ri) realSeVazio(objetoEtapaRota(nova, a.servico), 'dataExecucaoInicio', 'dataExecucaoFim', a); });
+    nr.acoes.forEach(function(a){ var oPlan = objetoEtapaRota(nova, a.servico); oPlan.planIni = a.ini; oPlan.planFim = a.fim; if (a.x.ri) realSeVazio(oPlan, 'dataExecucaoInicio', 'dataExecucaoFim', a); });
     n.rota++;
   });
   salvarPlanejados(lista);
@@ -15068,7 +15096,8 @@ function previsoesCronograma(){
       if (ex && ex.dataExecucaoFim) return;
       if (andamentoDaRotaServico(r, sv).concluido) return;
       var ag = ex && ex.etapas && ex.etapas.agendamento && ex.etapas.agendamento.feito ? ex.etapas.agendamento : null;
-      add('rota:' + r.id + '~' + sv, r.usinaId, sv, ag ? ag.dataInicio : r.dataInicio, ag ? ag.dataFim : r.dataFim, true, !!(ex && ex.dataExecucaoInicio));
+      var planIni = (ex && ex.planIni) || r.dataInicio, planFim = (ex && ex.planFim) || r.dataFim;
+      add('rota:' + r.id + '~' + sv, r.usinaId, sv, ag ? ag.dataInicio : planIni, ag ? ag.dataFim : planFim, true, !!(ex && ex.dataExecucaoInicio));
     });
   });
   planejadosAtivos().forEach(function(p){

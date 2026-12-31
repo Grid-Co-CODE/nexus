@@ -1728,3 +1728,95 @@ console.log(JSON.stringify({ tipo: acao.tipo, paradaId: acao.parada ? acao.parad
     r = json.loads(saida)
     assert r["tipo"] == "rota-atualizar"
     assert r["paradaId"] == "RJ-001"
+
+
+def test_import_cronograma_rota_mantem_janela_propria_por_servico(html, tmp_path):
+    """Caso real (31/12/2026, pedido do HEAD): Iramaia II tem roçagem (05/01-16/01) e lavagem
+    (17/01-22/01) em datas DIFERENTES no arquivo do Lafaete, mas as duas casam com a MESMA parada
+    (RJ-001, que já tem os dois serviços). Cada ação tem que guardar a janela do SEU PRÓPRIO serviço
+    (a.ini/a.fim), não a união — a união (a.uniao) é só pra mostrar o período geral da parada."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Iramaia II'] = usina('U1', 'Iramaia II', 'BA');
+state = { contratos: [], contratoOS: [], fornecedores: [], rotaEquipe: [
+  { id: 'RJ-001', usinaId: 'U1', ordem: 1, dataInicio: '2026-12-01', dataFim: '2026-12-05', servicos: ['ROÇAGEM', 'LIMPEZA DE MÓDULOS'], concluida: false, excluido: false, etapas: {} }
+] };
+var linRoc = linha({ s: 'R', u: 'Iramaia II', i: '2027-01-05', f: '2027-01-16', forn: 'Equipe Lafaete' });
+var linLav = linha({ s: 'L', u: 'Iramaia II', i: '2027-01-17', f: '2027-01-22', forn: 'Equipe Lafaete' });
+var acoes = planoImportCrono([linRoc, linLav], null);
+console.log(JSON.stringify(acoes.map(function(a){
+  return { servico: a.servico, tipo: a.tipo, paradaId: a.parada ? a.parada.id : null, ini: a.ini, fim: a.fim, uniaoIni: a.uniao.ini, uniaoFim: a.uniao.fim };
+})));
+""", extras=_IMPORT_CRONO_EXTRAS)
+    acoes = json.loads(saida)
+    assert len(acoes) == 2
+    roc = next(a for a in acoes if a["servico"] == "ROÇAGEM")
+    lav = next(a for a in acoes if a["servico"] == "LIMPEZA DE MÓDULOS")
+    assert roc["tipo"] == "rota-atualizar" and roc["paradaId"] == "RJ-001"
+    assert lav["tipo"] == "rota-atualizar" and lav["paradaId"] == "RJ-001"
+    assert roc["ini"] == "2027-01-05" and roc["fim"] == "2027-01-16"
+    assert lav["ini"] == "2027-01-17" and lav["fim"] == "2027-01-22"
+    assert roc["uniaoIni"] == "2027-01-05" and roc["uniaoFim"] == "2027-01-22"
+    assert lav["uniaoIni"] == "2027-01-05" and lav["uniaoFim"] == "2027-01-22"
+
+
+_ROTA_JANELA_SERVICO = r"""
+function contratoOSAtivas(){ return []; }
+function grupos(){ return []; }
+function itensPlanejadosLinhaDoTempo(){ return []; }
+function andamentoDaRotaServico(){ return { concluido: false }; }
+function equipeDaParada(){ return null; }
+"""
+_ROTA_JANELA_SERVICO_EXTRAS = ("objetoEtapaRota", "servicosDaRota", "rotaEquipeAtiva", "itensLinhaDoTempo",
+                               "marcarConflitosCronograma", "montarPlanoReal", "segmentosPlanoReal", "analiseDiasEntre",
+                               "etapasRotaParaLinha")
+
+
+def test_itens_linha_do_tempo_respeita_janela_individual_da_rota(html, tmp_path):
+    """Com `etapas[sv].planIni/planFim` guardado (pelo import, ou editado à mão), o Gantt do
+    Planejamento mostra CADA serviço da parada no seu próprio período, em vez de esticar os dois
+    pro período geral da parada (r.dataInicio/r.dataFim)."""
+    saida = _rodar_no_node(html, tmp_path, _ROTA_JANELA_SERVICO + r"""
+state = { usinas: [{ id: 'U1', usina: 'Iramaia II', uf: 'BA' }], rotaEquipe: [
+  { id: 'RJ-001', usinaId: 'U1', ordem: 1, dataInicio: '2027-01-05', dataFim: '2027-01-22', servicos: ['ROÇAGEM', 'LIMPEZA DE MÓDULOS'], concluida: false, excluido: false, etapas: {
+    'ROÇAGEM': { etapas: {}, dataExecucaoInicio: null, dataExecucaoFim: null, numeroOs: null, planIni: '2027-01-05', planFim: '2027-01-16' },
+    'LIMPEZA DE MÓDULOS': { etapas: {}, dataExecucaoInicio: null, dataExecucaoFim: null, numeroOs: null, planIni: '2027-01-17', planFim: '2027-01-22' }
+  } }
+] };
+var itens = itensLinhaDoTempo();
+console.log(JSON.stringify(itens.map(function(i){ return { servico: i.servico, inicio: i.inicio, fim: i.fim }; })));
+""", extras=_ROTA_JANELA_SERVICO_EXTRAS)
+    itens = json.loads(saida)
+    roc = next(i for i in itens if i["servico"] == "ROÇAGEM")
+    lav = next(i for i in itens if i["servico"] == "LIMPEZA DE MÓDULOS")
+    assert roc["inicio"] == "2027-01-05" and roc["fim"] == "2027-01-16"
+    assert lav["inicio"] == "2027-01-17" and lav["fim"] == "2027-01-22"
+
+
+def test_itens_linha_do_tempo_sem_override_usa_periodo_geral_da_parada(html, tmp_path):
+    """Compatibilidade: uma parada antiga, sem `planIni/planFim` guardado pra nenhum serviço,
+    continua mostrando os dois serviços no período geral da parada — igual sempre foi."""
+    saida = _rodar_no_node(html, tmp_path, _ROTA_JANELA_SERVICO + r"""
+state = { usinas: [{ id: 'U1', usina: 'Iramaia II', uf: 'BA' }], rotaEquipe: [
+  { id: 'RJ-001', usinaId: 'U1', ordem: 1, dataInicio: '2027-01-05', dataFim: '2027-01-22', servicos: ['ROÇAGEM', 'LIMPEZA DE MÓDULOS'], concluida: false, excluido: false, etapas: {} }
+] };
+var itens = itensLinhaDoTempo();
+console.log(JSON.stringify(itens.map(function(i){ return { servico: i.servico, inicio: i.inicio, fim: i.fim }; })));
+""", extras=_ROTA_JANELA_SERVICO_EXTRAS)
+    itens = json.loads(saida)
+    roc = next(i for i in itens if i["servico"] == "ROÇAGEM")
+    lav = next(i for i in itens if i["servico"] == "LIMPEZA DE MÓDULOS")
+    assert roc["inicio"] == "2027-01-05" and roc["fim"] == "2027-01-22"
+    assert lav["inicio"] == "2027-01-05" and lav["fim"] == "2027-01-22"
+
+
+def test_etapas_rota_para_linha_preserva_janela_individual_ao_salvar(html, tmp_path):
+    """`etapasRotaParaLinha` monta o objeto salvo no banco (pedido pontual, 2026-09) — sem passar
+    `planIni`/`planFim` adiante aqui, a data individual editada ou importada sumiria ao salvar."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+var salvo = etapasRotaParaLinha({ 'ROÇAGEM': { etapas: { agendamento: { feito: true } }, dataExecucaoInicio: '2027-01-05', dataExecucaoFim: null, numeroOs: 'OS1', planIni: '2027-01-05', planFim: '2027-01-16' } });
+console.log(JSON.stringify(salvo));
+""", extras=("etapasRotaParaLinha",))
+    salvo = json.loads(saida)
+    assert salvo["ROÇAGEM"]["planIni"] == "2027-01-05"
+    assert salvo["ROÇAGEM"]["planFim"] == "2027-01-16"
+    assert salvo["ROÇAGEM"]["numeroOs"] == "OS1"
