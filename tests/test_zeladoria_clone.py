@@ -484,7 +484,7 @@ var ini = '2026-11-24', dias = 91;
 _tlExportDados = { ini: ini, fim: somarDias(ini, dias - 1), dias: dias, semanas: 13, itens: [normal, standby] };
 var r = htmlExportCronograma({});
 console.log(JSON.stringify({ html: r.html }));
-""", extras=("somarDias", "analiseDiasEntre", "estiloSegmentoTL", "htmlExportCronograma"))
+""", extras=("somarDias", "analiseDiasEntre", "estiloSegmentoTL", "htmlExportCronograma", "rotuloEquipePlanejamento"))
     r = json.loads(saida)
     h = r["html"]
     assert h.count(">STANDBY<") == 1
@@ -492,6 +492,49 @@ console.log(JSON.stringify({ html: r.html }));
     assert h.count("#ef9a1a") >= 3          # a barra (borda + fundo) e a legenda
     assert "standby (parado)" in h
     assert 'class="seg"' in h               # o item normal continua com os trechos de sempre
+
+
+def test_pdf_do_cronograma_renomeia_equipe_so_na_tela(html, tmp_path):
+    """Pedido do HEAD (29/12/2026): no Planejamento, "Rota da Equipe" (toda parada da rota, hoje a equipe do
+    Lafaete) deve aparecer como "Equipe Lafaete", e o fornecedor "Joel Sudeste" como "Equipe Joel" — só nessa
+    tela (Gantt, resumo, filtro, PDF); o cadastro continua com o nome de sempre em Rondas/Cotações/Financeiro."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+var TL_COR = {'ROÇAGEM': [46, 158, 82]};
+var MESES_PT = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function usinaPorNome(){ return null; }
+function mapaCriticidadePorUsina(){ return {}; }
+function item(over){ return Object.assign({ usinaId: null, usinaNome: 'Usina A', servico: 'ROÇAGEM', fonte: 'cotacao', fonteLabel: 'Empresa Um',
+  inicio: '2026-12-01', fim: '2026-12-10', planIni: '2026-12-01', planFim: '2026-12-10', realIni: null, realFim: null,
+  partes: null, status: 'confirmado', atrasado: false, segmentos: [{de: '2026-12-01', ate: '2026-12-10', tipo: 'plan'}] }, over || {}); }
+var rota = item({ usinaNome: 'Usina B', fonte: 'rota', fonteLabel: 'Rota da Equipe' });
+var joel = item({ usinaNome: 'Usina C', fonte: 'planejado', fonteLabel: 'Joel Sudeste' });
+var outro = item({ usinaNome: 'Usina D', fonte: 'cotacao', fonteLabel: 'Outro Fornecedor' });
+var ini = '2026-11-24', dias = 91;
+_tlExportDados = { ini: ini, fim: somarDias(ini, dias - 1), dias: dias, semanas: 13, itens: [rota, joel, outro] };
+var r = htmlExportCronograma({});
+console.log(JSON.stringify({ html: r.html }));
+""", extras=("somarDias", "analiseDiasEntre", "estiloSegmentoTL", "htmlExportCronograma", "rotuloEquipePlanejamento"))
+    r = json.loads(saida)
+    h = r["html"]
+    assert "Equipe Lafaete" in h and "Rota da Equipe" not in h
+    assert "Equipe Joel" in h and "Joel Sudeste" not in h
+    assert "Outro Fornecedor" in h
+
+
+def test_rotulo_equipe_planejamento_nao_mexe_fora_do_fonteLabel_esperado(html, tmp_path):
+    saida = _rodar_no_node(html, tmp_path, r"""
+console.log(JSON.stringify({
+  rota: rotuloEquipePlanejamento('Rota da Equipe', 'rota'),
+  joel: rotuloEquipePlanejamento('Joel Sudeste', 'planejado'),
+  outro: rotuloEquipePlanejamento('Outro Fornecedor', 'cotacao'),
+  semFonte: rotuloEquipePlanejamento('Joel Sudeste', undefined)
+}));
+""", extras=("rotuloEquipePlanejamento",))
+    r = json.loads(saida)
+    assert r["rota"] == "Equipe Lafaete"
+    assert r["joel"] == "Equipe Joel"
+    assert r["outro"] == "Outro Fornecedor"
+    assert r["semFonte"] == "Equipe Joel"
 
 
 # ── Esperando a escolha do Head: a barra que compara e o total ao lado (11/12/2026) ──

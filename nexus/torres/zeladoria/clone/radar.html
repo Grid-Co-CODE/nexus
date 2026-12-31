@@ -10649,6 +10649,15 @@ function marcarConflitosCronograma(itens){
     });
   });
 }
+/* Nomenclatura só na tela do Planejamento (pedido do HEAD, 29/12/2026): o cadastro do fornecedor/equipe
+   continua "Joel Sudeste", e as paradas da Rota da Equipe continuam "Rota da Equipe" em Rondas, Cotações,
+   Financeiro etc. — só aqui no Planejamento (Gantt, resumo, filtro, PDF) aparece "Equipe Joel"/"Equipe
+   Lafaete". Não mexe em nada fora dessa tela. */
+function rotuloEquipePlanejamento(fonteLabel, fonte){
+  if (fonte === 'rota') return 'Equipe Lafaete';
+  if (fonteLabel === 'Joel Sudeste') return 'Equipe Joel';
+  return fonteLabel;
+}
 /* Layout novo (pedido pontual, 2026-10-08, inspirado no "Cronograma Zlcliente01 — Executivo"): uma
    linha por usina com UF e criticidade atual (V = vegetação, S = sujidade; 5 vermelho, 4 laranja,
    3 cinza), roçagem em cima e lavagem embaixo NA MESMA LINHA, e as datas escritas ao lado de cada
@@ -10668,24 +10677,25 @@ function renderLinhaDoTempo(contexto){
   var busca = semAcentoLower(ui.tlBusca || '');
   var tlU = function(i){ if (i._u === undefined) i._u = (i.usinaId && usinaById(i.usinaId)) || usinaPorNome(i.usinaNome) || null; return i._u; };
   var cliDe = function(i){ var u = tlU(i); return u && u.cliente ? u.cliente : '(sem cadastro)'; };
+  var exeLabel = function(i){ return (contexto === 'contratos' ? rotuloEquipePlanejamento(i.fonteLabel, i.fonte) : i.fonteLabel) || '—'; };
   var keyCli = 'tlCliMS_' + contexto, keyExe = 'tlExecMS_' + contexto;
   if (ui[keyCli] === undefined) ui[keyCli] = 'todos';
   if (ui[keyExe] === undefined) ui[keyExe] = 'todos';
   var fUf = ui['tlUf_' + contexto] || 'todos', fSup = ui['tlSupervisor_' + contexto] || 'todos';
   var opsCli = {}, opsUf = {}, opsSup = {}, opsExe = {};
-  todos.forEach(function(i){ var u = tlU(i); if (contexto === 'rota' && i.fonte !== 'rota') return; opsCli[cliDe(i)] = true; opsUf[u && u.uf ? u.uf : '—'] = true; opsSup[u && u.responsavelOM ? u.responsavelOM : 'Sem supervisor'] = true; opsExe[i.fonteLabel || '—'] = true; });
+  todos.forEach(function(i){ var u = tlU(i); if (contexto === 'rota' && i.fonte !== 'rota') return; opsCli[cliDe(i)] = true; opsUf[u && u.uf ? u.uf : '—'] = true; opsSup[u && u.responsavelOM ? u.responsavelOM : 'Sem supervisor'] = true; opsExe[exeLabel(i)] = true; });
   var ordenar = function(o){ return Object.keys(o).sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); }); };
   var filtrados = todos.filter(function(i){
     var u = tlU(i);
     if (contexto === 'rota' && i.fonte !== 'rota') return false;
     if (!msfMatches(ui[keyCli], cliDe(i))) return false;
-    if (!msfMatches(ui[keyExe], i.fonteLabel || '—')) return false;
+    if (!msfMatches(ui[keyExe], exeLabel(i))) return false;
     if (fUf !== 'todos' && (u && u.uf ? u.uf : '—') !== fUf) return false;
     if (fSup !== 'todos' && (u && u.responsavelOM ? u.responsavelOM : 'Sem supervisor') !== fSup) return false;
     if (ui.tlServico && ui.tlServico !== 'todos' && i.servico !== ui.tlServico) return false;
     if (ui.tlSoConflitos && !i.conflito && !i.problema) return false;
     if (ui.tlSoEmergencial && !i.emergencial) return false;
-    if (busca && semAcentoLower(i.usinaNome + ' ' + i.fonteLabel).indexOf(busca) === -1) return false;
+    if (busca && semAcentoLower(i.usinaNome + ' ' + exeLabel(i)).indexOf(busca) === -1) return false;
     if (!tlPassaSituacao(i, ui.tlSituacao)) return false;
     return true;
   });
@@ -10774,13 +10784,13 @@ function renderLinhaDoTempo(contexto){
       var borda = i.conflito ? '2px solid var(--critical)' : (i.emergencial ? '2px dashed var(--warn)' : (i.status === 'proposto' ? '1.5px dashed rgba(' + rgb.join(',') + ',0.8)' : '1px solid rgba(' + rgb.join(',') + ',0.6)'));
       var cor = (i.status === 'feito' && !i.atrasado) || ehStandby ? 'var(--zel-sobre-cor)' : 'var(--ink)';
       var sombra = cor === 'var(--zel-sobre-cor)' ? '' : 'text-shadow:0 0 3px var(--surface),0 0 2px var(--surface);';
-      var curto = i.fonte === 'rota' ? 'Equipe' : (function(n){ var w = String(n || '').trim().split(/\s+/)[0] || ''; return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); })(i.fonteLabel);
+      var curto = contexto === 'contratos' ? (function(n){ var ws = String(n || '').trim().split(/\s+/); var w = ws[ws.length - 1] || ''; return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); })(exeLabel(i)) : (i.fonte === 'rota' ? 'Equipe' : (function(n){ var w = String(n || '').trim().split(/\s+/)[0] || ''; return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); })(i.fonteLabel));
       var txt = ehStandby ? 'STANDBY' : ((i.emergencial ? '' : '') + (i.servico === 'LIMPEZA DE MÓDULOS' ? 'L' : (i.servico === 'PODA QUÍMICA' ? 'P' : 'R')) + ' · ' + curto);
       var soPlano = i.partes && i.partes.length && !i.realIni;
       var trechos = soPlano ? i.partes : [[i.inicio, i.fim]];
       var rotuloDatas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ return fmtDate(t[0]).slice(0, 5) + '–' + fmtDate(t[1]).slice(0, 5); }).join(' · ');
       var rotuloReal = i.realIni ? ('real ' + fmtDate(i.realIni).slice(0, 5) + '–' + (i.realFim ? fmtDate(i.realFim).slice(0, 5) : '…')) : '';
-      var tip = i.usinaNome + ' — ' + i.servico + ' · ' + i.fonteLabel + ' · ' + situacaoPlanoRealTexto(i) + ' · planejado ' + rotuloDatas + (rotuloReal ? ' · ' + rotuloReal : '') + (i.emergencial ? ' · emergencial' : '') + (i.conflito ? ' · ' + i.conflito : '') + ' · clique para lançar o início/fim real';
+      var tip = i.usinaNome + ' — ' + i.servico + ' · ' + exeLabel(i) + ' · ' + situacaoPlanoRealTexto(i) + ' · planejado ' + rotuloDatas + (rotuloReal ? ' · ' + rotuloReal : '') + (i.emergencial ? ' · emergencial' : '') + (i.conflito ? ' · ' + i.conflito : '') + ' · clique para lançar o início/fim real';
       if (ehStandby) borda = '1px solid var(--laranja)';
       var top = 3 + i.faixa * LANE;
       trechos.forEach(function(t, n){
@@ -10809,7 +10819,7 @@ function renderLinhaDoTempo(contexto){
   if (contexto === 'contratos') html += remarcacoesCronoHtml();
   if (semData.length) {
     html += '<div class="card card-pad tl-a-agendar" style="margin-top:12px;"><h3 class="section-title" style="margin:0 0 6px;">A agendar (sem data) <span class="cell-muted" style="font-weight:400;font-size:12px;">(' + semData.length + ')</span></h3>';
-    semData.forEach(function(i){ html += '<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px;flex-wrap:wrap;"><b>' + esc(i.usinaNome) + '</b><span>' + esc(i.servico) + '</span><span class="cell-muted">' + esc(i.fonteLabel) + (i.obs ? ' · ' + esc(i.obs) : '') + '</span><button class="btn btn-ghost btn-sm" data-tl-item="' + esc(i.chave) + '">definir datas</button></div>'; });
+    semData.forEach(function(i){ html += '<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px;flex-wrap:wrap;"><b>' + esc(i.usinaNome) + '</b><span>' + esc(i.servico) + '</span><span class="cell-muted">' + esc(exeLabel(i)) + (i.obs ? ' · ' + esc(i.obs) : '') + '</span><button class="btn btn-ghost btn-sm" data-tl-item="' + esc(i.chave) + '">definir datas</button></div>'; });
     html += '</div>';
   }
   return html + '</div>';
@@ -10834,7 +10844,7 @@ function resumoLinhaDoTempoHtml(itens, contexto, todoHistorico){
     return '<table class="tl-resumo-tabela"><colgroup><col class="tl-res-c-usina"><col class="tl-res-c-serv"><col class="tl-res-c-data"><col class="tl-res-c-data"><col class="tl-res-c-forn"><col class="tl-res-c-sit"></colgroup>' +
       '<thead><tr><th>Usina</th><th>Serviço</th><th>Planejado</th><th>Real</th><th>' + (contexto === 'rota' ? 'Equipe' : 'Fornecedor') + '</th><th>Situação</th></tr></thead><tbody>' +
       parte.map(function(i){
-        var rgb = TL_COR[i.servico] || [120,120,120], quem = i.fonte === 'rota' ? 'Rota da Equipe' : (i.fonteLabel || '');
+        var rgb = TL_COR[i.servico] || [120,120,120], quem = contexto === 'contratos' ? rotuloEquipePlanejamento(i.fonteLabel, i.fonte) : (i.fonte === 'rota' ? 'Rota da Equipe' : (i.fonteLabel || ''));
         var plano = i.partes && i.partes.length ? i.partes.map(function(t){ return per(t[0], t[1]); }).join('') : per(i.planIni, i.planFim);
         var real = i.realIni ? (i.realFim ? per(i.realIni, i.realFim) : '<span class="tl-res-per" title="Começou e ainda não tem o fim real">desde ' + dm(i.realIni) + '</span>') : '<span class="tl-res-vazio">—</span>';
         var sitTitulo = (TL_STATUS_LABEL[i.status] || i.status || '') + (i.status === 'standby' && i.obs ? ' — ' + i.obs : '');
@@ -15627,7 +15637,7 @@ function htmlExportCronograma(opcoes){
         if (priA == null) return;
         var datas = (i.partes && i.partes.length ? i.partes : [[i.planIni, i.planFim]]).map(function(t){ var x = fmtDate(t[0]).slice(0, 5), y = fmtDate(t[1]).slice(0, 5); return x === y ? x : x + '–' + y; }).join(' · ');
         if (i.realIni) datas += ' · real ' + fmtDate(i.realIni).slice(0, 5) + (i.realFim ? '–' + fmtDate(i.realFim).slice(0, 5) : ' – em andamento');
-        if (mostraForn && i.fonteLabel) datas += ' · ' + i.fonteLabel;
+        if (mostraForn && i.fonteLabel) datas += ' · ' + rotuloEquipePlanejamento(i.fonteLabel, i.fonte);
         var dir = pct(ultB) < 78;
         html += '<div class="dt' + (i.atrasado ? ' atr' : '') + '" style="top:' + (top + 1) + 'px;' + (dir ? 'left:calc(' + pct(ultB) + '% + 6px);' : 'right:calc(' + (100 - pct(priA)) + '% + 6px);') + '">' + esc(datas) + '</div>';
       });
