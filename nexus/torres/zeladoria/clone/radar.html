@@ -3896,7 +3896,8 @@ function andamentoCartaoRotaHtml(r, a){
     tags: '<span class="pill pill-neutral">Rota da Equipe</span><span class="pill ' + cfg.pill + '">' + esc(cfg.label) + '</span>',
     linha: osInputHtml(a.cotacao),
     aviso: r.problema ? '<div class="zel-aviso-critico">' + esc(r.problemaObs || 'Problema na rota') + '</div>' : '',
-    mais: [itemMais('Concluir a usina', 'data-rotaequipe-concluir', r.id, 'Marca a usina da rota como concluída (sai daqui e vai para Execução terminada)')]
+    mais: [itemMais('Concluir a usina', 'data-rotaequipe-concluir', r.id, 'Marca a usina da rota como concluída (sai daqui e vai para Execução terminada)'),
+      itemMais('Excluir', 'data-excluir-rotaequipe', r.id, 'Manda esta parada para a lixeira (dá pra restaurar depois) — útil quando a usina foi lançada errada ou duplicada', true)]
   });
 }
 function andamentoCartaoPlanejadoHtml(a){
