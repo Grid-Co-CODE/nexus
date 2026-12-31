@@ -62,10 +62,14 @@ def test_rota_da_equipe_casa_pelo_comeco(html):
     """O cronograma importado (arquivo do PCM) escreve "Rota do <supervisor>" com o nome de verdade: a regra que
     reconhecia a rota pelo nome não pode depender dele, senão as paradas da rota viram cotação."""
     assert "rota (do )?equipe" not in html
-    # 2 sozinhas + 1 na alternância, que desde 19/11/2026 traz a ficha de cada fornecedor no lugar do nome (o nome mora no
-    # banco, nos textos reservados; a rota com login devolve a regra inteira: tests/test_zeladoria_reservados_19_11.py)
+    # as 3 seguem sozinhas (31/12/2026): o import não hardcoda mais nome de fornecedor pra reconhecer um contrato
+    # anual (pedido do HEAD — "Eco Clean" também tem contrato anual e não entrava, só os dois fixos de antes
+    # entravam). Qualquer fornecedor de contrato anual ativo casa pelo nome (contratoDoExecutorTexto).
     assert html.count(r"/^\s*rota\b") == 3
-    assert re.search(r"/\^\\s\*rota\\b\|zlfornecedor\d\d\|zlfornecedor\d\d/i", html)
+    assert not re.search(r"/\^\\s\*rota\\b\|zlfornecedor\d\d\|zlfornecedor\d\d/i", html)
+    # só sobra o hardcode nas duas telas do OS Creator (penalidadeExecutorOS e o de-para de escopo da OS), que são
+    # outra funcionalidade (sugestão de executor ao criar OS), não o import do cronograma
+    assert html.count("zlfornecedor05|zlfornecedor07") == 2
 
 
 # ── o visual da Zeladoria (etapa 3, 03/11/2026): as três cores do Levi, as fontes do Nexus, sem emoji ──
@@ -1556,3 +1560,112 @@ console.log(JSON.stringify(out));
     assert r["semAnterior"] == [None, None, "2027-03-09"]      # sem meta, o ano de contrato corre do mesmo jeito
     assert r["contrato"][:2] == [4, None]                      # a meta do contrato do cliente novo vence a herdada
     assert r["propria"] == [3, 3, "2027-03-09"]
+
+
+# ── importação do cronograma executivo (pedido do HEAD, 31/12/2026, depois de mandar o HTML da "Rota Eco Clean") ──
+_IMPORT_CRONO = r"""
+var _semAcentoCache = new Map();
+var EXECUTOR_GENERICO = /a contratar|a definir|^lote\b|fornecedor local|diarista local|t[ée]cnico local/i;
+var USINAS_TEST = {};
+function usinaPorNome(nome){ return USINAS_TEST[nome] || null; }
+var PLANOS_TEST = [];
+function planejadosAtivos(){ return PLANOS_TEST; }
+function grupos(){ return []; }
+function mapaCriticidadePorUsina(){ return {}; }
+function usina(id, nome, uf){ return { id: id, usina: nome, uf: uf || 'SP' }; }
+function linha(over){ return Object.assign({ s: 'R', u: 'Usina A', i: '2026-12-07', f: '2027-01-06', forn: '', semExecutor: false, st: '' }, over || {}); }
+"""
+_IMPORT_CRONO_EXTRAS = ("chaveNomeLivre", "semAcentoLower", "contratosAtivos", "contratoFornecedorNome",
+                        "contratoDoExecutorTexto", "contratoDoEscopo", "contratoOSAtivas", "planoDoObjetoServico",
+                        "etapaPrevisto", "analiseDiasEntre", "rotaEquipeAtiva", "planoImportCrono")
+
+
+def test_import_cronograma_contrato_anual_pelo_nome_generico(html, tmp_path):
+    """Pedido do HEAD (31/12/2026): "se for fornecedor de contrato anual e aquela usina fizer parte do contrato
+    anual então vai ja contar como serviço do contrato anual". Antes só os dois fornecedores fixos de sempre (os
+    dois hardcoded no código) entravam pelo contrato no import — um fornecedor novo com contrato anual de verdade e
+    a usina no escopo dele (caso real: "Eco Clean") virava Planejado, igual um diarista avulso. Agora qualquer
+    fornecedor de contrato anual ativo casa pelo nome (contratoDoExecutorTexto), não só os dois de antes."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Fernandópolis'] = usina('U1', 'Fernandópolis', 'SP');
+state = { contratos: [{ id: 'C1', excluido: false, fornecedorId: 'F1', nome: 'Contrato Eco Clean',
+  escopo: [{ id: 'E1', usinaId: 'U1', usinaNome: 'Fernandópolis', rocagem: true, lavagens: 0 }] }],
+  contratoOS: [], fornecedores: [{ id: 'F1', empresa: 'Eco Clean' }], rotaEquipe: [] };
+var linhas = [linha({ s: 'R', u: 'Fernandópolis', i: '2026-12-07', f: '2027-01-06', forn: 'Eco Clean (equipe roçagem/poda)' })];
+var acoes = planoImportCrono(linhas, null);
+console.log(JSON.stringify({ tipo: acoes[0].tipo, contratoId: acoes[0].contrato ? acoes[0].contrato.id : null, equipe: acoes[0].equipe }));
+""", extras=_IMPORT_CRONO_EXTRAS)
+    r = json.loads(saida)
+    assert r["tipo"] == "os-criar"
+    assert r["contratoId"] == "C1"
+    assert r["equipe"] == "equipe roçagem/poda"
+
+
+def test_contrato_do_escopo_poda_quimica_usa_regra_da_rocagem(html, tmp_path):
+    """contratoDoEscopo (usada pra marcar "emergencial" e, antes de 31/12/2026, pelo executorDeduzido) tratava a poda
+    química igual lavagem (checava `lavagens`, não `rocagem`) — um contrato só de roçagem (sem lavagem nenhuma)
+    nunca "achava" a poda química do próprio escopo dele. Poda química anda junto da roçagem (mesma criticidade de
+    vegetação, mesma cor no cronograma), não da lavagem."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+state = { contratos: [{ id: 'C1', excluido: false, escopo: [{ id: 'E1', usinaId: 'U1', rocagem: true, lavagens: 0 }] }] };
+console.log(JSON.stringify({
+  poda: !!contratoDoEscopo('U1', 'PODA QUÍMICA'),
+  rocagem: !!contratoDoEscopo('U1', 'ROÇAGEM'),
+  lavagem: !!contratoDoEscopo('U1', 'LIMPEZA DE MÓDULOS')
+}));
+""", extras=("contratosAtivos", "contratoDoEscopo"))
+    r = json.loads(saida)
+    assert r["poda"] is True
+    assert r["rocagem"] is True
+    assert r["lavagem"] is False
+
+
+def test_import_cronograma_nao_desmarca_servico_novo_em_andamento(html, tmp_path):
+    """Pedido do HEAD (31/12/2026): "toda vez que eu subo poda quimica ele nao sobe no sistema por algum erro e eu
+    tenho que botar manual". Causa: um serviço com "real" no arquivo (mesmo só "em andamento", não concluído) que
+    não tinha nenhum par no app vinha SEMPRE desmarcado — e poda química, por ser um serviço novo no cronograma
+    (sem histórico de planejados anteriores pra casar), caía nesse caso o tempo todo. Agora só desmarca sozinho
+    quando o arquivo diz que o serviço já foi CONCLUÍDO (st "done"); "em andamento" sem par fica marcado — é
+    serviço novo mesmo, precisa entrar."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Usina A'] = usina('U1', 'Usina A', 'SP');
+state = { contratos: [], contratoOS: [], fornecedores: [], rotaEquipe: [] };
+var emAndamento = linha({ s: 'P', u: 'Usina A', i: '2026-12-16', f: '2027-01-09', forn: 'Diarista Beltrano', st: 'prog', ri: '2026-12-16' });
+var concluido = linha({ s: 'P', u: 'Usina A', i: '2026-11-01', f: '2026-11-10', forn: 'Diarista Beltrano', st: 'done', ri: '2026-11-01', rf: '2026-11-10' });
+var acoes = planoImportCrono([emAndamento, concluido], null);
+console.log(JSON.stringify(acoes.map(function(a){ return { tipo: a.tipo, sel: a.sel }; })));
+""", extras=_IMPORT_CRONO_EXTRAS)
+    r = json.loads(saida)
+    assert r[0] == {"tipo": "plan-criar", "sel": True}    # em andamento, sem par no app: fica marcado (a correção)
+    assert r[1] == {"tipo": "plan-criar", "sel": False}   # já concluído no arquivo, sem par no app: continua desmarcado
+
+
+def test_import_cronograma_dois_fornecedores_diferentes_nao_se_mesclam(html, tmp_path):
+    """Pedido do HEAD (31/12/2026): "se claro tiver a usina com o mesmo serviço com dois fornecedores diferentes ai
+    pode duplicar e eu mesmo excluo". Antes, sem achar o MESMO fornecedor, o import casava com o planejado de data
+    mais parecida mesmo que já tivesse outro fornecedor específico — e mantinha o fornecedor antigo do app,
+    descartando o nome novo do arquivo (ficava parecendo que "atualizou" quando na verdade são dois serviços
+    diferentes). Agora só casa pela data quando o planejado existente está sem fornecedor específico (vazio ou
+    genérico, tipo "a definir"/"diarista local"); um fornecedor específico diferente vira um novo item (duplica)."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Usina A'] = usina('U1', 'Usina A', 'SP');
+state = { contratos: [], contratoOS: [], fornecedores: [], rotaEquipe: [] };
+function existente(executor){ return { id: 'PLN-001', usinaId: 'U1', usinaNome: 'Usina A', servico: 'ROÇAGEM',
+  executor: executor, inicio: '2026-12-01', fim: '2026-12-05', status: 'proposto', excluido: false }; }
+var linhaArq = linha({ s: 'R', u: 'Usina A', i: '2026-12-10', f: '2026-12-15', forn: 'Eco Clean' });
+PLANOS_TEST = [existente('Diarista Beltrano')];
+var comOutroFornecedor = planoImportCrono([linhaArq], null)[0];
+PLANOS_TEST = [existente('A definir')];
+var comGenerico = planoImportCrono([linhaArq], null)[0];
+console.log(JSON.stringify({
+  outroFornecedor: { tipo: comOutroFornecedor.tipo, planId: comOutroFornecedor.plan ? comOutroFornecedor.plan.id : null, executor: comOutroFornecedor.executor },
+  generico: { tipo: comGenerico.tipo, planId: comGenerico.plan ? comGenerico.plan.id : null, executor: comGenerico.executor, trocaExecutor: comGenerico.trocaExecutor }
+}));
+""", extras=_IMPORT_CRONO_EXTRAS)
+    r = json.loads(saida)
+    # fornecedor específico diferente: NÃO mexe no PLN-001, cria um novo (duplica, pra excluir na mão)
+    assert r["outroFornecedor"] == {"tipo": "plan-criar", "planId": None, "executor": "Eco Clean"}
+    # fornecedor genérico ("a definir"): continua casando e trocando pelo nome do arquivo, como sempre
+    assert r["generico"]["tipo"] == "plan-atualizar"
+    assert r["generico"]["planId"] == "PLN-001"
+    assert r["generico"]["trocaExecutor"] == "A definir"

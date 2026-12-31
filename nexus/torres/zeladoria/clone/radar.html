@@ -14504,10 +14504,13 @@ function planejadosTodos(){ return lerListaJsonConfig(PLANEJADO_CHAVE) || []; }
 function planejadosAtivos(){ return planejadosTodos().filter(function(p){ return !p.excluido; }); }
 function salvarPlanejados(lista){ if (!state.config) state.config = {}; state.config[PLANEJADO_CHAVE] = JSON.stringify(lista); }
 function proximoIdPlanejado(lista){ var nums = lista.map(function(p){ return parseInt(String(p.id || '').replace(/\D/g, ''), 10) || 0; }); return 'PLN-' + String((nums.length ? Math.max.apply(null, nums) : 0) + 1).padStart(3, '0'); }
-/* contrato em cujo escopo a usina está para aquele serviço (pra marcar "emergencial") */
+/* contrato em cujo escopo a usina está para aquele serviço (pra marcar "emergencial"). Poda química
+   casa com a roçagem (o escopo não tem uma marcação própria pra poda — ela anda junto da roçagem,
+   igual já é na criticidade e na cor do cronograma); 31/12/2026, pedido do HEAD: antes caía no "senão"
+   (checava lavagens), então um contrato só-de-roçagem nunca "achava" a poda química do próprio escopo. */
 function contratoDoEscopo(usinaId, servico){
   if (!usinaId) return null;
-  return contratosAtivos().find(function(c){ return (c.escopo || []).some(function(i){ return i.usinaId === usinaId && (servico === 'ROÇAGEM' ? !!i.rocagem : (i.lavagens || 0) > 0); }); }) || null;
+  return contratosAtivos().find(function(c){ return (c.escopo || []).some(function(i){ return i.usinaId === usinaId && (servico === 'LIMPEZA DE MÓDULOS' ? (i.lavagens || 0) > 0 : !!i.rocagem); }); }) || null;
 }
 function itensPlanejadosLinhaDoTempo(){
   return planejadosAtivos().map(function(p){
@@ -14757,14 +14760,23 @@ function planoImportCrono(linhas, cliente){
     var a = { idx: idx, x: x, servico: servico, usina: u, ini: partes ? partes[0][0] : x.i, fim: partes ? partes[partes.length - 1][1] : x.f, partes: partes, sel: true, motivo: x.st === 'hold' ? 'Stand by no arquivo' : (x.st === 'pend' ? 'Executor a definir no arquivo' : '') };
     if (!u) { a.tipo = 'sem-usina'; a.sel = false; a.motivo = 'Usina não encontrada no cadastro'; acoes.push(a); return; }
     var formatoRows = ('st' in x), jaFeito = x.st === 'done' || !!x.ri;
+    /* "jaFeito" (tem real no arquivo, mesmo só começado) serve pra achar entre o que o app já marcou
+       como feito/concluído — útil mesmo em andamento. Mas só desmarcar-se-não-achar-par é coisa de item
+       REALMENTE concluído (st "done"); serviço em andamento ("prog") que ainda não tem nada no app
+       (comum num serviço novo, tipo poda química: 31/12/2026, pedido do HEAD — "toda vez que eu subo
+       poda quimica ele nao sobe") é novo mesmo, e desmarcar por engano obriga a marcar e aplicar à mão. */
+    var concluidoNoArquivo = x.st === 'done';
     var cr = crit[u.id], nivel = cr ? (servico === 'LIMPEZA DE MÓDULOS' ? cr.sujidade : cr.vegetacao) : null;
     if (nivel != null && nivel <= 2) {
       if (!formatoRows) { a.sel = false; a.motivo = 'Criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel + ' (o arquivo dizia ' + x.crit + ') — desmarcado'; }
       else a.motivo = [a.motivo, 'criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel].filter(Boolean).join(' · ');
     }
     var fornArq = String(x.forn || '');
-    /* cotação já lançada no app para essa usina+serviço (o arquivo não aponta contrato nem rota) */
-    if (!/^\s*rota\b|zlfornecedor05|zlfornecedor07/i.test(fornArq)) {
+    /* cotação já lançada no app para essa usina+serviço (o arquivo não aponta contrato nem rota): pula o
+       contrato anual também (31/12/2026, pedido do HEAD — antes só pulava pros dois fornecedores
+       fixos "Zlfornecedor05"/"Zlfornecedor07"; agora qualquer fornecedor com contrato anual ativo, ex.
+       "Eco Clean", casa igual — contratoDoExecutorTexto já acha pelo nome) */
+    if (!/^\s*rota\b/i.test(fornArq) && !contratoDoExecutorTexto(fornArq)) {
       var cs = cotacoesDaUsina(u.id, servico).filter(function(c){ var pl = planoDoObjetoServico(c.cot, c.cot.dataPrevista); var ref = c.cot.dataExecucaoInicio || pl.ini; return !ref || perto(ref, a.ini, 45) || (x.ri && perto(c.cot.dataExecucaoInicio, x.ri, 10)); });
       if (cs.length) { a.tipo = 'cot-existe'; a.sel = false; a.cotExiste = cs[0].cot; a.motivo = 'Já é a cotação de ' + nomeFornecedor(cs[0].cot.fornecedorId) + ' no app — não mexe'; acoes.push(a); return; }
     }
@@ -14783,7 +14795,10 @@ function planoImportCrono(linhas, cliente){
       if (!par) { a.tipo = 'rota-criar'; a.novaParadaChave = 'novo:' + u.id; a.sel = false; a.motivo = [a.motivo, (rotaEquipeAtiva().some(function(r){ return r.usinaId === u.id; }) ? 'a usina está na rota, mas sem esse serviço' : 'a usina não está na rota') + ' — nova data: o import só corrige datas; confira e marque se for isso mesmo'].filter(Boolean).join(' · '); }
       else { a.parada = par; a.tipo = 'rota-atualizar'; }
     } else {
-      var c = (/zlfornecedor05|zlfornecedor07/i.test(forn) || x.fornDeduzido) ? contratoDoExecutorTexto(forn) : null;
+      /* Qualquer fornecedor de contrato anual ativo casa pelo nome, não só os dois fixos de antes
+         (31/12/2026, pedido do HEAD: "Eco Clean" tem contrato anual e a usina está no escopo dele, e
+         antes só virava "Planejado" porque o nome não era um dos dois hardcoded). */
+      var c = forn ? contratoDoExecutorTexto(forn) : null;
       if (c) {
         a.contrato = c; a.equipe = (forn.match(/\(([^)]+)\)/) || [])[1] || null;
         var noEscopo = (c.escopo || []).some(function(i){ return i.usinaId === u.id; });
@@ -14809,18 +14824,29 @@ function planoImportCrono(linhas, cliente){
       if (cobreTrechos) { a.tipo = 'plan-igual'; a.sel = false; a.motivo = [a.motivo, 'já lançado em ' + partes.length + ' planejados'].filter(Boolean).join(' · '); }
       else {
         var ex = cands.find(function(p){ return semAcentoLower(p.executor) === semAcentoLower(a.executor); });
-        if (!ex) { var proximos = cands.filter(function(p){ return perto(p.inicio, a.ini, 45) || (x.ri && perto(p.inicioReal, x.ri, 10)); }).sort(function(p, q){ return Math.abs(analiseDiasEntre(p.inicio, a.ini)) - Math.abs(analiseDiasEntre(q.inicio, a.ini)); }); ex = proximos[0] || null; }
+        /* 31/12/2026, pedido do HEAD: "se tiver a usina com o mesmo serviço com dois fornecedores diferentes
+           pode duplicar" — a data mais parecida só pode casar com um planejado SEM fornecedor específico
+           ainda (vazio ou genérico, tipo "a definir"); um que já tem outro fornecedor de verdade é outro
+           serviço, não o mesmo atualizado — fica de fora e vira plan-criar (duplica; o Analista exclui o errado
+           na mão). Antes qualquer um pela data mais próxima entrava, e o fornecedor do app vencia o do arquivo. */
+        if (!ex) {
+          var proximos = cands.filter(function(p){
+            if (p.executor && !EXECUTOR_GENERICO.test(p.executor) && semAcentoLower(p.executor) !== semAcentoLower(a.executor)) return false;
+            return perto(p.inicio, a.ini, 45) || (x.ri && perto(p.inicioReal, x.ri, 10));
+          }).sort(function(p, q){ return Math.abs(analiseDiasEntre(p.inicio, a.ini)) - Math.abs(analiseDiasEntre(q.inicio, a.ini)); });
+          ex = proximos[0] || null;
+        }
         if (ex && semAcentoLower(ex.executor) !== semAcentoLower(a.executor)) {
           if (!ex.executor || EXECUTOR_GENERICO.test(ex.executor) || x.fornDeduzido === false) a.trocaExecutor = ex.executor || 'A definir';
           else if (!x.fornDeduzido) { a.manteveExecutor = a.executor; a.executor = ex.executor; }
           else a.executor = ex.executor;
         }
         if (ex) { a.plan = ex; var exPartes = JSON.stringify(ex.partes || null), novoPartes = JSON.stringify(partes || null); a.tipo = (ex.inicio === x.i && ex.fim === x.f && exPartes === novoPartes && !a.trocaExecutor) ? 'plan-igual' : 'plan-atualizar'; if (a.tipo === 'plan-igual') a.sel = false; }
-        else { a.tipo = 'plan-criar'; if (jaFeito) { a.sel = false; a.motivo = [a.motivo, 'já finalizado no arquivo e não achei no app — marque se quiser registrar'].filter(Boolean).join(' · '); } }
+        else { a.tipo = 'plan-criar'; if (concluidoNoArquivo) { a.sel = false; a.motivo = [a.motivo, 'já finalizado no arquivo e não achei no app — marque se quiser registrar'].filter(Boolean).join(' · '); } }
       }
     }
     if (x.st === 'hold' && (a.tipo === 'plan-criar' || a.tipo === 'os-criar' || a.tipo === 'fora-escopo')) { a.sel = false; a.motivo = 'Stand by no arquivo — marque se quiser lançar'; }
-    if (jaFeito && a.tipo === 'os-criar') { a.sel = false; a.motivo = [a.motivo, 'já finalizado no arquivo e não achei no app — marque se quiser registrar'].filter(Boolean).join(' · '); }
+    if (concluidoNoArquivo && a.tipo === 'os-criar') { a.sel = false; a.motivo = [a.motivo, 'já finalizado no arquivo e não achei no app — marque se quiser registrar'].filter(Boolean).join(' · '); }
     if (/^(os-|rota-|fora-escopo)/.test(a.tipo) && a.tipo !== 'os-igual' && a.tipo !== 'rota-igual') {
       var pSub = planos.find(function(p){ return p.usinaId === u.id && p.servico === servico && p.status !== 'feito' && !p.fimReal && !(p.etapas && Object.keys(p.etapas).length) && p.inicio && Math.abs(analiseDiasEntre(p.inicio, a.ini)) <= 30; });
       if (pSub) a.planSubstituir = pSub;
