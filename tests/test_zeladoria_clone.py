@@ -1669,3 +1669,62 @@ console.log(JSON.stringify({
     assert r["generico"]["tipo"] == "plan-atualizar"
     assert r["generico"]["planId"] == "PLN-001"
     assert r["generico"]["trocaExecutor"] == "A definir"
+
+
+def test_executor_do_rotulo_crono_reconhece_nomes_da_tela_planejamento(html, tmp_path):
+    """Caso real (31/12/2026): um cronograma gerado olhando a tela do Planejamento vem com "Equipe Lafaete" e
+    "Equipe Joel" — os nomes que só aparecem NA TELA (rotuloEquipePlanejamento, 29/12/2026), não os do cadastro
+    ("Rota da Equipe" e "Joel Sudeste"). O import precisa desfazer essa troca pra reconhecer quem é quem."""
+    saida = _rodar_no_node(html, tmp_path, r"""
+console.log(JSON.stringify({
+  lafaete: executorDoRotuloCrono('25/03–31/03 · Equipe Lafaete').forn,
+  lafaeteComEquipe: executorDoRotuloCrono('25/03–31/03 · Equipe Lafaete (equipe roçagem/poda)').forn,
+  joel: executorDoRotuloCrono('25/03–31/03 · Equipe Joel').forn,
+  rota: executorDoRotuloCrono('25/03–31/03 · Rota da Equipe').forn,
+  outro: executorDoRotuloCrono('25/03–31/03 · Eco Clean').forn
+}));
+""", extras=("executorDoRotuloCrono",))
+    r = json.loads(saida)
+    assert r["lafaete"] == "Rota da Equipe"
+    assert r["lafaeteComEquipe"] == "Rota da Equipe"
+    assert r["joel"] == "Joel Sudeste"
+    assert r["rota"] == "Rota da Equipe"
+    assert r["outro"] == "Eco Clean"
+
+
+def test_import_cronograma_equipe_lafaete_atualiza_parada_existente(html, tmp_path):
+    """Caso real (31/12/2026, pedido do HEAD): um cronograma novo com "Equipe Lafaete" no lugar de "Rota da
+    Equipe" fazia o import não reconhecer NEM a rota nem o contrato — Inhapi, Santana do Ipanema etc., que já
+    tinham parada aberta na Rota da Equipe, vinham como "criar planejado" (um serviço novo) em vez de atualizar a
+    data da parada que já existia."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Inhapi'] = usina('U1', 'Inhapi', 'AL');
+state = { contratos: [], contratoOS: [], fornecedores: [], rotaEquipe: [
+  { id: 'RJ-001', usinaId: 'U1', ordem: 1, dataInicio: '2026-12-01', dataFim: '2026-12-05', servicos: ['ROÇAGEM'], concluida: false, excluido: false, etapas: {} }
+] };
+var forn = executorDoRotuloCrono('25/03–31/03 · Equipe Lafaete').forn;
+var linhaArq = linha({ s: 'R', u: 'Inhapi', i: '2026-12-25', f: '2026-12-31', forn: forn });
+var acao = planoImportCrono([linhaArq], null)[0];
+console.log(JSON.stringify({ forn: forn, tipo: acao.tipo, paradaId: acao.parada ? acao.parada.id : null }));
+""", extras=_IMPORT_CRONO_EXTRAS + ("executorDoRotuloCrono",))
+    r = json.loads(saida)
+    assert r["forn"] == "Rota da Equipe"
+    assert r["tipo"] == "rota-atualizar"
+    assert r["paradaId"] == "RJ-001"
+
+
+def test_import_cronograma_reconhece_equipe_lafaete_joel_em_qualquer_formato(html, tmp_path):
+    """planoImportCrono desfaz "Equipe Lafaete"/"Equipe Joel" sozinho (não só via executorDoRotuloCrono, que é só
+    do formato "ROWS") — vale pra qualquer formato de arquivo que escreva o executor direto no campo `forn`."""
+    saida = _rodar_no_node(html, tmp_path, _IMPORT_CRONO + r"""
+USINAS_TEST['Inhapi'] = usina('U1', 'Inhapi', 'AL');
+state = { contratos: [], contratoOS: [], fornecedores: [], rotaEquipe: [
+  { id: 'RJ-001', usinaId: 'U1', ordem: 1, dataInicio: '2026-12-01', dataFim: '2026-12-05', servicos: ['ROÇAGEM'], concluida: false, excluido: false, etapas: {} }
+] };
+var linhaArq = linha({ s: 'R', u: 'Inhapi', i: '2026-12-25', f: '2026-12-31', forn: 'Equipe Lafaete' });
+var acao = planoImportCrono([linhaArq], null)[0];
+console.log(JSON.stringify({ tipo: acao.tipo, paradaId: acao.parada ? acao.parada.id : null }));
+""", extras=_IMPORT_CRONO_EXTRAS)
+    r = json.loads(saida)
+    assert r["tipo"] == "rota-atualizar"
+    assert r["paradaId"] == "RJ-001"

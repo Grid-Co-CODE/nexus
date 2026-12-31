@@ -14679,6 +14679,14 @@ function executorDoRotuloCrono(lbl){
     /* datas: "09/10–24/10", e também trechos "17–20/12 + 04–06/01" (caso real 2026-11-10: virou "executor") */
     if (/^\d{1,2}(\/\d{2})?\s*[–-]/.test(t) || /^\d{2}\/\d{2}/.test(t) || /^stand by/i.test(t) || out.forn !== '') return;
     if (/^\s*rota\b/i.test(t)) { out.forn = 'Rota da Equipe'; return; }
+    /* "Equipe Lafaete" / "Equipe Joel" (31/12/2026): como a tela do Planejamento passou a mostrar esses dois
+       nomes no lugar de "Rota da Equipe" e "Joel Sudeste" (rotuloEquipePlanejamento, só na tela), um cronograma
+       novo gerado a partir dela — ou digitado olhando pra ela — vem com esses nomes, não com os de cadastro.
+       Sem isso aqui, o import não reconhecia nem a Rota nem o contrato/fornecedor: cada usina virava um
+       "Planejado" novo, mesmo já tendo uma parada da rota aberta (caso real, 31/12/2026: Inhapi, Santana do
+       Ipanema… vieram como "criar planejado" em vez de atualizar a parada que já existia). */
+    if (/^\s*equipe\s+lafaete\b/i.test(t)) { out.forn = 'Rota da Equipe'; return; }
+    if (/^\s*equipe\s+joel\b/i.test(t)) { out.forn = 'Joel Sudeste'; return; }
     if (/a definir|fornecedor atual/i.test(t)) { out.forn = null; return; }
     out.forn = t.replace(/\s+[—–-]\s+.*$/, '').trim();
   });
@@ -14771,6 +14779,12 @@ function planoImportCrono(linhas, cliente){
       if (!formatoRows) { a.sel = false; a.motivo = 'Criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel + ' (o arquivo dizia ' + x.crit + ') — desmarcado'; }
       else a.motivo = [a.motivo, 'criticidade atual ' + (servico === 'LIMPEZA DE MÓDULOS' ? 'Suj ' : 'Veg ') + nivel].filter(Boolean).join(' · ');
     }
+    /* "Equipe Lafaete"/"Equipe Joel" (31/12/2026): nomes que só existem na TELA do Planejamento
+       (rotuloEquipePlanejamento), não no cadastro — um arquivo de QUALQUER formato (não só "ROWS", que já
+       passa por executorDoRotuloCrono) pode vir com eles direto no campo do executor. Desfaz aqui, pra valer
+       pra todo formato, antes de qualquer casamento (rota, contrato, cotação ou planejado). */
+    if (/^\s*equipe\s+lafaete\b/i.test(String(x.forn || ''))) x.forn = 'Rota da Equipe';
+    else if (/^\s*equipe\s+joel\b/i.test(String(x.forn || ''))) x.forn = 'Joel Sudeste';
     var fornArq = String(x.forn || '');
     /* cotação já lançada no app para essa usina+serviço (o arquivo não aponta contrato nem rota): pula o
        contrato anual também (31/12/2026, pedido do HEAD — antes só pulava pros dois fornecedores
