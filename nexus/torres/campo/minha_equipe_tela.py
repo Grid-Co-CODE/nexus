@@ -35,7 +35,7 @@ import re
 import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode
 
 from flask import abort, current_app, make_response, redirect, render_template, request, session
 from markupsafe import Markup
@@ -352,6 +352,18 @@ def _aviso_de_equipe(fora: list[str], sobraram: int) -> str:
     return f"{quais} das usinas deste responsável: {resto}"
 
 
+def semanas_da_revisao(chips: list[dict], hoje) -> list[dict]:
+    """As semanas do topo (02/01/2027: o supervisor revisa na sexta a próxima semana, que ainda é o rascunho do Nexus, e a
+    página só abria a que vale): a aberta, a publicada mais nova, as que não acabaram e os rascunhos. As antigas ficam no
+    Quadro da semana. Com uma só não há o que escolher, e o seletor não aparece. [{rotulo, atual, pede}], `pede` o
+    pedaço do endereço ("rodada=..." ou "semana=...")."""
+    nova = max((c["w"] for c in chips if c["o"] == 1), default="")
+    out = [{"rotulo": c["rotulo"], "atual": c["atual"],
+            "pede": urlencode([(k, v) for k, v in parse_qsl(c["href"].lstrip("?")) if k in ("semana", "rodada")])}
+           for c in chips if c["atual"] or c["o"] == 0 or c["w"] == nova or Q.HB.segunda(c["w"]) + timedelta(days=4) >= hoje]
+    return out if len(out) > 1 else []
+
+
 def _url_quadro(sem, rodada, equipes) -> str:
     """O "Abrir no Quadro da semana": a mesma semana com as equipes dele (`equipe=` repetido). O Quadro não filtra por
     usina, e 78 das 80 equipes têm um Responsável O&M só (medido em 23/11/2026)."""
@@ -583,6 +595,9 @@ def montar(pedaco: bool = False):
         aviso_pedido=_aviso_do_pedido(), url_quadro=url_quadro,
         ver=ver, url_ver={v: CAMINHO + "?" + urlencode([("responsavel", nome)] + [x for x in volta if x[0] != "inteira"]
                                                         + [("ver", v)]) for v in ("semana", "cluster")},
+        semanas=[dict(s, href=CAMINHO + "?" + urlencode(
+            [("responsavel", nome)] + [x for x in volta if x[0] not in ("inteira", "semana", "rodada")]) + "&" + s["pede"])
+            for s in semanas_da_revisao((qctx or {}).get("chips") or [], hoje)],
         url_painel="/t/campo/responsaveis?" + urlencode({"responsavel": nome}),
         url_onde=CAMINHO + "/onde?" + urlencode({"responsavel": nome}),
         url_pedir=CAMINHO + "/pedir?" + urlencode({"responsavel": nome}),

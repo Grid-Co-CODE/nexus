@@ -1718,6 +1718,8 @@ só com as usinas do responsável. O que é desta página:
 - marcar um técnico na coluna abre os clusters com OS da usina dele ou dele (`abrirDe`) e marca os cartões;
 - as anotações, que no kanban ficam no topo do dia, ficam numa faixa acima dos clusters; "Não couberam" sai da faixa dela
   porque cada cluster traz as suas em "Fora da semana neste cluster" (o pedaço recebe `ver=cluster` para saber disso);
+- **as semanas no topo** (`semanas_da_revisao`, nas duas visões): a que vale e o rascunho da próxima, que o supervisor
+  revisa na sexta (antes, só com o `rodada=` escrito no endereço). As antigas ficam no Quadro; com uma só, não aparece;
 - a janela da OS pede os itens em `/t/campo/responsaveis/equipe/os` (a conta do `pcm.telas.quadro_os` debaixo do portão
   da Visão do responsável, que é o que o supervisor tem).
 

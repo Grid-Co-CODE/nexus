@@ -6,6 +6,8 @@
 .campo-nativa .mudo{color:var(--mudo)}
 .cn-cab{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px}
 .cn-cab > div{min-width:0}
+.cn-cab > .me-semanas{margin-left:auto}
+@media (max-width:640px){.cn-cab > .me-semanas{margin-left:0}}
 /* o título sem palavra sozinha na última linha (12/11/2026, as diretrizes de interface web) */
 .cn-titulo,.cn-pergunta{text-wrap:balance}
 .cn-titulo{font:800 28px/1.15 var(--font-display);margin:6px 0 0;letter-spacing:-.01em}

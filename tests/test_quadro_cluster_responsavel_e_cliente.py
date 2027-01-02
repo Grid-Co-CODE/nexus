@@ -3,6 +3,7 @@ semanal e visão do responsável"): a Minha equipe, com só as usinas do respons
 as usinas dele e sem nada que seja da Grid."""
 import json
 from datetime import date, timedelta
+from urllib.parse import urlencode
 
 import pytest
 from test_campo_minha_equipe_30_11 import CICLANO, URL, pagina  # noqa: F401  (fixture)
@@ -12,6 +13,7 @@ from test_clientes_versoes_entrega2 import _cliente, _semana, _tarefa, dados  # 
 
 from nexus.campo import versao_cliente as VCL
 from nexus.pcm import quadro as Q
+from nexus.torres.campo.minha_equipe_tela import semanas_da_revisao
 
 
 def _dados(html: str) -> dict:
@@ -60,6 +62,34 @@ def test_a_janela_da_os_na_minha_equipe_le_pela_rota_dela(pagina, logado):
 
 def test_a_rota_da_os_tem_o_portao_da_visao_do_responsavel(pagina, app):
     assert app.test_client().get(URL + "/os?os=19533").status_code in (302, 401)
+
+
+def test_a_proxima_semana_que_se_revisa_na_sexta():
+    chip = lambda w, o, atual=False, **q: {"w": w, "o": o, "atual": atual, "rotulo": f"Semana {w}",  # noqa: E731
+                                           "href": "?" + urlencode(dict(q, equipe="Equipe X"))}
+    velhas = [chip("2026-W46", 1, True, semana="2026-W46"), chip("2026-W45", 1, semana="2026-W45")]
+    rascunho = chip("2026-W47", 0, rodada="20261113-100000-2026-W47")
+    sexta = date(2026, 11, 13)
+    # a que vale e o rascunho da próxima; a que já passou fica no Quadro, e o filtro do Quadro não entra
+    assert [(s["pede"], s["atual"]) for s in semanas_da_revisao([rascunho] + velhas, sexta)] == [
+        ("rodada=20261113-100000-2026-W47", False), ("semana=2026-W46", True)]
+    assert semanas_da_revisao(velhas, sexta) == [] == semanas_da_revisao([], sexta)     # uma só: sem seletor
+    # aberto o rascunho no fim de semana, a publicada mais nova continua ali, para voltar
+    nele = [dict(rascunho, atual=True)] + [dict(c, atual=False) for c in velhas]
+    assert [s["atual"] for s in semanas_da_revisao(nele, date(2026, 11, 14))] == [True, False]
+
+
+def test_o_topo_da_minha_equipe_leva_a_outra_semana(pagina, logado, monkeypatch):
+    from nexus.torres.campo import minha_equipe_tela as MET
+    monkeypatch.setattr(MET, "semanas_da_revisao", lambda chips, hoje: [
+        {"rotulo": "Semana 47 · rascunho do Nexus", "atual": False, "pede": "rodada=R1"},
+        {"rotulo": "Semana 46", "atual": True, "pede": "semana=2026-W46"}] if chips else [])
+    html = _pagina(logado, semana="", q="inversor")
+    nav = html.split('aria-label="Semanas">', 1)[1].split("</nav>", 1)[0]
+    assert 'data-me-sem="rodada=R1"' in nav and nav.count('aria-current="page"') == 1
+    href = nav.split('href="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+    assert href.startswith(URL + "?responsavel=") and "q=inversor" in href and href.endswith("&rodada=R1")
+    assert "semana=" not in href
 
 
 # ── o cliente ───────────────────────────────────────────────────────

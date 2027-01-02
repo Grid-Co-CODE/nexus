@@ -44,7 +44,11 @@
       {% if cluster %}<p><b>Por cluster:</b> cada equipe com a semana dela, por dia e por turno; o número do cartão é a ordem de execução. Arraste o cartão para trocar o dia, o turno ou a ordem e grave no fim. A ordem vale na próxima geração da semana; na semana em curso só mudam o dia e o turno.</p>
       <p><b>Horas do dia:</b> o limite do programador, 70% do expediente. Passar do limite é permitido: o programador encaixa o que couber.</p>{% endif %}
       {% if sem_usina %}<p>{{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
-    {% endcall %}</div></div>{% include "campo/_minha_equipe_notas_lembrete.html" %}</div>
+    {% endcall %}</div></div>{% include "campo/_minha_equipe_notas_lembrete.html" %}
+    {# 02/01/2027: a próxima semana, que o supervisor revisa na sexta; o link leva o filtro de agora (minha-equipe.js) #}
+    {% if semanas %}<nav class="pcm-semanas me-semanas" aria-label="Semanas">
+      {% for s in semanas %}<a href="{{ s.href|na_raiz }}" data-me-sem="{{ s.pede }}"{% if s.atual %} aria-current="page"{% endif %}>{{ s.rotulo }}</a>{% endfor %}
+    </nav>{% endif %}</div>
 
   {# os avisos (Levi, 02/12/2026: "depois de excluir a anotação, apareceu a anotação excluída, e aí ficou lá, não sumiu
      essa notificação. Bora tomar cuidado para não deixar muita coisa ocupando espaço à toa"): o de SUCESSO leva o

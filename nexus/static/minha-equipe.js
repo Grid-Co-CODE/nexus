@@ -295,6 +295,12 @@
       u.searchParams.set('ver', a.getAttribute('data-me-ver'));
       attr(a, 'href', u.pathname + u.search);
     });
+    raiz.querySelectorAll('[data-me-sem]').forEach(function (a) {      // a outra semana, com o filtro de agora
+      var u = new URL(urlDaPagina({todos: false}), location.href);
+      u.searchParams.delete('semana'); u.searchParams.delete('rodada');
+      new URLSearchParams(a.getAttribute('data-me-sem')).forEach(function (v, k) { u.searchParams.set(k, v); });
+      attr(a, 'href', u.pathname + u.search);
+    });
   }
   function etiquetas() {
     var nf = (estado.equipes.length ? 1 : 0) + (estado.usina ? 1 : 0);
