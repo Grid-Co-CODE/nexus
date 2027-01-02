@@ -6,7 +6,8 @@
 {# O Quadro da semana na versão do cliente: desde 16/12/2026 o Kanban do PCM (Levi: "Quadro da semana eu quero conforme
    tá no PCM, como Kanban. E aí a pessoa pode filtrar a usina ali em específico"; nexus/campo/versao_cliente.kanban),
    uma coluna por dia e um cartão por OS no dia, só nas usinas dele. Sem equipe, técnico, turno, horas, reprogramação
-   nem os filtros da Grid. Os números são do mês do topo (versao_cliente.quadro). Cada OS abre o cartão só leitura. #}
+   nem os filtros da Grid. Os números são do mês do topo (versao_cliente.quadro). Cada OS abre o cartão só leitura.
+   Desde 02/01/2027, também Por cluster (versao_cliente.por_cluster): os dias por turno, na ordem em que a equipe faz. #}
 <div class="campo-nativa">
   <div class="cn-cab"><div><p class="gc-eyebrow">Quadro da semana · {{ mes_nome }}</p>
     <h1 class="cn-titulo">Programação nas suas usinas</h1>
@@ -26,10 +27,44 @@
       <b>Semana de {{ kb.semana.strftime('%d/%m') }} a {{ kb.fim.strftime('%d/%m') }}</b>
       {% if kb.proxima %}<a class="gc-btn gc-btn--contorno" href="?semana={{ kb.proxima.isoformat() }}" aria-label="Próxima semana"><i class="ph ph-caret-right" aria-hidden="true"></i></a>{% endif %}
     </div>
+    <nav class="pg-seg qf-ver" aria-label="Visão da semana">
+      <a href="?semana={{ kb.semana.isoformat() }}&amp;ver=semana"{% if ver != 'cluster' %} aria-current="true"{% endif %} title="Todas as usinas juntas, por dia">Semana</a>
+      <a href="?semana={{ kb.semana.isoformat() }}&amp;ver=cluster"{% if ver == 'cluster' %} aria-current="true"{% endif %} title="Cada cluster com os dias, os turnos e a ordem das atividades">Por cluster</a>
+    </nav>
     <label class="cli-kb-filtro"><span class="sr-only">Filtrar por usina</span><i class="ph ph-magnifying-glass" aria-hidden="true"></i>
       <input type="search" id="cli-kb-f" placeholder="Filtrar usina" list="cli-kb-us" autocomplete="off"></label>
     <datalist id="cli-kb-us">{% for u in kb.usinas %}<option value="{{ u }}">{% endfor %}</datalist>
   </div>
+  {% if kc %}
+  <p class="qc-leg cli-kc-leg">{% for n in kc.niveis %}<span><b class="qc-p qc-p{{ loop.index0 }}">P{{ loop.index0 }}</b> {{ n }}</span>{% endfor %}</p>
+  <div class="qc">
+    {% for c in kc.clusters %}
+    <details class="qc-k" open>
+      <summary><i class="ph ph-caret-right q-seta" aria-hidden="true"></i><b class="qc-cl">{{ c.nome }}</b><span class="qc-meta">{{ c.usinas|length }} {{ 'usina' if c.usinas|length == 1 else 'usinas' }} · {{ c.n }} OS na semana</span></summary>
+      <div data-corpo><div class="qc-grade" style="--dias:{{ c.dias|length }}">
+        {% for t in kc.turnos %}<div class="qc-rot" style="--l:{{ loop.index + 1 }}"><i class="ph ph-{{ ['sun-horizon', 'sun', 'moon'][loop.index0] }}" aria-hidden="true"></i>{{ t }}</div>{% endfor %}
+        {% for d in c.dias %}
+        <div class="qc-dia" style="--c:{{ loop.index + 1 }}">
+          <header class="qc-dia-cab{% if d.hoje %} cli-kc-hoje{% endif %}"><h3>{{ d.nome }} <span>{{ d.data }}</span></h3><p class="qc-horas"><span><b class="gc-num" data-kb-n>{{ d.n }}</b> OS</span></p></header>
+          {% for cs in d.turnos %}
+          <div class="qc-turno" style="--l:{{ loop.index + 1 }}"><span class="qc-turno-rot">{{ kc.turnos[loop.index0] }}</span>
+            {% for k in cs %}
+            <a class="qc-c qc-c{{ k.p }} cli-kb-c" href="{{ raiz }}/t/campo/cliente/os/{{ k.os }}?volta=/t/pcm/quadro" data-usina="{{ k.usina|lower }}" aria-label="Abrir a OS {{ k.os }}: {{ k.usina }}, {{ k.titulo }}">
+              <div class="qc-c-topo"><span class="qc-n gc-num" title="Ordem no turno">{{ loop.index }}</span><b class="qc-p qc-p{{ k.p }}" title="{{ kc.niveis[k.p] }}">P{{ k.p }}</b><span class="qc-u" title="{{ k.usina }}">{{ k.usina }}</span></div>
+              <div class="qc-nome" title="{{ k.titulo }}">{{ k.titulo or 'Sem título' }}</div>
+              <div class="qc-pe">OS {{ k.os }}{% if k.tipo %} · {{ k.tipo }}{% endif %}{% if k.tarefas > 1 %} · {{ k.tarefas }} tarefas{% endif %}</div>
+              <div class="qc-marcas"><span class="q-st q-st--{{ k.selo }}">{{ k.situacao }}</span></div>
+            </a>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div></div>
+    </details>
+    {% else %}<p class="mudo vc-vazio">Nenhuma OS nas suas usinas nesta semana.</p>{% endfor %}
+  </div>
+  {% else %}
   <div class="q-rolo cli-kb-rolo" tabindex="0" aria-label="Quadro da semana, rolagem horizontal">
     <div class="q-quadro" style="--cols:{{ kb.colunas|length or 1 }}">
     {% for c in kb.colunas %}
@@ -54,6 +89,7 @@
     {% endfor %}
     </div>
   </div>
+  {% endif %}
   {% elif not erro %}<p class="mudo vc-vazio">Nenhuma semana programada nas suas usinas em {{ mes_nome }}.</p>{% endif %}
 </div>
 <script>
@@ -68,7 +104,7 @@
   function sem(s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   f.addEventListener('input', function () {
     var q = sem(f.value.trim());
-    document.querySelectorAll('.q-col').forEach(function (col) {
+    document.querySelectorAll('.q-col, .qc-dia').forEach(function (col) {
       var n = 0;
       col.querySelectorAll('.cli-kb-c').forEach(function (c) {
         var ok = !q || sem(c.getAttribute('data-usina')).indexOf(q) >= 0;
@@ -80,6 +116,8 @@
       var v = col.querySelector('.cli-kb-vazio');
       if (v) v.hidden = n > 0;
     });
+    // por cluster, o cluster sem nenhuma OS da usina sai da lista
+    document.querySelectorAll('.qc-k').forEach(function (k) { k.hidden = !k.querySelector('.cli-kb-c:not([hidden])'); });
   });
 })();
 </script>

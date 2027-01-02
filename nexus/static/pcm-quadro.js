@@ -159,18 +159,21 @@
   function aviso(msg) {
     var a = document.getElementById("q-aviso");
     if (!a) return;
+    // com uma janela aberta, o aviso vai dentro dela: atrás do <dialog> modal ninguém o lê
+    var js = document.querySelectorAll("dialog[open]");
+    (js.length ? js[js.length - 1] : document.body).appendChild(a);
     a.textContent = msg; a.hidden = false;
     clearTimeout(aviso._t); aviso._t = setTimeout(function () { a.hidden = true; }, 4000);
   }
 
   // A mesma tarefa (no mesmo ativo) duas vezes na fila: vale a última. "OS; não" é a OS inteira (a gramática não filtra
   // tarefa no "não"); dia "sem" tira só a tarefa. `codigo` = o ativo da subtarefa ("" = a tarefa em todos os ativos).
-  function inserir(os, tarefa, dia, turno, codigo) {
+  function inserir(os, tarefa, dia, turno, codigo, tipo) {
     if (!dia) { aviso("Escolha o dia primeiro."); return null; }
     var r = { os: String(os), tarefa: dia === "não" ? "" : (tarefa || ""), tipo: "", dia: dia,
               turno: (dia === "não" || dia === "sem") ? "" : (turno || "") };
     r.codigo = r.tarefa ? String(codigo || "") : "";
-    r.tipo = r.tarefa ? tipoDe(os, r.tarefa) : "";
+    r.tipo = r.tarefa ? (tipo || tipoDe(os, r.tarefa)) : "";
     if (linhaDoItem(r) === null) { aviso("Esta tarefa não tem nome que o motor reconheça: reprograme a OS inteira."); return null; }
     var i = idx(r.os, r.tarefa, r.codigo);
     if (i >= 0) FILA.splice(i, 1);
@@ -184,11 +187,18 @@
 
   // ── a fila (barra no pé da página) ──────────────────────────────────────────────────────────────────────
   var dock = document.getElementById("q-fila");
+  // a visão Por cluster (01/01/2027, pcm-quadro-cluster.js) se pendura aqui: redesenha quando a fila muda e traz a ordem
+  // do dia, que vai no mesmo Gravar ({n, valor, limpar}). Na visão Semana e na Minha equipe é null e nada muda
+  var LIGADA = null;
   function pintarFila() {
     if (!dock) return;
-    var n = FILA.length;
-    dock.hidden = !n;
-    dock.querySelector("[data-fila-n]").textContent = n + (n === 1 ? " reprogramação na fila" : " reprogramações na fila");
+    var n = FILA.length, o = LIGADA ? LIGADA.n() : 0;
+    dock.hidden = !n && !o;
+    var daOrdem = o ? "a ordem de " + o + (o === 1 ? " turno" : " turnos") : "";
+    dock.querySelector("[data-fila-n]").textContent = !n && o ? "A" + daOrdem.slice(1) + " na fila"
+      : n + (n === 1 ? " reprogramação" : " reprogramações") + (o ? " e " + daOrdem : "") + " na fila";
+    var campoO = dock.querySelector("input[name=ordem]");
+    if (campoO && LIGADA) campoO.value = LIGADA.valor();
     dock.querySelector("[data-fila-linhas]").textContent = FILA.map(linhaDoItem).join("\n");
     var campo = dock.querySelector("input[name=itens]");
     if (campo) campo.value = JSON.stringify(FILA.map(function (r) {
@@ -196,6 +206,7 @@
     }));
     var st = document.getElementById("q-det-fila");
     if (st) st.innerHTML = n ? ("<b>" + n + "</b> na fila") : "A fila está vazia.";
+    if (LIGADA) LIGADA.mudou();
   }
   function marcar() {
     var na = {};
@@ -225,7 +236,9 @@
       else reserva();
     });
     dock.querySelector("[data-fila-limpar]").addEventListener("click", function () {
-      if (!FILA.length || !confirm("Limpar as " + FILA.length + " reprogramações da fila?")) return;
+      var o = LIGADA ? LIGADA.n() : 0;
+      if (!FILA.length && !o || !confirm(o ? "Limpar tudo o que está na fila?" : "Limpar as " + FILA.length + " reprogramações da fila?")) return;
+      if (LIGADA) LIGADA.limpar();
       FILA = []; salvar(); pintarFila(); marcar();
     });
   }
@@ -617,6 +630,36 @@
   // ninguém chama.
   raiz.QuadroPagina = {
     item: function (i) { return ITENS[i]; },
+    dados: D,
+    aviso: aviso,
+    inserir: inserir,
+    fila: function () { return FILA.slice(); },
+    remover: function (linhas) {
+      FILA = FILA.filter(function (x) { return linhas.indexOf(x) < 0; });
+      salvar(); pintarFila(); marcar();
+    },
+    ligar: function (o) { LIGADA = o; pintarFila(); },
+    // a janela da OS na visão Por cluster: os itens dela não vão na página, vêm no primeiro clique (`telas.quadro_os`)
+    abrirOs: function (os, tarefa, codigo, origem) {
+      function achar() {
+        var k = -1;
+        ITENS.forEach(function (x, i) {
+          if (x.os !== String(os)) return;
+          if (k < 0 || (x.t === tarefa && (x.cod || "") === (codigo || ""))) k = i;
+        });
+        return k;
+      }
+      var i = achar();
+      if (i >= 0) { abrir(i, origem); return; }
+      fetch(D.url_os + "&os=" + encodeURIComponent(os), { credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(function (j) {
+          j.itens.forEach(function (x) { ITENS.push(x); });
+          Object.keys(j.oss).forEach(function (o) { OSS[o] = j.oss[o]; });
+          abrir(achar(), origem);
+        })
+        .catch(function () { aviso("A OS " + os + " não abriu agora: tente de novo."); });
+    },
     ligarPendentes: function (de, pacote) {
       if (!de || !pacote) return;
       var novos = itensDe(pacote.itens), mapa = {};

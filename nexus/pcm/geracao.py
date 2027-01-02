@@ -574,6 +574,15 @@ def concluir(pasta: Path, st: dict, saida: Path, origem: Path | None, codigo: in
         # as tarefas tiradas da semana uma a uma (o "sem:"): falhar aqui derruba a rodada, porque publicar a semana
         # com a tarefa que o PCM tirou seria pior que não ter a semana
         st["sem"] = aplicar_sem(pasta / I.OBSERVACOES, saida)
+        # a ordem do dia pedida na visão Por cluster do Quadro (01/01/2027): falhar aqui não derruba a rodada, porque a
+        # semana com as horas do motor é boa; a tela diz que a ordem não entrou
+        try:
+            pedida = I.ler_ordem(pasta)
+            if pedida:
+                from . import quadro_cluster      # aqui dentro: ele lê o quadro, que lê este módulo
+                st["ordem"] = quadro_cluster.aplicar_ordem(pedida, saida)
+        except Exception as ex:      # noqa: BLE001
+            st["ordem_erro"] = f"{type(ex).__name__}: {str(ex)[:200]}"
         st["estado"] = "ok"
         st["resumo"] = comparar.resumo(saida)
         # o que olhar antes de publicar (blocos fora da semana, horas estouradas por equipe e dia e por OS...)

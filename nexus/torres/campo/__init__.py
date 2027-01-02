@@ -697,6 +697,15 @@ def responsaveis_equipe_blocos():
     return minha_equipe_tela.montar(pedaco=True)
 
 
+@bp.route("/responsaveis/equipe/os")
+def responsaveis_equipe_os():
+    """As tarefas de uma OS da semana, para a janela da OS na visão Por cluster da Minha equipe (02/01/2027): a mesma
+    resposta do Quadro do PCM (`pcm.telas.quadro_os`), debaixo do portão da Visão do responsável, que é o que o
+    supervisor tem."""
+    from ...pcm import telas as PT
+    return PT.quadro_os()
+
+
 @bp.route("/responsaveis/equipe/fora/voltar", methods=["POST"])
 def responsaveis_equipe_fora_voltar():
     """O "Voltar para a programação" da tabela Fora da programação da Minha equipe (Levi, 01/12/2026: "tem um jeito do

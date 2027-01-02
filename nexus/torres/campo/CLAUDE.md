@@ -1709,6 +1709,18 @@ usinas mobilizadas, para quem abre a Visão (sem o filtro de responsável, de cl
 
 As **Retiradas na criação da semana** (19/12/2026): o bloco do Quadro do PCM (`pcm/_retiradas.html`), abaixo do kanban (a área `ret` da `.me-grade`), só com as OS das usinas do responsável (`ME.retiradas_dele`); o Voltar grava pela fila do Quadro e volta para cá. A regra está em `nexus/pcm/CLAUDE.md`, "As retiradas na criação".
 
+**A visão Por cluster** (02/01/2027; a regra, a fila e a ordem do dia estão em `nexus/pcm/CLAUDE.md`, "O Quadro Por
+cluster"): o seletor Semana | Por cluster ao lado de Filtros troca o kanban pela grade de dias e turnos de cada cluster,
+só com as usinas do responsável. O que é desta página:
+- os filtros (equipe, usina, busca) seguem no navegador: `minha-equipe.js` `aplicar()` passa a regra dele ao
+  `QuadroCluster.pagina.filtrar`; com filtro aparecem todos os clusters que têm o que ele pede, sem filtro valem as
+  críticas. O link do seletor leva o filtro de agora;
+- marcar um técnico na coluna abre os clusters com OS da usina dele ou dele (`abrirDe`) e marca os cartões;
+- as anotações, que no kanban ficam no topo do dia, ficam numa faixa acima dos clusters; "Não couberam" sai da faixa dela
+  porque cada cluster traz as suas em "Fora da semana neste cluster" (o pedaço recebe `ver=cluster` para saber disso);
+- a janela da OS pede os itens em `/t/campo/responsaveis/equipe/os` (a conta do `pcm.telas.quadro_os` debaixo do portão
+  da Visão do responsável, que é o que o supervisor tem).
+
 Levi, 30/11/2026: "Kanban da programação semanal do quadro da semana do PCM [...] vai estar escrito ali qual é a equipe
 [...] a pessoa pode filtrar por equipe. E embaixo desse Kanban aí pode ter OS pausadas, últimas rondas, backlog,
 pendências da equipe. Na coluna lateral, uma coluna de localização da equipe"; "clicando ali no onde a equipe está agora
@@ -2604,7 +2616,11 @@ exato da tela (as sub-rotas que o JS das telas da Grid busca dão 403).
   usina"; `versao_cliente.kanban`): uma coluna por dia (sábado e domingo só com cartão), um cartão por OS no dia com a
   situação no selo do Quadro (`q-st--`), o tipo, a usina e o título da primeira tarefa sem o "[Cliente] - "; a semana
   pelo `?semana=<segunda ISO>` entre as publicadas que tocam o mês do topo (padrão: a de hoje), e o filtro da usina
-  digitável, no navegador. Os números de cima seguem os do mês (`quadro`), mais o total da semana mostrada. A usina da linha do
+  digitável, no navegador. **Desde 02/01/2027, também Por cluster** (`versao_cliente.por_cluster`, o seletor ao lado da
+  semana; padrão Semana): um bloco por cluster, Manhã, Tarde e Noite por dia, um cartão por OS no turno, na ordem em que a
+  equipe faz e contada só entre as OS dele. Entram, só nessa visão, o nome do cluster, o turno, a ordem e o nível (P0 a
+  P3); responsável, técnico, horas, RPN, observação, motivo e o que não coube seguem de fora
+  (`tests/test_quadro_cluster_responsavel_e_cliente.py`). Os números de cima seguem os do mês (`quadro`), mais o total da semana mostrada. A usina da linha do
   `banco_dados.json` ("Thopen - Altair 1 - SP") liga pelo `campo.responsaveis.Nomes` (a ligação da Visão do cliente).
   A tarefa que rolou de semana conta uma vez, com o estado da mais nova. O arquivo guarda só **4 semanas**: o mês com
   dia útil antes da mais antiga leva o aviso "a programação guarda as semanas a partir de ...". Medido em 10/11/2026 com

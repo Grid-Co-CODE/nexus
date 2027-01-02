@@ -987,12 +987,22 @@ def gravadas(config, semana: str, n: int = 12) -> list[dict]:
     return out
 
 
-def salvar_no_nexus(config, semana: str, linhas: list[str], quem: str, ativos: dict | None = None) -> dict:
-    """As linhas entram nas observações da semana no Nexus (o texto que a tela Gerar mostra e o motor recebe)."""
+def salvar_no_nexus(config, semana: str, linhas: list[str], quem: str, ativos: dict | None = None,
+                    ordem: dict | None = None) -> dict:
+    """As linhas entram nas observações da semana no Nexus (o texto que a tela Gerar mostra e o motor recebe). `ordem`: a
+    ordem do dia da visão Por cluster (`quadro_cluster.ordem_valida`), que vai à parte (`insumos.salvar_ordem`); no
+    registro ela é um comentário, para "Já gravadas" dizer em que turnos."""
     trab = geracao.pasta_trabalho(config)
     texto, herdada = I.observacoes_efetivas(trab, semana)
-    novo, res = mesclar(texto, linhas, ativos)
-    I.salvar_observacoes(trab, semana, novo, autor=f"quadro da semana · {quem}")
+    res = {"saem": []}
+    if linhas:
+        novo, res = mesclar(texto, linhas, ativos)
+        I.salvar_observacoes(trab, semana, novo, autor=f"quadro da semana · {quem}")
+    if ordem:
+        I.salvar_ordem(trab, semana, ordem, autor=f"quadro da semana · {quem}")
+        for k in ordem:
+            eq, d, t = k.rsplit("|", 2)
+            linhas = linhas + [f"# ordem das atividades: {eq}, {NOMES_DIA[d].lower()}, {TURNOS_CARTAO[int(t)].lower()}"]
     registrar(config, {"quando": datetime.now(_BRT).isoformat(timespec="seconds"), "quem": quem, "semana": semana,
                        "destino": "nexus", "linhas": linhas, "saem": res["saem"]})
     return dict(res, herdada_de=herdada)

@@ -241,6 +241,39 @@ def salvar_observacoes(pasta_trabalho: Path, semana: str, texto: str, autor: str
         salvar(pasta_trabalho, dados)
 
 
+# ── a ordem do dia (01/01/2027, a visão Por cluster do Quadro) ──────────────────────────────────────────────
+# A gramática das observações só tem dia e turno, e as regras @usina dela se herdam da semana anterior; a ordem das
+# atividades é de UMA semana e mora à parte: {"equipe|dia|turno": [chave da atividade, ...]} (`quadro_cluster.chave`).
+ORDEM = "Ordem_Semana.json"
+
+
+def ordem(pasta_trabalho: Path, semana: str) -> dict:
+    return ((carregar(pasta_trabalho).get("ordem") or {}).get(semana) or {}).get("turnos") or {}
+
+
+def salvar_ordem(pasta_trabalho: Path, semana: str, turnos: dict, autor: str = "") -> None:
+    """Junta a ordem dos turnos pedidos à da semana: o turno que veio troca o que estava, os outros ficam."""
+    with _trava:
+        dados = carregar(pasta_trabalho)
+        da_semana = dados.setdefault("ordem", {}).setdefault(semana, {})
+        da_semana.update(turnos=dict(da_semana.get("turnos") or {}, **turnos), atualizado_em=_agora(), autor=autor)
+        salvar(pasta_trabalho, dados)
+
+
+def escrever_ordem(pasta_trabalho: Path, pasta_rodada: Path, semana: str) -> None:
+    """A ordem da semana vai com a rodada (a do servidor e a do PC): vale a da hora em que a geração começou."""
+    o = ordem(pasta_trabalho, semana)
+    if o:
+        (Path(pasta_rodada) / ORDEM).write_text(json.dumps(o, ensure_ascii=False), encoding="utf-8")
+
+
+def ler_ordem(pasta_rodada: Path) -> dict:
+    try:
+        return json.loads((Path(pasta_rodada) / ORDEM).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+
+
 # ── o plano publicado vai para a reserva (09/10/2026) ───────────────────────────────────────────────────────
 HIST_COLUNAS = ["task_key", "first_week", "last_week", "count", "weeks"]
 
@@ -451,6 +484,7 @@ def materializar(pasta_trabalho: Path, pasta_rodada: Path, semana: str) -> list[
     texto, herdada_de = observacoes_efetivas(pasta_trabalho, semana)
     obs = dados["observacoes"].get(herdada_de or semana) or {}
     (pasta_rodada / OBSERVACOES).write_text(texto, encoding="utf-8")
+    escrever_ordem(pasta_trabalho, pasta_rodada, semana)
     carimbos.append({"nome": NOMES["observacoes"], "atualizado": (obs.get("atualizado_em") or "")[:16],
                      "detalhe": ("dias por usina herdados da semana " + herdada_de) if herdada_de else
                      ("vazias" if not texto.strip() else "da semana " + semana)})

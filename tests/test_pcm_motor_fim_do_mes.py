@@ -26,12 +26,12 @@ import pandas as pd
 import pytest
 
 MOTOR = Path(__file__).resolve().parents[1] / "nexus" / "pcm" / "motor" / "programacao_v7.py"
-FUNCOES = {"DayCapacity", "alloc_diurno", "commit_diurno", "alloc_noturno", "agendar_mpa_janela", "commit_noturno",
+FUNCOES = {"DayCapacity", "alloc_diurno", "alloc_no_turno", "commit_diurno", "alloc_noturno", "agendar_mpa_janela", "commit_noturno",
            "distribute_days", "assign_days_to_usinas", "schedule_team", "_row", "_pend", "t", "norm",
            "haversine_km", "_usina_match", "_norm_usina", "_usina_pode_no_dia", "_os_eh_multi", "_casa_tarefa",
            "_tarefa_excluida", "_norm_resp", "_resp_de_folga"}
 CONSTANTES = re.compile(r"^(WORK_|FIRST_OS|LUNCH_|PCM_END|NIGHT_|TERMO_|GAP_|TRAVEL_|DESLOC_|CARGA_MAX|USEFUL_|MPA_|TIER_"
-                        r"|PREVENTIVA_ORDER|DIA_SIGLA)")
+                        r"|PREVENTIVA_ORDER|DIA_SIGLA|POST_NIGHT)")
 
 
 def _escalonador(semana_inicio: date):

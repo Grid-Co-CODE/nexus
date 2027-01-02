@@ -1,0 +1,59 @@
+{# O Quadro na visão Por cluster (01/01/2027, pedido do PCM: o supervisor revisa a semana da equipe dele na sexta, antes da
+   versão final). Um bloco por cluster, com os dias nas colunas e Manhã, Tarde e Noite nas linhas; a montagem está em
+   nexus/pcm/quadro_cluster.py e o desenho, a ficha e a fila, em static/pcm-quadro-cluster.js, por cima do pcm-quadro.js.
+   Usa `cluster`, `destino`, `ordem_fora` e `ordem_erro`. #}
+{% if ordem_erro %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-warning"></i><div>A ordem das atividades pedida não
+  entrou nesta geração ({{ ordem_erro }}): os dias e os turnos valem, a ordem é a do programador.</div></div>{% endif %}
+{% if ordem_fora %}<div class="pcm-aviso pcm-aviso--alerta"><i class="ph ph-list-numbers"></i><div>A ordem pedida não coube em
+  {{ ordem_fora|length }} {{ 'turno' if ordem_fora|length == 1 else 'turnos' }} desta geração:
+  {{ ordem_fora[:3]|join('; ') }}{% if ordem_fora|length > 3 %} e mais {{ ordem_fora|length - 3 }}{% endif %}.</div></div>{% endif %}
+<div id="qc" class="qc">
+  {% if cluster.criticas %}
+  <details class="qc-crit" open>
+    <summary><i class="ph ph-caret-right q-seta" aria-hidden="true"></i>{% if cluster.criticas|length > 1 %}As {{ cluster.criticas|length }} usinas mais críticas{% else %}A usina mais crítica{% endif %}</summary>
+    <div class="qc-rolo"><table class="qc-tab">
+      <thead><tr><th>#</th><th class="qc-esq">Usina</th><th>Cluster</th><th class="qc-so-largo">MWp</th>
+        <th title="Tarefas abertas que afetam a geração ou a proteção da usina">P0 abertas</th><th>P0 que entram na semana</th>
+        <th class="qc-esq qc-so-largo">Mais urgente agora</th><th class="qc-so-largo">Quando</th></tr></thead>
+      <tbody data-criticas></tbody>
+    </table></div>
+  </details>
+  {% endif %}
+  {% if cluster.clusters %}
+  <h2 class="qc-h2">Plano por cluster</h2>
+  <p class="qc-leg">{% for n in cluster.niveis %}<span><b class="qc-p qc-p{{ loop.index0 }}">P{{ loop.index0 }}</b> {{ n }}</span>{% endfor %}</p>
+  <div class="qc-barra">
+    {% if cluster.criticas and cluster.clusters|length > 10 and not etiquetas %}
+    <div class="qc-seg" role="group" aria-label="Quais clusters">
+      <button type="button" data-quais="criticos" aria-pressed="true">Clusters das {{ cluster.criticas|length }} críticas</button>
+      <button type="button" data-quais="todos" aria-pressed="false">Todos os clusters</button>
+    </div>
+    {% endif %}
+    <span class="qc-barra-dir">
+      <span class="qc-acordos" data-acordos role="status"></span>
+      <button type="button" class="gc-btn gc-btn--ui gc-btn--fantasma" data-abrir-todos title="Abrir ou fechar os clusters da lista"><i class="ph ph-arrows-out-line-vertical" aria-hidden="true"></i><span>Abrir todos</span></button>
+      {% if destino.id %}<button type="button" class="gc-btn gc-btn--ui gc-btn--contorno" data-resumo title="As mudanças e as observações de cada cluster, em texto para enviar"><i class="ph ph-clipboard-text" aria-hidden="true"></i><span>Ver resumo do combinado</span></button>{% endif %}
+    </span>
+  </div>
+  <div id="qc-lista" class="qc-lista"></div>
+  {% else %}
+  <p class="q-vazio">Nenhuma tarefa com esses filtros.</p>
+  <div id="qc-lista" hidden></div>
+  {% endif %}
+</div>
+
+<dialog class="q-det qc-ficha" id="qc-ficha" aria-labelledby="qc-ficha-titulo">
+  <div class="q-det-corpo">
+    <div class="q-det-acoes"><button type="button" data-ficha-fechar aria-label="Fechar"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+    <div data-ficha></div>
+  </div>
+</dialog>
+<dialog class="qc-resumo" id="qc-resumo" aria-labelledby="qc-resumo-titulo">
+  <h2 id="qc-resumo-titulo">Resumo do combinado</h2>
+  <pre class="pcm-pre" tabindex="0"></pre>
+  <div class="qc-resumo-pe">
+    <button type="button" class="gc-btn gc-btn--fantasma" data-resumo-fechar>Fechar</button>
+    <button type="button" class="gc-btn gc-btn--primario" data-copiar><i class="ph ph-copy" aria-hidden="true"></i> Copiar resumo</button>
+  </div>
+</dialog>
+<script type="application/json" id="qc-dados">{{ cluster|tojson }}</script>

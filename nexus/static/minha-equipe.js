@@ -70,7 +70,7 @@
   // URL (`history.replaceState`: recarregar ou mandar o link abre com o mesmo filtro, o servidor segue lendo o endereço)
   // e os links e formulários que levam o filtro. A regra é a do servidor (minha-equipe-filtro.js). Sem este arquivo, o
   // formulário vai ao servidor como antes (GET).
-  var F = window.MinhaEquipeFiltro, QP = window.QuadroPagina;
+  var F = window.MinhaEquipeFiltro, QP = window.QuadroPagina, QC = (window.QuadroCluster || {}).pagina;
   function lerJson(id) {
     try { return JSON.parse((document.getElementById(id) || {}).textContent || 'null'); } catch (e) { return null; }
   }
@@ -254,7 +254,7 @@
     var u = new URL(location.href), eqs = op.sem === 'equipe' || op.sem === 'ambos' ? [] : estado.equipes;
     var us = op.sem === 'usina' || op.sem === 'ambos' ? '' : estado.usina, q = String(estado.q || '').trim();
     var todos = op.todos === undefined ? estado.todos : op.todos;
-    ['equipe', 'usina', 'q', 'todos', 'pend', 'feito', 'n', 'commit', 'ok', 'erro', 'inteira'].forEach(function (k) { u.searchParams.delete(k); });
+    ['equipe', 'usina', 'q', 'todos', 'pend', 'feito', 'n', 'o', 'commit', 'ok', 'erro', 'inteira'].forEach(function (k) { u.searchParams.delete(k); });
     if (eqs.length) u.searchParams.set('equipe', eqs.slice().sort().join('|'));
     if (us) u.searchParams.set('usina', us);
     if (q) u.searchParams.set('q', q);
@@ -289,6 +289,12 @@
     if (cfg.quadro) raiz.querySelectorAll('[data-me-quadro-pend]').forEach(function (a) { attr(a, 'href', urlQuadro() + '&pend=1#pendentes'); });
     raiz.querySelectorAll('[data-me-mais]').forEach(function (a) { attr(a, 'href', urlDaPagina({todos: true})); });
     attr(raiz.querySelector('[data-me-limpar]'), 'href', urlDaPagina({sem: 'ambos', todos: false}));
+    // as duas visões da semana (02/01/2027) abrem com o filtro de agora
+    raiz.querySelectorAll('[data-me-ver]').forEach(function (a) {
+      var u = new URL(urlDaPagina({todos: false}), location.href);
+      u.searchParams.set('ver', a.getAttribute('data-me-ver'));
+      attr(a, 'href', u.pathname + u.search);
+    });
   }
   function etiquetas() {
     var nf = (estado.equipes.length ? 1 : 0) + (estado.usina ? 1 : 0);
@@ -404,6 +410,10 @@
       mostrar(b.vazio, n === 0);
     });
     backlogPintar();
+    // a visão Por cluster (pcm-quadro-cluster.js) esconde as atividades pela mesma regra
+    if (QC) QC.filtrar(f.us === null && !f.eq.length && !f.q ? null : function (el) {
+      return F.passa({eq: [F.chave(el.eq)], us: el.us, busca: F.chave(el.busca)}, f);
+    });
     etiquetas();
     linksEVoltas();
     if (trocarUrl && window.history && history.replaceState) history.replaceState(history.state, '', urlDaPagina());
@@ -636,10 +646,12 @@
       if (li) ativo.usina = li.getAttribute('data-usina-id') || '';
     }
     var n = 0, primeiro = null;
-    document.querySelectorAll('.q-cartao[data-cartao]').forEach(function (c) {
+    // por cluster, só o cluster aberto tem cartões: a marca abre os que têm OS dela
+    if (QC && rolar && ativo) QC.abrirDe(ativo.usina, ativo.tec);
+    document.querySelectorAll('.q-cartao[data-cartao], .qc-c[data-usina-id]').forEach(function (c) {
       // o cartão escondido pelo filtro (11/12/2026) não conta nem se marca: "nenhuma OS" é da semana à vista
       var sim = !!ativo && !c.hidden && (ativo.usina ? c.getAttribute('data-usina-id') === ativo.usina
-        : c.getAttribute('data-tec-id') === ativo.tec);
+        : (c.getAttribute('data-tec-id') || '').split(' ').indexOf(ativo.tec) >= 0);
       c.classList.toggle('q-cartao--marca', sim);
       if (sim) { n++; if (!primeiro) primeiro = c; }
     });
@@ -677,6 +689,7 @@
     });
   }
   preparar();
+  if (QC) QC.aoPintar(function () { if (ativo) pintar(false); });
 
   // ── a coluna relida a cada 2 min, só com a aba à vista ──────────────────────────────────────────────────────
   var URL_ONDE = raiz.getAttribute('data-me-onde-url'), ultima = Date.now(), lendo = false;

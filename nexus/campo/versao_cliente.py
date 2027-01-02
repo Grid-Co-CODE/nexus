@@ -220,18 +220,10 @@ _NOME_DIA = {"seg": "Segunda", "ter": "Terça", "qua": "Quarta", "qui": "Quinta"
 _SELO_DO_QUADRO = {"concluída": "feita", "em execução": "andamento", "pausada": "pausada"}
 
 
-def kanban(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: date, nomes: dict | None = None,
-           pedida: str = "") -> dict | None:
-    """O Quadro da semana do cliente em Kanban (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como
-    Kanban. E aí a pessoa pode filtrar a usina ali em específico"): uma coluna por dia da semana e um cartão por OS no
-    dia, como o Quadro do PCM, só nas usinas do cliente. A semana: a `pedida` (a segunda, ISO), senão a de hoje, senão a
-    última publicada que toca o mês do topo. O cartão leva o número da OS, a situação, o tipo, a usina e o título da
-    primeira tarefa (sem o "[Cliente] - " da frente); fica de fora o que é da Grid (equipe, técnico, turno, horas,
-    reprogramação, motivo). Sábado e domingo só aparecem quando têm cartão. None sem semana publicada no mês."""
-    import re
+def _semana_pedida(semanas: list[dict], mes: date, hoje: date, pedida: str) -> tuple[list[date], date, list[dict]] | None:
+    """(as segundas publicadas que tocam o mês, a escolhida, as linhas dela). A escolhida: a `pedida` (a segunda, ISO),
+    senão a de hoje, senão a última. None sem semana publicada no mês."""
     from ..pcm import historico_banco as HB
-    from ..pcm import quadro as Q
-    nomes = nomes or {}
     por_seg: dict[date, list[dict]] = {}
     for s in semanas or []:
         try:
@@ -250,9 +242,93 @@ def kanban(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: dat
     except ValueError:
         quer = None
     seg = quer if quer in por_seg else (seg_hoje if seg_hoje in por_seg else lista[-1])
+    return lista, seg, por_seg[seg]
+
+
+def por_cluster(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: date, nomes: dict | None = None,
+                pedida: str = "") -> dict | None:
+    """O Quadro da semana do cliente Por cluster (02/01/2027, Levi: "bota tanto para visão do cliente quanto da visão de
+    programação semanal e visão do responsável"): um bloco por cluster, os dias nas colunas e Manhã, Tarde e Noite nas
+    linhas, um cartão por OS no turno, na ordem em que a equipe faz, só nas usinas do cliente (o número da ordem conta só as
+    dele). A semana é a mesma do `kanban`.
+
+    Entra, só nesta visão, o que a pede: o nome do cluster, o turno, a ordem e o nível da atividade (P0 a P3). Segue de
+    fora o que é da Grid: responsável e técnico, horas, observação da OS, motivo, RPN, reprogramação e as que não couberam
+    na semana."""
+    import re
+    from ..pcm import quadro as Q
+    from ..pcm import quadro_cluster as QC
+    s = _semana_pedida(semanas, mes, hoje, pedida)
+    if s is None:
+        return None
+    _lista, seg, linhas = s
+    nomes = nomes or {}
     cache: dict[str, int | None] = {}
     cartoes: dict[tuple, dict] = {}
-    for r in por_seg[seg]:
+    for r in linhas:
+        d, os_n, nome = Q.dia_de(r.get("dia")), str(r.get("os_id") or "").strip(), str(r.get("usina") or "")
+        if d not in _DIAS_PCM or not os_n:
+            continue
+        if nome not in cache:
+            cache[nome] = usina_de(nome)
+        uid = cache[nome]
+        if uid not in usinas:
+            continue
+        t, ini = QC._turno(r.get("h_ini")), Q._minutos(r.get("h_ini"))
+        k = cartoes.setdefault((str(r.get("cluster") or "").strip() or "Sem cluster", d, t, os_n), {
+            "os": os_n, "usina": nomes.get(uid) or Q.usina_curta(nome), "titulo": "", "tipos": [], "estados": [], "p": 3,
+            "ini": 9999})
+        k["ini"] = min(k["ini"], ini if ini is not None else 9999)
+        k["p"] = min(k["p"], QC.nivel(r.get("tipo"), r.get("tarefa"), r.get("codigo")))
+        k["tipos"].append(str(r.get("tipo") or "").strip())
+        k["estados"].append(Q.estado(r))
+        k["titulo"] = k["titulo"] or re.sub(r"^\s*\[[^\]]*\]\s*-\s*", "", str(r.get("tarefa") or "")).strip()
+    com_cartao = {d for _c, d, _t, _o in cartoes}
+    dias = [d for d in _DIAS_PCM if d not in ("sab", "dom") or d in com_cartao]
+    clusters = []
+    for nome in sorted({c for c, _d, _t, _o in cartoes}):
+        meus = {k[1:]: v for k, v in cartoes.items() if k[0] == nome}
+        colunas = []
+        for d in dias:
+            dia = seg + timedelta(days=_DIAS_PCM.index(d))
+            turnos = []
+            for t in range(3):
+                cs = sorted((v for (dd, tt, _o), v in meus.items() if (dd, tt) == (d, t)),
+                            key=lambda v: (v["ini"], v["p"], v["usina"], v["os"]))
+                saida = []
+                for v in cs:
+                    sit, _cor = _situacao_os(v["estados"], dia, hoje)
+                    tipos = [x for x in v["tipos"] if x]
+                    saida.append({"os": v["os"], "usina": v["usina"], "titulo": v["titulo"], "p": v["p"],
+                                  "tarefas": len(v["estados"]), "tipo": max(set(tipos), key=tipos.count) if tipos else "",
+                                  "situacao": sit, "selo": _SELO_DO_QUADRO.get(sit, "nao")})
+                turnos.append(saida)
+            colunas.append({"id": d, "nome": _NOME_DIA[d], "data": dia.strftime("%d/%m"), "hoje": dia == hoje,
+                            "n": sum(len(x) for x in turnos), "turnos": turnos})
+        oss = {o for _d, _t, o in meus}
+        clusters.append({"nome": nome, "n": len(oss), "dias": colunas,
+                         "usinas": sorted({v["usina"] for v in meus.values() if v["usina"]})})
+    return {"clusters": clusters, "turnos": list(QC.TURNOS), "niveis": list(QC.NIVEIS)}
+
+
+def kanban(semanas: list[dict], usina_de, usinas: set[int], mes: date, hoje: date, nomes: dict | None = None,
+           pedida: str = "") -> dict | None:
+    """O Quadro da semana do cliente em Kanban (16/12/2026, Levi: "Quadro da semana eu quero conforme tá no PCM, como
+    Kanban. E aí a pessoa pode filtrar a usina ali em específico"): uma coluna por dia da semana e um cartão por OS no
+    dia, como o Quadro do PCM, só nas usinas do cliente. A semana: a `pedida` (a segunda, ISO), senão a de hoje, senão a
+    última publicada que toca o mês do topo. O cartão leva o número da OS, a situação, o tipo, a usina e o título da
+    primeira tarefa (sem o "[Cliente] - " da frente); fica de fora o que é da Grid (equipe, técnico, turno, horas,
+    reprogramação, motivo). Sábado e domingo só aparecem quando têm cartão. None sem semana publicada no mês."""
+    import re
+    from ..pcm import quadro as Q
+    s = _semana_pedida(semanas, mes, hoje, pedida)
+    if s is None:
+        return None
+    lista, seg, linhas = s
+    nomes = nomes or {}
+    cache: dict[str, int | None] = {}
+    cartoes: dict[tuple, dict] = {}
+    for r in linhas:
         d = Q.dia_de(r.get("dia"))
         os_n = str(r.get("os_id") or "").strip()
         if d not in _DIAS_PCM or not os_n:

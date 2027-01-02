@@ -41,6 +41,8 @@
       <p><b>{{ responsavel }}</b> · {{ pl(equipes|length, 'equipe', 'equipes') }}{% if equipes %}: {{ equipes|join(', ') }}{% endif %}.</p>
       {% if sem %}<p><b>{{ sem.label or sem.week }}</b>{% if dd.seg and dd.sex %}, {{ dd.seg }} a {{ dd.sex }}{% endif %}{% if origem_txt %} · {{ origem_txt }}{% endif %}.</p>{% endif %}
       <p>Só as usinas em que {{ responsavel }} é o Responsável O&amp;M no cadastro do Nexus.</p>
+      {% if cluster %}<p><b>Por cluster:</b> cada equipe com a semana dela, por dia e por turno; o número do cartão é a ordem de execução. Arraste o cartão para trocar o dia, o turno ou a ordem e grave no fim. A ordem vale na próxima geração da semana; na semana em curso só mudam o dia e o turno.</p>
+      <p><b>Horas do dia:</b> o limite do programador, 70% do expediente. Passar do limite é permitido: o programador encaixa o que couber.</p>{% endif %}
       {% if sem_usina %}<p>{{ pl(sem_usina, 'tarefa', 'tarefas') }} da semana sem usina do cadastro: ligue em <a class="pcm-link" href="{{ '/t/base/ligacoes'|na_raiz }}">Base → Ligações</a>.</p>{% endif %}
     {% endcall %}</div></div>{% include "campo/_minha_equipe_notas_lembrete.html" %}</div>
 
@@ -51,7 +53,7 @@
      O de ERRO fica, porque precisa ser lido, e fecha no × (`data-me-aviso-x`) #}
   {% set aviso_x %}<button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso" title="Fechar">&times;</button>{% endset %}
   {# o Gravar da fila voltou para cá (o `feito` do Quadro, a mesma frase de lá) e a demanda que voltou da Caixa de entrada #}
-  {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some data-me-url="feito n commit"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
+  {% if ok %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some data-me-url="feito n o commit"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ ok }}{% if ok_link %}
     <a class="pcm-link" href="{{ ok_link|na_raiz }}">Ver nas observações da semana</a>.{% endif %}</div></div>{% endif %}
   {% if aviso_pedido %}{% if aviso_pedido[0] == 'ok' %}<div class="pcm-aviso pcm-aviso--ok" role="status" data-me-some data-me-url="ok"><i class="ph ph-check-circle" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div></div>
   {%- else %}<div class="pcm-aviso pcm-aviso--critico" role="alert" data-me-url="erro"><i class="ph ph-warning-circle" aria-hidden="true"></i><div>{{ aviso_pedido[1] }}</div>{{ aviso_x }}</div>{% endif %}{% endif %}
@@ -100,6 +102,11 @@
           <div class="fo-dir"><button type="submit" class="fo-btn fo-aplicar">Aplicar</button></div></div>
       </div>
     </details>
+    {# 02/01/2027: as duas visões da semana, como no Quadro do PCM; o link leva o filtro de agora (minha-equipe.js) #}
+    <nav class="pg-seg qf-ver" aria-label="Visão da semana">
+      <a href="{{ url_ver.semana|na_raiz }}" data-me-ver="semana"{% if ver == 'semana' %} aria-current="true"{% endif %} title="Todas as equipes juntas, por dia">Semana</a>
+      <a href="{{ url_ver.cluster|na_raiz }}" data-me-ver="cluster"{% if ver == 'cluster' %} aria-current="true"{% endif %} title="Cada cluster com os dias, os turnos e a ordem das atividades">Por cluster</a>
+    </nav>
     <div class="me-dir me-fs-acoes">
       <a class="fo-btn" href="{{ url_quadro|na_raiz }}" data-me-quadro title="O Quadro da semana do PCM com as equipes {{ 'escolhidas' if equipe_atual else 'dele' }}"><i class="ph ph-arrow-square-out" aria-hidden="true"></i> Abrir no Quadro da semana</a>
       {# as Anotações do responsável (Levi, 01/12/2026: "a gente abre espaço para um botão, notas do responsável"): a janela
@@ -138,7 +145,12 @@
     </div>
     <section class="me-kanban" aria-label="A semana das usinas {{ 'da equipe ' ~ equipe_atual if equipe_atual else 'do responsável' }}"{% if sem and q %} title="Clique na tarefa para ver e reprogramar, ou arraste para outro dia"{% endif %}>
       {% if sem and q %}
-      {% include "pcm/_quadro_kanban.html" %}
+      {% if cluster %}
+      {# as anotações da semana, que no kanban ficam no topo de cada dia #}
+      {% set ns = namespace(notas=0) %}{% for xs in (me_notas_por_dia or {}).values() %}{% set ns.notas = ns.notas + xs|length %}{% endfor %}
+      {% if ns.notas %}<div class="me-notas-sem" role="group" aria-label="Anotações da semana">{% for c in q.colunas %}{% for x in me_notas_por_dia.get(c.id) or [] %}<div><span class="me-notas-dia">{{ c.nome }}</span>{% include "campo/_minha_equipe_notas_cartao.html" %}</div>{% endfor %}{% endfor %}</div>{% endif %}
+      {% include "pcm/_quadro_cluster.html" %}
+      {% else %}{% include "pcm/_quadro_kanban.html" %}{% endif %}
       {% elif not avisos.get('quadro') and not avisos.get('cadastro') %}
       <p class="me-falha" role="status">{% if fonte_erro %}A programação do PCM não abriu agora ({{ fonte_erro }}): o kanban volta quando a leitura voltar.{% else %}A semana pedida não está na programação do PCM.{% endif %}</p>
       {% endif %}
@@ -201,6 +213,7 @@
    (que chegam com o pedaço): `minha_equipe.itens_compactos`; o pcm-quadro.js decodifica (`QuadroLinha.itensDe`) #}
 <script type="application/json" id="q-dados">{% if me_leve %}{{ q_dados_leve }}{% else %}{{ dados|tojson }}{% endif %}</script>
 <script src="{{ url_for('static', filename='pcm-quadro.js') }}"></script>
+{% if cluster %}<script src="{{ url_for('static', filename='pcm-quadro-cluster.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
 {% endif %}
 {% include "oscreator/card_os_abrir.html" %}

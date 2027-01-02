@@ -662,9 +662,9 @@ def test_o_aviso_de_sucesso_e_marcado_para_sumir(pagina, cliente, banco, relogio
     x = re.compile(r'<button type="button" class="me-aviso-x" data-me-aviso-x aria-label="Fechar o aviso"[^>]*>&times;'
                    r'</button>')
     assert x.search(erro)
-    # o Gravar da fila do Quadro (feito, n, commit) e a Nova demanda (ok / erro), pelo endereço
+    # o Gravar da fila do Quadro (feito, n, o da ordem do dia, commit) e a Nova demanda (ok / erro), pelo endereço
     ok = _aviso(_html(cliente, responsavel=CICLANO, feito="aplicado", n="2", commit="abc1234"), "2 linhas gravadas")
-    assert "data-me-some" in ok and 'data-me-url="feito n commit"' in ok
+    assert "data-me-some" in ok and 'data-me-url="feito n o commit"' in ok
     ok = _aviso(_html(cliente, responsavel=CICLANO, ok="Demanda enviada ao PCM."), "Demanda enviada ao PCM.")
     assert "data-me-some" in ok and 'data-me-url="ok"' in ok
     erro = _aviso(_html(cliente, responsavel=CICLANO, erro="A demanda não foi enviada."), "A demanda não foi enviada.")

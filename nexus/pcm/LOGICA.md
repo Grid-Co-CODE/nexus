@@ -49,7 +49,9 @@ semana do mês a MPM do mês sobe.
    espalha pelos dias permitidos e, se não couber, entra forçada com [EXCEDE HH]); depois a **coleta de dados de
    geração, no dia da Data Programada e nunca antes** (24/11/2026; dia cheio, forçada; feriado, o próximo dia útil;
    sem dia útil depois da data, a próxima semana); depois a fila normal; por fim o preenchimento dos dias livres;
-4. a corretiva respeita 70% do dia; o que não cabe vira pendência, com o motivo.
+4. a corretiva respeita 70% do dia; o que não cabe vira pendência, com o motivo;
+5. a ordem dentro do turno pedida no Quadro Por cluster (01/01/2027) entra depois do motor, só na semana em que foi
+   pedida: troca as horas das tarefas daquele turno, sem mudar o dia nem o turno (`quadro_cluster.aplicar_ordem`).
 
 **Saída:** uma aba por equipe (dia, hora, OS, tarefa, marcação), as pendências com o motivo e a aba `_Qualidade`.
 O Nexus confere a rodada contra a semana oficial (`comparar.py`) e só manda ao App pelo Publicar.

@@ -26,7 +26,8 @@ from ..cadastro import setor_ids as SID
 from . import atribuicoes as AT, tecnicos_usina as TU
 from . import fama_quadro as FQ
 from . import copias_pcm as CP
-from . import nota_os as NO, publicar as PB, quadro as Q, retiradas as RT, semana as S, tarefas_tela as TT
+from . import nota_os as NO, publicar as PB, quadro as Q, quadro_cluster as QC, retiradas as RT, semana as S
+from . import tarefas_tela as TT
 from ..auth import setor_telas as ST
 from ..prefixo import na_raiz
 from ..auth.origem import de_outro_site as _de_outro_site
@@ -461,7 +462,27 @@ def quadro():
     return render_template("pcm/quadro.html", **ctx)
 
 
-def quadro_do_cliente(semana: str = "") -> dict:
+def quadro_os():
+    """As tarefas de UMA OS na semana, para a janela da OS na visão Por cluster (01/01/2027): {itens, oss}, os mesmos da
+    página do Quadro. Lá os itens vão com a página (só os dos cartões à vista); na visão por cluster todas as 1.300 tarefas
+    estão à vista, e os itens delas dariam mais de 1 MB por abertura."""
+    if ST.visao_de_cliente():
+        abort(404)
+    cfg, alvo = current_app.config, (request.args.get("os") or "").strip()
+    base = _quadro_semana(cfg, (request.args.get("semana") or "").strip() or None,
+                          (request.args.get("rodada") or "").strip() or None)
+    sem = base["sem"]
+    if sem is None or not alvo:
+        abort(404)
+    sem = dict(sem, **{k: [x for x in sem.get(k) or [] if str(x.get("os_id") or "") == alvo] for k in ("rows", "pendentes")})
+    if not (sem["rows"] or sem["pendentes"]):
+        abort(404)
+    q = Q.montar(_tipo_do_fracttal(cfg, sem, sem_esperar=True), base["publicadas"], {}, todos=True, mostrar_pendentes=True)
+    _motivos_no_quadro(cfg, q)
+    return jsonify(itens=q["itens"], oss=q["oss"])
+
+
+def quadro_do_cliente(semana: str = "", cluster: bool = False) -> dict:
     """{"r", "kb", "erro", "mes"} do Quadro da semana nas usinas do cliente da sessão: a conta da tela, que o Início do
     cliente usa para o número do cartão (`campo/inicio_cliente.py`)."""
     from ..campo import responsaveis as campo_resp
@@ -482,6 +503,8 @@ def quadro_do_cliente(semana: str = "") -> dict:
     # do endereço (`semana`, a segunda), dentro do mês do topo
     return {"r": VCL.quadro(semanas, usina_de, usinas, mes, Q.hoje(), nome_de),
             "kb": VCL.kanban(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, semana),
+            # a visão Por cluster (02/01/2027), só quando é a escolhida
+            "kc": VCL.por_cluster(semanas, usina_de, usinas, mes, Q.hoje(), nome_de, semana) if cluster else None,
             "erro": leitura.dados is None or nomes is None, "mes": mes}
 
 
@@ -490,8 +513,10 @@ def _quadro_do_cliente():
     por usina e por OS, sem equipe, responsável, horas nem reprogramação (`campo.versao_cliente.quadro`). A semana do
     endereço não vale aqui: o mês é o do topo, e o resto do Quadro (filtros, janela, motivos) é da Grid.
     Desde 16/12/2026 a tela é o Kanban da semana, como o do PCM (`VCL.kanban`), com a semana escolhida entre as do mês."""
-    d = quadro_do_cliente(request.args.get("semana", ""))
-    return render_template("pcm/quadro_cliente.html", r=d["r"], kb=d["kb"], mes_nome=ST.nome_do_mes(d["mes"]), erro=d["erro"])
+    ver = _ver_do_quadro(request.args, "cliente_ver")
+    d = quadro_do_cliente(request.args.get("semana", ""), cluster=ver == "cluster")
+    return render_template("pcm/quadro_cliente.html", r=d["r"], kb=d["kb"], kc=d["kc"], ver=ver,
+                           mes_nome=ST.nome_do_mes(d["mes"]), erro=d["erro"])
 
 
 def _volta_equipe(f) -> str:
@@ -538,6 +563,12 @@ def quadro_reprogramar():
                                                     (itens if isinstance(itens, list) else [])) else None
     linhas, problemas = Q.linhas_da_fila(sem, itens, voltam)
     dest = _destino_quadro(cfg, base)
+    # a ordem do dia (01/01/2027, a visão Por cluster): só a semana que o Nexus gera a aceita; o arquivo da semana em curso
+    # do robô do PCM só tem dia e turno
+    try:
+        ordem = QC.ordem_valida(sem, json.loads(f.get("ordem") or "{}"))[0] if dest["id"] == "nexus" else {}
+    except ValueError:
+        ordem = {}
     quem = _quem()
     volta = {"semana": sem["week"]}
     if base["rodada"]:
@@ -555,14 +586,14 @@ def quadro_reprogramar():
     # os filtros da tela voltam junto: quem reprogramou a equipe dele continua nela
     volta.update({k: str(f.get("f_" + k))[:160] for k in Q.FILTROS if f.get("f_" + k)})
     if dest["id"] == "nexus":
-        if problemas or not linhas:
+        if problemas or not (linhas or ordem):
             msg = "Nada foi gravado: " + ("; ".join(problemas) if problemas else "a fila está vazia") + "."
             if de_tarefas:
                 return _depois(erro=msg[:300])
             ctx = _ctx_quadro(cfg, volta, erro=msg)
             return render_template("pcm/quadro.html", **ctx), 400
-        Q.salvar_no_nexus(cfg, sem["week"], linhas, quem, Q.tarefas_por_os(sem))
-        return _depois(feito="salvo", n=len(linhas))
+        Q.salvar_no_nexus(cfg, sem["week"], linhas, quem, Q.tarefas_por_os(sem), ordem)
+        return _depois(feito="salvo", n=len(linhas), **({"o": len(ordem)} if ordem else {}))
     if dest["id"] != "atual":
         if de_tarefas:
             return _depois(erro=("Esta semana não aceita gravar reprogramação: " + dest["texto"])[:300])
@@ -1099,6 +1130,7 @@ def registrar_pcm(bp) -> None:
     bp.add_url_rule("/tarefas", view_func=tarefas)
     bp.add_url_rule("/gestao", view_func=gestao)
     bp.add_url_rule("/quadro", view_func=quadro)
+    bp.add_url_rule("/quadro/os", view_func=quadro_os)
     bp.add_url_rule("/quadro/reprogramar", view_func=quadro_reprogramar, methods=["POST"])
     bp.add_url_rule("/quadro/reprogramacoes", view_func=quadro_reprogramacoes, methods=["GET", "POST"])
     bp.add_url_rule("/quadro/motivo", view_func=quadro_motivo, methods=["POST"])
@@ -1613,7 +1645,68 @@ def _responsaveis_da_folga(cfg) -> list[dict]:
     return [{"nome": n, "usinas": q} for n, q in sorted(conta.items(), key=lambda x: O.norm_resp(x[0]))]
 
 
-def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], dict] | None = None) -> dict | None:
+def _ver_do_quadro(args, chave: str = "quadro_ver") -> str:
+    """A visão do Quadro: "semana" (a de sempre) ou "cluster" (01/01/2027, `quadro_cluster.py`). A escolha fica na sessão:
+    os filtros, a troca de semana e a volta do Gravar continuam nela sem levar o parâmetro em cada endereço. Cada tela tem
+    a sua `chave`: o Quadro do PCM, o do cliente e a Minha equipe."""
+    ver = str(args.get("ver") or "")
+    if ver in ("semana", "cluster") and session.get(chave, "semana") != ver:
+        session[chave] = ver
+    return session.get(chave) or "semana"
+
+
+def _potencias(nomes_da_semana) -> dict[str, float]:
+    """{nome da usina na semana: MWp} do Registro mestre (a real; sem ela, a contratual). Sem o cadastro, vazio: a tela sai
+    sem a potência."""
+    from ..campo import responsaveis as campo_resp
+    from ..campo import visao
+    try:
+        b = visao._Base()
+        nomes = campo_resp.Nomes(b)
+        out = {}
+        for n in nomes_da_semana:
+            u = b.por_id.get(nomes.usina(n, fracttal=n)[0]) or {}
+            v = Q._num(str(u.get("potencia_real") or "").replace(",", ".")) or \
+                Q._num(str(u.get("potencia_contratual") or "").replace(",", "."))
+            if v > 0:
+                out[n] = round(v, 2)
+        return out
+    except Exception:      # noqa: BLE001 — a potência é informação a mais: nunca derruba o Quadro
+        log.warning("quadro por cluster: o cadastro não abriu", exc_info=True)
+        return {}
+
+
+def _gravadas_depois(cfg, base, destino: str | None) -> list[str]:
+    """As linhas gravadas pelo Quadro DEPOIS de esta semana ser gerada, da mais velha para a mais nova: ainda não viraram
+    programação, e a visão Por cluster mostra a tarefa já no lugar novo."""
+    quando = (base["st"] or {}).get("inicio") if base["fonte_sem"] == "rascunho" else base["sem"].get("geradaEm")
+    try:
+        ref = datetime.fromisoformat(str(quando or "").replace("Z", "+00:00"))
+        return [l for g in reversed(Q.gravadas(cfg, base["sem"]["week"], 400)) if g.get("destino") == destino
+                and datetime.fromisoformat(g["quando"]) > ref for l in g.get("linhas") or []]
+    except (ValueError, TypeError, KeyError):
+        return []
+
+
+def _ctx_cluster(cfg, base, sem: dict, filtros: dict, fama: dict, sem_prog: dict, folgas: dict, destino: str | None) -> dict:
+    """A semana da visão Por cluster (`quadro_cluster.montar`) com o que só a tela lê: os feriados, a potência de cada
+    usina, a ordem e as reprogramações já gravadas."""
+    trab, seg = geracao.pasta_trabalho(cfg), HB.segunda(sem["week"])
+    datas = [seg + timedelta(days=i) for i in range(5)]
+    try:
+        fer = I.feriados_nacionais(trab, datas)
+        ordem = I.ordem(trab, sem["week"])
+    except Exception:      # noqa: BLE001 — sem os insumos nesta máquina a semana aparece do mesmo jeito
+        log.warning("quadro por cluster: os insumos não abriram", exc_info=True)
+        fer, ordem = {}, {}
+    usinas = {str(r.get("usina") or "") for k in ("rows", "pendentes") for r in sem.get(k) or []}
+    return QC.montar(sem, filtros, sem_prog=sem_prog, folgas=folgas, ordem=ordem, hoje=base["dia"],
+                     feriados={Q.DIAS[i]: fer[d] for i, d in enumerate(datas) if fer.get(d)}, potencia=_potencias(usinas),
+                     linhas=_gravadas_depois(cfg, base, destino), fama=Q.filtrar(fama.get("linhas") or [], filtros))
+
+
+def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], dict] | None = None,
+                ver: str | None = None) -> dict | None:
     """O contexto do Quadro da semana. `recorte(sem) -> sem` (30/11/2026, a Minha equipe da Visão do responsável; Levi:
     "Kanban da programação semanal do quadro da semana do PCM [...] só as usinas dele"): a semana passa por ele antes de
     qualquer conta, e os filtros do Quadro (equipe, busca...) valem por cima. Com ele, o filtro do gestor que entrou não
@@ -1666,6 +1759,9 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     FQ.no_quadro(q, sem, fama, filtros, todos=todos)
     mot = _motivos_no_quadro(cfg, q)
     dest = _destino_quadro(cfg, base)
+    # a Minha equipe (`recorte`) diz a visão dela; sem dizer, é a da semana
+    ver = ver or (_ver_do_quadro(args) if recorte is None else "semana")
+    cluster = _ctx_cluster(cfg, base, sem, filtros, fama, sem_prog, folgas, dest["id"]) if ver == "cluster" else None
     pode = pode_programar()
     extra = {k: v for k, v in filtros.items() if v}
     sel_qs = dict(extra, **({"rodada": base["rodada"]} if base["rodada"] else {"semana": sem["week"]}))
@@ -1674,8 +1770,11 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     commit = args.get("commit") if re.fullmatch(r"[0-9a-f]{4,40}", str(args.get("commit") or "")) else ""
     ok = None
     if feito == "salvo":
-        ok = (f"{n} {'linha gravada' if n == 1 else 'linhas gravadas'} nas observações da {sem['week']}. Valem na próxima "
-              f"geração da semana: gere de novo em Gerar a semana.")
+        o = int(args.get("o")) if str(args.get("o") or "").isdigit() else 0
+        da_ordem = f"a ordem de {o} {'turno' if o == 1 else 'turnos'}" if o else ""
+        ok = ((f"{n} {'linha gravada' if n == 1 else 'linhas gravadas'} nas observações da {sem['week']}"
+               + (f", com {da_ordem}" if o else "") + ". Valem" if n or not o else f"Gravada {da_ordem} da {sem['week']}. Vale")
+              + " na próxima geração da semana: gere de novo em Gerar a semana.")
     elif feito == "aplicado":
         ok = (f"{n} {'linha gravada' if n == 1 else 'linhas gravadas'} nos ajustes da semana em curso"
               f"{f' (commit {commit})' if commit else ''}. O robô do PCM aplica na rodada seguinte (até 15 minutos); "
@@ -1690,11 +1789,13 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
         g = _quando(sem.get("geradaEm"))
         origem_txt = "publicada no App" + (f", gerada em {g}" if g else "")
     dados = {"semana": sem["week"], "rodada": base["rodada"] or "", "destino": dest["id"], "pode": pode,
-             "dias": [[d, Q.NOMES_DIA[d]] for d in Q.DIAS_REPROGRAMAR], "turnos": list(Q.TURNOS), "itens": q["itens"],
-             "oss": q["oss"],
+             "dias": [[d, Q.NOMES_DIA[d]] for d in Q.DIAS_REPROGRAMAR], "turnos": list(Q.TURNOS),
+             # na visão Por cluster os itens da janela vêm um a um, por `/quadro/os`
+             "itens": q["itens"] if cluster is None else [], "oss": q["oss"] if cluster is None else {},
              "feito": feito in ("salvo", "aplicado"),
              # os motivos (16/10/2026): o cadastro para a janela e quem marca (PCM, Responsáveis UFV, administrador)
              "motivos": mot["lista"], "pode_marcar": pode_marcar() and not mot["erro"],
+             "url_os": na_raiz("/t/pcm/quadro/os?") + urlencode({k: v for k, v in sel_qs.items() if k in ("semana", "rodada")}),
              "url_motivo": na_raiz("/t/pcm/quadro/motivo"), "url_nota": na_raiz("/os/_nexus/pcm/nota")}
     # para onde vai a reprogramação desta semana, dito com o nome do lugar (Levi, 09/10/2026, sobre a frase anterior,
     # "vira linha de observação, que só o PCM grava, e vale onde a fila diz": "Onde o PCM tem essa informação?")
@@ -1721,7 +1822,11 @@ def _ctx_quadro(cfg, args, erro: str | None = None, recorte: Callable[[dict], di
     # as OS retiradas na criação da semana também no Quadro (18/12/2026, Levi: "essas mesmas OS aí, para o cara poder
     # analisar"); na Minha equipe (`recorte`) não: ela mostra só as usinas do responsável, e a lista é da semana toda
     retiradas = _retiradas(cfg, sem, esperar=False) if recorte is None else {"itens": [], "nao_lidas": []}
-    return dict(ctx, sem=sem, q=q, filtros=filtros, filtro_gestor=filtro_gestor, destino=dest, pode=pode,
+    st_ordem = (base["st"] or {}) if cluster is not None else {}
+    return dict(ctx, sem=sem, q=q, ver=ver, cluster=cluster, ordem_erro=st_ordem.get("ordem_erro"),
+                ordem_fora=(st_ordem.get("ordem") or {}).get("nao_deu") or [],
+                url_ver={v: "/t/pcm/quadro?" + urlencode(dict(sel_qs, ver=v)) for v in ("semana", "cluster")},
+                filtros=filtros, filtro_gestor=filtro_gestor, destino=dest, pode=pode,
                 campos_painel=Q.CAMPOS_PAINEL, etiquetas=etiquetas, retiradas=retiradas,
                 rodada=base["rodada"], chips=_chips_quadro(base, extra), origem_txt=origem_txt, dados=dados,
                 tem_filtro=any(filtros.values()),

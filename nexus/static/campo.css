@@ -2129,6 +2129,8 @@ tr.rd-linha--ativa td{background:var(--verde-suave)}
 a.cli-kb-c{display:block;color:inherit;text-decoration:none}
 a.cli-kb-c[hidden]{display:none}
 .cli-kb-hoje{border-color:var(--verde-texto)}
+.qc-leg.cli-kc-leg{margin-bottom:12px}
+.cli-kc-hoje{box-shadow:inset 0 2px 0 var(--verde-texto)}
 .cli-kb-vazio{margin:6px 4px;font-size:12px}
 /* os Chamados do cliente (29/12/2026, chamados_cliente.html): o dashboard no molde das Rondas dele (.rd-*, .rm-*, .cli-rd*), com
    as colunas daqui, o quadro com quem × dias em aberto, as últimas atualizações e o histórico na barra lateral */
@@ -2980,7 +2982,13 @@ button.pn-pront{background:none;color:var(--tinta-2);cursor:pointer}
 /* as OS do lugar do técnico clicado na coluna (Levi: "vai marcar as OS desse lugar na programação semanal") */
 .me-pagina .q-cartao.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px;background:var(--verde-suave)}
 /* a faixa do Não couberam não é a programação: não esmaece */
-.me-marcando .q-cartao[data-cartao]:not(.q-cartao--marca){opacity:.45}
+.me-marcando :is(.q-cartao[data-cartao],.qc-c[data-usina-id]):not(.q-cartao--marca){opacity:.45}
+.me-pagina .qc-c.q-cartao--marca{outline:2px solid var(--verde-texto);outline-offset:1px}
+/* as anotações da semana acima dos clusters (no kanban, elas ficam no topo de cada dia) */
+.me-notas-sem{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.me-notas-sem>div{flex:0 1 220px;min-width:180px}
+.me-notas-sem>div:has(>[hidden]){display:none}
+.me-notas-dia{display:block;margin-bottom:3px;font:600 12px/16px var(--font-sans);color:var(--mudo)}
 /* três blocos lado a lado (rodada 3, 01/12/2026): as OS pausadas, as Tarefas atrasadas e o Backlog. As Últimas rondas
    foram para cada técnico, o Em verificação saiu e o Fora da programação virou a tabela de baixo (`.me-fora`) */
 .me-blocos{grid-area:blocos;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--me-vao);margin-top:var(--me-vao);

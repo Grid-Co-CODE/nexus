@@ -449,7 +449,10 @@ def montar(pedaco: bool = False):
                                       if k not in ("equipe", "q", "usina", "todos", "pend")]
                                      + [("todos", "1"), ("pend", "1")])
     # sem o cadastro nenhuma linha liga: o kanban fica de fora com o aviso (e não "todas sem usina do cadastro")
-    qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args_quadro, recorte=recorte), avisos) if b else None
+    # a visão Por cluster (02/01/2027, a do Quadro do PCM): a escolha fica na sessão, só desta página. O pedaço diz a
+    # dele no endereço (`ver`), para a aba que ficou aberta na outra visão não receber as partes trocadas
+    ver = PT._ver_do_quadro(request.args, "equipe_ver") if not pedaco else request.args.get("ver", "semana")
+    qctx = _fonte("quadro", lambda: PT._ctx_quadro(cfg, args_quadro, recorte=recorte, ver=ver), avisos) if b else None
     sem = (qctx or {}).get("sem")
     rows = (sem or {}).get("rows") or []
     # as OS retiradas na criação da semana, só as das usinas dele (19/12/2026; o mesmo bloco do Quadro e de Tarefas e OS,
@@ -490,6 +493,8 @@ def montar(pedaco: bool = False):
     # o "Não couberam na semana": todas as dele, com o resumo do que passa (na página leve, só para saber se a faixa existe)
     nc = (ME.pendentes_filtradas(qctx["q"]["pendentes"], f, Q.TETO_PENDENTES, request.args.get("pend") == "1")
           if sem else {"n": 0, "usinas": 0, "horas": 0.0, "total": 0, "mostradas": False})
+    if ver == "cluster":        # cada cluster já traz as dele, em "Fora da semana neste cluster"
+        nc = dict(nc, total=0)
     # o que vai e volta com o "Voltar para a programação" (a semana e os filtros desta página; a equipe junta pelo "|" do
     # Quadro: o servidor lê só o 1º de dois campos com o mesmo nome) e, na página inteira, o `inteira`
     volta = ([(k, v) for k, v in args.items(multi=True) if k in ("semana", "rodada")]
@@ -542,20 +547,22 @@ def montar(pedaco: bool = False):
     aviso_fora = session.pop(AVISO_FORA, None) or {}
     logado = "" if leitura.erro else _responsavel_do_login(d)
     # o endereço desta página sem o "mostrar todas" e sem o aviso do Gravar (que não se repete ao pedir as colunas inteiras)
-    semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "commit")]
+    semana_args = [(k, v) for k, v in args.items(multi=True) if k not in ("todos", "feito", "n", "o", "commit")]
     # o Quadro que não abriu (ou a semana pedida que não existe) deixa a página com os blocos e a coluna
     ctx = {"sem": None, "q": None, "filtros": {}, "ok": None, "ok_link": "", "rodada": None, "destino": None,
            "origem_txt": "", "fonte_erro": "", "fonte_velha": False, "motivos_erro": "", **(qctx or {})}
     # os filtros DESTA página (o Quadro foi montado sem eles): a busca no campo e o Gravar da fila voltam com eles
     if qctx:
         ctx["filtros"] = filtros
+        if qctx.get("cluster"):
+            ctx["dados"] = dict(qctx["dados"], url_os=na_raiz(CAMINHO + "/os?") + str(qctx["dados"]["url_os"]).partition("?")[2])
     me_filtro = {"equipes": sorted(escolhidas), "usina": escolhida["usina"] if escolhida else "",
                  "usina_id": escolhida["usina_id"] if escolhida else None, "q": q_txt, "todos": todos,
                  "pend": request.args.get("pend") == "1", "teto": Q.TETO_CARTOES, "teto_pend": Q.TETO_PENDENTES,
                  "quadro": na_raiz(_url_quadro(sem, (qctx or {}).get("rodada"), [])),
                  "usinas": [[u["usina"], u["usina_id"]] for u in minhas if u.get("usina")],
                  "sem_dia": sem_dia, "so_usina": not sem}
-    leve_ctx = _leve(qctx, me_filtro, nome, args) if leve else {}
+    leve_ctx = _leve(ctx if qctx else None, me_filtro, nome, args, ver) if leve else {}
     ctx.update(partes)
     ctx.update(_comum(
         "responsaveis", leitura, responsavel=nome, responsavel_pid=pid,
@@ -574,6 +581,8 @@ def montar(pedaco: bool = False):
         sem_usina=conta["sem_usina"],
         onde=onde, mostrar_equipe=True, volta_equipe=nome,
         aviso_pedido=_aviso_do_pedido(), url_quadro=url_quadro,
+        ver=ver, url_ver={v: CAMINHO + "?" + urlencode([("responsavel", nome)] + [x for x in volta if x[0] != "inteira"]
+                                                        + [("ver", v)]) for v in ("semana", "cluster")},
         url_painel="/t/campo/responsaveis?" + urlencode({"responsavel": nome}),
         url_onde=CAMINHO + "/onde?" + urlencode({"responsavel": nome}),
         url_pedir=CAMINHO + "/pedir?" + urlencode({"responsavel": nome}),
@@ -642,7 +651,7 @@ def _blocos(cfg, b, minhas: list[dict], uids: set, rows: list[dict], filtros_bas
             "lendo_backlog": radar is None and "backlog" not in avisos}
 
 
-def _leve(qctx, me_filtro: dict, nome: str, args) -> dict:
+def _leve(qctx, me_filtro: dict, nome: str, args, ver: str = "semana") -> dict:
     """O que só a página leve leva (11/12/2026): o endereço do pedaço e o da página inteira (a do <noscript>), o q-dados em
     colunas e a marca de cada cartão do kanban cuja busca o navegador refaz.
 
@@ -650,12 +659,16 @@ def _leve(qctx, me_filtro: dict, nome: str, args) -> dict:
     que nenhuma janela lê e sem os itens do "Não couberam" (que chegam com o pedaço). A busca do cartão (53 KB): o
     navegador a refaz do item da janela, do número da OS e do texto da usina no PCM (`usinas_busca`, um por usina do
     cadastro); o cartão cuja busca não sai igual (a usina com outro texto no PCM) leva a dele no HTML."""
-    pedaco = [("responsavel", nome)] + [(k, v) for k in _DO_PEDACO for v in args.getlist(k)]
+    pedaco = ([("responsavel", nome)] + [(k, v) for k in _DO_PEDACO for v in args.getlist(k)]
+              + ([("ver", ver)] if ver == "cluster" else []))
     inteira = [(k, v) for k, v in request.args.items(multi=True) if k != "inteira"] + [("inteira", "1")]
     out = {"me_leve": True, "me_pedaco_url": PEDACO + "?" + urlencode(pedaco),
            "url_inteira": CAMINHO + "?" + urlencode(inteira), "q_dados_leve": Markup("null")}
     q = (qctx or {}).get("q")
     if not q:
+        return out
+    if qctx.get("cluster"):     # sem os cartões do kanban: a janela da OS pede os itens dela (`/equipe/os`)
+        out["q_dados_leve"] = Markup(ME.json_na_pagina(qctx.get("dados") or {}))
         return out
     cartoes = [k for c in q["colunas"] for k in c["cartoes"]]
     usinas = ME.usinas_da_busca(cartoes)

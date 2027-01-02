@@ -17,6 +17,7 @@
           <input type="hidden" name="semana" value="{{ sem.week }}">
           {% if rodada %}<input type="hidden" name="rodada" value="{{ rodada }}">{% endif %}
           <input type="hidden" name="itens" value="[]">
+          {% if cluster and destino.id == 'nexus' %}<input type="hidden" name="ordem" value="{}">{% endif %}
           {% if volta_equipe %}<input type="hidden" name="volta_equipe" value="{{ volta_equipe }}">{% endif %}
           {% for k, v in filtros.items() if v %}<input type="hidden" name="f_{{ k }}" value="{{ v }}">{% endfor %}
           <button class="gc-btn gc-btn--ui gc-btn--primario" type="submit"><i class="ph ph-floppy-disk"></i>

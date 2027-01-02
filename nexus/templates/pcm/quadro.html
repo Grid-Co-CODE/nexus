@@ -32,6 +32,16 @@
         Esta semana ainda não tem a data de criação das OS (o rascunho sai da planilha gerada; a criação vem quando o robô do
         PCM publica).{% endif %}</dd>
       {% endif %}
+      {% if cluster %}
+      {{ termo('Por cluster') }}<dd>Cada equipe com a semana dela, por dia e por turno. O número do cartão é a ordem de execução no
+        turno. P0 afeta a geração ou a proteção; P1 é corretiva sem efeito direto na geração; P2, preventiva; P3, handover,
+        administrativa e outras. Dentro do nível, vale o RPN e a prioridade do Fracttal.</dd>
+      {{ termo('Horas do dia') }}<dd>O limite do programador: 70% do expediente, menos no dia de preventiva anual à noite, que
+        acaba às 15h30. Depois de uma noite de trabalho a equipe começa às 14h. Passar do limite é permitido: o programador
+        encaixa o que couber.</dd>
+      {{ termo('Ordem') }}<dd>Arraste o cartão, ou use Fazer antes e Fazer depois na ficha. A ordem vale na próxima geração da
+        semana; na semana em curso só mudam o dia e o turno.</dd>
+      {% endif %}
       {# as OS da FAMA (11/11/2026, fase 1: só aparecem; nexus/pcm/fama_quadro.py) #}
       {% if q and q.fama and q.fama.mostra %}
       {{ termo('OS da FAMA', 'info') }}<dd>As OS que os clientes abrem na FAMA. O servidor lê a FAMA de 10 em 10
@@ -106,6 +116,11 @@
       <input id="q" name="q" value="{{ filtros.q or '' }}" placeholder="Buscar OS, usina, tarefa, equipamento…" autocomplete="off"
              aria-label="Buscar" enterkeyhint="search"></label>
     <button type="button" class="qf-btn" id="qf_botao" aria-haspopup="dialog" aria-expanded="false" aria-controls="qf_painel"><i class="ph ph-funnel-simple" aria-hidden="true"></i>Filtros<span class="qf-badge" id="qf_n"{% if not etiquetas %} hidden{% endif %}>{{ etiquetas|length }}</span></button>
+    {# 01/01/2027: as duas visões da semana; a escolha fica na sessão (`telas._ver_do_quadro`) #}
+    <nav class="pg-seg qf-ver" aria-label="Visão do quadro">
+      <a href="{{ (url_ver.semana)|na_raiz }}"{% if ver == 'semana' %} aria-current="true"{% endif %} title="Todos os clusters juntos, por dia">Semana</a>
+      <a href="{{ (url_ver.cluster)|na_raiz }}"{% if ver == 'cluster' %} aria-current="true"{% endif %} title="Cada cluster com os dias, os turnos e a ordem das atividades">Por cluster</a>
+    </nav>
     {% if rp_url %}<a class="gc-btn gc-btn--ui gc-btn--contorno q-rp-link" href="#reprogramacoes" data-rp-abrir
        title="Reprogramações da semana em curso"><i class="ph ph-list-checks"></i> Reprogramações</a>{% endif %}
     <div class="qf-veu" id="qf_veu" hidden></div>
@@ -154,11 +169,19 @@
 <script type="application/json" id="qf_dados">{{ q.painel|tojson }}</script>
 <script src="{{ url_for('static', filename='pcm-quadro-filtros.js') }}"></script>
 
-{% include "pcm/_quadro_kanban.html" %}
+{% if cluster %}
+<section class="kb-kpis qc-kpis" aria-label="Números da semana">
+  <div class="kb-kpi"><span class="kb-kpi-rot">Entram na semana</span><div class="kb-kpi-linha"><b class="kb-kpi-v">{{ cluster.na_semana }}</b><span class="kb-kpi-nota">tarefas em {{ cluster.clusters|length }} {{ 'cluster' if cluster.clusters|length == 1 else 'clusters' }}</span></div></div>
+  <div class="kb-kpi"><span class="kb-kpi-rot">P0 que entram</span><div class="kb-kpi-linha"><b class="kb-kpi-v">{{ cluster.p0_dentro }}</b><span class="kb-kpi-nota">de {{ cluster.p0 }} abertas</span></div></div>
+  <div class="kb-kpi"><span class="kb-kpi-rot">Não couberam</span><div class="kb-kpi-linha"><b class="kb-kpi-v">{{ cluster.fora }}</b><span class="kb-kpi-nota">com o motivo em cada cluster</span></div></div>
+  <div class="kb-kpi"><span class="kb-kpi-rot">Atendimentos do dia</span><div class="kb-kpi-linha"><b class="kb-kpi-v">{{ cluster.do_dia }}</b><span class="kb-kpi-nota">fora do plano da semana</span></div></div>
+</section>
+{% include "pcm/_quadro_cluster.html" %}{% else %}{% include "pcm/_quadro_kanban.html" %}{% endif %}
 
 {% include "pcm/_retiradas.html" %}
 
-{% if q.pend_total %}
+{# na visão Por cluster as que não couberam estão dentro de cada cluster #}
+{% if q.pend_total and not cluster %}
 <details class="q-pend" id="pendentes"{% if abrir_pendentes %} open{% endif %}>
   <summary><i class="ph ph-caret-right q-seta"></i> Não couberam na semana <b class="gc-num">{{ q.pend_sel }}</b>
     {% if q.pend_sel != q.pend_total %}<span class="q-pend-de">de {{ q.pend_total }}</span>{% endif %}
@@ -222,6 +245,7 @@
 {% include "pcm/_quadro_janela.html" %}
 <script type="application/json" id="q-dados">{{ dados|tojson }}</script>
 <script src="{{ url_for('static', filename='pcm-quadro.js') }}"></script>
+{% if cluster %}<script src="{{ url_for('static', filename='pcm-quadro-cluster.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='pcm-reprogramacoes.js') }}"></script>
 <script src="{{ url_for('static', filename='pcm-retiradas.js') }}"></script>
 {% endif %}

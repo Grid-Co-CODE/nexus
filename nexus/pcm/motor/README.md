@@ -21,10 +21,23 @@ que o achou atrás do PCM. Conferido pelo hash (SHA-256 da cópia com CRLF):
 
 | Arquivo | Hash |
 |---|---|
-| `programacao_v7.py` | `81cc21e0ab00…` (21/12/2026: a folga de um responsável nas observações) |
+| `programacao_v7.py` | `ca926713c059…` (01/01/2027: o turno fixado pelo PCM; **ainda não levado ao repositório do PCM**, que está no `81cc21e0ab00…` de 21/12/2026) |
 | `fonte_bd_api.py` | `b81d2c394d67…` |
 | `gerar_bd_via_api.py` | `9ba396a7874d…` (do `31aa38f`, 09/11/2026) |
 | `fora_da_programacao.py` | `91f9a81140c0…` |
+
+## O turno fixado pelo PCM (01/01/2027)
+
+`OS; dia; tarefas; turno` nas observações, que a visão Por cluster do Quadro passou a escrever a cada cartão arrastado:
+- **tarde:** o relógio do dia pulava para as 13h e a manhã da equipe ficava vazia. Agora a tarefa fixada à tarde fica
+  numa reserva do dia (`DayCtx.reservas`) e as outras preenchem a manhã em volta; a janela da MPA à noite e a cascata
+  contam o fim de tudo (`fim_ocupado`);
+- **noite** (fora da MPA): a tarefa era procurada no expediente depois das 18h, nunca cabia e ia para as pendências.
+  Agora vai ao slot noturno, como a MPA, e a equipe só começa às 14h do dia seguinte;
+- as fixadas de manhã entram antes das sem turno, que a ocupavam.
+
+Sem turno fixado, a semana sai idêntica à do motor anterior (conferido na W49 inteira). Prova:
+`tests/test_pcm_motor_turno_01_01.py`.
 
 ## Os dias sem programação (20/12/2026)
 

@@ -1814,6 +1814,13 @@ class DayCapacity:
         self.useful_min   = USEFUL_DAY_MIN
         self.mpa_night    = False
         self.mpa_rows     = []   # [(idx_em_rows, start_min, end_min)] p/ reajuste final
+        # 01/01/2027: o que o PCM fixou à tarde com a manhã ainda livre: [(start_min, end_min)]. O relógio do dia
+        # (cursor) não pula para a tarde, e as outras tarefas preenchem a manhã em volta (`alloc_diurno`)
+        self.reservas     = []
+
+    def fim_ocupado(self):
+        """O primeiro minuto livre depois de TUDO o que o dia já tem (o cursor não conta as reservas da tarde)."""
+        return max([self.cursor] + [f + GAP_BETWEEN_OS for _, f in self.reservas])
 
     def truncar_para_mpa(self):
         """Dia que recebe MPA: expediente diurno acaba 15:30 (MPA começa aí)."""
@@ -1830,6 +1837,18 @@ def alloc_diurno(dc, dur_h, prefer_morning, termo, coord, allow_partial=False, f
     observação manda pôr no dia; a corretiva deixou de ser forçada em 13/11/2026)."""
     MIN_PIECE_MIN = 30
     if dc.is_holiday: return None
+    if dc.reservas:
+        # há tarefa fixada à tarde: procura o vão antes dela e, sem vão, depois dela
+        reservas, dc.reservas, relogio = dc.reservas, [], dc.cursor
+        try:
+            while True:
+                res = alloc_diurno(dc, dur_h, prefer_morning, termo, coord, allow_partial, force)
+                bate = [f for i, f in reservas if res and res[0] < f + GAP_BETWEEN_OS and i < res[1] + GAP_BETWEEN_OS]
+                if not bate:
+                    return res
+                dc.cursor = max(bate) + GAP_BETWEEN_OS
+        finally:
+            dc.reservas, dc.cursor = reservas, relogio
     dur_min = int(round(dur_h * 60))
     remaining = dc.useful_min - dc.used        # v8: capacidade do dia (MPA trunca)
     if not force:
@@ -1891,8 +1910,21 @@ def alloc_diurno(dc, dur_h, prefer_morning, termo, coord, allow_partial=False, f
     return (start, end, desloc_h, effective_min/60.0, effective_min >= dur_min)
 
 
-def commit_diurno(dc, start, end, dur_min_used, coord, ativo):
-    dc.cursor = end + GAP_BETWEEN_OS
+def alloc_no_turno(dc, turno_min, dur_h, **kw):
+    """`alloc_diurno` a partir do turno fixado pelo PCM, sem mexer no relógio do dia (01/01/2027: até aqui o cursor pulava
+    para as 13h e a manhã da equipe ficava vazia)."""
+    relogio, dc.cursor = dc.cursor, max(dc.cursor, turno_min or 0)
+    try:
+        return alloc_diurno(dc, dur_h, **kw)
+    finally:
+        dc.cursor = relogio
+
+
+def commit_diurno(dc, start, end, dur_min_used, coord, ativo, reservar=False):
+    if reservar or any(dc.cursor <= i < start for i, _ in dc.reservas):
+        dc.reservas.append((start, end))       # fica vão antes dela: o relógio do dia não anda
+    else:
+        dc.cursor = end + GAP_BETWEEN_OS
     dc.used += dur_min_used
     dc.coord = coord
     if dc.ativo is None:
@@ -1934,7 +1966,7 @@ def agendar_mpa_janela(equipe, dias, day_caps, tks, rows, ativo=None,
         """Coloca uma tarefa na janela do dia di. Devolve os minutos usados."""
         nonlocal agendadas
         dc = day_caps[di]
-        cur = dc.night_cursor if dc.night_used else max(MPA_START_MIN, dc.cursor)
+        cur = dc.night_cursor if dc.night_used else max(MPA_START_MIN, dc.fim_ocupado())
         dur_min = int(round(tk['dur_h'] * 60))
         fim = cur + dur_min
         rows.append(_row(equipe, di, tk, cur, fim, 0.0,
@@ -1951,7 +1983,7 @@ def agendar_mpa_janela(equipe, dias, day_caps, tks, rows, ativo=None,
     for di in dias:
         dc = day_caps[di]
         while fila:
-            cur = dc.night_cursor if dc.night_used else max(MPA_START_MIN, dc.cursor)
+            cur = dc.night_cursor if dc.night_used else max(MPA_START_MIN, dc.fim_ocupado())
             dur_min = int(round(fila[0]['dur_h'] * 60))
             if cur + dur_min > MPA_END_MIN and dc.night_used:
                 break                      # noite cheia → próxima
@@ -2361,8 +2393,9 @@ def schedule_team(equipe, tarefas_all):
         # mesmo quando TODAS foram filtradas por "só:" (senão vazariam pro dia errado).
         by_usina[ativo] = pinned_sem_dia + sorted(normais, key=task_sort)
 
-        # Tarefas pinadas com dia: alocar agora no dia exato
-        for tk in pinned_com_dia:
+        # Tarefas pinadas com dia: alocar agora no dia exato; as da manhã primeiro, antes que as sem turno a ocupem
+        for tk in sorted(pinned_com_dia, key=lambda x: 0 if (x['_pin'].get('start_min') or LUNCH_START_MIN) < LUNCH_START_MIN
+                                                        else 1):
             pin = tk['_pin']
             di = pin['dia']
             if di < 0 or di > 4:
@@ -2372,15 +2405,30 @@ def schedule_team(equipe, tarefas_all):
             if dc.is_holiday:
                 pendentes.append(_pend(equipe, tk, f'Pin: dia {di} é feriado'))
                 continue
+            if pin.get('start_min') == NIGHT_START_MIN and tk['mp_cat'] != 'MPA':
+                # turno da NOITE (01/01/2027): o slot noturno, como no Modo A. Até aqui a tarefa era procurada no
+                # expediente a partir das 18h, nunca cabia e ia para as pendências
+                res = alloc_noturno(dc, tk['dur_h'])
+                if res is None:
+                    pendentes.append(_pend(equipe, tk, f'Pin: OS {tk["os_id"]} não coube na noite do dia {di} '
+                                                       '(sem capacidade)'))
+                    continue
+                start, end, used_min = res
+                rows.append(_row(equipe, di, tk, start, end, 0.0, noturno=True))
+                commit_noturno(dc, end, used_min, di, day_caps)
+                if day_assignments[di] is None:
+                    day_assignments[di] = ativo
+                    dc.ativo = ativo
+                print(f'[PIN] OS {tk["os_id"]} | {tk["tarefa_txt"][:50]} → dia {di} {t(start)}-{t(end)} (noite)')
+                continue
             # Respeita turno; se não definido usa o cursor atual do dia
-            if pin.get('start_min') is not None:
-                # Avança o cursor para o início do turno se ainda não chegou lá
-                dc.cursor = max(dc.cursor, pin['start_min'])
-            res = alloc_diurno(dc, tk['dur_h'],
-                               prefer_morning=True,
-                               termo=tk['termo'],
-                               coord=tk['coord'],
-                               allow_partial=False)
+            _turno = pin.get('start_min')
+            _vao = _turno is not None and dc.cursor < LUNCH_START_MIN <= _turno     # à tarde, com a manhã livre
+            res = alloc_no_turno(dc, _turno, tk['dur_h'],
+                                 prefer_morning=True,
+                                 termo=tk['termo'],
+                                 coord=tk['coord'],
+                                 allow_partial=False)
             if res is None:
                 if tk['mp_cat'] == 'MPA':
                     # v8: MPA pinada não cabe de dia → janela estendida 15:30→01:30
@@ -2401,7 +2449,7 @@ def schedule_team(equipe, tarefas_all):
             is_first = (dc.coord != tk['coord'])
             rows.append(_row(equipe, di, tk, start, end,
                              desloc_h if is_first else 0.0))
-            commit_diurno(dc, start, end, used_min, tk['coord'], ativo)
+            commit_diurno(dc, start, end, used_min, tk['coord'], ativo, reservar=_vao)
             # Garante que o dia fique atribuído à usina correta
             if day_assignments[di] is None:
                 day_assignments[di] = ativo
@@ -2468,11 +2516,10 @@ def schedule_team(equipe, tarefas_all):
                     placed = True
                     break
                 # turno de DIA (manhã/tarde) ou sem turno
-                if _turno is not None:
-                    dc.cursor = max(dc.cursor, _turno)
-                res = alloc_diurno(dc, tk['dur_h'],
-                                   prefer_morning=(_turno is None or _turno < LUNCH_START_MIN),
-                                   termo=tk['termo'], coord=tk['coord'], allow_partial=False)
+                _vao = _turno is not None and dc.cursor < LUNCH_START_MIN <= _turno
+                res = alloc_no_turno(dc, _turno, tk['dur_h'],
+                                     prefer_morning=(_turno is None or _turno < LUNCH_START_MIN),
+                                     termo=tk['termo'], coord=tk['coord'], allow_partial=False)
                 if res is None:
                     continue  # dia cheio → tenta o próximo dia permitido
                 start, end, desloc_h, used_h, completed = res
@@ -2480,7 +2527,7 @@ def schedule_team(equipe, tarefas_all):
                 is_first = (dc.coord != tk['coord'])
                 rows.append(_row(equipe, di, tk, start, end,
                                  desloc_h if is_first else 0.0))
-                commit_diurno(dc, start, end, used_min, tk['coord'], ativo)
+                commit_diurno(dc, start, end, used_min, tk['coord'], ativo, reservar=_vao)
                 if day_assignments[di] is None:
                     day_assignments[di] = ativo
                     dc.ativo = ativo
@@ -2677,9 +2724,9 @@ def schedule_team(equipe, tarefas_all):
         if not dc.mpa_rows:
             continue
         ini_mpa = min(s for _, s, _ in dc.mpa_rows)
-        if dc.cursor <= ini_mpa:
+        if dc.fim_ocupado() <= ini_mpa:
             continue
-        desl = int(dc.cursor - ini_mpa)
+        desl = int(dc.fim_ocupado() - ini_mpa)
         for idx, s, e in dc.mpa_rows:
             ns, ne = s + desl, e + desl
             rows[idx]['Hora Início'] = t(ns)

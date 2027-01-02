@@ -941,9 +941,9 @@ dele (`do_cliente=True` nas duas telas): `telas.quadro` e a tela do `almoxarifad
 `_quadro_do_cliente` e `pcm/almoxarifado_cliente.html` quando `setor_telas.visao_de_cliente()` (desde 16/12/2026 a linha
 de cada usina do Almoxarifado é a grade alinhada dos Extintores: usina, peças, situação, saídas no mês; desde 23/12/2026 a
 leitura mora em `quadro_do_cliente()` e `almoxarifado.do_cliente()`, que o cartão do Início do cliente também usa). A conta é de
-`nexus/campo/versao_cliente.py` (`quadro` e `almoxarifado`), com as regras na seção "O cliente olhando a tela" de
+`nexus/campo/versao_cliente.py` (`quadro`, `kanban`, `por_cluster` e `almoxarifado`), com as regras na seção "O cliente olhando a tela" de
 `nexus/torres/campo/CLAUDE.md`: só as usinas do cliente, o mês do topo, só leitura, sem equipe, responsável, horas,
-reprogramação, motivos, custo, valor, criticidade, curva, avariadas, recusas nem o inventário. As sub-rotas das duas
+reprogramação, motivos, custo, valor, criticidade (RPN), curva, avariadas, recusas nem o inventário. As sub-rotas das duas
 telas (a reprogramação, os motivos, o "Ver peças", o Inventário) continuam da Grid: o portão do cliente só abre o
 endereço exato. Mudou o formato do `banco_dados.json` (`rows`: usina, os_id, dia, tipo, tarefa, codigo, status_bd) ou o
 da conta do Almoxarifado (`linhas`, `consumo`)? A versão do cliente muda junto (`tests/test_clientes_versoes_entrega2.py`).
@@ -2593,6 +2593,40 @@ ainda não começou e não foi ao App; `?rodada=` abre qualquer rodada, também 
   pegas; o `aplicar_sem` está no `test_pcm_geracao.py`). Ver a tela: a cópia de conferência do
   Claude, com o armazém do PCM numa CÓPIA (`NEXUS_PCM_TRABALHO` no `app.config`: não é chave do `.env`, e sem isso ela
   lia o armazém real) e o GitHub que recusa gravar. Nunca testar clicando em Aplicar na semana em curso.
+
+## O Quadro Por cluster (`quadro_cluster.py`, `templates/pcm/_quadro_cluster.html`, `static/pcm-quadro-cluster.js`; 01/01/2027)
+
+Pedido do PCM: o plano por cluster que o programador montava à mão para um cliente, dentro do Nexus, ao lado de Filtros,
+para o supervisor revisar a semana da equipe na sexta (a versão 1) e a programação sair já revista (a versão 2), com o que
+faltava no dele: manhã, tarde e noite. Levi, 02/01/2027: "bota tanto para visão do cliente quanto da visão de programação
+semanal e visão do responsável"; "tente deixar o máximo parecido com a versão original possível com adaptações".
+
+- **Onde:** o seletor Semana | Por cluster no Quadro, na Minha equipe (`nexus/torres/campo/CLAUDE.md`) e no Quadro do
+  cliente (`campo/versao_cliente.por_cluster`, outra conta e outro template: nada do JSON daqui chega ao cliente). A
+  escolha fica na sessão, uma chave por tela (`telas._ver_do_quadro`: `quadro_ver`, `equipe_ver`, `cliente_ver`); o padrão
+  é Semana.
+- **A conta (`montar`):** um cartão é uma ATIVIDADE (equipe, usina, dia, turno, nome sem o ativo, nível), com as tarefas
+  e as OS dentro. Níveis: P0 afeta a geração ou a proteção, P1 corretiva sem efeito direto, P2 preventiva, P3 handover,
+  coleta e apoio (`nivel`, pela palavra da tarefa e o código do ativo; os textos da legenda em `NIVEIS`). A usina crítica
+  soma o peso do RPN das P0 (o das P1 vale metade). As horas do dia são as da equipe INTEIRA, com ou sem filtro
+  (`outros`), contra os limites do motor (`LIMITES`): senão o filtro diria que sobra tempo.
+- **Mover é a mesma fila do Quadro** (`QuadroPagina`, o dock e o Gravar de sempre): o cartão vira as linhas que levam
+  aquelas tarefas e só elas (`alvos`: a OS inteira, a tarefa em todos os ativos ou ativo por ativo). Só muda dentro do
+  cluster; a finalizada não muda; dia fechado (feriado, sem programação, folga do responsável) recusa dizendo o motivo.
+- **A ordem dentro do turno** a gramática das observações não tem: vai à parte, `insumos.salvar_ordem` (por semana, no
+  estado do PCM) → `Ordem_Semana.json` na pasta da rodada, também na do PC → `quadro_cluster.aplicar_ordem` reescreve as
+  horas do turno na planilha que o motor gerou. A lista que não cabe no turno fica como o motor deixou e a tela diz qual;
+  falhar aqui não derruba a rodada. **Só vale na semana que o Nexus ainda vai gerar** (`destino.id == "nexus"`): o arquivo
+  da semana em curso do robô do PCM só tem dia e turno.
+- **O turno no motor** mudou junto: `motor/README.md`, "O turno fixado pelo PCM".
+- **"Estamos de acordo", a observação do cluster e o resumo do combinado** ficam no navegador de quem revisa
+  (`nexus.pcm.revisao.<semana>`), como no original: o resumo é um texto para copiar e mandar ao PCM. O que vale na geração
+  é só o que foi gravado.
+- **Peso:** os itens da janela da OS não vão na página (seria mais de 1 MB com a semana toda à vista): `GET /quadro/os`
+  entrega os de uma OS. Medido em 02/01/2027 com a W53 (60 clusters, 1.343 tarefas): 465 KB e 0,35 s, contra 412 KB da
+  Semana.
+- **Provar:** `tests/test_pcm_quadro_cluster.py`, `test_pcm_quadro_cluster_js.py` (as contas do JS no node),
+  `test_pcm_motor_turno_01_01.py` e `test_quadro_cluster_responsavel_e_cliente.py`.
 
 ## OS da FAMA no Quadro e no programador (parte B) (`fama_os.py`, `fama_quadro.py`, `fama_motor.py`; 11/11/2026)
 
